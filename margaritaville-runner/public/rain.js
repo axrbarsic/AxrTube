@@ -13,7 +13,7 @@ const MatrixRain = (() => {
       y: initial ? Math.random() * (height + length * size) - length * size : -Math.random() * height * 0.5,
       size, length,
       speed: 26 + Math.random() * 70, // CSS px per second
-      dim: 0.35 + Math.random() * 0.65,
+      dim: 0.45 + Math.random() * 0.55,
       chars: Array.from({ length }, pick)
     };
   }
@@ -40,8 +40,8 @@ const MatrixRain = (() => {
         const y = s.y - i * s.size;
         if (y < -s.size || y > height) continue;
         const fade = 1 - i / s.length;
-        if (i === 0) ctx.fillStyle = 'rgba(190,255,205,' + (0.62 * s.dim).toFixed(3) + ')';
-        else ctx.fillStyle = 'rgba(32,190,86,' + (0.30 * fade * fade * s.dim).toFixed(3) + ')';
+        if (i === 0) ctx.fillStyle = 'rgba(205,255,215,' + (0.82 * s.dim).toFixed(3) + ')';
+        else ctx.fillStyle = 'rgba(40,215,100,' + (0.42 * fade * fade * s.dim).toFixed(3) + ')';
         ctx.fillText(s.chars[i], s.x, y);
       }
       if (s.y - s.length * s.size > height) Object.assign(s, makeStream(false));
