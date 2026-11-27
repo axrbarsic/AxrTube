@@ -221,7 +221,17 @@ try {
   await page.evaluate(() => localStorage.setItem('margaritaville.runner.v1', JSON.stringify({ list: { entries: [{ id: 'denise', done: true }, { id: 'ghost', done: true }, { id: 'denise', done: false }, { id: 'marie' }], manualOrder: true }, createdAt: 1793926380000 })));
   await page.reload(); await page.waitForSelector('.row');
   assert.deepEqual(await names(page), ['Denise', 'Marie']); assert.equal(await counter(page), '1/2');
+  assert(await page.evaluate(() => ['katana', 'manise'].every(id => window.__runner.state.directory.some(e => e.id === id))));
   assert.equal(await page.textContent('#date'), new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' }).format(new Date(1793926380000)));
+  // Directory revision: an old saved directory receives Katana and Manise once; a deleted id stays deleted.
+  await page.evaluate(() => localStorage.setItem('margaritaville.runner.v1', JSON.stringify({ list: { entries: [], manualOrder: false }, createdAt: null,
+    directory: [{ id: 'denise', name: 'Denise', color: '#ff614d' }], removed: ['manise'], settings: { lang: 'ru' } })));
+  await page.reload(); await page.waitForSelector('#empty:not([hidden])');
+  await hold(cdp, page, '#newBtn'); await page.waitForSelector('.panel');
+  assert.deepEqual(await page.$$eval('.pick-name', e => e.map(x => x.textContent)), ['Denise', 'Katana']);
+  await page.locator('.panel .actions .btn', { hasText: 'Отмена' }).click();
+  await page.evaluate(() => localStorage.setItem('margaritaville.runner.v1', JSON.stringify({ list: { entries: [{ id: 'denise', done: true }, { id: 'marie' }], manualOrder: true }, createdAt: 1793926380000 })));
+  await page.reload(); await page.waitForSelector('.row');
   // Storage write failure keeps working in memory and warns.
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('QuotaExceededError'); }; });
   await hold(cdp, page, '.row:nth-child(2) .banner');

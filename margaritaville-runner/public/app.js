@@ -10,8 +10,12 @@
     ['fabiola', 'Fabiola', '#ff614d'], ['francia', 'Francia', '#b8eb38'], ['gurline', 'Gurlene', '#52db8c'],
     ['kerlange', 'Kerlange', '#94a8c2'], ['ketty', 'Kettia', '#00c7d1'], ['luisa', 'Luisa', '#3894ff'],
     ['marie', 'Marie', '#f02e5c'], ['miguerline', 'Miguerline', '#ffad2e'], ['miolene', 'Miolene', '#ffad2e'],
-    ['nadia', 'Nadia', '#00c7d1'], ['ritza', 'Ritza', '#3894ff'], ['vida', 'Vida', '#806bff'], ['wonderline', 'Wonderline', '#b8eb38']
-  ].map(([id, name, color]) => ({ id, name, color }));
+    ['nadia', 'Nadia', '#00c7d1'], ['ritza', 'Ritza', '#3894ff'], ['vida', 'Vida', '#806bff'], ['wonderline', 'Wonderline', '#b8eb38'],
+    ['katana', 'Katana', '#52db8c', 2], ['manise', 'Manise', '#806bff', 2]
+  ].map(([id, name, color, since = 1]) => ({ id, name, color, since }));
+  // Directory revision: staff added to the built-in list later are merged into a
+  // saved directory once, so existing installs get them too. Deleted ids stay deleted.
+  const DIRECTORY_VERSION = 2;
   const $ = id => document.getElementById(id);
   const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i, COLOR_RE = /^#[0-9a-f]{6}$/i;
 
@@ -24,7 +28,7 @@
     return 'ru';
   }
   const defaultSettings = () => ({ sound: true, rain: true, depth: false, lang: detectLang() });
-  const emptyState = () => ({ list: { entries: [], manualOrder: false }, createdAt: null, directory: BUILTIN.map(e => ({ ...e })), settings: defaultSettings() });
+  const emptyState = () => ({ list: { entries: [], manualOrder: false }, createdAt: null, directory: BUILTIN.map(({ id, name, color }) => ({ id, name, color })), directoryVersion: DIRECTORY_VERSION, removed: [], settings: defaultSettings() });
 
   function sanitize(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('bad state');
@@ -34,6 +38,12 @@
       out.directory = raw.directory.filter(e => e && typeof e.id === 'string' && ID_RE.test(e.id) && typeof e.name === 'string' && e.name.trim() &&
         typeof e.color === 'string' && COLOR_RE.test(e.color) && !seen.has(e.id) && seen.add(e.id))
         .map(e => ({ id: e.id, name: e.name.trim().slice(0, 60), color: e.color.toLowerCase() }));
+      out.removed = Array.isArray(raw.removed) ? [...new Set(raw.removed.filter(id => typeof id === 'string' && ID_RE.test(id)))] : [];
+      const savedVersion = Number.isInteger(raw.directoryVersion) ? raw.directoryVersion : 1;
+      if (savedVersion < DIRECTORY_VERSION) {
+        const have = new Set(out.directory.map(e => e.id)), removed = new Set(out.removed);
+        for (const e of BUILTIN) if (e.since > savedVersion && !have.has(e.id) && !removed.has(e.id)) out.directory.push({ id: e.id, name: e.name, color: e.color });
+      }
     }
     const list = raw.list && typeof raw.list === 'object' ? raw.list : {};
     if (Array.isArray(list.entries)) {
@@ -480,13 +490,13 @@
           if (confirmDelete === emp.id) return h('div', { class: 'editor' }, h('p', { text: t('removeConfirm', { name: emp.name }) }), h('p', { class: 'note', text: t('removeNote') }),
             h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: t('cancel'), onclick: () => { confirmDelete = null; paint(); } }),
               h('button', { type: 'button', class: 'btn primary', text: t('remove'), onclick: () => {
-                state.directory = state.directory.filter(e => e.id !== emp.id); confirmDelete = null; save(); render(); paint();
+                state.directory = state.directory.filter(e => e.id !== emp.id); if (!state.removed.includes(emp.id)) state.removed.push(emp.id); confirmDelete = null; save(); render(); paint();
               } })));
           return h('div', { class: 'staff' }, h('span', { class: 'dot', style: 'background:' + emp.color }), h('span', { class: 'pick-name', text: emp.name }),
             h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; paint(); } }),
             h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; paint(); } }));
         }),
-        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.1' }),
+        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.2' }),
         editing === '__new' ? editor({ id: '', name: '', color: PALETTE[state.directory.length % PALETTE.length] }) :
           h('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', onclick: () => { editing = '__new'; confirmDelete = null; error = ''; paint(); } }, svg('<path d="M12 5v14M5 12h14"/>'), h('span', { text: t('addEmployee') })));
       body.scrollTop = scroll;
