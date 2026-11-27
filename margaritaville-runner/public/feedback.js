@@ -13,30 +13,47 @@ const Feedback = (() => {
     select: [12], deselect: [8], lift: [22], step: [9], drop: [34], cancel: [10, 30, 10],
     done: [22, 50, 34], undo: [16, 40, 16], confirm: [20, 40, 30], warning: [40, 60, 40], celebrate: [24, 50, 24, 50, 80]
   };
-  let proxy = null;
+  // iOS only gives the switch haptic during user activation (finger lift, tap,
+  // key press). Events that fire mid-hold, from a timer, are queued and played
+  // on the next finger lift. Cosmetic ticks that cannot play now are dropped.
+  const QUEUEABLE = new Set(['action', 'done', 'undo', 'drop', 'confirm', 'warning', 'celebrate', 'open', 'cancel']);
+  let pending = 0;
   function iosTap() {
     try {
-      if (!proxy) {
-        proxy = document.createElement('label');
-        proxy.className = 'haptic-proxy';
-        proxy.setAttribute('aria-hidden', 'true');
-        const input = document.createElement('input');
-        input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
-        proxy.append(input); document.body.append(proxy);
-      }
-      proxy.click();
+      const label = document.createElement('label');
+      label.className = 'haptic-proxy'; label.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
+      label.append(input); document.body.append(label);
+      label.click();
+      setTimeout(() => label.remove(), 400);
     } catch {}
   }
+  const activationNow = () => navigator.userActivation ? navigator.userActivation.isActive : true;
+  function iosPlay(taps) {
+    iosTap();
+    for (let i = 1; i < taps; i++) setTimeout(() => { if (activationNow()) iosTap(); }, i * 90);
+  }
+  function flush() {
+    if (!pending) return;
+    const taps = Math.min(pending, 3); pending = 0;
+    iosPlay(taps);
+  }
+  if (isIOS && !canVibrate) {
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, flush, { capture: true, passive: true });
+  }
+  let insideActivation = false;
   function haptic(kind) {
     if (!settings.haptics) return;
     const pattern = PATTERNS[kind] || PATTERNS.touch;
     if (canVibrate) { try { navigator.vibrate(pattern); } catch {} return; }
-    if (isIOS) {
-      const taps = Math.ceil(pattern.length / 2);
-      iosTap();
-      for (let i = 1; i < taps; i++) setTimeout(iosTap, i * 85);
-    }
+    if (!isIOS) return;
+    const taps = Math.ceil(pattern.length / 2);
+    if (insideActivation || (navigator.userActivation && navigator.userActivation.isActive)) iosPlay(taps);
+    else if (QUEUEABLE.has(kind)) pending = Math.max(pending, taps);
   }
+  // Direct test from a tap handler, used by the settings button.
+  function test() { insideActivation = true; try { iosTap(); setTimeout(() => iosTap(), 120); if (canVibrate) navigator.vibrate([30, 80, 30]); } finally { insideActivation = false; } }
 
   // ---------- Sound ----------
   let ctx = null, master = null, noiseBuffer = null;
@@ -104,6 +121,7 @@ const Feedback = (() => {
     unlock,
     fire(kind, { sound = true, haptics = true } = {}) { if (haptics) haptic(kind); if (sound) play(kind); },
     configure(next) { Object.assign(settings, next); if (settings.sound) unlock(); },
+    test,
     get iosHaptics() { return isIOS && !canVibrate; }
   };
 })();

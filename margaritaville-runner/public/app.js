@@ -479,7 +479,7 @@
       body.replaceChildren(
         h('div', { class: 'setting' }, h('span', { text: t('language') }), lang),
         toggle('sound', t('sound'), unlockAudio),
-        toggle('haptics', t('haptics')),
+        (() => { const row = toggle('haptics', t('haptics')); row.insertBefore(h('button', { type: 'button', class: 'mini', text: t('testHaptics'), onclick: () => { try { Feedback.test(); } catch {} fx('confirm', { haptics: false }); } }), row.lastChild); return row; })(),
         toggle('rain', t('rain'), () => rain.set(state.settings.rain)),
         toggle('depth', t('depth')),
         h('div', { class: 'section-title', text: t('directory') }),
@@ -494,7 +494,7 @@
             h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; fx('open'); paint(); } }),
             h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; fx('warning'); paint(); } }));
         }),
-        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.3' }),
+        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.4' }),
         editing === '__new' ? editor({ id: '', name: '', color: PALETTE[state.directory.length % PALETTE.length] }) :
           h('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', onclick: () => { editing = '__new'; confirmDelete = null; error = ''; paint(); } }, svg('<path d="M12 5v14M5 12h14"/>'), h('span', { text: t('addEmployee') })));
       body.scrollTop = scroll;

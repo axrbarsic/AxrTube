@@ -96,6 +96,7 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 /* Settings */
 .settings-body { overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-weight: 700; }
+.setting .mini { margin-left: auto; }
 .setting select { max-width: 55%; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #16201a; padding: 0 8px; }
 .switch { width: 52px; height: 32px; flex: none; border-radius: 16px; border: 0; padding: 3px; background: rgba(255, 255, 255, .18); display: flex; transition: background .18s; }
 .switch::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .18s; }
@@ -115,7 +116,7 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .editor .actions { margin-top: 4px; }
 .editor .btn { height: 42px; }
 .diag { margin: 16px 0 4px; color: rgba(255, 255, 255, .35); font-size: 11px; font-variant-numeric: tabular-nums; }
-.haptic-proxy { position: fixed; left: -200px; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+.haptic-proxy { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; overflow: hidden; z-index: -1; }
 .btn, .menu-btn, .handle, .mini, .pick-row, .switch, .swatch { transition: transform .12s ease, filter .12s ease; }
 .btn:active, .mini:active, .menu-btn:active { transform: scale(.96); filter: brightness(1.12); }
 .handle:active { transform: scale(.94); background: rgba(37, 211, 102, .22); }
