@@ -275,6 +275,27 @@ try {
   assert.deepEqual(errors, []);
   await context.close();
 
+  // ---------- Feedback: iOS haptic path and sound never break actions ----------
+  console.log('Feedback');
+  ({ context, page, errors, cdp } = await newPage());
+  await context.addInitScript(() => { delete Navigator.prototype.vibrate; });
+  await page.goto(BASE);
+  assert.equal(await page.evaluate(() => typeof navigator.vibrate), 'undefined');
+  assert.equal(await page.evaluate(() => Feedback.iosHaptics), true);
+  await page.evaluate(() => localStorage.setItem('margaritaville.runner.v1', JSON.stringify({ list: { entries: [{ id: 'denise', done: false }], manualOrder: false }, createdAt: Date.now() })));
+  await page.reload(); await page.waitForSelector('.row');
+  await page.evaluate(() => { window.__hapticCount = 0; document.addEventListener('change', e => { if (e.target.closest('.haptic-proxy')) window.__hapticCount++; }, true); });
+  await hold(cdp, page, '.row .banner');
+  assert.deepEqual(await done(page), [true]);
+  assert(await page.evaluate(() => window.__hapticCount) >= 2, 'touch and done haptics on iOS path');
+  assert.equal(await page.$eval('#counter', el => el.classList.contains('all')), true);
+  await hold(cdp, page, '#newBtn'); await page.waitForSelector('.panel');
+  await pick(cdp, page, ['Denise']);
+  assert.equal(await page.$eval('.pick-row[aria-checked="true"]', el => !!el), true, 'haptic proxy click must not be swallowed or break picking');
+  assert.deepEqual(errors, []);
+  await context.close();
+  step('отклик: на iPhone без vibrate срабатывает системный переключатель-вибро, звуки и вибрация не мешают действиям');
+
   // ---------- Scenario 6: layout on narrow and regular screens ----------
   console.log('Scenario 6');
   const demo = { list: { entries: ['anazline', 'denise', 'fabiola', 'gurline', 'ketty', 'luisa', 'marie', 'miolene', 'ritza', 'wonderline'].map(id => ({ id, done: id === 'denise' || id === 'miolene' })), manualOrder: false }, createdAt: Date.parse('2026-11-05T19:33:00') };

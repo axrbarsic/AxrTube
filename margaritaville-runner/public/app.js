@@ -27,7 +27,7 @@
     }
     return 'ru';
   }
-  const defaultSettings = () => ({ sound: true, rain: true, depth: false, lang: detectLang() });
+  const defaultSettings = () => ({ sound: true, haptics: true, rain: true, depth: false, lang: detectLang() });
   const emptyState = () => ({ list: { entries: [], manualOrder: false }, createdAt: null, directory: BUILTIN.map(({ id, name, color }) => ({ id, name, color })), directoryVersion: DIRECTORY_VERSION, removed: [], settings: defaultSettings() });
 
   function sanitize(raw) {
@@ -54,7 +54,7 @@
     out.list.manualOrder = list.manualOrder === true;
     out.createdAt = Number.isFinite(raw.createdAt) && raw.createdAt > 0 ? raw.createdAt : null;
     const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-    for (const key of ['sound', 'rain', 'depth']) if (typeof s[key] === 'boolean') out.settings[key] = s[key];
+    for (const key of ['sound', 'haptics', 'rain', 'depth']) if (typeof s[key] === 'boolean') out.settings[key] = s[key];
     if (LANGS.includes(s.lang)) out.settings.lang = s.lang;
     return out;
   }
@@ -141,27 +141,11 @@
   }
   function showWarning() { const w = $('warning'); w.hidden = persistent; if (!persistent) w.textContent = t('storageWarning'); }
 
-  // ---------- Feedback: visual always, vibration and sound when available ----------
-  let audio = null;
-  function unlockAudio() {
-    if (!state.settings.sound) return;
-    try {
-      audio ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state === 'suspended') audio.resume().catch(() => {});
-    } catch { audio = null; }
-  }
-  function feedback(kind) {
-    try { navigator.vibrate?.(kind === 'done' ? 22 : kind === 'undo' ? [10, 50, 10] : 12); } catch {}
-    if (!state.settings.sound || !audio) return;
-    try {
-      const now = audio.currentTime, osc = audio.createOscillator(), gain = audio.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(kind === 'done' ? 880 : kind === 'undo' ? 440 : 660, now);
-      if (kind === 'done') osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
-      gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(0.12, now + 0.01); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-      osc.connect(gain).connect(audio.destination); osc.start(now); osc.stop(now + 0.16);
-    } catch {}
-  }
+  // ---------- Feedback: visual always, haptics and sound when available ----------
+  const fx = (kind, opts) => { try { Feedback.fire(kind, opts); } catch {} };
+  const unlockAudio = () => { try { Feedback.unlock(); } catch {} };
+  const applyFeedbackSettings = () => { try { Feedback.configure({ sound: state.settings.sound, haptics: state.settings.haptics }); } catch {} };
+  function bump(el, cls = 'bump') { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 
   // ---------- Render ----------
   let drag = null, renderPending = false;
@@ -222,13 +206,17 @@
       banner.setAttribute('aria-label', emp.name + ', ' + t(entry.done ? 'rowReady' : 'rowTodo'));
       banner.classList.remove('flash'); void banner.offsetWidth; banner.classList.add('flash');
     }
+    const before = $('counter').classList.contains('all');
     updateCounter();
-    feedback(entry.done ? 'done' : 'undo');
+    bump($('counter'));
+    fx(entry.done ? 'done' : 'undo');
+    if (!before && $('counter').classList.contains('all')) setTimeout(() => { fx('celebrate'); bump($('counter'), 'party'); }, 260);
   }
   $('sheet').addEventListener('pointerdown', e => {
     const banner = e.target.closest('.banner');
     if (!banner || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     unlockAudio(); cancelPress();
+    fx('touch');
     const id = banner.closest('.row').dataset.id;
     press = { banner, id, pointerId: e.pointerId, x: e.clientX, y: e.clientY };
     banner.classList.add('pressing');
@@ -256,6 +244,7 @@
   window.addEventListener('pointerup', releaseSwallow, true);
   window.addEventListener('pointercancel', releaseSwallow, true);
   document.addEventListener('click', e => {
+    if (e.target.closest?.('.haptic-proxy')) return;
     if (swallowClick) { e.preventDefault(); e.stopPropagation(); return; }
     if (swallow && performance.now() < swallow.until && Math.hypot(e.clientX - swallow.x, e.clientY - swallow.y) < 12) { e.preventDefault(); e.stopPropagation(); }
     swallow = null;
@@ -265,13 +254,13 @@
     const stop = () => { if (!hold) return; clearTimeout(hold.timer); el.classList.remove('holding'); hold = null; };
     el.addEventListener('pointerdown', e => {
       if (el.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      unlockAudio(); stop();
+      unlockAudio(); stop(); fx('press');
       el.classList.remove('holding'); void el.offsetWidth; el.classList.add('holding');
-      hold = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => { stop(); armClickSwallow(); feedback('tap'); action(el); }, HOLD_MS) };
+      hold = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => { stop(); armClickSwallow(); fx('action'); action(el); }, HOLD_MS) };
     });
     el.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.pointerId && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > MOVE_TOLERANCE) stop(); }, { passive: true });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, e => { if (hold && e.pointerId === hold.pointerId) stop(); });
-    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); stop(); action(el); } });
+    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); stop(); unlockAudio(); fx('action'); action(el); } });
     el.addEventListener('click', e => e.preventDefault());
   }
 
@@ -283,7 +272,7 @@
   $('sheet').addEventListener('pointerdown', e => {
     const handle = e.target.closest('.handle');
     if (!handle || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault(); cancelPress(); unlockAudio();
+    e.preventDefault(); cancelPress(); unlockAudio(); fx('lift');
     const li = handle.closest('.row'), rows = [...$('sheet').children], scroller = $('scroller');
     try { handle.setPointerCapture(e.pointerId); } catch {}
     drag = { handle, li, rows, pointerId: e.pointerId, startY: e.clientY, lastY: e.clientY, startScroll: scroller.scrollTop,
@@ -309,7 +298,7 @@
     });
     const order = d.rows.filter(r => r !== d.li); order.splice(index, 0, d.li);
     order.forEach((r, i) => { r.querySelector('.num').textContent = String(i + 1); });
-    feedback('tick');
+    fx('step');
   }
   function autoScroll() {
     if (!drag) return;
@@ -337,7 +326,10 @@
       state.list.manualOrder = true;
       save();
       render();
+      fx('drop');
+      bump(document.querySelector('.row[data-id="' + CSS.escape(moved.id) + '"]'), 'landed');
     } else {
+      fx(commit ? 'drop' : 'cancel');
       d.rows.forEach((r, i) => { r.style.transform = ''; r.classList.remove('dragging'); r.querySelector('.num').textContent = String(i + 1); });
       setTimeout(() => { d.rows.forEach(r => r.classList.remove('shifting')); if (renderPending) render(); }, 200);
     }
@@ -357,7 +349,7 @@
     const [moved] = visible.splice(from, 1); visible.splice(to, 0, moved);
     const shown = new Set(visible.map(x => x.id));
     state.list.entries = visible.concat(state.list.entries.filter(x => !shown.has(x.id)));
-    state.list.manualOrder = true; save(); render();
+    state.list.manualOrder = true; save(); render(); fx('step');
     document.querySelector('.row[data-id="' + CSS.escape(id) + '"] .handle')?.focus();
   });
 
@@ -367,17 +359,20 @@
     opener = document.activeElement;
     const layer = $('layer');
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', labelId);
-    layer.replaceChildren(h('div', { class: 'scrim', onclick: closeLayer }), panel);
+    layer.replaceChildren(h('div', { class: 'scrim', onclick: () => closeLayer() }), panel);
     layer.hidden = false;
+    fx('open');
     document.querySelector('.app').inert = true;
     setTimeout(() => panel.querySelector('button, input, select')?.focus({ preventScroll: true }), 30);
   }
-  function closeLayer() {
+  function closeLayer(silent) {
+    if (silent !== true) fx('close');
     const layer = $('layer'); layer.hidden = true; layer.replaceChildren();
     document.querySelector('.app').inert = false;
     opener?.focus?.({ preventScroll: true }); opener = null;
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('layer').hidden) closeLayer(); });
+  document.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
 
   function openPicker(mode) {
     const selected = new Set(mode === 'team' ? visibleRows().map(r => r.entry.id) : []);
@@ -388,6 +383,7 @@
       const row = h('button', { type: 'button', class: 'pick-row', role: 'checkbox', 'aria-checked': String(selected.has(emp.id)), onclick: () => {
         if (selected.has(emp.id)) selected.delete(emp.id); else selected.add(emp.id);
         row.setAttribute('aria-checked', String(selected.has(emp.id))); update();
+        fx(selected.has(emp.id) ? 'select' : 'deselect'); bump(row.querySelector('.check'), 'pop');
       } }, h('span', { class: 'dot', style: 'background:' + emp.color }), h('span', { class: 'pick-name', text: emp.name }),
         h('span', { class: 'check' }, svg('<path d="M5 12.5l4.2 4.2L19 7"/>')));
       return row;
@@ -395,14 +391,14 @@
     confirm.addEventListener('click', () => {
       if (!selected.size) return;
       if (mode === 'team') applyTeam(selected); else applyNew(selected);
-      closeLayer(); render();
+      closeLayer(true); render(); fx('confirm');
     });
     update();
     const panel = h('div', { class: 'panel' }, h('div', { class: 'grabber' }),
       h('h2', { id: 'pickTitle', text: t(mode === 'team' ? 'pickTitleTeam' : 'pickTitleNew') }),
       h('p', { class: 'note', text: t(mode === 'team' ? 'pickNoteTeam' : 'pickNoteNew') }),
       list,
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: t('cancel'), onclick: closeLayer }), confirm));
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: t('cancel'), onclick: () => closeLayer() }), confirm));
     openLayer(panel, 'pickTitle');
   }
   function applyNew(ids) {
@@ -440,7 +436,8 @@
     let editing = null, confirmDelete = null, error = '';
     const toggle = (key, label, after) => {
       const sw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(state.settings[key]), 'aria-label': label, onclick: () => {
-        state.settings[key] = !state.settings[key]; sw.setAttribute('aria-checked', String(state.settings[key])); save(); after?.(); render();
+        state.settings[key] = !state.settings[key]; sw.setAttribute('aria-checked', String(state.settings[key])); save(); applyFeedbackSettings(); after?.(); render();
+        fx(state.settings[key] ? 'select' : 'deselect');
       } });
       return h('div', { class: 'setting' }, h('span', { text: label }), sw);
     };
@@ -450,13 +447,13 @@
       const input = h('input', { type: 'text', value: emp.name, maxlength: '40', placeholder: t('namePlaceholder'), 'aria-label': t('namePlaceholder'), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' });
       const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': t('color') }, PALETTE.map(c => {
         const b = h('button', { type: 'button', class: 'swatch', role: 'radio', 'aria-checked': String(c === color), 'aria-label': c, style: 'background:' + c, onclick: () => {
-          color = c; swatches.querySelectorAll('.swatch').forEach(s => s.setAttribute('aria-checked', String(s === b)));
+          color = c; swatches.querySelectorAll('.swatch').forEach(s => s.setAttribute('aria-checked', String(s === b))); fx('select'); bump(b, 'pop');
         } });
         return b;
       }));
       const commit = () => {
         const name = input.value.trim().replace(/\s+/g, ' ');
-        if (!name) { error = t('nameRequired'); paint(); return; }
+        if (!name) { error = t('nameRequired'); fx('warning'); paint(); return; }
         if (isNew) {
           let id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'staff';
           const ids = new Set(state.directory.map(e => e.id)); let unique = id, n = 2;
@@ -466,7 +463,7 @@
           const target = state.directory.find(e => e.id === emp.id);
           if (target) { target.name = name; target.color = color; }
         }
-        editing = null; error = ''; save(); render(); paint();
+        editing = null; error = ''; save(); render(); paint(); fx('confirm');
       };
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
       setTimeout(() => input.focus(), 20);
@@ -476,12 +473,13 @@
     }
     function paint() {
       const scroll = body.scrollTop;
-      const lang = h('select', { 'aria-label': t('language'), onchange: e => { state.settings.lang = e.target.value; save(); render(); panel.querySelector('#setTitle').textContent = t('settings'); panel.querySelector('.mini').textContent = t('close'); paint(); } },
+      const lang = h('select', { 'aria-label': t('language'), onchange: e => { state.settings.lang = e.target.value; save(); render(); fx('select'); panel.querySelector('#setTitle').textContent = t('settings'); panel.querySelector('.mini').textContent = t('close'); paint(); } },
         LANGS.map(l => { const o = h('option', { value: l, text: I18N[l].langName }); if (l === state.settings.lang) o.selected = true; return o; }));
       const staff = [...state.directory].sort(byName());
       body.replaceChildren(
         h('div', { class: 'setting' }, h('span', { text: t('language') }), lang),
         toggle('sound', t('sound'), unlockAudio),
+        toggle('haptics', t('haptics')),
         toggle('rain', t('rain'), () => rain.set(state.settings.rain)),
         toggle('depth', t('depth')),
         h('div', { class: 'section-title', text: t('directory') }),
@@ -490,13 +488,13 @@
           if (confirmDelete === emp.id) return h('div', { class: 'editor' }, h('p', { text: t('removeConfirm', { name: emp.name }) }), h('p', { class: 'note', text: t('removeNote') }),
             h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: t('cancel'), onclick: () => { confirmDelete = null; paint(); } }),
               h('button', { type: 'button', class: 'btn primary', text: t('remove'), onclick: () => {
-                state.directory = state.directory.filter(e => e.id !== emp.id); if (!state.removed.includes(emp.id)) state.removed.push(emp.id); confirmDelete = null; save(); render(); paint();
+                state.directory = state.directory.filter(e => e.id !== emp.id); if (!state.removed.includes(emp.id)) state.removed.push(emp.id); confirmDelete = null; save(); render(); paint(); fx('drop');
               } })));
           return h('div', { class: 'staff' }, h('span', { class: 'dot', style: 'background:' + emp.color }), h('span', { class: 'pick-name', text: emp.name }),
-            h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; paint(); } }),
-            h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; paint(); } }));
+            h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; fx('open'); paint(); } }),
+            h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; fx('warning'); paint(); } }));
         }),
-        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.2' }),
+        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.3' }),
         editing === '__new' ? editor({ id: '', name: '', color: PALETTE[state.directory.length % PALETTE.length] }) :
           h('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', onclick: () => { editing = '__new'; confirmDelete = null; error = ''; paint(); } }, svg('<path d="M12 5v14M5 12h14"/>'), h('span', { text: t('addEmployee') })));
       body.scrollTop = scroll;
@@ -517,6 +515,7 @@
   holdable($('alphaBtn'), sortAlphabetically);
   holdable($('newBtn'), () => openPicker('new'));
   holdable($('emptyPick'), () => openPicker('new'));
+  applyFeedbackSettings();
   const rain = MatrixRain.init($('rain'), state.settings.rain);
   probeStorage();
   render();
