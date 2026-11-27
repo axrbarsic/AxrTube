@@ -67,6 +67,31 @@
   }
   let state = load();
 
+  // ---------- Full-screen fit for the iPhone home-screen app ----------
+  // iOS standalone web apps can report a viewport shorter than the screen, which
+  // leaves an empty band above the home indicator. The app is portrait and fills
+  // the whole screen there, so size it to the screen. Android keeps 100dvh.
+  const iosStandalone = window.navigator.standalone === true;
+  function fitScreen() {
+    if (!iosStandalone) return;
+    const portrait = window.innerHeight >= window.innerWidth;
+    const screenH = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const h = Math.max(window.innerHeight, document.documentElement.clientHeight, screenH);
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+  }
+  fitScreen();
+  window.addEventListener('resize', fitScreen);
+  window.addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
+  function screenDiagnostics() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+    document.body.append(probe);
+    const cs = getComputedStyle(probe), top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+    probe.remove();
+    return 'viewport ' + window.innerWidth + '×' + window.innerHeight + ' · screen ' + screen.width + '×' + screen.height +
+      ' · safe ' + top + '/' + bottom + ' · app ' + Math.round(document.querySelector('.app').getBoundingClientRect().height) + (iosStandalone ? ' · iOS app' : '');
+  }
+
   // ---------- Helpers ----------
   const tr = () => I18N[state.settings.lang] || I18N.ru;
   const t = (key, vars) => String(tr()[key] ?? I18N.ru[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars?.[k] ?? '');
@@ -461,6 +486,7 @@
             h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; paint(); } }),
             h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; paint(); } }));
         }),
+        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.1' }),
         editing === '__new' ? editor({ id: '', name: '', color: PALETTE[state.directory.length % PALETTE.length] }) :
           h('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', onclick: () => { editing = '__new'; confirmDelete = null; error = ''; paint(); } }, svg('<path d="M12 5v14M5 12h14"/>'), h('span', { text: t('addEmployee') })));
       body.scrollTop = scroll;
