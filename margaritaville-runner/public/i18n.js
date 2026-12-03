@@ -3,7 +3,7 @@
 const I18N = {
   ru: {
     langName: 'Русский', locale: 'ru',
-    menu: 'Меню', counterLabel: 'Готово {done} из {total}',
+    mode: 'Режим', menu: 'Меню', counterLabel: 'Готово {done} из {total}',
     emptyTitle: 'Список на завтра пуст', emptyHint: 'Выбери уборщиц, которые работают завтра, и подготовь им тележки.',
     pickCleaners: 'Выбрать уборщиц', team: 'Состав', alphabet: 'По алфавиту', newList: 'Новый список',
     hint: 'Удержи имя, чтобы отметить готовность, удержи снова, чтобы вернуть жёлтый. Для перестановки используй ≡. Нижние кнопки тоже срабатывают по удержанию.',
@@ -20,7 +20,7 @@ const I18N = {
   },
   en: {
     langName: 'English', locale: 'en',
-    menu: 'Menu', counterLabel: '{done} of {total} ready',
+    mode: 'Mode', menu: 'Menu', counterLabel: '{done} of {total} ready',
     emptyTitle: "Tomorrow's list is empty", emptyHint: 'Pick the housekeepers working tomorrow and get their carts ready.',
     pickCleaners: 'Pick housekeepers', team: 'Team', alphabet: 'A to Z', newList: 'New list',
     hint: 'Hold a name to mark the cart ready, hold again to make it yellow. Use ≡ to reorder. Bottom buttons also work by holding.',
@@ -37,7 +37,7 @@ const I18N = {
   },
   uk: {
     langName: 'Українська', locale: 'uk',
-    menu: 'Меню', counterLabel: 'Готово {done} з {total}',
+    mode: 'Режим', menu: 'Меню', counterLabel: 'Готово {done} з {total}',
     emptyTitle: 'Список на завтра порожній', emptyHint: 'Обери прибиральниць, які працюють завтра, і підготуй їм візки.',
     pickCleaners: 'Обрати прибиральниць', team: 'Склад', alphabet: 'За абеткою', newList: 'Новий список',
     hint: "Утримуй ім'я, щоб позначити готовність, утримуй знову, щоб повернути жовтий. Для перестановки використовуй ≡. Нижні кнопки теж спрацьовують утриманням.",
@@ -54,7 +54,7 @@ const I18N = {
   },
   es: {
     langName: 'Español', locale: 'es',
-    menu: 'Menú', counterLabel: '{done} de {total} listos',
+    mode: 'Modo', menu: 'Menú', counterLabel: '{done} de {total} listos',
     emptyTitle: 'La lista de mañana está vacía', emptyHint: 'Elige a las camareras que trabajan mañana y prepara sus carritos.',
     pickCleaners: 'Elegir camareras', team: 'Equipo', alphabet: 'De la A a la Z', newList: 'Nueva lista',
     hint: 'Mantén pulsado un nombre para marcar el carrito listo y otra vez para volver al amarillo. Usa ≡ para reordenar. Los botones de abajo también se activan manteniendo pulsado.',
@@ -72,7 +72,7 @@ const I18N = {
   ht: {
     langName: 'Kreyòl ayisyen', locale: 'fr',
     months: ['janv.', 'fev.', 'mas', 'avr.', 'me', 'jen', 'jiyè', 'out', 'sept.', 'okt.', 'nov.', 'des.'],
-    menu: 'Meni', counterLabel: '{done} sou {total} pare',
+    mode: 'Mòd', menu: 'Meni', counterLabel: '{done} sou {total} pare',
     emptyTitle: 'Lis demen an vid', emptyHint: 'Chwazi fanm menaj ki travay demen yo epi prepare charyo yo.',
     pickCleaners: 'Chwazi fanm menaj', team: 'Ekip', alphabet: 'A rive Z', newList: 'Nouvo lis',
     hint: 'Kenbe yon non pou make charyo a pare, kenbe ankò pou l tounen jòn. Sèvi ak ≡ pou chanje lòd. Bouton anba yo mache lè ou kenbe yo tou.',
@@ -90,7 +90,7 @@ const I18N = {
   jam: {
     langName: 'Patwa (Jamaica)', locale: 'en',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    menu: 'Menu', counterLabel: '{done} outa {total} ready',
+    mode: 'Mode', menu: 'Menu', counterLabel: '{done} outa {total} ready',
     emptyTitle: 'Tumaro list empty', emptyHint: 'Pick di housekeeper dem weh a work tumaro an get dem cart ready.',
     pickCleaners: 'Pick housekeeper', team: 'Crew', alphabet: 'A to Z', newList: 'New list',
     hint: 'Hol a name fi mark di cart ready, hol it again fi tun it back yellow. Use ≡ fi move dem roun. Di bottom button dem work wen yuh hol dem too.',

@@ -1,7 +1,9 @@
 // Versioned offline cache for the Runner shell. Bump VERSION on every release.
 // Cache replacement never touches localStorage, so the working sheet survives updates.
-const VERSION = 'runner-v1.0.5';
+const VERSION = 'runner-v2.0.0';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'i18n.js', 'rain.js', 'feedback.js', 'manifest.webmanifest',
+  'fonts/roboto-condensed-latin-400-normal.woff2', 'fonts/roboto-condensed-latin-800-normal.woff2', 'fonts/roboto-condensed-latin-900-normal.woff2',
+  'hm.css', 'hm-domain.js', 'hm-store.js', 'hm-cells.js', 'hm-media.js', 'hm-bg.js', 'hm-app.js', 'hm-ui.js', 'hm-settings.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {

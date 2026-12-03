@@ -76,6 +76,16 @@
     showWarning();
   }
   let state = load();
+  // Shared staff directory helpers (Runner and Margaritaville use the same stable ids).
+  function addEmployeeRecord(rawName, color) {
+    const name = String(rawName ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!name) return null;
+    const base = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'staff';
+    const ids = new Set(state.directory.map(e => e.id)); let id = base, n = 2;
+    while (ids.has(id)) id = base + '-' + n++;
+    state.directory.push({ id, name, color: COLOR_RE.test(color || '') ? color.toLowerCase() : PALETTE[state.directory.length % PALETTE.length] });
+    return id;
+  }
 
   // ---------- Full-screen fit for the iPhone home-screen app ----------
   // iOS standalone web apps can report a viewport shorter than the screen, which
@@ -437,7 +447,7 @@
     const toggle = (key, label, after) => {
       const sw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(state.settings[key]), 'aria-label': label, onclick: () => {
         state.settings[key] = !state.settings[key]; sw.setAttribute('aria-checked', String(state.settings[key])); save(); applyFeedbackSettings(); after?.(); render();
-        fx(state.settings[key] ? 'select' : 'deselect');
+        fx(state.settings[key] ? 'select' : 'deselect'); notifyShared();
       } });
       return h('div', { class: 'setting' }, h('span', { text: label }), sw);
     };
@@ -455,15 +465,12 @@
         const name = input.value.trim().replace(/\s+/g, ' ');
         if (!name) { error = t('nameRequired'); fx('warning'); paint(); return; }
         if (isNew) {
-          let id = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'staff';
-          const ids = new Set(state.directory.map(e => e.id)); let unique = id, n = 2;
-          while (ids.has(unique)) unique = id + '-' + n++;
-          state.directory.push({ id: unique, name, color });
+          addEmployeeRecord(name, color);
         } else {
           const target = state.directory.find(e => e.id === emp.id);
           if (target) { target.name = name; target.color = color; }
         }
-        editing = null; error = ''; save(); render(); paint(); fx('confirm');
+        editing = null; error = ''; save(); render(); paint(); fx('confirm'); notifyShared();
       };
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
       setTimeout(() => input.focus(), 20);
@@ -473,10 +480,13 @@
     }
     function paint() {
       const scroll = body.scrollTop;
-      const lang = h('select', { 'aria-label': t('language'), onchange: e => { state.settings.lang = e.target.value; save(); render(); fx('select'); panel.querySelector('#setTitle').textContent = t('settings'); panel.querySelector('.mini').textContent = t('close'); paint(); } },
+      const lang = h('select', { 'aria-label': t('language'), onchange: e => { state.settings.lang = e.target.value; save(); render(); fx('select'); notifyShared(); panel.querySelector('#setTitle').textContent = t('settings'); panel.querySelector('.mini').textContent = t('close'); paint(); } },
         LANGS.map(l => { const o = h('option', { value: l, text: I18N[l].langName }); if (l === state.settings.lang) o.selected = true; return o; }));
       const staff = [...state.directory].sort(byName());
+      const modeSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('mode') }, [['runner', 'Runner'], ['houseman', 'Margaritaville']].map(([v, l]) =>
+        h('button', { type: 'button', role: 'radio', 'aria-checked': String(mode === v), class: mode === v ? 'on' : '', onclick: () => { if (mode !== v) { fx('select'); setMode(v); } } }, l)));
       body.replaceChildren(
+        h('div', { class: 'setting' }, h('span', { text: t('mode') }), modeSeg),
         h('div', { class: 'setting' }, h('span', { text: t('language') }), lang),
         toggle('sound', t('sound'), unlockAudio),
         (() => { const row = toggle('haptics', t('haptics')); row.insertBefore(h('button', { type: 'button', class: 'mini', text: t('testHaptics'), onclick: () => { try { Feedback.test(); } catch {} fx('confirm', { haptics: false }); } }), row.lastChild); return row; })(),
@@ -488,13 +498,13 @@
           if (confirmDelete === emp.id) return h('div', { class: 'editor' }, h('p', { text: t('removeConfirm', { name: emp.name }) }), h('p', { class: 'note', text: t('removeNote') }),
             h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: t('cancel'), onclick: () => { confirmDelete = null; paint(); } }),
               h('button', { type: 'button', class: 'btn primary', text: t('remove'), onclick: () => {
-                state.directory = state.directory.filter(e => e.id !== emp.id); if (!state.removed.includes(emp.id)) state.removed.push(emp.id); confirmDelete = null; save(); render(); paint(); fx('drop');
+                state.directory = state.directory.filter(e => e.id !== emp.id); if (!state.removed.includes(emp.id)) state.removed.push(emp.id); confirmDelete = null; save(); render(); paint(); fx('drop'); notifyShared();
               } })));
           return h('div', { class: 'staff' }, h('span', { class: 'dot', style: 'background:' + emp.color }), h('span', { class: 'pick-name', text: emp.name }),
             h('button', { type: 'button', class: 'mini', text: t('edit'), onclick: () => { editing = emp.id; confirmDelete = null; error = ''; fx('open'); paint(); } }),
             h('button', { type: 'button', class: 'mini danger', text: t('remove'), 'aria-label': t('remove') + ' ' + emp.name, onclick: () => { confirmDelete = emp.id; editing = null; fx('warning'); paint(); } }));
         }),
-        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v1.0.5' }),
+        h('p', { class: 'diag', text: screenDiagnostics() + ' · ' + 'v2.0.0' }),
         editing === '__new' ? editor({ id: '', name: '', color: PALETTE[state.directory.length % PALETTE.length] }) :
           h('button', { type: 'button', class: 'btn', style: 'margin-top:12px;width:100%', onclick: () => { editing = '__new'; confirmDelete = null; error = ''; paint(); } }, svg('<path d="M12 5v14M5 12h14"/>'), h('span', { text: t('addEmployee') })));
       body.scrollTop = scroll;
@@ -519,6 +529,52 @@
   const rain = MatrixRain.init($('rain'), state.settings.rain);
   probeStorage();
   render();
+
+  // ---------- Modes: Runner (default) and Margaritaville ----------
+  const MODE_KEY = 'margaritaville.mode.v1';
+  let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'houseman' ? 'houseman' : 'runner'; } catch { return 'runner'; } })();
+  const sharedListeners = new Set();
+  function notifyShared() { sharedListeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
+  function setMode(next) {
+    mode = next === 'houseman' ? 'houseman' : 'runner';
+    try { localStorage.setItem(MODE_KEY, mode); } catch {}
+    applyMode();
+  }
+  function applyMode() {
+    document.body.dataset.mode = mode;
+    if (mode === 'houseman') {
+      if (!$('layer').hidden) closeLayer(true);
+      rain.set(false);
+      if (window.Houseman) window.Houseman.show(); else { mode = 'runner'; document.body.dataset.mode = mode; rain.set(state.settings.rain); }
+    } else {
+      window.Houseman?.hide();
+      rain.set(state.settings.rain);
+      render();
+    }
+  }
+  window.Runner = {
+    get mode() { return mode; }, setMode, palette: PALETTE,
+    directory: () => state.directory.map(e => ({ ...e })),
+    addEmployee(name, color) { const id = addEmployeeRecord(name, color); if (id) { save(); render(); notifyShared(); } return id; },
+    updateEmployee(id, { name, color } = {}) {
+      const target = state.directory.find(e => e.id === id); if (!target) return false;
+      const n = String(name ?? target.name).trim().replace(/\s+/g, ' ').slice(0, 40); if (!n) return false;
+      target.name = n; if (COLOR_RE.test(color || '')) target.color = color.toLowerCase();
+      save(); render(); notifyShared(); return true;
+    },
+    removeEmployee(id) {
+      if (!state.directory.some(e => e.id === id)) return false;
+      state.directory = state.directory.filter(e => e.id !== id); if (!state.removed.includes(id)) state.removed.push(id);
+      save(); render(); notifyShared(); return true;
+    },
+    shared: () => ({ lang: state.settings.lang, sound: state.settings.sound, haptics: state.settings.haptics }),
+    setShared(key, value) {
+      if (!['lang', 'sound', 'haptics'].includes(key)) return;
+      state.settings[key] = value; save(); applyFeedbackSettings(); render(); notifyShared();
+    },
+    onChange(fn) { sharedListeners.add(fn); return () => sharedListeners.delete(fn); }
+  };
+  applyMode();
   // Another tab or an update changed storage: reload state when idle.
   window.addEventListener('storage', e => { if (e.key === STORAGE_KEY && !drag && !press) { state = load(); render(); } });
   setInterval(() => { if (!drag && $('layer').hidden && state.createdAt === null) $('date').textContent = formatDate(Date.now()); }, 60000);
@@ -530,7 +586,7 @@
     let reloading = false;
     const reloadWhenIdle = () => {
       if (reloading) return;
-      if (drag || press || !$('layer').hidden) { setTimeout(reloadWhenIdle, 800); return; }
+      if (drag || press || !$('layer').hidden || window.Houseman?.busy) { setTimeout(reloadWhenIdle, 800); return; }
       reloading = true;
       try { sessionStorage.setItem('runner.updated', '1'); } catch {}
       location.reload();

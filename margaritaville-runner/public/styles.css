@@ -97,6 +97,9 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .settings-body { overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-weight: 700; }
 .setting .mini { margin-left: auto; }
+.seg { display: flex; background: rgba(255, 255, 255, .1); border-radius: 10px; padding: 2px; }
+.seg button { border: 0; background: none; color: #cfe5d6; font-weight: 800; font-size: 14px; padding: 7px 10px; border-radius: 8px; }
+.seg button.on { background: var(--green); color: #04150b; }
 .setting select { max-width: 55%; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #16201a; padding: 0 8px; }
 .switch { width: 52px; height: 32px; flex: none; border-radius: 16px; border: 0; padding: 3px; background: rgba(255, 255, 255, .18); display: flex; transition: background .18s; }
 .switch::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .18s; }
