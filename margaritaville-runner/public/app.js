@@ -483,7 +483,7 @@
       const lang = h('select', { 'aria-label': t('language'), onchange: e => { state.settings.lang = e.target.value; save(); render(); fx('select'); notifyShared(); panel.querySelector('#setTitle').textContent = t('settings'); panel.querySelector('.mini').textContent = t('close'); paint(); } },
         LANGS.map(l => { const o = h('option', { value: l, text: I18N[l].langName }); if (l === state.settings.lang) o.selected = true; return o; }));
       const staff = [...state.directory].sort(byName());
-      const modeSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('mode') }, [['runner', 'Runner'], ['houseman', 'Margaritaville']].map(([v, l]) =>
+      const modeSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': t('mode') }, [['runner', 'Runner'], ['houseman', 'Houseman']].map(([v, l]) =>
         h('button', { type: 'button', role: 'radio', 'aria-checked': String(mode === v), class: mode === v ? 'on' : '', onclick: () => { if (mode !== v) { fx('select'); setMode(v); } } }, l)));
       body.replaceChildren(
         h('div', { class: 'setting' }, h('span', { text: t('mode') }), modeSeg),
@@ -536,21 +536,32 @@
   const sharedListeners = new Set();
   function notifyShared() { sharedListeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
   function setMode(next) {
-    mode = next === 'houseman' ? 'houseman' : 'runner';
-    try { localStorage.setItem(MODE_KEY, mode); } catch {}
-    applyMode();
+    const target = next === 'houseman' ? 'houseman' : 'runner';
+    if (target === mode) return;
+    try { localStorage.setItem(MODE_KEY, target); } catch {}
+    // A clean page per mode: Houseman is an ES-module app with its own listeners and styles.
+    location.reload();
   }
   function applyMode() {
+    const hm = mode === 'houseman';
     document.body.dataset.mode = mode;
-    if (mode === 'houseman') {
-      if (!$('layer').hidden) closeLayer(true);
-      rain.set(false);
-      if (window.Houseman) window.Houseman.show(); else { mode = 'runner'; document.body.dataset.mode = mode; rain.set(state.settings.rain); }
-    } else {
-      window.Houseman?.hide();
-      rain.set(state.settings.rain);
-      render();
-    }
+    $('css-runner').disabled = hm;
+    document.querySelectorAll('link.css-hm').forEach(link => { link.disabled = !hm; });
+    for (const el of [document.querySelector('.app'), $('rain'), document.querySelector('.vignette'), $('layer'), $('toast')]) el.style.display = hm ? 'none' : '';
+    $('app').hidden = !hm; $('background').hidden = !hm;
+    if (!hm) return;
+    if (!$('layer').hidden) closeLayer(true);
+    rain.set(false);
+    import('./js/hm-boot.js').catch(error => {
+      console.error(error);
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;gap:12px;padding:24px;background:#040805;color:#fff;font:600 17px system-ui;text-align:center';
+      const back = document.createElement('button');
+      back.textContent = 'Runner'; back.style.cssText = 'padding:12px 24px;border-radius:14px;border:0;background:#1eff5a;font:800 17px system-ui';
+      back.onclick = () => setMode('runner');
+      box.append(Object.assign(document.createElement('p'), { textContent: 'Houseman не открылся на этом устройстве.' }), back);
+      document.body.append(box);
+    });
   }
   window.Runner = {
     get mode() { return mode; }, setMode, palette: PALETTE,

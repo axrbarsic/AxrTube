@@ -14,8 +14,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="hm.css">
+<link rel="stylesheet" href="styles.css" id="css-runner">
+<!-- Houseman (from Margaritaville PWA build 24): enabled only in Houseman mode -->
+<link rel="stylesheet" href="styles-hm.css" class="css-hm" disabled>
+<link rel="stylesheet" href="styles-screens.css" class="css-hm" disabled>
+<link rel="stylesheet" href="styles-settings.css" class="css-hm" disabled>
+<link rel="stylesheet" href="styles-game.css" class="css-hm" disabled>
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -54,17 +58,12 @@
 </div>
 <div id="layer" class="layer" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
+<!-- Houseman mounts here (archive ids kept: #background, #app) -->
+<div id="background" aria-hidden="true" hidden></div>
+<div id="app" hidden></div>
 <script src="i18n.js"></script>
 <script src="rain.js"></script>
 <script src="feedback.js"></script>
-<script src="hm-domain.js"></script>
-<script src="hm-store.js"></script>
-<script src="hm-cells.js"></script>
-<script src="hm-media.js"></script>
-<script src="hm-bg.js"></script>
-<script src="hm-app.js"></script>
-<script src="hm-ui.js"></script>
-<script src="hm-settings.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
