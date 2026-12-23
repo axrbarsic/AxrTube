@@ -9,7 +9,7 @@ import Testing
     }
 
     @Test func loadingShowsItsShare() {
-        #expect(SavedOnPhone(entry(0)).label == "Готовится")
+        #expect(SavedOnPhone(entry(0)).label == "В очереди")
         #expect(SavedOnPhone(entry(0.37)) == .loading(0.37) && SavedOnPhone(entry(0.37)).label == "Скачано 37%")
         // Сто процентов бывает только у готового.
         #expect(SavedOnPhone(entry(1)) == .loading(0.99) && SavedOnPhone(entry(.nan)) == .loading(0))

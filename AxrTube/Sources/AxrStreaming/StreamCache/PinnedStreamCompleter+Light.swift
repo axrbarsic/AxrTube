@@ -24,7 +24,10 @@ extension PinnedStreamCompleter {
             // Со второго раза адреса берутся заново: прежние устарели.
             var manifest = attempt == 0 ? await PinnedStreamManifest.read(video, cache: cache) : nil
             if manifest == nil {
-                do { try await renewLightTrack(video, pin: pin) } catch { return error is URLError ? .deferred : .failed }
+                do { try await renewLightTrack(video, pin: pin) } catch {
+                    if DownloadPace.isRefusal(error) { return .refused }
+                    return DownloadPace.isLostNetwork(error) ? .deferred : .failed
+                }
                 manifest = await PinnedStreamManifest.read(video, cache: cache)
             }
             guard let manifest, let track = manifest.tracks.first else { return .failed }
@@ -34,6 +37,7 @@ extension PinnedStreamCompleter {
             await report(video, pin, progress, complete)
             if complete { log.notice("[pinned] \(video) light audio complete"); return .complete }
             if result == .interrupted { return .deferred }
+            if result == .throttled { return .refused }
         }
         return .failed
     }
@@ -41,13 +45,16 @@ extension PinnedStreamCompleter {
     private func mayContinue(_ video: String, pin: UUID) async -> Bool {
         guard !Task.isCancelled, network().available, await cache.pinGeneration(video) == pin else { return false }
         // Новинки без просьбы качаются только там, где трафик ничего не стоит.
-        if network().mobile, await cache.named(video: video, name: PinnedStreamLibrary.freeNetworkMarker) == Data("1".utf8) { return false }
+        if network().mobile, await isNews(video) { return false }
         return await proxy.activeVideoID != video
     }
 
     /// Новые адреса той же дорожки: номера кусков совпадают, скачанное остаётся в силе.
     private func renewLightTrack(_ video: String, pin: UUID) async throws {
         guard let lightResolver else { throw APIError.unavailable("Нет источника звука") }
+        let wait = pace.addressTurn()
+        if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+        guard await mayContinue(video, pin: pin) else { throw URLError(.cancelled) }
         let known = await cache.named(video: video, name: CombatAudioTrack.pinnedFileName)
             .flatMap { try? JSONDecoder().decode(CombatAudioTrack.self, from: $0) }
         for needsFiles in [false, true] {
@@ -71,7 +78,7 @@ extension PinnedStreamCompleter {
         throw APIError.unavailable("Отдельного звука у ролика нет")
     }
 
-    private enum Progress { case finished, interrupted, refused }
+    private enum Progress { case finished, interrupted, refused, throttled }
 
     private func downloadLight(_ video: String, pin: UUID, track: PinnedStreamManifest.Track,
                                manifest: PinnedStreamManifest, report: GuardedReport) async -> Progress {
@@ -95,6 +102,7 @@ extension PinnedStreamCompleter {
                     guard await self.mayContinue(video, pin: pin) else { return .interrupted }
                     let request = HLSCachingProxy.originRequest(piece.url, headers: manifest.source.headers, allowsMobileNetwork: true)
                     guard let (data, response) = try? await http.data(for: request, .requestedAudio) else { return .interrupted }
+                    if (response as? HTTPURLResponse)?.statusCode == 429 { return .throttled }
                     guard let code = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= code, !data.isEmpty else { return .refused }
                     let stored = if let name = piece.name {
                         await cache.storeNamed(data, video: video, name: name, expectedPin: pin)
@@ -105,11 +113,14 @@ extension PinnedStreamCompleter {
                 }
             }
             for _ in 0..<Self.connections { add() }
-            var stored = 0
+            // Чаще раза в секунду не сообщаем: каждая запись отвлекает экран.
+            var reported = Date()
             for await result in group {
                 guard result == .finished else { group.cancelAll(); return result }
-                stored += 1
-                if stored % 2 == 0 { await report(video, pin, await manifest.state(video, cache: cache).0, false) }
+                if Date().timeIntervalSince(reported) > 1 {
+                    reported = Date()
+                    await report(video, pin, await manifest.state(video, cache: cache).0, false)
+                }
                 add()
             }
             return .finished

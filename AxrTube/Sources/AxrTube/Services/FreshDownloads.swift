@@ -46,7 +46,8 @@ final class FreshDownloads {
         let known = Set(done).union(library.entries.map(\.videoId))
         let chosen = FreshVideoPick.choose(from: videos, handled: known, skippedChannels: Set(settings.newsSkippedChannels.keys),
                                            kept: library.news.count, now: now)
-        for video in chosen where !Task.isCancelled {
+        // Последний добавленный встаёт в очередь первым, поэтому начинаем со старых.
+        for video in chosen.reversed() where !Task.isCancelled {
             if let state = await VideoStateStore.shared.state(for: video.id), state.isCompleted || state.watchedFraction > 0.5 { continue }
             await service.keepNews(video)
             if library.entry(video.id) != nil { done.append(video.id) }

@@ -157,3 +157,16 @@ struct LightAudioDownloadTests {
         #expect(replay.requested.count == 1)
     }
 }
+
+extension LightAudioDownloadTests {
+    /// Фоновая загрузка при отказе не спрашивает YouTube от имени аккаунта.
+    @Test func backgroundDownloadNeverUsesAccount() async {
+        let signed = Locked(false)
+        let replay = YouTubeReplay { request in
+            if request.value(forHTTPHeaderField: "Authorization") != nil { signed.value = true }
+            return .init(body: Data(#"{"playabilityStatus":{"status":"ERROR","reason":"нет"}}"#.utf8))
+        }
+        _ = try? await InnerTubeAPI(authToken: "token", session: replay.session).fetchAudioPlayerInfo(videoId: "plain", asAccount: false)
+        #expect(!replay.requested.isEmpty && !signed.value)
+    }
+}

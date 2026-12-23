@@ -19,27 +19,31 @@ public actor PinnedStreamCompleter {
     let http: TrafficSession
     let network: NetworkState
     let log = Logger(subsystem: appSubsystem, category: "StreamCache")
-    private var loop: Task<Void, Never>?
-    private var wakeGeneration: UInt = 0
+    var loop: Task<Void, Never>?
+    var wakeGeneration: UInt = 0
     private var resolver: Resolver?
     var lightResolver: LightResolver?
-    private var retryAfter: [String: (generation: UUID, date: Date)] = [:]
+    var retryAfter: [String: (generation: UUID, date: Date)] = [:]
     /// Сколько раз подряд ролик не дался.
-    private var failures: [String: Int] = [:]
+    var failures: [String: Int] = [:]
+    var pace = DownloadPace()
 
     /// Минута, две, четыре… и не чаще раза в час: недоступный ролик незачем спрашивать без конца.
     static func pause(afterFailures count: Int) -> TimeInterval { min(60 * pow(2, Double(max(count - 1, 0))), 3600) }
 
     public init(cache: StreamSegmentCache, proxy: HLSCachingProxy, configuration: URLSessionConfiguration = .default,
+                addressGap: TimeInterval = 1.5,
                 network: @escaping NetworkState = {
                     (NetworkPathObserver.shared.isAvailable, NetworkPathObserver.shared.isMobile)
                 }) {
         self.cache = cache
         self.proxy = proxy
         self.network = network
+        pace.addressGap = addressGap
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        configuration.httpMaximumConnectionsPerHost = 16
         http = TrafficSession(configuration: configuration)
     }
 
@@ -69,49 +73,10 @@ public actor PinnedStreamCompleter {
         }
     }
 
-    enum Outcome { case complete, deferred, failed }
+    /// `.refused` — YouTube просит не частить, и дело не в этом ролике.
+    enum Outcome { case complete, deferred, failed, refused }
 
-    private func run(pending: Pending, allowsMobileVideo: @escaping AllowsMobileVideo, report: GuardedReport) async {
-        defer { loop = nil }
-        while !Task.isCancelled {
-            let generation = wakeGeneration
-            let ids = await pending()
-            if ids.isEmpty {
-                if generation == wakeGeneration { return }
-                continue
-            }
-            let pendingIDs = Set(ids)
-            retryAfter = retryAfter.filter { pendingIDs.contains($0.key) }
-            let active = await proxy.activeVideoID
-            let now = Date()
-            if let active, pendingIDs.contains(active), await isLight(active) { await proxy.keepWholeTrack(active) }
-            var nextJob: (String, UUID)?
-            if network().available {
-                for id in ids where id != active {
-                    guard let pin = await cache.pinGeneration(id) else { continue }
-                    if let retry = retryAfter[id], retry.generation == pin, retry.date > now { continue }
-                    nextJob = (id, pin)
-                    break
-                }
-            }
-            guard let (id, pin) = nextJob else {
-                try? await Task.sleep(for: .seconds(3))
-                continue
-            }
-            switch await complete(id, pin: pin, allowsMobileVideo: allowsMobileVideo, report: report) {
-            case .complete:
-                (retryAfter[id], failures[id]) = (nil, nil)
-            case .failed:
-                failures[id, default: 0] += 1
-                retryAfter[id] = (pin, Date().addingTimeInterval(Self.pause(afterFailures: failures[id] ?? 1)))
-            case .deferred:
-                // Don't starve later audio saves when the first video is on hold.
-                retryAfter[id] = (pin, Date().addingTimeInterval(2))
-            }
-        }
-    }
-
-    private func complete(_ video: String, pin: UUID, allowsMobileVideo: @escaping AllowsMobileVideo, report: GuardedReport) async -> Outcome {
+    func complete(_ video: String, pin: UUID, allowsMobileVideo: @escaping AllowsMobileVideo, report: GuardedReport) async -> Outcome {
         if await isLight(video) { return await completeLight(video, pin: pin, report: report) }
         let audioOnly = await cache.named(video: video, name: PinnedStreamLibrary.audioOnlyMarker)
             .flatMap { String(data: $0, encoding: .utf8) } == "1"

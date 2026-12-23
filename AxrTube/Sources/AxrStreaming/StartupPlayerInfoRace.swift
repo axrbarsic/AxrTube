@@ -59,7 +59,8 @@ extension InnerTubeAPI {
     /// полные ответы двух клиентов (около 100 КБ) загружались дольше самого звука.
     ///
     /// - Parameter needsFiles: прислать и прямые файлы — запас на случай, когда HLS не отдаётся.
-    public func fetchAudioPlayerInfo(videoId: String, needsFiles: Bool = false) async throws -> PlayerInfo {
+    /// - Parameter asAccount: можно ли при отказе спросить от имени аккаунта. Фоновой загрузке нельзя.
+    public func fetchAudioPlayerInfo(videoId: String, needsFiles: Bool = false, asAccount: Bool = true) async throws -> PlayerInfo {
         let streams = needsFiles ? "hlsManifestUrl,adaptiveFormats" : "hlsManifestUrl"
         let light = "responseContext.visitorData,playabilityStatus,videoDetails,captions,streamingData(\(streams))"
         let full = "responseContext.visitorData,playabilityStatus,videoDetails,captions,streamingData"
@@ -67,7 +68,7 @@ extension InnerTubeAPI {
         var clients: [(profile: ClientProfile, signedIn: Bool, fields: String?)] = [
             (.visionOS, false, light), (.visionOS, false, light), (.androidVR, false, full),
         ]
-        clients += authToken == nil ? [(.iOS, false, nil)] : [(.iOS, true, nil), (.tv, true, nil)]
+        clients += authToken == nil || !asAccount ? [(.iOS, false, nil)] : [(.iOS, true, nil), (.tv, true, nil)]
         var refusal: Error?
         for (index, client) in clients.enumerated() {
             // Второй раз тот же клиент спрашивается только с новым номером посетителя.

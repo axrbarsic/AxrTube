@@ -17,7 +17,7 @@ public enum SavedOnPhone: Equatable, Sendable {
 
     public var label: String {
         switch self {
-        case .loading(let part): Int(part * 100) > 0 ? "Скачано \(Int(part * 100))%" : "Готовится"
+        case .loading(let part): Int(part * 100) > 0 ? "Скачано \(Int(part * 100))%" : "В очереди"
         case .ready(let bytes):
             bytes > 0 ? "Офлайн · " + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) : "Офлайн"
         }

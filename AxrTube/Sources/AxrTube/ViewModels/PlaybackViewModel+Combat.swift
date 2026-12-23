@@ -15,8 +15,8 @@ struct CombatResolution: Sendable {
                           "Origin": "https://www.youtube.com", "Referer": "https://www.youtube.com/"]
 
     static func resolve(api: InnerTubeAPI, videoID: String, preferred: String?, needsFiles: Bool = false,
-                        session: TrafficSession = .shared) async throws -> Self {
-        let info = try await api.fetchAudioPlayerInfo(videoId: videoID, needsFiles: needsFiles)
+                        asAccount: Bool = true, session: TrafficSession = .shared) async throws -> Self {
+        let info = try await api.fetchAudioPlayerInfo(videoId: videoID, needsFiles: needsFiles, asAccount: asAccount)
         guard info.video.id == videoID else { throw URLError(.badServerResponse) }
         var master = ""
         if let url = info.hlsURL, url.scheme == "https" {
