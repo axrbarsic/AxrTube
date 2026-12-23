@@ -4,6 +4,8 @@
 <dict>
 	<key>AxrAppGroup</key>
 	<string>$(APP_GROUP)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

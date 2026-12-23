@@ -33,10 +33,10 @@ import Testing
             sheet.jump(to: first, height: 230)
         }
 
-        func play(_ frames: Int, palette: FogPalette = .matrix, isPlaying: Bool = true, loud: (Int) -> Float) async {
+        func play(_ frames: Int, palette: FogPalette = .matrix, isPlaying: Bool = true, rate: Double = 60, loud: (Int) -> Float) async {
             for frame in 0..<frames {
-                fog.advance(by: 1 / 60, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], isPlaying: isPlaying, calm: false)
-                sheet.advance(by: 1 / 60, swing: fog.swing, height: 230)
+                fog.advance(by: 1 / rate, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], isPlaying: isPlaying, calm: false)
+                sheet.advance(by: 1 / rate, swing: fog.swing, height: 230)
                 let pass = MTLRenderPassDescriptor()
                 pass.colorAttachments[0].texture = texture
                 pass.colorAttachments[0].loadAction = .clear
@@ -94,6 +94,35 @@ import Testing
         let swinging = stage.bend
         await stage.play(400) { _ in 0 }
         #expect(swinging > 5 && stage.bend < 0.5 && stage.sheet.isSettled)
+    }
+
+    /// На 120 кадрах полотно движется так же, как на 60, только плавнее.
+    @Test func movesTheSameAtAnyRate() async throws {
+        var bends: [Float] = []
+        for rate in [60, 120] {
+            guard let stage = try await Stage() else { return }
+            await stage.play(rate * 2, rate: Double(rate)) { Float(0.5 + 0.4 * sin(Double($0) / Double(rate) * 14)) }
+            stage.sheet.touch(CGPoint(x: 190, y: 120))
+            stage.sheet.move(to: CGPoint(x: 250, y: 150))
+            await stage.play(rate / 2, rate: Double(rate)) { _ in 0.5 }
+            bends.append(stage.bend)
+        }
+        #expect(abs(bends[0] - bends[1]) < bends[0] * 0.08, "\(bends)")
+    }
+
+    @Test func meterCountsFramesAndForgivesOneHiccup() {
+        var meter = FrameMeter(), now = 0.0, rates: [Int] = []
+        func run(_ seconds: Double, _ rate: Double) {
+            for _ in 0..<Int(seconds * rate) { now += 1 / rate; if let found = meter.tick(at: now) { rates.append(found) } }
+        }
+        run(3.1, 120)
+        #expect(rates == [120] && !meter.isSlow)
+        run(3, 60)
+        #expect(!meter.isSlow)
+        run(6.2, 60)
+        #expect(meter.isSlow)
+        meter.pause()
+        #expect(!meter.isSlow)
     }
 
     @Test func pageChangeDoesNotMoveText() throws {

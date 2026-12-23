@@ -21,15 +21,21 @@ final class SheetPainter: NSObject, MTKViewDelegate {
     private var needsPage = false
     private var typesetting: Task<Void, Never>?
     private var lastFrame: CFTimeInterval = 0
+    private var sharpness = EffectSharpness("sheet", lowest: 1.5)
     private var pressed: (point: CGPoint, time: TimeInterval)?
 
     func start(_ view: MTKView, failed: @escaping () -> Void) {
-        driver.topRate = 60
         Task { [weak self, weak view] in
-            guard let device = view?.device, let ready = try? await SheetRenderer(device: device) else { return failed() }
-            guard let self, let view else { return }
-            renderer = ready
-            wake(view)
+            guard let device = view?.device else { return failed() }
+            do {
+                let ready = try await SheetRenderer(device: device)
+                guard let self, let view else { return }
+                renderer = ready
+                wake(view)
+            } catch {
+                AudioDiagnostics.shared.record(source: "effects", event: "effects.unavailable", decision: "sheet \(error)", itemID: "")
+                failed()
+            }
         }
     }
 
@@ -48,12 +54,10 @@ final class SheetPainter: NSObject, MTKViewDelegate {
     }
 
     private func wake(_ view: MTKView) {
-        let info = ProcessInfo.processInfo
-        let isTight = info.isLowPowerModeEnabled || info.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-        view.preferredFramesPerSecond = isTight ? 30 : 60
+        view.preferredFramesPerSecond = EffectFrames.perSecond
         // В фоне рисовать нельзя.
         let shouldRun = renderer != nil && voice?.isVisible == true
-        if shouldRun, view.isPaused { lastFrame = 0 }
+        if shouldRun, view.isPaused { lastFrame = 0; sharpness.pause() }
         view.isPaused = !shouldRun
     }
 
@@ -128,9 +132,10 @@ final class SheetPainter: NSObject, MTKViewDelegate {
         let pixels = CGSize(width: size.width * scale, height: size.height * scale)
         guard let renderer, let voice, voice.isVisible, pixels.width >= 1, pixels.height >= 1 else { return }
         if view.drawableSize != pixels { view.drawableSize = pixels }
-        follow(size, scale: scale)
+        follow(size, scale: view.traitCollection.displayScale)
         let now = CACurrentMediaTime(), elapsed = lastFrame > 0 ? now - lastFrame : 0
         lastFrame = now
+        sharpness.watch(view, at: now, itemID: voice.videoID)
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
         sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }

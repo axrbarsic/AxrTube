@@ -67,7 +67,7 @@ enum SheetShader {
             float2 pull = s.grabNow - s.grabHome;
             pull /= 1.0 + length(pull) / 260.0;
             float reach = 40.0 + length(pull) * 0.5;
-            float hold = exp(-dot(gap, gap) / (reach * reach)) * 0.34;
+            float hold = exp(-dot(gap, gap) / (reach * reach)) * (1.0 - exp(-s.dt * 100.0));
             u = mix(u, float3(pull, 46.0), hold);
             v *= 1.0 - hold;
         }

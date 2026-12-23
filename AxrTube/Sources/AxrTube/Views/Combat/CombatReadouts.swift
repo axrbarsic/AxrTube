@@ -9,13 +9,14 @@ struct CombatReadouts: View {
 
     var body: some View {
         // Счётчик опрашивается прямо во время скачивания, поэтому цифры меняются сразу.
+        // Чаще их не прочесть, а кривая рядом едет на полной частоте экрана.
         TimelineView(.animation(minimumInterval: isQuiet ? 0.2 : 1 / 15)) { moment in
             let traffic = TrafficMeter.shared.snapshot
             let speed = traffic.speed(at: moment.date)
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     card("Скорость", TrafficFormatter.speed(speed)) {
-                        SpeedCurve(values: traffic.curve(at: moment.date, seconds: 30, points: 90))
+                        SpeedCurve(isQuiet: isQuiet)
                     }
                     card("Потрачено на ролик", TrafficFormatter.kilobytes(traffic.video)) {
                         HStack(spacing: 6) {
@@ -69,12 +70,19 @@ struct CombatReadouts: View {
 
 /// Скорость за последние полминуты.
 private struct SpeedCurve: View {
-    let values: [Double]
+    let isQuiet: Bool
 
     var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / Double(EffectFrames.perSecond), paused: isQuiet)) { moment in
+            curve(TrafficMeter.shared.snapshot.curve(at: moment.date, seconds: 30, points: 90))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func curve(_ values: [Double]) -> some View {
         let ink = YTColor.accent
         let top = TrafficFormatter.scaleTop(values.max() ?? 0)
-        Canvas { context, size in
+        return Canvas { context, size in
             guard values.count > 1 else { return }
             var line = Path()
             for (index, value) in values.enumerated() {
@@ -89,7 +97,6 @@ private struct SpeedCurve: View {
             context.fill(area, with: .color(ink.opacity(0.22)))
             context.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
         }
-        .accessibilityHidden(true)
     }
 }
 #endif

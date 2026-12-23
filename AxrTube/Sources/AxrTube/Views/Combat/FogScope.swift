@@ -44,6 +44,7 @@ struct FogScope: UIViewRepresentable {
         private var palette = FogPalette.dark
         private var isPlaying = false, isVisible = true, calm = false
         private var lastFrame: CFTimeInterval = 0
+        private var sharpness = EffectSharpness("fog", lowest: 1.5)
 
         init(driver: WaveformFrameDriver) { self.driver = driver }
 
@@ -62,12 +63,10 @@ struct FogScope: UIViewRepresentable {
         }
 
         private func wake(_ view: MTKView) {
-            let info = ProcessInfo.processInfo
-            let isTight = info.isLowPowerModeEnabled || info.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-            view.preferredFramesPerSecond = isTight || calm ? 30 : 60
+            view.preferredFramesPerSecond = EffectFrames.perSecond
             // В фоне рисовать нельзя, без движения — незачем.
             let shouldRun = renderer != nil && isVisible
-            if shouldRun, view.isPaused { lastFrame = 0 }
+            if shouldRun, view.isPaused { lastFrame = 0; sharpness.pause() }
             view.isPaused = !shouldRun
         }
 
@@ -81,6 +80,7 @@ struct FogScope: UIViewRepresentable {
             state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform,
                           isPlaying: isPlaying, calm: calm)
             lastFrame = now
+            sharpness.watch(view, at: now, itemID: "")
             guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
             renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
                 $0.present(drawable)

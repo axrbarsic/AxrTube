@@ -30,6 +30,11 @@ struct SpokenTranscriptView: View {
             if scenePhase == .active { await model.follow(vm) }
         }
         .onDisappear { release?.cancel() }
+        .onChange(of: isSheet, initial: true) { _, shown in
+            guard !shown else { return }
+            AudioDiagnostics.shared.record(source: "effects", event: "effects.calm",
+                                           decision: "motion=\(reduceMotion) voiceOver=\(voiceOver) failed=\(sheetFailed)", itemID: "")
+        }
         .accessibilityIdentifier("combat.spokenTranscript")
     }
 

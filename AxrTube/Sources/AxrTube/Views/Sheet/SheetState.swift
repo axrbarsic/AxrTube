@@ -107,7 +107,7 @@ struct SheetState {
         }
         if var held = pull {
             let moved = dt > 0 ? (held.to - lastTouch(held)) / dt : .zero
-            held.speed += (moved - held.speed) * 0.35
+            held.speed += (moved - held.speed) * Float(1 - exp(-step / 0.039))
             pull = held
             previousTouch = held.to
         } else {

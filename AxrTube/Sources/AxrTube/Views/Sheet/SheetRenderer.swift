@@ -5,8 +5,8 @@ import simd
 @MainActor
 final class SheetRenderer {
     nonisolated static let columns = 27, rows = 19, overscan = 28
-    /// Шагов пружин на кадр: крупный шаг раскачал бы жёсткую резину.
-    private static let passes = 4
+    /// Самый крупный шаг пружин: от большего жёсткая резина раскачалась бы.
+    private static let longestStep = 1.0 / 230
     private static let smokeFormat = MTLPixelFormat.rg16Float
 
     /// Порядок и размеры полей те же, что у `Sheet` в `SheetShader`.
@@ -78,7 +78,7 @@ final class SheetRenderer {
         prepareAir(size)
         guard air.count == 2 else { return }
         var s = uniforms(sheet, fog, palette, size)
-        pull(&s, voice: sheet.voice, in: buffer)
+        pull(&s, passes: Self.passes(sheet.step), voice: sheet.voice, in: buffer)
         blow(&s, ink: ink, in: buffer)
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         encoder.setRenderPipelineState(painting)
@@ -101,17 +101,20 @@ final class SheetRenderer {
         (s.size, s.page) = (size, inkSize)
         if let pull = sheet.pull { (s.grabHome, s.grabNow, s.grabSpeed, s.grab) = (pull.from, pull.to, pull.speed, 1) }
         s.time = Float(sheet.time.truncatingRemainder(dividingBy: 3600))
-        s.dt = Float(sheet.step) / Float(Self.passes)
+        let passes = Self.passes(sheet.step)
+        s.dt = Float(sheet.step) / Float(passes)
         (s.scroll, s.drag, s.level, s.hit) = (sheet.scroll, sheet.drag, fog.level, fog.hit)
-        (s.glow, s.knock) = (sheet.glow, sheet.knock / Float(Self.passes))
+        (s.glow, s.knock) = (sheet.glow, sheet.knock / Float(passes))
         // На паузе дым застывает вместе с текстом, а не тает впустую.
         s.flow = Float(sheet.step) * max(fog.presence, s.grab)
         return s
     }
 
-    private func pull(_ s: inout Uniforms, voice: [Float], in buffer: any MTLCommandBuffer) {
+    private static func passes(_ step: Double) -> Int { max(1, Int((step / longestStep).rounded(.up))) }
+
+    private func pull(_ s: inout Uniforms, passes: Int, voice: [Float], in buffer: any MTLCommandBuffer) {
         guard s.dt > 0 else { return }
-        for _ in 0..<Self.passes {
+        for _ in 0..<passes {
             guard let encoder = buffer.makeComputeCommandEncoder() else { return }
             encoder.setComputePipelineState(pulling)
             encoder.setBytes(&s, length: MemoryLayout<Uniforms>.stride, index: 0)

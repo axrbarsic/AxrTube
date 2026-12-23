@@ -57,7 +57,6 @@ struct CombatScope: View {
         .clipShape(.rect(cornerRadius: 14))
         .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(YTColor.divider) }
         .onChange(of: moment, initial: true) { _, _ in follow() }
-        .onChange(of: isFog, initial: true) { _, fog in driver.topRate = fog ? 60 : 120 }
         .onDisappear { driver.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in follow() }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: RunLoop.main)) { _ in follow() }
