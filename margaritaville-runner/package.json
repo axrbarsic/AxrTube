@@ -1,0 +1,14 @@
+{
+  "name": "margaritaville-runner",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Offline mobile PWA with two modes: Runner (evening cart preparation) and Margaritaville (housekeeping shift board).",
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "build": "node scripts/sw-assets.mjs && node scripts/build-worker.mjs",
+    "start": "npm run build && node scripts/serve.mjs 8080",
+    "test": "npm run build && node --test tests/archive/shift.test.mjs && node tests/e2e.mjs && node tests/houseman.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
