@@ -37,9 +37,9 @@ struct YTYouView: View {
                     .padding(.vertical, 14)
                 if auth.isSignedIn {
                     if historyEnabled {
-                        shelf(.history, videos: history.videos, style: .video)
+                        shelf(.history, feed: history, style: .video)
                     }
-                    shelf(.playlists, videos: playlists.videos, style: .playlist)
+                    shelf(.playlists, feed: playlists, style: .playlist)
                 }
                 ForEach(Destination.accountEntries(signedIn: auth.isSignedIn).filter { historyEnabled || $0 != .history }, id: \.self) { profileRow($0) }
                 Divider().overlay(YTColor.divider).padding(.vertical, 6)
@@ -107,7 +107,8 @@ struct YTYouView: View {
     private enum ShelfStyle { case video, playlist }
 
     @ViewBuilder
-    private func shelf(_ destination: Destination, videos: [Video], style: ShelfStyle) -> some View {
+    private func shelf(_ destination: Destination, feed: FeedModel, style: ShelfStyle) -> some View {
+        let videos = feed.videos
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(destination.title).font(.system(size: 20, weight: .bold))
@@ -123,7 +124,12 @@ struct YTYouView: View {
             }
             .foregroundStyle(YTColor.primaryText)
             .padding(.horizontal, 16)
-            if videos.isEmpty {
+            if store.settings.policy.isCombat {
+                switch style {
+                case .video: YTCombatHistory(feed: feed) { open($0, style) }
+                case .playlist: YTCombatPlaylists(feed: feed) { open($0, style) }
+                }
+            } else if videos.isEmpty {
                 Text("Пока пусто")
                     .font(.system(size: 13))
                     .foregroundStyle(YTColor.secondaryText)
@@ -132,9 +138,7 @@ struct YTYouView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 10) {
                         ForEach(videos.prefix(20)) { video in
-                            Button {
-                                if style == .playlist { openScreen(.playlist(id: video.id, title: video.title)) } else { playerRouter.open(video: video) }
-                            } label: { shelfTile(video) }
+                            Button { open(video, style) } label: { shelfTile(video) }
                             .buttonStyle(YTPressStyle())
                         }
                     }
@@ -143,6 +147,13 @@ struct YTYouView: View {
             }
         }
         .padding(.bottom, 18)
+    }
+
+    private func open(_ video: Video, _ style: ShelfStyle) {
+        switch style {
+        case .video: playerRouter.open(video: video)
+        case .playlist: openScreen(.playlist(id: video.id, title: video.title))
+        }
     }
 
     private func shelfTile(_ video: Video) -> some View {
