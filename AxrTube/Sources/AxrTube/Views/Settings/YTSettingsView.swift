@@ -15,6 +15,13 @@ struct YTSettingsView: View {
     @State private var showWebSignIn = false
     @State private var commentAuth = WebCommentAuth.shared
 
+    private func caption(_ title: String, _ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(note).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
     var body: some View {
         @Bindable var store = store
         List {
@@ -31,6 +38,14 @@ struct YTSettingsView: View {
                 }
                 .accessibilityIdentifier("settings.appearance")
                 Toggle("Показывать Shorts", isOn: $store.settings.showShorts)
+                Toggle(isOn: $store.settings.showMovies) {
+                    caption("Показывать фильмы YouTube", "Платные, по подписке и бесплатные с рекламой. Обычные ролики видны всегда.")
+                }
+                .accessibilityIdentifier("settings.showMovies")
+                Toggle(isOn: $store.settings.hideWatched) {
+                    caption("Скрывать просмотренное", "Ролики, досмотренные до конца, исчезают с Главной и из подписок. В истории они остаются.")
+                }
+                .accessibilityIdentifier("settings.hideWatched")
                 Toggle("Яркие эффекты", isOn: $store.settings.experimentalEDRPressGlowEnabled)
                     .accessibilityIdentifier("settings.edrEffects")
             }

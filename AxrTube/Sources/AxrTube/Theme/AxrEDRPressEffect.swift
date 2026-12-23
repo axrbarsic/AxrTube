@@ -29,7 +29,6 @@ private struct AxrEDRPressModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var events: [AxrPressPulseEvent] = []
-    @State private var gestureActive = false
     @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     func body(content: Content) -> some View {
@@ -63,15 +62,9 @@ private struct AxrEDRPressModifier: ViewModifier {
                     .accessibilityHidden(true)
                 }
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        guard enabled, !darkOnly || colorScheme == .dark, !gestureActive else { return }
-                        gestureActive = true
-                        triggerPulse()
-                    }
-                    .onEnded { _ in gestureActive = false }
-            )
+            .gesture(TouchDownObserver {
+                if enabled, !darkOnly || colorScheme == .dark { triggerPulse() }
+            })
             .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
                 lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
             }

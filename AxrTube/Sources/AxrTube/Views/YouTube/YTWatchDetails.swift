@@ -158,22 +158,26 @@ struct YTWatchDetails: View {
                     .accessibilityIdentifier("watch.transcript")
             }
             .padding(.horizontal, 12)
+            // Ряд ловит палец и чуть выше, и чуть ниже кнопок; место на экране то же.
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
         }
-        .padding(.bottom, 12)
+        .padding(.top, -10)
+        .padding(.bottom, 2)
     }
 
     @ViewBuilder private var saveChip: some View {
         switch saveState {
         case .none:
             // Tap saves the video; long press offers the audio-only file.
-            Menu {
-                Button(action: actions.downloadAudio) { Label("Сохранить только звук", systemImage: "headphones") }
-            } label: {
-                chipLabel("bookmark", "Сохранить")
-                    .background(YTColor.chip, in: Capsule())
-            } primaryAction: {
+            // Не `Menu`: оно забирает палец себе, и ряд не прокручивается.
+            chip("bookmark", "Сохранить") {
                 AxrHaptics.shared.perform(.primaryAction)
                 actions.downloadVideo()
+            }
+            .contentShape(.contextMenuPreview, Capsule())
+            .contextMenu {
+                Button(action: actions.downloadAudio) { Label("Сохранить только звук", systemImage: "headphones") }
             }
         case .saving(let fraction):
             let progress = fraction.isFinite ? min(max(fraction, 0), 0.99) : 0

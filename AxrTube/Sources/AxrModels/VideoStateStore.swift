@@ -58,6 +58,9 @@ public actor VideoStateStore {
 
     public func state(for videoId: String) -> State? { states[videoId] }
 
+    /// Все начатые ролики и досмотрен ли каждый до конца.
+    public func completion() -> [String: Bool] { states.mapValues(\.isCompleted) }
+
     public func restoredPosition(for videoId: String, actualDuration: TimeInterval) -> TimeInterval {
         states[videoId].map {
             PlaybackPositionPolicy.restoredPosition(state: $0, actualDuration: actualDuration)

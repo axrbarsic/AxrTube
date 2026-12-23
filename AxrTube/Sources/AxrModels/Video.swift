@@ -33,6 +33,10 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
     /// для остальных Shorts по нему лежит чёрная картинка.
     public var hasPortraitThumbnail: Bool
 
+    /// Фильм из каталога YouTube: платный, по подписке или с рекламой.
+    /// Нужен только ленте, поэтому не записывается.
+    public var isMovie = false
+
     // Где встретился
     /// Доля просмотренного, от 0 до 1.
     public var watchProgress: Double?

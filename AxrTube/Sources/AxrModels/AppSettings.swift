@@ -50,6 +50,8 @@ public struct AppSettings: Sendable {
     public var hideShorts = false
     public var hideLiveShorts = false
     public var hideVideoPremieres = false
+    public var showMovies = false
+    public var hideWatched = false
     public var historyState = HistoryState.enabled
     /// Канал → его название: оно нужно списку в настройках.
     public var blockedChannels: [String: String] = [:]

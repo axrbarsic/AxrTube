@@ -22,6 +22,7 @@ struct YTSubscriptionsView: View {
     @State private var filter: SubscriptionFeedFilter = .all
     @State private var shorts: ShortsLaunch?
     @State private var isAtTop = true
+    @State private var completion: [String: Bool] = [:]
     @Environment(FollowedChannelsModel.self) private var followed
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
@@ -55,6 +56,7 @@ struct YTSubscriptionsView: View {
         }
         .background(YTColor.background)
         .shortsPlayer($shorts)
+        .trackCompletion($completion)
         .task(id: auth.authSnapshot) {
             async let videos: Void = feed.open(as: auth.authSnapshot)
             async let channels: Void = followed.open(as: auth.authSnapshot)
@@ -181,7 +183,8 @@ struct YTSubscriptionsView: View {
     }
 
     private var filtered: [Video] {
-        filter.apply(to: feed.videos, showShorts: store.settings.showShorts)
+        FeedVisibility(settings: store.settings, completion: completion)
+            .apply(to: filter.apply(to: feed.videos, showShorts: store.settings.showShorts))
     }
 
     private func reload() async {

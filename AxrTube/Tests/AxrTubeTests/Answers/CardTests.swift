@@ -83,6 +83,15 @@ func json(_ text: String) -> JSON {
         #expect(joined?.viewCount == 5 && joined?.publishedTimeText == "2 days ago")
     }
 
+    /// Метки взяты из ответов YouTube: такие есть только у фильмов из каталога.
+    @Test(arguments: [("BADGE_STYLE_TYPE_YPC", true), ("BADGE_STYLE_TYPE_MEDIA", true), ("BADGE_STYLE_TYPE_VERIFIED", false)])
+    func tileMovies(style: String, isMovie: Bool) {
+        let badge = #"{"lineRenderer":{"items":[{"lineItemRenderer":{"badge":{"metadataBadgeRenderer":{"style":"\#(style)"}}}}]}}"#
+        let card = tile(lines: [["Paramount Plus"]]).replacing(#""lines":["#, with: #""lines":[\#(badge),"#)
+        #expect(parsed("tileRenderer", card)?.isMovie == isMovie)
+        #expect(parsed("tileRenderer", tile())?.isMovie == false)
+    }
+
     @Test func tileShorts() {
         #expect(parsed("tileRenderer", tile(#","style":"TILE_STYLE_YTLR_SHORTS""#))?.isShort == true)
         let nested = #"{"innertubeCommand":{"reelWatchEndpoint":{"videoId":"short"}}}"#

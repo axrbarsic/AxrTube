@@ -75,7 +75,7 @@ enum VideoReader {
         let marks = Marks(header["thumbnailOverlays"]), details = TileDetails(info)
         if marks.isMembersOnly || details.isMembersOnly { return nil }
 
-        return Video(
+        var video = Video(
             id: id, title: info["title"].text ?? "", channelTitle: tileOwner(info).text ?? "",
             channelId: tileChannelID(card), thumbnailURL: header["thumbnail"].picture,
             duration: marks.duration, viewCount: details.views, publishedTimeText: details.published,
@@ -83,6 +83,16 @@ enum VideoReader {
             isShort: reel != nil || marks.styles.contains("SHORTS") || card["style"].string == "TILE_STYLE_YTLR_SHORTS",
             watchProgress: marks.progress
         )
+        video.isMovie = isMovie(card)
+        return video
+    }
+
+    /// У фильма из каталога есть ценник («Buy or rent», «Free with ads»), возрастной
+    /// рейтинг или своя страница `MV…`. У обычных роликов ничего из этого не бывает.
+    private static func isMovie(_ card: JSON) -> Bool {
+        card.all("metadataBadgeRenderer").contains {
+            ["BADGE_STYLE_TYPE_YPC", "BADGE_STYLE_TYPE_MEDIA"].contains($0["style"].string)
+        } || card.all("browseEndpoint").contains { $0["browseId"].string?.hasPrefix("MV") == true }
     }
 
     /// Действие по нажатию YouTube кладёт в одно из четырёх мест.
@@ -151,6 +161,8 @@ enum VideoReader {
             watchProgress: card["contentImage"].first("thumbnailOverlayProgressBarViewModel")?["startPercent"].double.map { $0 / 100 }
         )
         video.channelAvatarURL = avatar(info)
+        video.isMovie = card["contentType"].string == "LOCKUP_CONTENT_TYPE_MOVIE"
+            || info.all("badgeViewModel").contains { ["BADGE_COMMERCE", "BADGE_MEDIA"].contains($0["badgeStyle"].string) }
         return video
     }
 
