@@ -5,15 +5,16 @@ import SwiftUI
 /// Живая картинка осциллографа на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
 struct LiveScope: UIViewRepresentable {
     enum Kind: String {
-        case fog, waves
+        case fog, waves, swarm
 
-        /// Туман размыт по природе, тройная чёткость нужна только тонким гребням.
-        var sharpest: CGFloat { self == .waves ? 3 : 2 }
+        /// Туман размыт по природе, тройная чёткость нужна гребням и мелким частицам.
+        var sharpest: CGFloat { self == .fog ? 2 : 3 }
 
         @MainActor func renderer(on device: any MTLDevice) async throws -> any ScopeRenderer {
             switch self {
             case .fog: try await FogRenderer(device: device)
             case .waves: try await WavesRenderer(device: device)
+            case .swarm: try await SwarmRenderer(device: device)
             }
         }
     }

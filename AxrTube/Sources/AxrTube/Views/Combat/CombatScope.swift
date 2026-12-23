@@ -36,6 +36,7 @@ struct CombatScope: View {
         return switch style {
         case .fog: .fog
         case .ridges: .waves
+        case .swarm: .swarm
         case .beam: nil
         }
     }

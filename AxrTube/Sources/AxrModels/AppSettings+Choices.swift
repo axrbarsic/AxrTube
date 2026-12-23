@@ -21,7 +21,7 @@ public extension AppSettings {
     /// Вид осциллографа в боевом режиме.
     enum ScopeStyle: String, Codable, CaseIterable, Sendable {
         /// `ridges` — прежнее имя «Волн 3D», под ним выбор хранится на телефоне.
-        case fog, ridges, beam
+        case fog, ridges, swarm, beam
 
         /// По кругу: так кнопка над осциллографом перебирает виды.
         public var next: Self {
@@ -33,6 +33,7 @@ public extension AppSettings {
             switch self {
             case .fog: "Туман"
             case .ridges: "Волны 3D"
+            case .swarm: "Рой"
             case .beam: "Луч"
             }
         }

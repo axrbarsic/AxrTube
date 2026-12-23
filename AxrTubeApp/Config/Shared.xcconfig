@@ -1,8 +1,8 @@
 // Общие настройки сборки всех целей.
 
 // Меняет Tools/new_version.py
-MARKETING_VERSION = 53
-CURRENT_PROJECT_VERSION = 53
+MARKETING_VERSION = 54
+CURRENT_PROJECT_VERSION = 54
 
 // Имя приложения для Apple и команда. Свои значения пишутся в Secrets.xcconfig рядом:
 //   DEVELOPMENT_TEAM = ...

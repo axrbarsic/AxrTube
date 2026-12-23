@@ -1,0 +1,79 @@
+import Foundation
+
+/// Одна фигура роя. Порядок и размеры полей те же, что у `Figure` в `SwarmShapes`.
+struct SwarmFigure: Equatable {
+    enum Kind: Int32, CaseIterable {
+        case bloom, knot, urchin, mandala, galaxy, helix, crystal, loops, flower, heart, butterfly, star, comets, tornado, rings
+
+        /// Хороша вторым голосом: обнимает главную фигуру, а не спорит с ней.
+        static let companions: [Kind] = [.mandala, .galaxy, .loops, .comets, .rings]
+        /// Помещаются на экран только в одиночку.
+        var isWide: Bool { self == .helix || self == .galaxy || self == .comets }
+        /// У них есть верх и низ: узнать их можно только прямо.
+        var isUpright: Bool { self == .heart || self == .butterfly || self == .tornado || self == .helix }
+    }
+
+    var kind: Int32 = 0
+    /// Сколько лепестков, витков или лучей.
+    var folds: Int32 = 5
+    /// Сколько одинаковых фигур стоит в ряд; соседние отражены, как в калейдоскопе.
+    var copies: Int32 = 1
+    /// Второе целое число: у каждой фигуры своё значение.
+    var turns: Int32 = 3
+    var a = SIMD4<Float>.zero, b = SIMD4<Float>.zero, c = SIMD4<Float>.zero
+    var gap: Float = 1.6, size: Float = 1, seed: Float = 0, pace: Float = 1
+
+    /// Случайная фигура: вид, симметрия и ещё шестнадцать дробных чисел.
+    static func random(_ kinds: [Kind], alone: Bool = false, using luck: inout some RandomNumberGenerator) -> Self {
+        func four(_ luck: inout some RandomNumberGenerator) -> SIMD4<Float> {
+            SIMD4(.random(in: 0..<1, using: &luck), .random(in: 0..<1, using: &luck), .random(in: 0..<1, using: &luck), .random(in: 0..<1, using: &luck))
+        }
+        var figure = SwarmFigure()
+        let kind = kinds.randomElement(using: &luck) ?? .bloom
+        figure.kind = kind.rawValue
+        figure.folds = .random(in: 3...9, using: &luck)
+        figure.turns = .random(in: 2...7, using: &luck)
+        (figure.a, figure.b, figure.c) = (four(&luck), four(&luck), four(&luck))
+        figure.copies = alone || kind.isWide ? 1 : [1, 1, 1, 2, 3, 3, 5].randomElement(using: &luck) ?? 1
+        let room: Float = figure.copies == 1 ? 1 : figure.copies == 2 ? 0.86 : figure.copies == 3 ? 0.74 : 0.52
+        figure.size = room * .random(in: 0.88...1.18, using: &luck)
+        figure.gap = figure.size * .random(in: 1.75...2.1, using: &luck)
+        figure.seed = .random(in: 0..<100, using: &luck)
+        figure.pace = .random(in: 0.5...1.5, using: &luck) * (Bool.random(using: &luck) ? 1 : -1)
+        return figure
+    }
+}
+
+/// Одно выступление роя: главная фигура, спутница и то, как частицы перелетают из прежних фигур в новые.
+struct SwarmAct: Equatable {
+    static let styles: Int32 = 6
+
+    var main = SwarmFigure(), side = SwarmFigure()
+    /// Какая доля частиц рисует спутницу.
+    var share: Float = 0
+    /// За сколько секунд снимаются с места все частицы и насколько это идёт по порядку, а не вразнобой.
+    var spread: Float = 0.8, order: Float = 0.5
+    /// Пружина, которая тянет частицу на место, и её трение: чем оно меньше, тем дольше фигура колышется.
+    var stiffness: Float = 24, damping: Float = 0.6
+    /// Как сильно полосы звука раздувают фигуру.
+    var swell: Float = 0.4
+    var style: Int32 = 0
+    var length = 6.0
+
+    static func random(avoiding recent: [Int32], calm: Bool, using luck: inout some RandomNumberGenerator) -> Self {
+        var act = SwarmAct()
+        let fresh = SwarmFigure.Kind.allCases.filter { !recent.contains($0.rawValue) }
+        act.main = .random(fresh.isEmpty ? SwarmFigure.Kind.allCases : fresh, using: &luck)
+        act.side = .random(SwarmFigure.Kind.companions.filter { $0.rawValue != act.main.kind }, alone: true, using: &luck)
+        act.side.size *= 1.45
+        act.share = Float.random(in: 0..<1, using: &luck) < 0.6 ? .random(in: 0.12...0.34, using: &luck) : 0.05
+        act.spread = .random(in: 0.3...1.5, using: &luck)
+        act.order = .random(in: 0...1, using: &luck)
+        act.stiffness = .random(in: 16...46, using: &luck) * (calm ? 0.4 : 1)
+        act.damping = calm ? 1 : .random(in: 0.38...0.85, using: &luck)
+        act.swell = .random(in: 0.25...0.6, using: &luck) * (calm ? 0.4 : 1)
+        act.style = .random(in: 0..<styles, using: &luck)
+        act.length = .random(in: 4.2...8.5, using: &luck) * (calm ? 2 : 1)
+        return act
+    }
+}
