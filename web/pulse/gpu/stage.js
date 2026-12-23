@@ -52,7 +52,7 @@ export class Stage {
             paint(screening, 'corner', 'trail', SCENE), paint(screening, 'corner', 'shrink', SCENE), paint(screening, 'corner', 'tone', this.shared.format),
             Promise.all(entries.map(async name => [name, await run(name)])).then(Object.fromEntries),
         ]);
-        const grids = extra.map(size => device.createBuffer({ size, usage: GPUBufferUsage.STORAGE }));
+        const grids = this.grids = extra.map(size => device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }));
         const binds = (l, list) => device.createBindGroup({ layout: l, entries: list.map((buffer, binding) => ({ binding, resource: { buffer } })) });
         const main = [this.uniforms, this.motes, this.shared.grit];
         [this.flyGroup, this.drawGroup] = [binds(fly, [...main, ...grids]), binds(draw, main)];

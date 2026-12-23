@@ -1,7 +1,7 @@
 import { spring } from './spring.js';
 import { bodies } from './bodies.js';
 // Существа: тело, его строение (одно, звезда, стая) и всплеск, из которого рождается следующее.
-export const creature = { count: 220_000, light: 1, runs: [['fly', 860]], grids: [], code: spring + bodies + /* wgsl */`
+export const herd = bodies + /* wgsl */`
 fn spin(p: vec2f, t: f32) -> vec2f { let c = cos(t); let s = sin(t); return vec2f(p.x * c - p.y * s, p.x * s + p.y * c); }
 fn herd(scene: i32, u: vec4f, v: vec4f) -> vec3f {
     let o = scene * 16; let plan = w.s[o + 6]; let one = floor(u.z * plan.y);
@@ -22,4 +22,6 @@ fn place(u: vec4f, v: vec4f) -> vec3f {
     let t = clamp(w.phase * 1.4 - 0.4 * v.x, 0.0, 1.0);
     return mix(herd(1, u, v), herd(2, u, v), t * t * t * (t * (t * 6.0 - 15.0) + 10.0));
 }
-` };
+`;
+
+export const creature = { count: 220_000, light: 1, runs: [['fly', 860]], grids: [], code: spring + herd };
