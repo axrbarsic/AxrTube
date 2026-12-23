@@ -21,7 +21,6 @@ struct FogPalette: Equatable {
 /// Живая картинка осциллографа: каждый кадр получает услышанное и рисует его по-своему.
 @MainActor
 protocol ScopeRenderer: AnyObject {
-    init(device: any MTLDevice) async throws
     func draw(_ state: FogState, palette: FogPalette, sparks: Bool, size: SIMD2<Float>, into pass: MTLRenderPassDescriptor,
               finish: (any MTLCommandBuffer) -> Void)
 }

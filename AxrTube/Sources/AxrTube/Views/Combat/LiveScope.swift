@@ -2,18 +2,20 @@
 import MetalKit
 import SwiftUI
 
-/// Туман или облако символов на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
+/// Живая картинка осциллографа на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
 struct LiveScope: UIViewRepresentable {
     enum Kind: String {
-        case fog, cloud
+        case fog, eclipse, aurora, ridges
 
-        /// Туман размыт по природе, тройная чёткость ему не нужна. Символы без неё потеряли бы края.
-        var sharpest: CGFloat { self == .fog ? 2 : 3 }
+        /// Свет и дымка размыты по природе, тройная чёткость нужна только тонким гребням.
+        var sharpest: CGFloat { self == .ridges ? 3 : 2 }
 
         @MainActor func renderer(on device: any MTLDevice) async throws -> any ScopeRenderer {
             switch self {
             case .fog: try await FogRenderer(device: device)
-            case .cloud: try await CloudRenderer(device: device)
+            case .eclipse: try await GlowRenderer(device: device, picture: .eclipse)
+            case .aurora: try await GlowRenderer(device: device, picture: .aurora)
+            case .ridges: try await GlowRenderer(device: device, picture: .ridges)
             }
         }
     }

@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Живой осциллограф. Вид выбирается в настройках или кнопкой над ним: туман, облако символов или луч со столбиками громкости.
+/// Живой осциллограф. Вид выбирается в настройках или кнопкой над ним: туман, другая живая картинка или луч со столбиками громкости.
 struct CombatScope: View {
     let videoID: String
     let time: TimeInterval
@@ -35,7 +35,9 @@ struct CombatScope: View {
         guard style != failedStyle else { return nil }
         return switch style {
         case .fog: .fog
-        case .cloud: .cloud
+        case .eclipse: .eclipse
+        case .aurora: .aurora
+        case .ridges: .ridges
         case .beam: nil
         }
     }

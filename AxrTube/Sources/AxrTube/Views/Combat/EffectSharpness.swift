@@ -2,12 +2,16 @@
 import MetalKit
 
 /// Следит за кадрами одного эффекта: пишет их число в журнал и убавляет чёткость, если телефон не успевает.
+/// Не прибавилось кадров — значит, дело не в картинке: чёткость возвращается.
 @MainActor
 struct EffectSharpness {
     let name: String
     let lowest: CGFloat
     private var meter = FrameMeter()
     private var reported = 0
+    /// Чёткость и частота до первого снижения.
+    private var before: (scale: CGFloat, rate: Int)?
+    private var isUseless = false
 
     init(_ name: String, lowest: CGFloat) { (self.name, self.lowest) = (name, lowest) }
 
@@ -15,10 +19,18 @@ struct EffectSharpness {
 
     mutating func watch(_ view: MTKView, at now: CFTimeInterval, granted: Int, itemID: String) {
         guard let rate = meter.tick(at: now, granted: granted) else { return }
-        let isLowered = meter.isSlow && view.contentScaleFactor > lowest
+        if meter.isSlow, let before, rate <= before.rate + 5 {
+            view.contentScaleFactor = before.scale
+            (self.before, isUseless) = (nil, true)
+        }
+        let isLowered = meter.isSlow && !isUseless && view.contentScaleFactor > lowest
         // В журнал идёт первый замер и каждая перемена частоты.
         guard isLowered || abs(rate - reported) > 6 else { return }
-        if isLowered { view.contentScaleFactor = max(lowest, view.contentScaleFactor - 0.5); meter.pause() }
+        if isLowered {
+            if before == nil { before = (view.contentScaleFactor, rate) }
+            view.contentScaleFactor = max(lowest, view.contentScaleFactor - 0.5)
+            meter.pause()
+        }
         reported = rate
         let state = "\(name) \(rate) fps of \(granted) scale=\(view.contentScaleFactor) screen=\(view.window?.screen.maximumFramesPerSecond ?? 0)"
             + " saver=\(ProcessInfo.processInfo.isLowPowerModeEnabled) heat=\(ProcessInfo.processInfo.thermalState.rawValue)"
