@@ -11,7 +11,6 @@ struct ChannelView: View {
     @Environment(PlayerRouter.self) private var player
     @State private var page = ChannelPageModel()
     @State private var onlyShorts = false
-    @State private var isFollowedHere = false
     @State private var shorts: ShortsLaunch?
 
     private var videos: [Video] {
@@ -23,7 +22,7 @@ struct ChannelView: View {
             // Ленивы только сами ролики: вложенные ленивые списки оставляли между собой пустоты.
             VStack(alignment: .leading, spacing: 0) {
                 if let channel = page.channel {
-                    YTChannelHeader(channel: channel, isFollowedLocally: $isFollowedHere)
+                    YTChannelHeader(channel: channel, video: page.videos.first?.id)
                     if store.settings.showShorts {
                         YTChannelTabs(selection: Binding { onlyShorts ? 1 : 0 } set: { onlyShorts = $0 == 1 })
                     }
@@ -40,7 +39,6 @@ struct ChannelView: View {
         .shortsPlayer($shorts)
         .onAppear { page.open(id) }
         .onChange(of: store.settings.showShorts) { onlyShorts = false }
-        .task(id: id) { isFollowedHere = await LocalSubscriptionStore.shared.isFollowing(id) }
         .accessibilityIdentifier("channel.view")
     }
 

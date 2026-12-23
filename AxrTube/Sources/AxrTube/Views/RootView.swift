@@ -40,7 +40,8 @@ public struct RootView: View {
             saved.start(api: api, settings: { store.settings }, auth: { auth.authSnapshot })
         }
         .task { WebCommentAuth.shared.start() }
-        .onChange(of: auth.authSnapshot) { _, _ in
+        .onChange(of: auth.authSnapshot) { _, snapshot in
+            if snapshot.phase == .signedOut { KnownSubscriptions.shared.forget() }
             SavedStreamService.shared.authenticationChanged()
         }
         .onChange(of: store.settings.combatMode, initial: true) { old, active in

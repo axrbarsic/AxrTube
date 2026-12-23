@@ -20,11 +20,23 @@ extension InnerTubeAPI {
         return NextInfo(relatedVideos: WatchPageReader.related(page), likeStatus: like, chapters: WatchPageReader.chapters(page))
     }
 
-    public func fetchWatchOwner(videoId: String, signedIn: Bool) async throws -> WatchOwnerInfo {
-        if signedIn, let page = try? await watchPage(videoId, signature: .account(authToken), for: .catalog) {
-            return WatchPageReader.owner(page)
-        }
+    /// Счётчики и аватар. О подписке сайт не знает: вход действует только для телевизора.
+    public func fetchWatchOwner(videoId: String) async throws -> WatchOwnerInfo {
         return WatchPageReader.owner(try await watchPage(videoId, for: .catalog))
+    }
+
+    /// Подписан ли аккаунт на автора ролика. Полный ответ весит 160 КБ, эти поля меньше одного.
+    public func subscription(ofVideo videoId: String) async throws -> (channelID: String, isSubscribed: Bool) {
+        guard let authToken else { throw APIError.notAuthenticated }
+        let button = "subscribeButtonRenderer(subscribed,channelId)"
+        let page = try await send(Call(
+            endpoint: "next", client: .tv, signature: .account(authToken), purpose: .catalog, body: ["videoId": videoId],
+            fields: "transportControls.transportControlsRenderer.buttons.button.\(button),"
+                + "contents.singleColumnWatchNextResults.results.results.contents.itemSectionRenderer.contents"
+                + ".videoMetadataRenderer.owner.videoOwnerRenderer.subscribeButton.\(button)"
+        ))
+        guard let found = WatchPageReader.subscription(page) else { throw APIError.decodingError("subscribeButtonRenderer") }
+        return found
     }
 
     // MARK: Комментарии

@@ -32,7 +32,8 @@ struct YTWatchDetails: View {
     let related: [Video]
     let likeStatus: LikeStatus
     let owner: WatchOwnerInfo
-    let isSubscribed: Bool
+    /// `nil`, пока подписка неизвестна.
+    let isSubscribed: Bool?
     let isSignedIn: Bool
     let saveState: SaveState
     let actions: Actions
@@ -124,15 +125,10 @@ struct YTWatchDetails: View {
             .accessibilityIdentifier("watch.channel")
 
             Button(action: actions.subscribe) {
-                Text(isSubscribed ? "Вы подписаны" : "Подписаться")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isSubscribed ? YTColor.primaryText : YTColor.chipSelectedText)
-                    .padding(.horizontal, 14)
-                    .frame(height: 36)
-                    .background(isSubscribed ? YTColor.chip : YTColor.chipSelected, in: Capsule())
+                YTSubscribeLabel(isSubscribed: isSubscribed).padding(.horizontal, 14).ytSubscribeCapsule(isSubscribed)
             }
             .buttonStyle(YTPressStyle())
-            .ytEDRPress(edr && !isSubscribed, tint: .red)
+            .ytEDRPress(edr && isSubscribed == false, tint: .red)
             .disabled((owner.channelId ?? video.channelId ?? "").isEmpty)
             .accessibilityIdentifier("watch.subscribe")
         }

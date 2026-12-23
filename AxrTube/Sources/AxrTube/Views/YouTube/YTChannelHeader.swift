@@ -7,16 +7,18 @@ import AxrTubeCore
 /// guests follow the channel on this device.
 struct YTChannelHeader: View {
     let channel: Channel
-    @Binding var isFollowedLocally: Bool
+    /// Любой ролик канала: по нему YouTube называет подписку.
+    let video: String?
 
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
-    @State private var isSubscribed: Bool?
-    @State private var isChanging = false
+    @State private var subscription = SubscriptionModel()
     @State private var message: String?
 
-    private var subscribed: Bool {
-        auth.isSignedIn ? (isSubscribed ?? channel.isSubscribed) : isFollowedLocally
+    private struct Question: Equatable {
+        let channel: String
+        let video: String?
+        let auth: AuthSessionSnapshot
     }
 
     var body: some View {
@@ -48,15 +50,12 @@ struct YTChannelHeader: View {
                     .lineLimit(2)
             }
             Button { Task { await toggle() } } label: {
-                Text(subscribed ? "Вы подписаны" : "Подписаться")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(subscribed ? YTColor.primaryText : YTColor.chipSelectedText)
+                YTSubscribeLabel(isSubscribed: subscription.isSubscribed)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .background(subscribed ? YTColor.chip : YTColor.chipSelected, in: Capsule())
+                    .ytSubscribeCapsule(subscription.isSubscribed)
             }
             .buttonStyle(YTPressStyle())
-            .disabled(isChanging)
+            .disabled(subscription.isChanging)
             .accessibilityIdentifier("channel.followButton")
             if let message {
                 Text(message).font(.system(size: 12)).foregroundStyle(YTColor.secondaryText)
@@ -64,23 +63,25 @@ struct YTChannelHeader: View {
         }
         .foregroundStyle(YTColor.primaryText)
         .padding(16)
+        .task(id: Question(channel: channel.id, video: video, auth: auth.authSnapshot)) { await check() }
         .accessibilityIdentifier("channel.header")
+    }
+
+    private func check() async {
+        await subscription.open(channel: channel.id, video: video, api: api, auth: auth.authSnapshot)
     }
 
     private func toggle() async {
         AxrHaptics.shared.perform(.primaryAction)
-        isChanging = true
-        defer { isChanging = false }
         message = nil
-        let target = !subscribed
-        let signedIn = auth.isSignedIn
+        guard subscription.isSubscribed != nil else {
+            await check()
+            if subscription.isSubscribed == nil { message = "Не удалось узнать о подписке" }
+            return
+        }
         do {
-            try await ChannelSubscriptionService(api: api).setSubscribed(
-                target,
-                to: LocalChannel(id: channel.id, title: channel.title, thumbnailURL: channel.thumbnailURL),
-                signedIn: signedIn
-            )
-            if signedIn { isSubscribed = target } else { isFollowedLocally = target }
+            _ = try await subscription.toggle(title: channel.title, picture: channel.thumbnailURL,
+                                              api: api, signedIn: auth.isSignedIn)
         } catch {
             message = "Не удалось изменить подписку"
         }

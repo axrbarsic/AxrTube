@@ -7,19 +7,16 @@ public struct WatchOwnerInfo: Sendable, Equatable {
     public var avatarURL: URL?
     public var subscriberText: String?
     public var likeCountText: String?
-    /// `nil`, если по ответу нельзя понять, подписан ли аккаунт.
-    public var isSubscribed: Bool?
 
     public init(
         channelId: String? = nil, channelTitle: String? = nil, avatarURL: URL? = nil,
-        subscriberText: String? = nil, likeCountText: String? = nil, isSubscribed: Bool? = nil
+        subscriberText: String? = nil, likeCountText: String? = nil
     ) {
         self.channelId = channelId
         self.channelTitle = channelTitle
         self.avatarURL = avatarURL
         self.subscriberText = subscriberText
         self.likeCountText = likeCountText
-        self.isSubscribed = isSubscribed
     }
 }
 
@@ -29,10 +26,15 @@ extension WatchPageReader {
         return WatchOwnerInfo(
             channelId: owner["navigationEndpoint", "browseEndpoint", "browseId"].string, channelTitle: owner["title"].text,
             avatarURL: owner["thumbnail"].picture, subscriberText: owner["subscriberCountText"].text,
-            likeCountText: like.flatMap { ($0.first("defaultButtonViewModel") ?? $0).buttonTitle },
-            isSubscribed: page.first("subscribeButtonRenderer")?["subscribed"].bool
-                ?? page.first("subscriptionStateEntity")?["subscribed"].bool
+            likeCountText: like.flatMap { ($0.first("defaultButtonViewModel") ?? $0).buttonTitle }
         )
+    }
+
+    static func subscription(_ page: JSON) -> (channelID: String, isSubscribed: Bool)? {
+        page.all("subscribeButtonRenderer").lazy.compactMap { button in
+            guard let channel = button["channelId"].string, let isOn = button["subscribed"].bool else { return nil }
+            return (channel, isOn)
+        }.first
     }
 }
 

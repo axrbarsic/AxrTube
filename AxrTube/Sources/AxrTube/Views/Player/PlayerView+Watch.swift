@@ -102,7 +102,7 @@ extension PlayerView {
             related: vm.relatedVideos,
             likeStatus: vm.rating.status,
             owner: owner.info,
-            isSubscribed: owner.isSubscribed,
+            isSubscribed: owner.subscription.isSubscribed,
             isSignedIn: signedIn,
             saveState: ytSaveState(for: current),
             actions: .init(
@@ -134,9 +134,9 @@ extension PlayerView {
                 channel: openChannel,
                 subscribe: {
                     AxrHaptics.shared.perform(.primaryAction)
-                    let api = vm.api
+                    let api = vm.api, auth = authService.authSnapshot
                     Task {
-                        if let message = await owner.toggleSubscription(api: api, signedIn: signedIn) {
+                        if let message = await owner.toggleSubscription(video: current, api: api, auth: auth) {
                             vm.toastMessage = message
                         }
                     }

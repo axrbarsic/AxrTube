@@ -12,10 +12,12 @@ public final class FollowedChannelsModel {
     private let loader = ListLoader()
     private let catalog: any YouTubeCatalog
     private let store: LocalSubscriptionStore
+    private let known: KnownSubscriptions
     @ObservationIgnored private var avatars: Task<Void, Never>?
 
-    public init(catalog: any YouTubeCatalog, store: LocalSubscriptionStore = .shared) {
-        (self.catalog, self.store) = (catalog, store)
+    public init(catalog: any YouTubeCatalog, store: LocalSubscriptionStore = .shared,
+                known: KnownSubscriptions = .shared) {
+        (self.catalog, self.store, self.known) = (catalog, store, known)
     }
 
     public var isLoading: Bool { loader.stage != nil }
@@ -54,7 +56,10 @@ public final class FollowedChannelsModel {
                 return channel
             }
             isLoaded = true
-            if account.hasKey { findAvatars() }
+            if account.hasKey {
+                self.known.remember(followed: channels.map(\.id))
+                findAvatars()
+            }
         }
     }
 

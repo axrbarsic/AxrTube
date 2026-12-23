@@ -89,7 +89,6 @@ struct WatchOwnerParserTests {
                     "thumbnail": ["thumbnails": [["url": "//yt3.ggpht.com/a"], ["url": "//yt3.ggpht.com/b"]]],
                     "navigationEndpoint": ["browseEndpoint": ["browseId": "UC1"]],
                 ]],
-                "subscribeButton": ["subscribeButtonRenderer": ["subscribed": true]],
             ]],
         ]]]]]]
         let info = WatchPageReader.owner(JSON(json))
@@ -98,6 +97,5 @@ struct WatchOwnerParserTests {
         #expect(info.avatarURL?.absoluteString == "https://yt3.ggpht.com/b")
         #expect(info.channelId == "UC1")
         #expect(info.likeCountText == "12 тыс.")
-        #expect(info.isSubscribed == true)
     }
 }

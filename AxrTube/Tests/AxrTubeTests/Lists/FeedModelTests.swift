@@ -148,13 +148,14 @@ struct FeedModelTests {
 
 @MainActor @Suite("Список подписок")
 struct FollowedChannelsTests {
+    let known = KnownSubscriptions(defaults: UserDefaults(suiteName: UUID().uuidString)!)
     let catalog = CatalogStub()
     let picture = URL(string: "https://yt3.ggpht.com/a")!
 
     @Test func accountChannelsAreSortedAndGetPictures() async {
         catalog.followed = [Channel(id: "2", title: "Яблоко"), Channel(id: "1", title: "альфа"), Channel(id: "1", title: "")]
         catalog.avatars["2"] = picture
-        let model = FollowedChannelsModel(catalog: catalog)
+        let model = FollowedChannelsModel(catalog: catalog, known: known)
         await model.open(as: .entered(1))
         await eventually { model.channels.last?.thumbnailURL != nil }
         #expect(model.channels.map(\.id) == ["1", "2"])
@@ -166,7 +167,7 @@ struct FollowedChannelsTests {
 
     @Test func guestSeesChannelsOfThisDeviceIncludingNewOnes() async {
         let store = LocalSubscriptionStore(suiteName: UUID().uuidString)
-        let model = FollowedChannelsModel(catalog: catalog, store: store)
+        let model = FollowedChannelsModel(catalog: catalog, store: store, known: known)
         await model.open(as: .signedOut(generation: 1))
         await eventually { model.isLoaded && !model.isLoading }
         #expect(model.channels.isEmpty)

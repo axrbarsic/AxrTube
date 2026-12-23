@@ -3,61 +3,50 @@ import Foundation
 import Observation
 import AxrTubeCore
 
-/// Owner row state for the watch page. Signed-in accounts subscribe on
-/// YouTube; guests follow the channel locally (the app's guest subscriptions).
+/// Строка канала под плеером: название, счётчики и подписка.
 @MainActor
 @Observable
 final class YTWatchOwnerModel {
     private(set) var info = WatchOwnerInfo()
-    private(set) var isSubscribed = false
-    private(set) var isChanging = false
+    let subscription = SubscriptionModel()
     private var generation = UUID()
 
     func load(video: Video, api: InnerTubeAPI, auth: AuthSessionSnapshot, allowsNetwork: Bool = true) async {
         let request = UUID()
         generation = request
         info = WatchOwnerInfo(channelId: video.channelId, channelTitle: video.channelTitle)
-        isSubscribed = false
-        isChanging = false
-        if !auth.isSignedIn, let channelID = video.channelId {
-            let local = await LocalSubscriptionStore.shared.isFollowing(channelID)
-            guard generation == request, !Task.isCancelled else { return }
-            isSubscribed = local
-        }
+        // Подписка стоит меньше килобайта, поэтому её спрашиваем и в боевом режиме.
+        async let subscribed: Void = subscription.open(channel: video.channelId, video: video.id, api: api, auth: auth)
         // Счётчики и аватар стоят около 100 КБ на ролик.
-        guard allowsNetwork, let fetched = try? await api.fetchWatchOwner(videoId: video.id, signedIn: auth.isSignedIn),
-              generation == request, !Task.isCancelled else { return }
-        info.avatarURL = fetched.avatarURL ?? info.avatarURL
-        info.subscriberText = fetched.subscriberText
-        info.likeCountText = fetched.likeCountText
-        if info.channelId == nil { info.channelId = fetched.channelId }
-        if auth.isSignedIn, let subscribed = fetched.isSubscribed { isSubscribed = subscribed }
-        if !auth.isSignedIn, video.channelId == nil, let channelID = info.channelId {
-            let local = await LocalSubscriptionStore.shared.isFollowing(channelID)
-            guard generation == request, !Task.isCancelled else { return }
-            isSubscribed = local
+        if allowsNetwork, let fetched = try? await api.fetchWatchOwner(videoId: video.id),
+           generation == request, !Task.isCancelled {
+            info.avatarURL = fetched.avatarURL ?? info.avatarURL
+            info.subscriberText = fetched.subscriberText
+            info.likeCountText = fetched.likeCountText
+            if info.channelId == nil { info.channelId = fetched.channelId }
+        }
+        await subscribed
+        guard generation == request, !Task.isCancelled else { return }
+        if info.channelId == nil { info.channelId = subscription.channelID }
+        // Гостю канал без адреса из ленты становится известен только из полного ответа.
+        if !auth.isSignedIn, subscription.channelID == nil, let channel = info.channelId {
+            await subscription.open(channel: channel, video: video.id, api: api, auth: auth)
         }
     }
 
-    /// Returns a message for the toast, or nil when nothing should be shown.
-    func toggleSubscription(api: InnerTubeAPI, signedIn: Bool) async -> String? {
-        guard let channelID = info.channelId, !channelID.isEmpty, !isChanging else { return nil }
-        isChanging = true
-        let request = generation
-        defer { if generation == request { isChanging = false } }
-        let target = !isSubscribed
-        do {
-            try await ChannelSubscriptionService(api: api).setSubscribed(
-                target,
-                to: LocalChannel(id: channelID, title: info.channelTitle ?? "", thumbnailURL: info.avatarURL),
-                signedIn: signedIn
-            )
-        } catch {
-            return generation == request ? "Не удалось изменить подписку" : nil
+    /// Сообщение для показа внизу экрана; `nil`, если говорить нечего.
+    func toggleSubscription(video: Video, api: InnerTubeAPI, auth: AuthSessionSnapshot) async -> String? {
+        guard subscription.isSubscribed != nil else {
+            await subscription.open(channel: info.channelId, video: video.id, api: api, auth: auth)
+            return subscription.isSubscribed == nil ? "Не удалось узнать о подписке" : nil
         }
-        guard generation == request else { return nil }
-        isSubscribed = target
-        return target ? "Подписка оформлена" : "Подписка отменена"
+        do {
+            let target = try await subscription.toggle(title: info.channelTitle ?? "", picture: info.avatarURL,
+                                                       api: api, signedIn: auth.isSignedIn)
+            return target.map { $0 ? "Подписка оформлена" : "Подписка отменена" }
+        } catch {
+            return "Не удалось изменить подписку"
+        }
     }
 }
 #endif
