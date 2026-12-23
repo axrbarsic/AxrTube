@@ -5,38 +5,40 @@ import Testing
 @testable import AxrTube
 
 @Suite("Облако символов") @MainActor struct CloudScopeTests {
-    /// Звук заданной громкости; `sharp` — резкий, меняет знак на каждом отсчёте.
-    private func fly(_ seconds: Double, level: Float, sharp: Bool = false, from start: CloudState = CloudState()) -> CloudState {
-        var fog = FogState(), cloud = start
-        let wave = (0..<FogState.waveCount).map { sharp ? ($0 % 2 == 0 ? 0.5 : -0.5) : Float(sin(Double($0) * 0.1)) * 0.5 }
-        for _ in 0..<Int(seconds * 120) {
-            fog.advance(by: 1 / 120, bars: [level], wave: wave, isPlaying: true, calm: false)
-            cloud.advance(fog)
+    private struct Ear {
+        var fog = FogState(), cloud = CloudState()
+
+        func after(_ seconds: Double, level: Float) -> Ear {
+            var ear = self
+            for _ in 0..<Int(seconds * 120) {
+                ear.fog.advance(by: 1 / 120, bars: [level], wave: [0, 0], isPlaying: true, calm: false)
+                ear.cloud.advance(ear.fog)
+            }
+            return ear
         }
-        return cloud
     }
 
-    @Test func soundLeadsTheFlight() {
-        let loud = fly(3, level: 0.9), quiet = fly(3, level: 0.2), silent = fly(3, level: 0)
-        #expect(loud.travel > quiet.travel * 2 && quiet.travel > silent.travel)
-        #expect(loud.energy > 0.7 && silent.energy == 0)
-        let hushed = fly(4, level: 0, from: loud)
-        #expect(hushed.energy < 0.05 && hushed.speed < loud.speed / 3)
+    @Test func soundWakesTheCloud() {
+        let loud = Ear().after(4, level: 0.9), quiet = Ear().after(4, level: 0.2).cloud, silent = Ear().after(4, level: 0).cloud
+        #expect(loud.cloud.drift > quiet.drift && quiet.drift > silent.drift)
+        #expect(loud.cloud.energy > 0.7 && silent.energy == 0)
+        #expect(loud.after(8, level: 0).cloud.energy < 0.05)
     }
 
-    /// Слово остаётся в облаке сгустком и летит на зрителя, пауза после него — просветом.
-    @Test func wordsStayInTheCloud() {
-        let word = fly(1, level: 0.9), slot = { (at: Double) in Int((at + CloudState.birth) * Double(CloudState.slotCount)) % CloudState.slotCount }
-        let place = slot(word.travel - 0.05), later = fly(1.5, level: 0, from: word)
-        #expect(word.heard[place] > 0.7 && later.heard[place] == word.heard[place])
-        #expect(later.heard[slot(later.travel)] < 0.2)
+    /// Голос идёт волной: сначала он в середине, потом у краёв.
+    @Test func voiceSpreadsFromTheMiddle() {
+        let word = Ear().after(2, level: 0.1).after(0.2, level: 0.9), later = word.after(0.6, level: 0.1).cloud.voice
+        let edge = CloudState.slotCount * 3 / 4
+        #expect(word.cloud.voice[0] > 0.5 && word.cloud.voice[edge] < 0.2)
+        #expect(later[0] < 0.2 && later[edge] > 0.5)
     }
 
-    @Test func sharpSoundsScatterAndHitsFlash() {
-        #expect(fly(1, level: 0.8, sharp: true).hiss > 0.9 && fly(1, level: 0.8).hiss < 0.05)
-        let struck = fly(0.1, level: 1)
-        #expect(!struck.blasts.isEmpty && struck.blasts.count <= CloudState.blastCount)
-        #expect(fly(2, level: 0, from: struck).blasts.isEmpty)
+    /// Каждый удар зажигает молнию, и каждый раз в новом месте.
+    @Test func hitsStrikeInNewPlaces() {
+        let calm = Ear().after(2, level: 0.1), first = calm.after(0.15, level: 1)
+        let rest = first.after(2, level: 0.1), second = rest.after(0.15, level: 1)
+        #expect(first.cloud.flash > 0.3 && rest.cloud.flash < 0.05)
+        #expect(first.cloud.strike == calm.cloud.strike + 1 && second.cloud.strike == rest.cloud.strike + 1)
     }
 
     /// Код для видеочипа собирается уже на телефоне, поэтому ошибку в нём обязан поймать тест.

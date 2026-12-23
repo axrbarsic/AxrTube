@@ -1,166 +1,200 @@
-/// Облако символов для видеочипа. Символы заполняют объём, облаком их делает объёмный шум:
-/// где он слаб, символ не рисуется. Полёт бесконечный, прошедшие символы возвращаются вдали уже другими.
+/// Кучевое облако из десятков тысяч букв. Место, свет и тень каждой буквы считаются один раз при запуске,
+/// дальше буквы только плывут, вздуваются от голоса и вспыхивают от ударов.
 enum CloudShader {
-    static let source = FogShader.tools + shared + sky + glyphs
+    static let source = FogShader.tools + shared + grow + sky + letters
 
     private static let shared = """
 
     struct Cloud {
         float4 colors[5];
-        /// Удары: место от камеры и радиус волны; во втором списке сила.
-        float4 blasts[\(CloudState.blastCount)];
-        float4 powers;
+        float4 bolt;
         float2 size;
-        float time, phase, lap, level, hit, hiss, flicker, presence, energy;
-        int count;
+        float time, drift, shift, level, energy, flash, presence;
     };
-    constant float depth = \(CloudState.depth);
-    /// Во сколько раз символ у зрителя крупнее, чем вдали.
-    constant float lens = 1.25;
+    struct Letter {
+        float4 place;   // место и размер
+        float4 face;    // куда смотрит поверхность и сколько на ней света
+        float4 nature;  // случайное число, прозрачность, отрыв от облака, глубина тени
+    };
+    constant float3 sun = float3(-0.56, 0.70, -0.44);
 
     static float3 tone(constant Cloud &c, float amount) {
         float at = clamp(amount, 0.0, 1.0) * 4.0;
         int low = min(int(at), 3);
         return mix(c.colors[low].rgb, c.colors[low + 1].rgb, at - float(low));
     }
-    static float noise3(float3 p) {
-        float layer = floor(p.z), f = p.z - layer;
-        f = f * f * (3.0 - 2.0 * f);
-        // Слои сдвинуты друг от друга на нецелое, иначе в глубину тянулись бы столбы.
-        return mix(noise(p.xy + layer * float2(17.31, 9.17)), noise(p.xy + (layer + 1.0) * float2(17.31, 9.17)), f);
+    /// Голос в этой точке облака: свежий в середине, прежний ближе к краям.
+    static float heard(constant Cloud &c, constant float *voice, float2 at) {
+        float away = length(at * float2(0.78, 1.0)) / 1.05;
+        return value(voice, \(CloudState.slotCount), min(away, 0.98) + (1.0 - c.shift) / \(CloudState.slotCount).0);
+    }
+    struct Spot { float2 at; float depth; };
+    /// Камера слегка ходит вокруг облака и подплывает, когда говорят.
+    static Spot look(constant Cloud &c, float3 p) {
+        float turn = 0.40 * sin(c.drift * 0.17), nod = 0.07 * sin(c.drift * 0.11 + 1.0);
+        float3 q = float3(p.x * cos(turn) + p.z * sin(turn), p.y, p.z * cos(turn) - p.x * sin(turn));
+        q.yz = float2(q.y * cos(nod) - q.z * sin(nod), q.z * cos(nod) + q.y * sin(nod));
+        q.x += 0.07 * sin(c.drift * 0.13);
+        float depth = q.z + 3.1 - 0.42 * c.energy;
+        return { float2(q.x, q.y - 0.02) * 4.45 / depth, depth };
+    }
+
+    """
+
+    private static let grow = """
+
+    static float unit(thread uint &seed) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        return float(seed >> 8) / 16777216.0;
+    }
+    static float3 around(thread uint &seed) {
+        float up = unit(seed) * 2.0 - 1.0, turn = unit(seed) * 6.2831853, flat = sqrt(max(0.0, 1.0 - up * up));
+        return float3(cos(turn) * flat, up, sin(turn) * flat);
+    }
+    /// Сажает букву на поверхность облака и считает, сколько до неё доходит солнца.
+    kernel void cloudGrow(device Letter *letters [[buffer(0)]], constant float4 *puffs [[buffer(1)]],
+                          constant uint &count [[buffer(2)]], uint id [[thread_position_in_grid]]) {
+        uint seed = (id + 1u) * 2654435761u ^ 0x9E3779B9u;
+        for (int i = 0; i < 4; i++) { unit(seed); }
+        float3 p = 0, face = float3(0, 1, 0);
+        for (int attempt = 0; attempt < 40; attempt++) {
+            float4 puff = puffs[min(uint(unit(seed) * float(count)), count - 1u)];
+            // Большим шарам нужно больше букв, мелким меньше.
+            if (unit(seed) > puff.w * puff.w * 14.0 + 0.06) { continue; }
+            face = around(seed);
+            p = puff.xyz + face * puff.w * (0.90 + 0.16 * unit(seed));
+            bool isBuried = false;
+            for (uint i = 0; i < count && !isBuried; i++) { isBuried = distance(p, puffs[i].xyz) < puffs[i].w * 0.88; }
+            if (!isBuried) { break; }
+        }
+        // Снизу облако ровное.
+        float bottom = -0.40 + 0.05 * sin(p.x * 7.0) + 0.05 * unit(seed) * unit(seed);
+        if (p.y < bottom) { p.y = bottom + (p.y - bottom) * 0.22; face = normalize(face + float3(0, -0.8, 0)); }
+
+        float shade = 0.0, near = 0.0;
+        float3 outside = p + face * 0.05;
+        for (uint i = 0; i < count; i++) {
+            float4 puff = puffs[i];
+            float3 to = puff.xyz - outside;
+            float along = dot(to, sun), aside = dot(to, to) - along * along, wide = puff.w * puff.w;
+            if (along > 0.0) { shade += exp(-aside / wide * 1.5) * puff.w * smoothstep(0.0, puff.w, along); }
+            near += exp(-dot(to, to) / wide * 1.2);
+        }
+        float facing = clamp(dot(face, sun) * 0.62 + 0.38, 0.0, 1.0);
+        float light = facing * exp(-shade * 0.95) + 0.15 * clamp(face.y * 0.5 + 0.5, 0.0, 1.0) * exp(-near * 0.12);
+
+        float loose = 0.0, kind = unit(seed);
+        if (kind > 0.80) { p += face * 0.07 * unit(seed) * unit(seed); }
+        if (kind > 0.962) { p += face * (0.04 + 0.34 * unit(seed) * unit(seed)); loose = 1.0; light = max(light, 0.35); }
+        float size = 0.021 + 0.019 * unit(seed) * unit(seed) + (unit(seed) > 0.985 ? 0.024 : 0.0);
+        letters[id].place = float4(p, size * mix(1.0, 0.85, loose));
+        letters[id].face = float4(face, light);
+        letters[id].nature = float4(unit(seed), 0.55 + 0.45 * unit(seed), loose, exp(-near * 0.10));
     }
 
     """
 
     private static let sky = """
 
-    struct Corner { float4 place [[position]]; };
+    struct Corner { float4 place [[position]]; float2 uv; };
     vertex Corner cloudCorner(uint id [[vertex_id]]) {
         float2 at = float2((id << 1) & 2, id & 2);
-        return { float4(at * 2.0 - 1.0, 0, 1) };
+        return { float4(at * 2.0 - 1.0, 0, 1), float2(at.x, 1.0 - at.y) };
     }
+    /// Тёмное небо с редкими звёздами и слабым заревом за облаком.
     fragment float4 cloudSky(Corner in [[stage_in]], constant Cloud &c [[buffer(0)]]) {
-        float2 p = (in.place.xy * 2.0 - c.size) / c.size.y;
-        // Дымка летит навстречу: три слоя растут и сменяют друг друга.
-        float haze = 0.0;
-        for (int i = 0; i < 3; i++) {
-            float life = fract((c.lap + c.phase) * 2.0 + float(i) / 3.0);
-            float2 at = p / (0.35 + 2.2 * life) + float2(float(i) * 7.3, c.time * 0.02);
-            haze += puffs(at * 1.7, 4) * sin(life * 3.14159) * 0.66;
-        }
-        haze = smoothstep(0.32, 0.95, haze);
-        float amount = 0.01 + haze * (0.06 + 0.13 * c.energy + 0.10 * c.level + 0.08 * c.hit) * c.presence;
-        for (int i = 0; i < \(CloudState.blastCount); i++) {
-            float z = max(c.blasts[i].z, 0.35);
-            float2 gap = p - c.blasts[i].xy * lens / z;
-            // Молния внутри облака: светится сам дым.
-            amount += c.powers[i] * exp(-dot(gap, gap) * z * z * 0.9) * (0.05 + 0.30 * haze);
-        }
-        amount += (hash(in.place.xy + fract(c.time) * 61.0) - 0.5) * 0.012;
-        return float4(tone(c, min(amount, 0.42)), 1);
+        float2 at = (in.uv - 0.5) * float2(c.size.x / c.size.y, 1.0);
+        float glow = exp(-dot(at * float2(0.75, 1.7), at * float2(0.75, 1.7)) * 3.2);
+        float3 color = tone(c, 0.015 + glow * (0.05 + 0.09 * c.energy + 0.05 * c.flash) + 0.03 * puffs(at * 2.0 + c.drift * 0.03, 3));
+        float2 grid = at * 15.0 + float2(c.drift * 0.05, 0.0), cell = floor(grid);
+        float star = hash(cell + 41.0);
+        float2 to = fract(grid) - 0.5 - 0.7 * (float2(hash(cell + 5.0), hash(cell + 9.0)) - 0.5);
+        float shine = step(0.80, star) * exp(-dot(to, to) * 420.0) * (0.35 + 0.35 * sin(c.time * (0.7 + star) + star * 90.0));
+        color = mix(color, tone(c, 0.8), max(shine, 0.0) * 0.8);
+        return float4(color + (hash(in.place.xy) - 0.5) * 0.008, 1);
+    }
+
+    /// Мягкое тело облака под буквами: без него сквозь них просвечивало бы небо.
+    struct Haze { float4 place [[position]]; float size [[point_size]]; float light; float power; };
+    vertex Haze cloudHaze(uint id [[vertex_id]], constant Cloud &c [[buffer(0)]], constant float *voice [[buffer(1)]],
+                          constant float4 *balls [[buffer(2)]]) {
+        float4 puff = balls[id];
+        float sound = heard(c, voice, puff.xy);
+        Spot spot = look(c, puff.xyz);
+        Haze out;
+        out.place = float4(spot.at.x * c.size.y / c.size.x, spot.at.y, 0, 1);
+        out.size = min(puff.w * (2.9 + 0.7 * sound) * 4.45 / spot.depth * c.size.y * 0.5, 500.0);
+        float3 bolt = puff.xyz - c.bolt.xyz;
+        out.light = 0.17 + 0.17 * dot(normalize(puff.xyz + float3(0, 0.12, 0)), sun) + 0.20 * sound
+            + 0.75 * c.flash * exp(-dot(bolt, bolt) * 9.0);
+        out.power = 0.10 + 0.05 * c.energy;
+        return out;
+    }
+    fragment float4 cloudHazeColor(Haze in [[stage_in]], float2 at [[point_coord]], constant Cloud &c [[buffer(0)]]) {
+        float away = length(at - 0.5) * 2.0, soft = max(0.0, 1.0 - away * away);
+        float power = soft * soft * in.power;
+        return float4(tone(c, in.light) * power, power);
+    }
+    /// Сияние поверх букв: освещённые клубы светятся, в тени его нет.
+    fragment float4 cloudGlow(Haze in [[stage_in]], float2 at [[point_coord]], constant Cloud &c [[buffer(0)]]) {
+        float away = length(at - 0.5) * 2.0, soft = max(0.0, 1.0 - away * away);
+        float power = soft * soft * soft * smoothstep(0.22, 0.75, in.light) * 0.085;
+        return float4(tone(c, 0.45 + 0.5 * in.light) * power, power);
     }
 
     """
 
-    private static let glyphs = """
+    private static let letters = """
 
-    struct Glyph {
+    struct Mark {
         float4 place [[position]];
-        float2 at;
+        float size [[point_size]];
+        float4 ink [[flat]];
+        float2 turn [[flat]];
         float2 cell [[flat]];
-        float3 color [[flat]];
-        float opacity [[flat]], blur [[flat]];
+        float blur [[flat]];
     };
-    vertex Glyph cloudGlyph(uint corner [[vertex_id]], uint order [[instance_id]], constant Cloud &c [[buffer(0)]],
-                            constant float *heard [[buffer(1)]], constant float *waves [[buffer(2)]]) {
-        Glyph out;
-        out.place = float4(2, 2, 0, 1);
-        out.at = 0.0; out.cell = 0.0; out.color = 0.0; out.opacity = 0.0; out.blur = 0.0;
+    vertex Mark cloudLetter(uint id [[vertex_id]], constant Cloud &c [[buffer(0)]], constant float *voice [[buffer(1)]],
+                            constant Letter *letters [[buffer(2)]]) {
+        Letter letter = letters[id];
+        float3 p = letter.place.xyz, face = letter.face.xyz;
+        float chance = letter.nature.x, loose = letter.nature.z;
+        float sound = heard(c, voice, p.xy);
+        // Клубы медленно перекатываются, соседние буквы движутся вместе.
+        float3 roll = float3(sin(p.y * 6.0 + p.z * 4.0 + c.drift * 0.9), sin(p.x * 5.0 - p.z * 6.0 + c.drift * 0.7),
+                             sin(p.x * 6.0 + p.y * 5.0 - c.drift * 0.8));
+        float swell = 0.5 + 0.5 * sin(dot(p, float3(4.1, 5.3, 3.7)) - c.drift * 1.3);
+        p += roll * 0.013 + face * (0.012 * swell + sound * (0.035 + 0.085 * swell));
+        // Оторвавшиеся буквы улетают дальше, когда голос громче.
+        float wander = chance * 61.0 + c.drift * (0.25 + 0.3 * fract(chance * 17.0));
+        p += loose * (face * (0.05 + 0.20 * sound + 0.10 * c.flash) + 0.05 * float3(sin(wander), cos(wander * 0.8), sin(wander * 0.6)));
 
-        // Дальние идут первыми, ближние ложатся поверх: порядок по кругу, сортировать нечего.
-        int first = int(c.phase * float(c.count));
-        int id = (first + c.count - int(order)) % c.count;
-        float own = float(id) / float(c.count), ahead = own - c.phase;
-        float lap = c.lap + (ahead < 0.0 ? 1.0 : 0.0);
-        float z = (ahead < 0.0 ? ahead + 1.0 : ahead) * depth;
-        float2 key = float2(float(id % 251) + lap * 3.7, float(id / 251) + lap * 1.3);
-        float a = hash(key + 0.17), b = hash(key + 5.31), seed = hash(key + 9.73), grade = hash(key + 14.9);
-        float aspect = c.size.x / c.size.y;
-        float2 room = float2(1.25 * clamp(aspect, 0.6, 2.4), 1.25);
-        float3 p = float3((float2(a, b) * 2.0 - 1.0) * room, z);
-
-        // Каждое место помнит громкость, при которой родилось.
-        int slot = int(own * \(CloudState.slotCount).0) % \(CloudState.slotCount);
-        float sound = heard[slot] * (0.25 + 0.75 * min(1.0, c.energy * 1.8));
-        float3 world = float3(p.xy, (lap + own) * depth);
-        float mass = noise3(world * 1.15 + float3(0, 0, c.time * 0.03)) * 0.62 + noise3(world * 2.9 + 4.0) * 0.38;
-        float rim = dot(p.xy / room, p.xy / room);
-        float need = 0.70 - 0.30 * sound - 0.07 * c.level + 0.06 * rim;
-        float cover = smoothstep(need - 0.04, need + 0.16, mass);
-        // Одиночные символы висят и в тишине.
-        cover = max(cover, step(0.965, grade) * 0.6);
-        if (cover < 0.02 || z < 0.12) { return out; }
-
-        // Волна звука колышет облако: у зрителя нынешняя, в глубине прежняя.
-        int past = min(int(z * 1.1), \(FogState.trailCount - 1));
-        float sway = curve(waves + past * \(FogState.waveCount), p.x / room.x * 0.5 + 0.5);
-        p.y += sway * (0.42 - 0.05 * z);
-        // Собственное течение, чтобы символы не висели решёткой.
-        p.xy += 0.07 * float2(sin(world.z * 1.7 + p.y * 3.0 + c.time * 0.4), cos(world.z * 1.3 + p.x * 2.0 - c.time * 0.35));
-
-        float glow = 0.0;
-        for (int i = 0; i < \(CloudState.blastCount); i++) {
-            float3 away = p - c.blasts[i].xyz;
-            float far = length(away) + 1e-3, gap = (far - c.blasts[i].w) / 0.38;
-            float ring = exp(-gap * gap) * c.powers[i];
-            p += away / far * ring * 0.34;
-            glow += ring + exp(-far * far * 1.6) * c.powers[i] * 0.6;
-        }
-        // Шипящие рассыпают символы мелкой дрожью.
-        float beat = c.flicker * 7.0 + seed * 60.0;
-        p += float3(sin(beat), cos(beat * 1.3), sin(beat * 0.7)) * c.hiss * 0.055;
-        z = p.z;
-        if (z < 0.12) { return out; }
-
-        float body = (0.034 + 0.030 * seed + 0.12 * grade * grade * grade * grade * grade) * (0.85 + 0.45 * sound + 0.30 * glow);
-        float span = body * lens / z;
-        float2 seen = p.xy * lens / z;
-        if (abs(seen.x) > aspect + span || abs(seen.y) > 1.0 + span) { return out; }
-
-        float tilt = (seed - 0.5) * 0.9 + 0.35 * sin(c.time * 0.5 + seed * 40.0) + sway * 0.5;
-        float2 turn = float2(cos(tilt), sin(tilt));
-        const float2 corners[6] = { float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, -1), float2(1, 1), float2(-1, 1) };
-        float2 q = corners[corner];
-        float2 spot = seen + float2(q.x * turn.x - q.y * turn.y, q.x * turn.y + q.y * turn.x) * span;
-        out.place = float4(spot.x / aspect, -spot.y, 0, 1);
-        out.at = q * 0.5 + 0.5;
-
-        float pick = fract(seed * 7.13 + floor(c.flicker * (0.5 + seed) + seed * 9.0) * 0.61803);
-        int glyph = min(int(pick * \(GlyphAtlas.count).0), \(GlyphAtlas.count - 1));
-        out.cell = float2(glyph % \(GlyphAtlas.columns), glyph / \(GlyphAtlas.columns));
-
-        // Резкость держится на середине: у самых глаз символы тают.
-        float close = 1.0 - smoothstep(0.25, 1.1, z), far = smoothstep(2.2, depth, z);
-        out.blur = close * 3.2 + far * 0.4;
-        float sky = 0.5 - 0.5 * p.y;
-        float light = 0.15 + 0.17 * sky * (0.4 + sound) + 0.26 * sound * mass * 1.6 + 0.22 * c.level * grade + 0.34 * glow - 0.17 * far + 0.10 * (1.0 - smoothstep(0.8, 2.6, z));
-        light += step(0.93, seed) * (0.10 + 0.25 * c.level + 0.4 * c.hiss);
-        out.color = tone(c, clamp(light, 0.10, 0.94));
-        out.opacity = cover * (0.42 + 0.38 * sound + 0.25 * glow) * smoothstep(0.12, 0.55, z)
-            * (1.0 - smoothstep(depth * 0.80, depth * 0.99, z)) * (1.0 - 0.62 * close) * (0.35 + 0.65 * c.presence);
+        Spot spot = look(c, p);
+        float size = letter.place.w * (1.0 + 0.18 * sound) * 4.45 / spot.depth * c.size.y * 0.5;
+        float3 bolt = p - c.bolt.xyz;
+        float inner = c.flash * exp(-dot(bolt, bolt) * 11.0);
+        float light = letter.face.w * (0.52 + 0.20 * c.energy + 0.75 * sound) + inner * (0.55 + 0.5 * letter.nature.w);
+        light *= 0.86 + 0.28 * fract(chance * 37.0);
+        Mark out;
+        out.place = float4(spot.at.x * c.size.y / c.size.x, spot.at.y, 0, 1);
+        out.size = max(size, 2.0);
+        float power = letter.nature.y * mix(0.62, 0.9, clamp(light, 0.0, 1.0)) * mix(1.0, 0.45 + 0.55 * c.energy, loose);
+        out.ink = float4(tone(c, 0.13 + 0.92 * light), power);
+        float angle = (chance - 0.5) * 0.9 + 0.25 * sin(c.drift * 0.6 + chance * 40.0) + loose * sin(wander) * 0.5;
+        out.turn = float2(cos(angle), sin(angle));
+        float index = min(floor(fract(chance * 91.7) * 94.0), 93.0);
+        out.cell = float2(fmod(index, 16.0), floor(index / 16.0));
+        out.blur = max(0.0, log2(80.0 / out.size));
         return out;
     }
-
-    fragment float4 cloudInk(Glyph in [[stage_in]], texture2d<float> atlas [[texture(0)]]) {
+    fragment float4 cloudInk(Mark in [[stage_in]], float2 at [[point_coord]], texture2d<float> atlas [[texture(0)]]) {
         constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
-        float2 grid = float2(\(GlyphAtlas.columns), \(GlyphAtlas.rows));
-        float2 inside = clamp(in.at, 0.04, 0.96);
-        float ink = atlas.sample(smooth, (in.cell + inside) / grid, bias(in.blur)).x;
-        float2 q = in.at * 2.0 - 1.0;
-        // Слабое сияние вокруг буквы связывает символы в облако.
-        float mist = pow(max(0.0, 1.0 - dot(q, q)), 2.0) * 0.10;
-        float alpha = min(1.0, (ink + mist) * in.opacity);
-        return float4(in.color * alpha, alpha);
+        float2 q = (at - 0.5) * 1.25;
+        q = float2(q.x * in.turn.x - q.y * in.turn.y, q.x * in.turn.y + q.y * in.turn.x);
+        if (max(abs(q.x), abs(q.y)) > 0.48) { discard_fragment(); }
+        float mark = atlas.sample(smooth, (in.cell + q + 0.5) / float2(16.0, 6.0), level(max(in.blur - 0.5, 0.0))).x;
+        float power = min(mark * 1.25, 1.0) * in.ink.a;
+        return float4(in.ink.rgb * power, power);
     }
     """
 }
