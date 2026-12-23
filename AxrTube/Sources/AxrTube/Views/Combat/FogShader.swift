@@ -1,21 +1,12 @@
 /// Рисунок тумана для видеочипа. Собирается при первом показе: файл `.metal` потребовал бы
 /// отдельного пакета инструментов на каждом компьютере, где собирают приложение.
 enum FogShader {
-    static let source = """
+    static let source = tools + FogAirShader.source + picture
+
+    /// Общее для движения и рисунка.
+    private static let tools = """
     #include <metal_stdlib>
     using namespace metal;
-
-    struct Fog {
-        float4 colors[5];
-        float2 size;
-        float time, energy, presence, sparks;
-    };
-    struct Corner { float4 place [[position]]; };
-
-    vertex Corner fogCorner(uint id [[vertex_id]]) {
-        float2 at = float2((id << 1) & 2, id & 2);
-        return { float4(at * 2.0 - 1.0, 0, 1) };
-    }
 
     static float hash(float2 p) {
         p = fract(p * float2(123.34, 456.21));
@@ -53,6 +44,23 @@ enum FogShader {
         float a = list[max(low - 1, 0)], b = list[low], c = list[low + 1], d = list[min(low + 2, count - 1)];
         return b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
     }
+
+    """
+
+    private static let picture = """
+
+    struct Fog {
+        float4 colors[5];
+        float2 size;
+        float time, level, hit, presence, sparks;
+    };
+    struct Corner { float4 place [[position]]; };
+
+    vertex Corner fogCorner(uint id [[vertex_id]]) {
+        float2 at = float2((id << 1) & 2, id & 2);
+        return { float4(at * 2.0 - 1.0, 0, 1) };
+    }
+
     /// Расстояние до луча с учётом его соседних точек, поэтому крутые места светят ровно.
     static float away(constant float *list, float2 uv, float y, float aspect) {
         float nearest = 1e3;
@@ -73,59 +81,51 @@ enum FogShader {
         return mix(fog.colors[low].rgb, fog.colors[low + 1].rgb, at - float(low));
     }
 
-    fragment float4 fogColor(Corner in [[stage_in]], constant Fog &fog [[buffer(0)]],
-                             constant float *bars [[buffer(1)]], constant float *waves [[buffer(2)]]) {
+    fragment float4 fogColor(Corner in [[stage_in]], constant Fog &fog [[buffer(0)]], constant float *waves [[buffer(1)]],
+                             texture2d<float> smoke [[texture(0)]], texture2d<float> air [[texture(1)]]) {
         float2 uv = in.place.xy / fog.size;
         float aspect = fog.size.x / fog.size.y, y = uv.y * 2.0 - 1.0, time = fog.time;
         float2 p = float2(uv.x * aspect, uv.y);
 
-        // Громкость вокруг этой точки, без ступенек.
-        float loud = 0.0;
-        for (int i = -2; i <= 2; i++) loud += value(bars, \(FogState.barCount), uv.x + float(i) * 0.022);
-        loud /= 5.0;
-
-        // Три слоя: дальний медленный и размытый, ближний быстрый и мелкий.
-        float density = 0.0;
-        for (int i = 0; i < 3; i++) {
-            float layer = float(i);
-            float2 q = p * (1.5 + layer * 1.25);
-            q += float2(-time * (0.09 + layer * 0.11), sin(time * 0.17 + layer * 2.1) * 0.35);
-            float2 swirl = float2(puffs(q + time * 0.06, 3), puffs(q + 5.2 - time * 0.05, 3));
-            float cloud = puffs(q + swirl * (1.5 + fog.energy) + layer * 17.0, 3 + i);
-            float reach = (0.20 + loud * (1.75 - layer * 0.25)) * (0.40 + 1.35 * cloud);
-            float body = 1.0 - smoothstep(reach * 0.15, reach + 0.18, abs(y));
-            density += body * smoothstep(0.28, 0.78, cloud) * (0.56 - layer * 0.08);
+        // Мелкие волокна мельче сетки: их рисует шум, сдвинутый тем же воздухом.
+        float2 flow = air.sample(soft, uv).xy;
+        float threads = puffs(p * 6.0 - flow * 0.55 + float2(time * 0.12, 0), 4);
+        float2 bend = (float2(noise(p * 9.0 + time * 0.2), noise(p * 9.0 + 31.0 - time * 0.2)) - 0.5) * 0.03;
+        float2 cloud = smoke.sample(soft, uv + bend).xy;
+        // Дальний слой: тот же дым, но размытый и темнее. Он даёт глубину.
+        float back = 0.0;
+        for (int i = 0; i < 6; i++) {
+            float turn = float(i) * 1.047;
+            back += smoke.sample(soft, uv + float2(cos(turn) / aspect, sin(turn)) * 0.11).x;
         }
-        density *= (0.55 + 0.65 * fog.energy) * fog.presence;
+        float density = cloud.x * (0.35 + 1.15 * threads) + back / 6.0 * 0.35;
         // Едва заметная дымка есть везде, даже в тишине.
-        float haze = puffs(p * 1.1 + float2(time * 0.03, -time * 0.02), 4);
-        density += 0.10 * smoothstep(0.3, 0.8, haze);
+        density += 0.09 * smoothstep(0.3, 0.8, puffs(p * 1.1 + float2(time * 0.03, -time * 0.02), 3));
 
         // Луч и его тающий след.
         float light = 0.0, core = 0.0;
-        for (int i = \(FogState.trailCount) - 1; i >= 0; i--) {
+        for (int i = 0; i < \(FogState.trailCount); i++) {
             float gap = away(waves + i * \(FogState.waveCount), uv, -y, aspect);
             float age = float(i) / float(\(FogState.trailCount));
-            float strength = (1.0 - age) * (1.0 - age);
-            light += exp(-gap * (10.0 - age * 4.5)) * strength * (i == 0 ? 0.34 : 0.10);
+            light += exp(-gap * (10.0 - age * 4.5)) * (1.0 - age) * (1.0 - age) * (i == 0 ? 0.34 : 0.10);
             if (i == 0) core = exp(-gap * gap * 1800.0);
         }
-        // Неровная плотность: внутри тумана остаются прогалины и волокна.
-        density *= 0.55 + 0.9 * puffs(p * 5.5 + float2(-time * 0.3, density * 1.6), 4);
+        light *= 1.0 + fog.hit * 0.8;
+
         // Чем ярче, тем медленнее прибавляется свет: вместо белых пятен остаются полутона.
-        float amount = 1.0 - exp(-(density * 0.72 + light * (0.30 + 0.75 * density) * fog.presence) * 1.05);
+        float amount = 1.0 - exp(-(density * 0.75 + cloud.y * 0.22 + light * (0.26 + 0.6 * density) * fog.presence) * 1.05);
         amount += core * (0.34 + 0.55 * (1.0 - amount)) * fog.presence;
 
-        // Редкие искры, только на громком звуке.
-        float2 grid = p * 13.0 + float2(-time * 0.5, time * 0.22), cell = floor(grid);
+        // Редкие искры летят вместе с дымом и вспыхивают на ударах.
+        float2 grid = p * 13.0 - flow * 0.9 + float2(-time * 0.5, time * 0.22), cell = floor(grid);
         float seed = hash(cell);
         float2 spot = float2(hash(cell + 3.1), hash(cell + 7.7)) * 0.6 + 0.2;
         float blink = pow(max(0.0, sin(time * (1.5 + seed * 2.5) + seed * 40.0)), 8.0);
         amount += step(0.86, seed) * blink * exp(-length(fract(grid) - spot) * 26.0)
-            * smoothstep(0.35, 0.8, loud) * smoothstep(0.12, 0.4, density) * fog.sparks * fog.presence;
+            * smoothstep(0.1, 0.5, cloud.x) * min(1.0, fog.level * 0.6 + fog.hit) * fog.sparks * fog.presence;
 
         // Зерно заодно убирает полосы на плавных переходах.
-        amount += (hash(in.place.xy + fract(time) * 61.0) - 0.5) * (0.012 + 0.05 * density);
+        amount += (hash(in.place.xy + fract(time) * 61.0) - 0.5) * (0.012 + 0.04 * min(density, 1.0));
         amount *= mix(0.62, 1.0, smoothstep(0.0, 0.1, uv.x) * smoothstep(0.0, 0.1, 1.0 - uv.x));
         return float4(shade(fog, amount), 1);
     }

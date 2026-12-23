@@ -64,7 +64,7 @@ struct FogScope: UIViewRepresentable {
         private func wake(_ view: MTKView) {
             let info = ProcessInfo.processInfo
             let isTight = info.isLowPowerModeEnabled || info.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-            view.preferredFramesPerSecond = isTight || calm ? 20 : 30
+            view.preferredFramesPerSecond = isTight || calm ? 30 : 60
             // В фоне рисовать нельзя, без движения — незачем.
             let shouldRun = renderer != nil && isVisible
             if shouldRun, view.isPaused { lastFrame = 0 }

@@ -13,7 +13,7 @@ struct FogPalette: Equatable {
     static let light = FogPalette([0xF2F4F7, 0xC4DBF5, 0x74ABEA, 0x1F74DB, 0x04306E])
 }
 
-/// Рисует туман видеочипом: процессор только передаёт громкость и форму луча.
+/// Двигает и рисует туман видеочипом: процессор только передаёт громкость и форму луча.
 @MainActor
 final class FogRenderer {
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
@@ -22,12 +22,13 @@ final class FogRenderer {
     private struct Uniforms {
         var colors: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
         var size: SIMD2<Float>
-        var time: Float, energy: Float, presence: Float, sparks: Float
+        var time: Float, level: Float, hit: Float, presence: Float, sparks: Float
     }
 
     let device: any MTLDevice
     private let queue: any MTLCommandQueue
     private let pipeline: any MTLRenderPipelineState
+    private let air: FogAir
 
     init(device: any MTLDevice) async throws {
         self.device = device
@@ -37,23 +38,26 @@ final class FogRenderer {
         setup.fragmentFunction = library.makeFunction(name: "fogColor")
         setup.colorAttachments[0].pixelFormat = Self.pixelFormat
         pipeline = try await device.makeRenderPipelineState(descriptor: setup)
+        air = try await FogAir(library: library, device: device)
         guard let queue = device.makeCommandQueue() else { throw CocoaError(.featureUnsupported) }
         self.queue = queue
     }
 
     func draw(_ state: FogState, palette: FogPalette, sparks: Bool, size: SIMD2<Float>, into pass: MTLRenderPassDescriptor,
               finish: (any MTLCommandBuffer) -> Void) {
-        guard size.x > 0, size.y > 0, let buffer = queue.makeCommandBuffer(),
-              let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard size.x > 0, size.y > 0, let buffer = queue.makeCommandBuffer() else { return }
+        air.advance(state, aspect: size.x / size.y, in: buffer)
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         let c = palette.colors
         // Время по кругу: у больших чисел `Float` теряет дробную часть, и движение стало бы рваным.
         var uniforms = Uniforms(colors: (c[0], c[1], c[2], c[3], c[4]), size: size,
-                                time: Float(state.time.truncatingRemainder(dividingBy: 3600)), energy: state.energy,
-                                presence: state.presence, sparks: sparks ? 1 : 0)
+                                time: Float(state.time.truncatingRemainder(dividingBy: 3600)), level: state.level,
+                                hit: state.hit, presence: state.presence, sparks: sparks ? 1 : 0)
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        encoder.setFragmentBytes(state.bars, length: state.bars.count * MemoryLayout<Float>.stride, index: 1)
-        encoder.setFragmentBytes(state.waves, length: state.waves.count * MemoryLayout<Float>.stride, index: 2)
+        encoder.setFragmentBytes(state.waves, length: state.waves.count * MemoryLayout<Float>.stride, index: 1)
+        encoder.setFragmentTexture(air.smokeTexture, index: 0)
+        encoder.setFragmentTexture(air.airTexture, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         finish(buffer)

@@ -11,7 +11,7 @@ final class WaveformFrameDriver {
     private(set) var scopeState = ProgressiveAudioScopeState()
     private(set) var displayedSamples: [Float] = []
     private(set) var waveform: [Float] = []
-    /// Туману хватает 30 кадров, чёткому лучу нужны все 120.
+    /// Туману хватает 60 кадров, чёткому лучу нужны все 120.
     @ObservationIgnored var topRate: Float = 120 {
         didSet { if topRate != oldValue, let displayLink, let constrainedMode { configure(displayLink, constrained: constrainedMode) } }
     }
@@ -63,9 +63,9 @@ final class WaveformFrameDriver {
 
     private func configure(_ link: CADisplayLink, constrained: Bool) {
         constrainedMode = constrained
-        link.preferredFrameRateRange = constrained || topRate <= 30
+        link.preferredFrameRateRange = constrained
             ? CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
-            : CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+            : CAFrameRateRange(minimum: 30, maximum: topRate, preferred: topRate)
         transitionDuration = constrained ? 1.0 / 20.0 : 1.0 / 30.0
     }
 
