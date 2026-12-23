@@ -22,6 +22,7 @@ extension PlaybackViewModel {
         guard canTrustClock, !sponsors.isJumping else { return }
         // Приёмник на миг показывает ноль: это не повод пропускать вставку в начале ролика.
         if show(seconds) { sponsors.check(at: currentTime) }
+        limitCombatBuffer()
         captionsManager.updateCaptionCue(for: currentTime)
         if statsForNerdsVisible { updateStats() }
     }

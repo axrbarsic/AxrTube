@@ -6,6 +6,7 @@ extension PlaybackViewModel {
     public func updateSettings(_ new: AppSettings) {
         let old = settings
         settings = new
+        updateSkippedParts()
         // В боевом режиме звук на приёмник отдаёт сам iPhone: кэш телефона приёмнику недоступен.
         let external = new.policy.allowsVideo
         if player.allowsExternalPlayback != external { player.allowsExternalPlayback = external }

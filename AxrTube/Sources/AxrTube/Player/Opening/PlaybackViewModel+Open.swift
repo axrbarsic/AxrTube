@@ -113,6 +113,7 @@ extension PlaybackViewModel {
         captionsManager.reset()
         sound.reset()
         sponsors.reset()
+        skippedParts = .none
     }
 
     private func resetSources(keepingQuality: Bool = false) {

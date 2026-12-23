@@ -25,7 +25,8 @@ extension HLSCachingProxy {
             session?.playlists[pid]?.cursor = index
             session?.playlists[pid]?.touched = Date()
             if s.direct != nil, let pl = s.playlists[pid], pl.durations.indices.contains(index) {
-                session?.window.served(index, duration: pl.durations[index])
+                let skipped = skippedIndices(pl)
+                session?.window.served(index, duration: pl.durations[index], skipped: skipped)
             }
             let loaded = s.direct != nil
                 ? await heldSegment(session: s.id, playlist: pid, index: index)

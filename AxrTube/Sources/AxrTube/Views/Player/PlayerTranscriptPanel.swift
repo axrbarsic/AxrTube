@@ -7,60 +7,6 @@ import PDFKit
 import UIKit
 import WebKit
 
-@MainActor
-struct CurrentPlaybackTranscriptPanel: View {
-    @Environment(PlayerStateStore.self) var playerState
-    @Environment(SettingsStore.self) private var settingsStore
-    @Environment(\.innerTubeAPI) var api
-    let onDismiss: () -> Void
-
-    var currentVideo: Video? {
-        playerState.currentVideo
-    }
-
-    var body: some View {
-        Group {
-            if let video = currentVideo, video.localFileURL != nil {
-                SavedVideoTranscriptPanel(video: video, api: api,
-                    translation: playerState.vm.russianTranscriptTranslation, onDismiss: onDismiss)
-            } else {
-                PlayerTranscriptPanel(
-                    captions: playerState.vm.captionsManager,
-                    videoTitle: currentVideo?.title ?? "Текущее видео",
-                    onSeek: { playerState.vm.seek(to: $0) },
-                    onRetry: { playerState.vm.retryLoad() },
-                    onDismiss: onDismiss
-                )
-            }
-        }
-        .preferredColorScheme(settingsStore.settings.appearance.colorScheme)
-    }
-}
-
-@MainActor
-struct SavedVideoTranscriptPanel: View {
-    let video: Video
-    let api: InnerTubeAPI
-    let onDismiss: () -> Void
-    @State private var transcript: SavedTranscriptModel
-    @State private var retryID = 0
-
-    init(video: Video, api: InnerTubeAPI, translation: RussianTranscriptTranslationService,
-         onDismiss: @escaping () -> Void) {
-        self.video = video
-        self.api = api
-        self.onDismiss = onDismiss
-        _transcript = State(initialValue: SavedTranscriptModel(translation: translation))
-    }
-
-    var body: some View {
-        PlayerTranscriptPanel(captions: transcript.captions, videoTitle: video.title,
-                              onSeek: { _ in }, onRetry: { retryID += 1 }, onDismiss: onDismiss)
-            .task(id: retryID) { await transcript.load(video, api: api) }
-            .onDisappear { transcript.captions.reset() }
-    }
-}
-
 struct PlayerTranscriptPanel: View {
 
     @Bindable var captions: CaptionsManager
@@ -80,9 +26,17 @@ struct PlayerTranscriptPanel: View {
         NavigationStack {
             bookContent
                 .navigationTitle("Стенограмма")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(YTColor.background, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .toolbar {
+                    // Системный заголовок не знает про «Матрицу» и остаётся белым.
+                    ToolbarItem(placement: .principal) {
+                        Text("Стенограмма").font(.headline).foregroundStyle(YTColor.primaryText)
+                    }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Закрыть", systemImage: "xmark", action: onDismiss)
+                            .tint(YTColor.primaryText)
                             .accessibilityIdentifier("player.transcript.close")
                     }
                 }
@@ -91,7 +45,8 @@ struct PlayerTranscriptPanel: View {
                         transcriptActions(result)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
-                            .background(.regularMaterial)
+                            .background(YTColor.background)
+                            .overlay(alignment: .bottom) { YTColor.divider.frame(height: 0.5) }
                     }
                 }
         }
@@ -142,7 +97,9 @@ struct PlayerTranscriptPanel: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.visible)
-        .background(Color.clear)
+        .foregroundStyle(YTColor.primaryText)
+        .axrScreenSurface()
+        .tint(YTColor.accent)
     }
 
     private var collectingView: some View {
@@ -150,24 +107,25 @@ struct PlayerTranscriptPanel: View {
             Image(systemName: "book.pages")
                 .font(.system(size: 46, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.red)
+                .foregroundStyle(YTColor.accent)
                 .accessibilityHidden(true)
             ProgressView()
                 .controlSize(.large)
+                .tint(YTColor.accent)
                 .accessibilityLabel(collectingTitle)
             VStack(spacing: 6) {
                 Text(collectingTitle)
                     .font(.title2.weight(.semibold))
                 Text(collectingDetail)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YTColor.secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 330)
         .padding(28)
-        .axrGlassSurface(cornerRadius: 24)
+        .transcriptCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("player.transcriptBook.collecting")
     }
@@ -205,12 +163,12 @@ struct PlayerTranscriptPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(result.document.languageDisplayName)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YTColor.secondaryText)
             ForEach(result.document.sections) { section in
                 VStack(alignment: .leading, spacing: 16) {
                     Text(TranscriptExportPolicy.timestamp(section.startTime))
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(YTColor.accent)
                     ForEach(Array(section.paragraphs.enumerated()), id: \.offset) { _, paragraph in
                         Text(verbatim: paragraph.text)
                             .font(.body)
@@ -235,7 +193,7 @@ struct PlayerTranscriptPanel: View {
                       systemImage: didCopyTranscript ? "checkmark.circle.fill" : "doc.on.doc")
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
-            .axrLiquidButtonStyle(prominent: true)
+            .buttonStyle(TranscriptButtonStyle(isMain: true))
             .accessibilityHint("Копирует всю готовую стенограмму одним нажатием")
             .accessibilityIdentifier("player.transcriptBook.copyAll")
             Button {
@@ -244,7 +202,7 @@ struct PlayerTranscriptPanel: View {
                 Label("Сохранить Markdown", systemImage: "square.and.arrow.down")
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
-            .axrLiquidButtonStyle()
+            .buttonStyle(TranscriptButtonStyle())
             .accessibilityIdentifier("player.transcriptBook.saveMarkdown")
         }
         .onChange(of: result.document.cacheKey) { _, _ in didCopyTranscript = false }
@@ -310,27 +268,25 @@ struct PlayerTranscriptPanel: View {
             Image(systemName: icon)
                 .font(.system(size: 42, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YTColor.secondaryText)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
             Text(detail)
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YTColor.secondaryText)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button(retryTitle, systemImage: "arrow.clockwise", action: action)
                 .frame(minWidth: 180, minHeight: 50)
-                .axrLiquidButtonStyle(prominent: true)
+                .buttonStyle(TranscriptButtonStyle(isMain: true))
         }
         .frame(maxWidth: .infinity, minHeight: 330)
         .padding(28)
-        .axrGlassSurface(cornerRadius: 24)
+        .transcriptCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player.transcriptBook.status")
     }
 }
-
-
 #endif

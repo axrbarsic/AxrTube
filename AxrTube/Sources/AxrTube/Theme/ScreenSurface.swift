@@ -107,26 +107,6 @@ private struct AxrGlassSurfaceModifier: ViewModifier {
     }
 }
 
-private struct AxrLiquidButtonStyleModifier: ViewModifier {
-    let prominent: Bool
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            if prominent {
-                content.buttonStyle(.glassProminent)
-            } else {
-                content.buttonStyle(.glass)
-            }
-        } else {
-            if prominent {
-                content.buttonStyle(.borderedProminent)
-            } else {
-                content.buttonStyle(.bordered)
-            }
-        }
-    }
-}
-
 extension View {
     func axrScreenSurface() -> some View {
         modifier(AxrScreenSurfaceModifier())
@@ -134,10 +114,6 @@ extension View {
 
     func axrGlassSurface(cornerRadius: CGFloat = 18, interactive: Bool = false) -> some View {
         modifier(AxrGlassSurfaceModifier(cornerRadius: cornerRadius, interactive: interactive))
-    }
-
-    func axrLiquidButtonStyle(prominent: Bool = false) -> some View {
-        modifier(AxrLiquidButtonStyleModifier(prominent: prominent))
     }
 
 }

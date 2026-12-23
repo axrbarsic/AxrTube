@@ -52,6 +52,42 @@ struct CombatStreamRulesTests {
         #expect(window.next(cursor: 7, starts: starts, done: done, unavailable: []) == 12)
     }
 
+    /// Вставка с 32-й по 88-ю секунду, сегменты по 5 секунд.
+    @Test func skippedPartsAreNotFetched() {
+        let durations = Array(repeating: 5.0, count: 40), starts = (0..<40).map { Double($0) * 5 }
+        let parts = SkippedParts([60...88, 32...70])
+        #expect(parts.ranges == [32...88])
+        let skipped = parts.indices(starts: starts, durations: durations)
+        // Крайние сегменты нужны: на них плеер входит во вставку и выходит из неё.
+        #expect(skipped == Set(7..<17))
+        #expect(SkippedParts([35...40]).indices(starts: starts, durations: durations).isEmpty)
+
+        let heard = HLSCachingProxy.heardStarts(durations: durations, skipped: skipped)
+        #expect(heard[7] == 35 && heard[17] == 35 && heard[18] == 40)
+        var window = CombatPrefetchWindow(), done = skipped
+        while let next = window.next(cursor: 0, starts: heard, done: done, unavailable: []) { done.insert(next) }
+        // Минута звука, который действительно прозвучит.
+        #expect(done.subtracting(skipped) == Set(0..<7).union(17..<22))
+    }
+
+    @Test func leapOverSkippedPartKeepsReserve() {
+        var window = CombatPrefetchWindow()
+        for index in 0...6 { window.served(index, duration: 5) }
+        window.served(17, duration: 5, skipped: Set(7..<17))
+        #expect(window.seconds == CombatPrefetchWindow.initial + 35)
+        window.served(30, duration: 5, skipped: Set(7..<17))
+        #expect(window.seconds == CombatPrefetchWindow.initial)
+    }
+
+    @Test func playerAsksLessBeforeSkippedPart() {
+        let parts = SkippedParts([100...160])
+        #expect(parts.forwardBuffer(at: 10, normal: 30) == 30)
+        #expect(parts.forwardBuffer(at: 88, normal: 30) == 12)
+        #expect(parts.forwardBuffer(at: 99.8, normal: 30) == 1)
+        #expect(parts.forwardBuffer(at: 160.2, normal: 30) == 30)
+        #expect(SkippedParts.none.forwardBuffer(at: 5, normal: 30) == 30)
+    }
+
     private func live(from first: Int) -> String {
         "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:\(first)\n"
             + (first..<(first + 30)).map { "#EXTINF:5.0,\nhttps://h/\($0).ts" }.joined(separator: "\n")

@@ -149,6 +149,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored nonisolated(unsafe) var playbackProgressTask: Task<Void, Never>?
     @ObservationIgnored weak var playbackProgressItem: AVPlayerItem?
     @ObservationIgnored var playbackProgressIntent: UInt?
+    /// Вставки, которые в боевом режиме не скачиваются.
+    @ObservationIgnored var skippedParts = SkippedParts.none
     /// Реестр держит источник амплитуды слабой ссылкой.
     @ObservationIgnored var streamAudioScope: StreamAudioScope?
     @ObservationIgnored var audioScopeInstallationTask: Task<Void, Never>?

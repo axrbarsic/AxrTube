@@ -98,6 +98,7 @@ extension PlaybackViewModel {
             return found
         } ?? []
         sponsors.segments = segments.filter { $0.end - $0.start >= settings.sponsorBlockMinSegmentDuration }
+        updateSkippedParts()
         log.notice("[sponsor] вставок \(sponsors.segments.count) из \(segments.count)")
     }
 

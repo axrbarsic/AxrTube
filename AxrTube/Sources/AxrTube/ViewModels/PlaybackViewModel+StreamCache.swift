@@ -68,6 +68,8 @@ extension PlaybackViewModel {
         // A saved video downloading through the player reports its progress.
         if let id = currentVideo?.id, shown != nil, let configured = installedProxyMode,
            configured.path == installed?.path, library.entry(id) != nil {
+            // Сохранённому ролику нужны и вставки: дождёмся, пока их вернут в загрузку.
+            guard skippedParts.isEmpty else { return updateSkippedParts() }
             let fraction = cachedFraction
             // A newly installed audio-only item can fill its cache before it
             // is ready. Never mark it as a fully cached video based on the UI.

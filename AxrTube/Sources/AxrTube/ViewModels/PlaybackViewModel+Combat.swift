@@ -41,7 +41,7 @@ private enum CombatStart { case started, unusable, noData }
 
 extension PlaybackViewModel {
     /// Запас самого AVPlayer. Основной запас на случай обрыва лежит на диске.
-    private static let combatForwardBuffer: TimeInterval = 30
+    static let combatForwardBuffer: TimeInterval = 30
 
     func failCombatAudio() {
         engine.fail(NSError(domain: "AxrTube.Audio", code: 1, userInfo: [
@@ -68,6 +68,14 @@ extension PlaybackViewModel {
             case .started: return
             case .unusable, .noData: break
             }
+        }
+        // Не хватает только вставок: плеер их перескочит, а адреса заново не нужны.
+        if !offline, let parts = try await session.wait({ await self.savedSkippedParts(video) }),
+           let heard = try await session.wait({
+               await HLSCachingProxy.shared.savedCombatTrack(video: video.id, preferredLanguage: preferred, skipping: parts)
+           }) {
+            if let known = video.duration, known > 0 { duration = known }
+            if try await startCombat(heard, isHLS: true, video: video, session: session, cacheOnly: false) == .started { return }
         }
         do {
             let resolved = try await session.wait {
@@ -123,7 +131,9 @@ extension PlaybackViewModel {
         let asset = local.map { AVURLAsset(url: $0) }
             ?? AVURLAsset(url: track.url, options: ["AVURLAssetHTTPHeaderFieldsKey": CombatResolution.headers])
         let item = AVPlayerItem(asset: asset)
-        item.preferredForwardBufferDuration = Self.combatForwardBuffer
+        item.preferredForwardBufferDuration = skippedParts.forwardBuffer(
+            at: savedPositionToRestore ?? 0, normal: Self.combatForwardBuffer
+        )
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
         item.audioTimePitchAlgorithm = .spectral
         ensureCacheProgressUpdates()

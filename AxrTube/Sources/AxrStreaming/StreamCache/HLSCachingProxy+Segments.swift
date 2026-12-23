@@ -91,7 +91,9 @@ extension HLSCachingProxy {
                 return at > now && parts.first == Substring(String(pid)) ? Int(parts[1]) : nil
             })
             if s.direct != nil {
-                let index = session?.window.next(cursor: pl.cursor, starts: pl.starts, done: pl.done,
+                let skipped = skippedIndices(pl)
+                let starts = skipped.isEmpty ? pl.starts : Self.heardStarts(durations: pl.durations, skipped: skipped)
+                let index = session?.window.next(cursor: pl.cursor, starts: starts, done: pl.done.union(skipped),
                                                  unavailable: busy.union(waiting))
                 return index.map { (pid, $0) }
             }

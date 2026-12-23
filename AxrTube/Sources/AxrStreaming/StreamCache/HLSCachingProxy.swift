@@ -78,6 +78,7 @@ public actor HLSCachingProxy {
     var refreshTask: Task<Void, Never>?
     package var inFlight: [String: Task<SegmentResponse?, Never>] = [:]
     var estimate: ThroughputEstimate
+    var skipped = (video: "", parts: SkippedParts.none)
     var progressContinuation: AsyncStream<StreamCacheProgress?>.Continuation?
     /// «Лимит кэша просмотра» from settings.
     var cacheCeiling: Int64 = 2 * 1024 * 1024 * 1024
@@ -271,11 +272,12 @@ public actor HLSCachingProxy {
         if s.expectedAudioRendition != nil && audio == nil && !video.isAudio { return nil }
         func ranges(_ playlist: Playlist) -> [ClosedRange<Double>] {
             guard playlist.resources.isSubset(of: playlist.savedResources) else { return [] }
-            return StreamCacheCoverage.ranges(starts: playlist.starts, durations: playlist.durations, done: playlist.done)
+            return StreamCacheCoverage.ranges(starts: playlist.starts, durations: playlist.durations,
+                                              done: playlist.done.union(skippedIndices(playlist)))
         }
         func complete(_ playlist: Playlist) -> Bool {
             playlist.isFinite && playlist.resources.isSubset(of: playlist.savedResources)
-                && playlist.segments.indices.allSatisfy(playlist.done.contains)
+                && playlist.segments.indices.allSatisfy(playlist.done.union(skippedIndices(playlist)).contains)
         }
         let coverage = audio.map { StreamCacheCoverage.intersect(ranges(video), ranges($0)) } ?? ranges(video)
         return StreamCacheProgress(ranges: coverage, duration: video.durations.reduce(0, +),

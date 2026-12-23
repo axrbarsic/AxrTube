@@ -27,10 +27,11 @@ struct CombatPrefetchWindow: Equatable, Sendable {
 
     package var seconds: Double { min(Self.maximum, Self.initial + listened) }
 
-    mutating func served(_ index: Int, duration: Double) {
+    mutating func served(_ index: Int, duration: Double, skipped: Set<Int> = []) {
         defer { lastIndex = index }
         guard let last = lastIndex, index != last else { return }
-        if index == last + 1 { listened += duration } else { listened = 0; filling = true }
+        // Перескок через вставку — то же прослушивание подряд, а не перемотка.
+        if index > last, (last + 1..<index).allSatisfy(skipped.contains) { listened += duration } else { listened = 0; filling = true }
     }
 
     package mutating func next(cursor: Int, starts: [Double], done: Set<Int>, unavailable: Set<Int>) -> Int? {
@@ -64,7 +65,8 @@ extension HLSCachingProxy {
     }
 
     /// Дорожка, целиком лежащая на диске; с ней сеть не нужна совсем.
-    public func savedCombatTrack(video: String, preferredLanguage: String?, requireComplete: Bool = true) async -> CombatAudioTrack? {
+    public func savedCombatTrack(video: String, preferredLanguage: String?, requireComplete: Bool = true,
+                                 skipping parts: SkippedParts = .none) async -> CombatAudioTrack? {
         guard let data = await cache.named(video: video, name: CombatAudioTrack.fileName),
               let track = try? JSONDecoder().decode(CombatAudioTrack.self, from: data),
               track.preferredLanguage == preferredLanguage,
@@ -75,7 +77,10 @@ extension HLSCachingProxy {
             guard await cache.hasNamed(video: video, name: HLSPlaylistText.resourceName(resource, rendition: track.key)) else { return nil }
         }
         let done = await cache.cachedIndices(video: video, rendition: track.key)
-        guard requireComplete ? info.segments.indices.allSatisfy(done.contains) : !done.isEmpty else { return nil }
+        var starts: [Double] = [], time = 0.0
+        for duration in info.segmentDurations { starts.append(time); time += duration }
+        let ready = done.union(parts.indices(starts: starts, durations: info.segmentDurations))
+        guard requireComplete ? info.segments.indices.allSatisfy(ready.contains) : !done.isEmpty else { return nil }
         return track
     }
 
