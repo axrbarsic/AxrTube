@@ -48,7 +48,7 @@ final class SeaRenderer {
         flying = try await device.makeComputePipelineState(function: fly)
         sky = try await pipeline("seaSky", "seaAir", Self.sceneFormat)
         water = try await pipeline("seaWater", "seaDot", Self.sceneFormat)
-        dots = try await pipeline("seaSpark", "seaDot", Self.sceneFormat)
+        dots = try await pipeline("seaSpark", "seaStreak", Self.sceneFormat)
         tone = try await pipeline("seaCorner", "seaTone", FogRenderer.pixelFormat)
         // Сначала искры рассыпаны по воде и ждут первой фразы.
         let asleep = (0..<SeaText.sparkCount).map { _ in Spark(place: SIMD4(.random(in: -260...260), -4000, .random(in: -120...300), 0)) }

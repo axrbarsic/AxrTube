@@ -7,9 +7,9 @@ struct SeaCue: Equatable {
     var word: Int?
 
     /// За столько секунд до первого слова искры начинают слетаться.
-    static let lead = 0.5
+    static let lead = 0.72
     /// Фраза успевает рассыпаться за столько до начала следующей.
-    private static let breath = 0.42
+    private static let breath = 0.5
 
     static func at(_ time: TimeInterval, in lines: [SpokenLine]) -> SeaCue {
         var low = 0, high = lines.count

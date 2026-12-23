@@ -1,6 +1,6 @@
 /// «Море слов»: искры живут в памяти видеочипа, складываются в буквы и осыпаются в воду.
 enum SeaShader {
-    static let source = FogShader.tools + shared + flight + sparks + water + finish
+    static let source = FogShader.tools + shared + SeaDust.source + sparks + water + finish
 
     private static let shared = """
 
@@ -49,82 +49,14 @@ enum SeaShader {
 
     """
 
-    private static let flight = """
-
-    static float3 swirl(float3 p, float time) {
-        float a = noise(p.yz * 0.011 + time * 0.21), b = noise(p.zx * 0.011 - time * 0.17 + 31.0), c = noise(p.xy * 0.011 + time * 0.13 + 57.0);
-        return (float3(b - c, c - a, a - b)) * 2.0;
-    }
-
-    kernel void seaFly(constant Sea &s [[buffer(0)]], constant Flock &f [[buffer(1)]], constant float *history [[buffer(2)]],
-                       constant float *wave [[buffer(3)]], constant float4 *centers [[buffer(4)]],
-                       const device float4 *text [[buffer(5)]], device Spark *sparks [[buffer(6)]], uint id [[thread_position_in_grid]]) {
-        Spark spark = sparks[id];
-        float3 p = spark.place.xyz, v = spark.speed.xyz, luck = chance(id, 3.0);
-        float4 home = text[id];
-        float passed = f.word - home.w;
-
-        // Фраза собирается вся сразу, а распадается волной слева направо.
-        bool isUp = f.age > luck.x * 0.09;
-        float loose = f.fallen < 0.0 ? -1.0 : f.fallen - (home.x / s.window.x + 0.5) * 0.16 - luck.x * 0.10;
-        if (loose >= 0.0) { isUp = false; }
-
-        float glow = 0.0;
-        if (isUp) {
-            float now = exp(-passed * passed * 3.0), u = home.x / s.window.x;
-            float3 middle = centers[min(int(home.w), int(f.words) - 1)].xyz;
-            float3 goal = middle + (home.xyz - middle) * (1.0 + now * (0.03 + 0.05 * s.level + 0.06 * s.hit));
-            // Голос проходит по буквам: частоты выдвигают их навстречу, форма звука качает строку.
-            goal.z -= heard(s, history, home.x, 0.0) * s.deck * 0.60 + now * s.deck * (0.40 + 0.35 * s.level);
-            goal.y += curve(wave, saturate(u + 0.5)) * s.deck * 0.16 + sin(home.x / (s.deck * 2.2) + s.time * 1.1) * s.deck * 0.045;
-            // Рой: пока фраза собирается, каждая искра ещё вьётся вокруг своего места, как муха.
-            float wild = exp(-max(f.age - 0.12, 0.0) / 0.13);
-            goal += sin(s.time * (11.0 + luck.yzx * 15.0) + luck * 44.0) * s.deck * (0.5 + 1.7 * luck.y) * wild;
-            float3 gap = goal - p;
-            float far = saturate(length(gap) / (s.deck * 2.0)), pull = mix(420.0, 170.0, wild);
-            v += (gap * pull - v * sqrt(pull) * 1.75) * s.dt;
-            // Удар выбивает из слова искры, и они возвращаются.
-            v += normalize(home.xyz - middle + (luck - 0.5) * 9.0) * s.hit * now * (luck.y * luck.y) * 2600.0 * s.dt;
-            glow = mix(0.24, 0.46, smoothstep(0.2, 0.9, passed)) + 0.50 * now * (0.8 + 0.4 * s.level) + 0.35 * far;
-        } else {
-            float level = tide(s, history, p.x, p.z);
-            if (p.y > level + 1.0) {
-                // Распад: искры разлетаются от своего слова, повисают роем, потом оседают в воду. Часть летит мимо камеры.
-                float since = max(loose, 0.0);
-                float3 buzz = sin(s.time * (7.0 + luck.zxy * 12.0) + luck * 51.0);
-                float3 burst = normalize(luck - 0.5 + float3(0, 0.12, -0.10)) * (0.25 + luck.y * luck.y * 1.6) * smoothstep(0.11, 0.0, since) * 4600.0;
-                float3 sink = luck.z > 0.86 ? float3((luck.x - 0.5) * 500.0, 60.0, -1500.0) : float3(0, -900.0, 40.0);
-                v += (burst + buzz * 760.0 + swirl(p, s.time) * 420.0 + sink * smoothstep(0.12, 0.75, since) - v * 3.0) * s.dt;
-                glow = 0.07 + 0.42 * exp(-since * 2.4);
-            } else {
-                // На воде искры ждут следующей фразы и расплываются по местам.
-                float2 rest = float2((luck.x - 0.5) * s.window.x * 1.25, (luck.y - 0.30) * s.away * 0.9);
-                v.xz += ((rest - p.xz) * 2.2 - v.xz * 2.6) * s.dt;
-                v.y = 0.0;
-                p.y = level;
-                glow = 0.10;
-            }
-            if (p.z < -s.away * 0.93) { p = float3((luck.x - 0.5) * s.window.x, -s.deck, luck.y * s.away * 0.4); v = 0.0; }
-        }
-        // Палец раздвигает искры.
-        if (s.touch.z > 0.01) {
-            float2 gap = seen(s, p).xy - s.touch.xy;
-            float push = exp(-dot(gap, gap) / 1500.0) * s.touch.z;
-            v += float3(gap.x, -gap.y, -30.0) * push * 420.0 * s.dt;
-        }
-        p += clamp(v, -2600.0, 2600.0) * s.dt;
-        float heat = spark.place.w + (glow - spark.place.w) * (1.0 - exp(-s.dt * (glow > spark.place.w ? 26.0 : 6.0)));
-        sparks[id] = { float4(p, heat), float4(v, 0) };
-    }
-
-    """
-
     private static let sparks = """
 
     struct Dot { float4 place [[position]]; float size [[point_size]]; float light; };
+    /// Быстрая искра смазывается в чёрточку, как на снимке с выдержкой.
+    struct Streak { float4 place [[position]]; float size [[point_size]]; float light [[flat]]; float3 trail [[flat]]; };
 
     /// Первый проход рисует сами искры, второй — их отражение в воде.
-    vertex Dot seaSpark(uint id [[vertex_id]], uint copy [[instance_id]], constant Sea &s [[buffer(0)]],
+    vertex Streak seaSpark(uint id [[vertex_id]], uint copy [[instance_id]], constant Sea &s [[buffer(0)]],
                         const device Spark *sparks [[buffer(1)]], constant float *history [[buffer(2)]], constant float &scale [[buffer(3)]]) {
         float4 spark = sparks[id].place;
         float3 p = spark.xyz;
@@ -139,14 +71,27 @@ enum SeaShader {
             p.y = level - up * 0.92;
             light *= 0.40 * exp(-up / (s.deck * 2.6));
         }
-        float3 at = seen(s, p);
-        Dot out;
-        out.place = onScreen(s, at.xy);
-        float size = s.spark * clamp(at.z, 0.2, 7.0) * scale;
-        out.size = max(size, 1.0);
-        out.light = light * min(size, 1.0) * smoothstep(9.0, 4.0, at.z);
+        float3 at = seen(s, p), v = sparks[id].speed.xyz;
+        if (copy == 1) { v.y = -v.y; }
+        float2 trail = (at.xy - seen(s, p - v * 0.011).xy) * scale;
+        float grit = chance(id, 3.0).z, size = s.spark * (0.78 + 0.62 * grit * grit) * clamp(at.z, 0.2, 7.0) * scale;
+        float run = min(length(trail), 13.0 * scale), body = max(size, 1.0);
+        run = run > body * 0.5 ? run : 0.0;
+        Streak out;
+        out.place = onScreen(s, at.xy - (run > 0.0 ? normalize(trail) * run * 0.5 / scale : 0.0));
+        out.size = body + run;
+        out.trail = float3(run > 0.0 ? normalize(trail) : float2(1, 0), body / out.size);
+        // Тот же свет ложится на большую длину, поэтому след бледнее.
+        out.light = light * min(size, 1.0) * smoothstep(9.0, 4.0, at.z) * mix(1.0, body / out.size, 0.75);
         if (out.light < 0.004) { out.place = float4(-9, -9, 0, 1); }
         return out;
+    }
+    fragment float4 seaStreak(Streak in [[stage_in]], float2 at [[point_coord]]) {
+        float2 to = at * 2.0 - 1.0;
+        float along = dot(to, in.trail.xy), aside = dot(to, float2(-in.trail.y, in.trail.x)), body = in.trail.z;
+        float past = max(abs(along) - (1.0 - body), 0.0);
+        float light = smoothstep(1.0, 0.35, (past * past + aside * aside) / (body * body));
+        return float4(in.light * light * (body < 0.99 ? 0.35 + 0.65 * smoothstep(-1.0, 0.8, along) : 1.0), 0, 0, 0);
     }
     fragment float4 seaDot(Dot in [[stage_in]], float2 at [[point_coord]]) {
         float2 to = at * 2.0 - 1.0;
