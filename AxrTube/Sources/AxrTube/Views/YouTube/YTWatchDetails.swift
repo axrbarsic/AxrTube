@@ -50,7 +50,8 @@ struct YTWatchDetails: View {
                 VStack(alignment: .leading, spacing: 0) {
                     titleBlock
                     channelRow
-                    actionChips
+                    YTWatchActions(likeStatus: likeStatus, likeCount: owner.likeCountText, saveState: saveState,
+                                   actions: actions, edr: edr, confirmRemove: $confirmRemove)
                     commentsTeaser
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
@@ -146,78 +147,6 @@ struct YTWatchDetails: View {
         .clipShape(Circle())
     }
 
-    private var actionChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                HStack(spacing: 0) {
-                    chipButton(likeStatus == .like ? "hand.thumbsup.fill" : "hand.thumbsup", owner.likeCountText, action: actions.like)
-                        .accessibilityLabel("Нравится")
-                    Rectangle().fill(YTColor.divider).frame(width: 1, height: 20)
-                    chipButton(likeStatus == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown", nil, action: actions.dislike)
-                        .accessibilityLabel("Не нравится")
-                }
-                .background(YTColor.chip, in: Capsule())
-                .ytEDRPress(edr, tint: .white)
-                chip("arrowshape.turn.up.right", "Поделиться", action: actions.share)
-                saveChip
-                    .ytEDRPress(edr, tint: .blue)
-                .accessibilityIdentifier("watch.download")
-                chip("text.quote", "Текст видео", action: actions.transcript)
-                    .accessibilityIdentifier("watch.transcript")
-            }
-            .padding(.horizontal, 12)
-            // Ряд ловит палец и чуть выше, и чуть ниже кнопок; место на экране то же.
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .padding(.top, -10)
-        .padding(.bottom, 2)
-    }
-
-    @ViewBuilder private var saveChip: some View {
-        switch saveState {
-        case .none:
-            // Tap saves the video; long press offers the audio-only file.
-            // Не `Menu`: оно забирает палец себе, и ряд не прокручивается.
-            chip("bookmark", "Сохранить") {
-                AxrHaptics.shared.perform(.primaryAction)
-                actions.downloadVideo()
-            }
-            .contentShape(.contextMenuPreview, Capsule())
-            .contextMenu {
-                Button(action: actions.downloadAudio) { Label("Сохранить только звук", systemImage: "headphones") }
-            }
-        case .saving(let fraction):
-            let progress = fraction.isFinite ? min(max(fraction, 0), 0.99) : 0
-            let percent = Int((progress * 100).rounded(.down))
-            Button { confirmRemove = true } label: {
-                HStack(spacing: 6) {
-                    ZStack {
-                        Circle().stroke(YTColor.divider, lineWidth: 2.5)
-                        Circle().trim(from: 0, to: progress)
-                            .stroke(YTColor.cached, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.linear(duration: 0.2), value: progress)
-                    }
-                    .frame(width: 16, height: 16)
-                    Text(percent > 0 ? "\(percent)%" : "В очереди")
-                        .font(.system(size: 14, weight: .medium).monospacedDigit())
-                }
-                .foregroundStyle(YTColor.primaryText)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(YTColor.chip, in: Capsule())
-            }
-            .buttonStyle(YTPressStyle())
-            .accessibilityLabel(percent > 0 ? "Сохранено \(percent) процентов, ещё не готово" : "Сохранение в очереди")
-        case .saved:
-            Button { confirmRemove = true } label: {
-                chipLabel("bookmark.fill", "Сохранено").background(YTColor.chip, in: Capsule())
-            }
-            .buttonStyle(YTPressStyle())
-        }
-    }
-
     private var commentsTeaser: some View {
         Button(action: actions.comments) {
             HStack {
@@ -254,28 +183,6 @@ struct YTWatchDetails: View {
             return text
         }
         return words.dropLast().joined(separator: " ")
-    }
-
-    private func chip(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            chipLabel(icon, title).background(YTColor.chip, in: Capsule())
-        }
-        .buttonStyle(YTPressStyle())
-    }
-
-    private func chipButton(_ icon: String, _ title: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) { chipLabel(icon, title) }
-            .buttonStyle(YTPressStyle())
-    }
-
-    private func chipLabel(_ icon: String, _ title: String?) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 15))
-            if let title { Text(title).font(.system(size: 14, weight: .medium)) }
-        }
-        .foregroundStyle(YTColor.primaryText)
-        .padding(.horizontal, 14)
-        .frame(height: 36)
     }
 }
 #endif
