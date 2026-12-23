@@ -2,13 +2,16 @@
 
 Стенд для настройки эффекта без установки приложения: https://axrbarsic.github.io/AxrTube/
 
-Частицы слушают микрофон. Нужен WebGPU: iOS 26 и новее, свежий Chrome или Safari. Звук не покидает устройство. `?demo` в адресе заменяет микрофон искусственной речью.
+Всё спонтанно: примерно раз в секунду, в случайный миг, появляется новая сцена, а внутри неё внезапно случаются мутации, кувырки, рывки и обратный ход времени. Её строение растёт из 64 случайных бит: одна из девяти основ, цепочка из двух–шести преобразований (всего их пятнадцать), случайные ступени, симметрия, движение, свет. Перед показом сцену примеряют к экрану и сравнивают с восьмьюдесятью последними, похожие не показывают. Ритм внутренний, микрофон не нужен.
 
-| Здесь | В приложении (`AxrTube/Sources/AxrTube/Views/Swarm`) |
+Нужен WebGPU: iOS 26 и новее, свежий Chrome или Safari. `?scene=код` выращивает сцену заново по её коду.
+
+| Файл | Что в нём |
 |---|---|
-| `gpu/shapes.js`, `gpu/space.js` | `SwarmShapes.swift`, `SwarmSolids.swift`, `SwarmSpace.swift` |
-| `gpu/pulse.js`, `gpu/renderer.js` | `PulseShader.swift`, `SwarmShader.swift`, `SwarmRenderer.swift` |
-| `js/figure.js`, `js/director.js` | `SwarmFigure.swift`, `SwarmTemper.swift`, `SwarmDirector.swift` |
-| `js/ear.js` | `FogState.swift`, `WavesState.swift` |
+| `gpu/genome.js` | основы и преобразования для видеочипа |
+| `js/genome.js` | их двойник для процессора: примерка и сравнение |
+| `js/scene.js` | сочинение сцены и отбор непохожих |
+| `js/director.js`, `js/rhythm.js` | смена сцен, повороты, внутренний ритм |
+| `gpu/pulse.js`, `gpu/renderer.js` | полёт частиц и рисование, как в `PulseShader.swift` |
 
-Выложить: `git push origin $(git subtree split --prefix=web/pulse):refs/heads/gh-pages`
+Выложить: `Tools/publish_pulse.sh "сообщение"`
