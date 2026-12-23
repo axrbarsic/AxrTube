@@ -1,0 +1,15 @@
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-TARGETDURATION:7
+#EXTINF:4.033333,
+https://rr1---sn-fixture.googlevideo.com/fixture/plain/233-0/0.ts
+#EXTINF:4.333333,
+https://rr1---sn-fixture.googlevideo.com/fixture/plain/233-0/1.ts
+#EXTINF:4.866666,
+https://rr1---sn-fixture.googlevideo.com/fixture/plain/233-0/2.ts
+#EXTINF:6.9,
+https://rr1---sn-fixture.googlevideo.com/fixture/plain/233-0/3.ts
+#EXTINF:4.233333,
+https://rr1---sn-fixture.googlevideo.com/fixture/plain/233-0/4.ts
+#EXT-X-ENDLIST

@@ -1,0 +1,44 @@
+import Foundation
+
+/// Страница канала и подписка на него.
+extension InnerTubeAPI {
+    /// Вкладки страницы канала.
+    private enum Tab: String {
+        case videos = "EgZ2aWRlb3PyBgQKAjoA"
+        /// Только шапка, без роликов.
+        case about = "EgVhYm91dA=="
+    }
+
+    public func channel(_ name: String) async throws -> (channel: Channel, videos: VideoGroup) {
+        let id = try await channelID(for: name)
+        let page = try await browse(id, after: nil, as: .web)
+        let channel = ChannelReader.header(page, id: id)
+        return (channel, FeedReader.page(page, title: channel.title))
+    }
+
+    public func channelAvatar(_ name: String) async throws -> URL? {
+        let id = try await channelID(for: name)
+        let page = try await browse(id, after: nil, as: .web, params: Tab.about.rawValue, for: .artwork)
+        return ChannelReader.header(page, id: id).thumbnailURL
+    }
+
+    public func channelVideos(_ id: String, after next: String? = nil) async throws -> VideoGroup {
+        FeedReader.page(try await browse(id, after: next, as: .web, params: Tab.videos.rawValue), title: nil)
+    }
+
+    /// Имя «@…» → идентификатор: сначала спрашиваем сам YouTube, затем ищем.
+    private func channelID(for name: String) async throws -> String {
+        guard name.hasPrefix("@") else { return name }
+        let resolve = Call(endpoint: "navigation/resolve_url", body: ["url": "\(Self.site)/\(name)"])
+        if let id = try? await send(resolve)["endpoint", "browseEndpoint", "browseId"].string, !id.isEmpty { return id }
+        let onlyChannels = "EgIQAg%3D%3D"
+        let results = try await send(Call(endpoint: "search", body: ["query": String(name.dropFirst()), "params": onlyChannels]))
+        return ChannelReader.match(handle: name, in: results) ?? name
+    }
+
+    // MARK: Подписка
+
+    public func subscribe(channelId: String) async throws { try await act("subscription/subscribe", ["channelIds": [channelId]]) }
+
+    public func unsubscribe(channelId: String) async throws { try await act("subscription/unsubscribe", ["channelIds": [channelId]]) }
+}

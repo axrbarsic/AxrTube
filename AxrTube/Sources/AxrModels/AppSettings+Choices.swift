@@ -1,0 +1,83 @@
+import SwiftUI
+
+/// Варианты, из которых выбирают в настройках. Значения записаны на телефонах.
+public extension AppSettings {
+    enum VideoGravityMode: String, Codable, CaseIterable, Sendable { case fit, fill }
+    enum HistoryState: String, Codable, CaseIterable, Sendable { case enabled, disabled }
+    enum SponsorBlockAction: String, Codable, CaseIterable, Sendable { case skip, showToast, nothing }
+    enum OfflineAutoSaveMode: String, Codable, CaseIterable, Sendable { case off, audio, video }
+
+    enum VideoQuality: String, Codable, CaseIterable, Sendable {
+        case auto
+        case q2160 = "2160p", q1440 = "1440p", q1080 = "1080p", q720 = "720p"
+        case q480 = "480p", q360 = "360p", q240 = "240p", q144 = "144p"
+
+        /// Высота кадра; `nil` у «Авто», потому что предела нет.
+        public var maxHeight: Int? { Int(rawValue.dropLast()) }
+
+        public static func from(height: Int) -> Self? { Self(rawValue: "\(height)p") }
+    }
+
+    enum DataSaverMode: String, Codable, CaseIterable, Sendable {
+        case off, cellular, always
+
+        public var displayName: String {
+            switch self {
+            case .off: "Выкл"
+            case .cellular: "На мобильной сети"
+            case .always: "Всегда"
+            }
+        }
+    }
+
+    enum Appearance: String, Codable, CaseIterable, Sendable {
+        /// `system` больше не предлагается, но встречается в старых записях.
+        case system, dark, light, matrix
+
+        public static let phoneChoices: [Self] = [.light, .dark, .matrix]
+
+        public var colorScheme: ColorScheme? {
+            switch self {
+            case .system: nil
+            case .light: .light
+            case .dark, .matrix: .dark
+            }
+        }
+
+        public func resolvedPhoneAppearance(systemScheme: ColorScheme) -> Self {
+            guard self == .system else { return self }
+            return systemScheme == .dark ? .dark : .light
+        }
+
+        public var displayName: String {
+            switch self {
+            case .system: "Как на устройстве"
+            case .light: "Светлая тема"
+            case .dark: "Тёмная тема"
+            case .matrix: "Матрица"
+            }
+        }
+    }
+
+    /// Темы прежних версий. На iPhone вид задаёт `Appearance`, а это значение
+    /// читают кнопка «Поделиться» и старые записи.
+    enum ThemeName: String, Codable, CaseIterable, Sendable {
+        case matrix = "Matrix", monochrome = "Monochrome", timeline = "Timeline"
+        case colorWashDark = "ColorWashDark", colorWashLight = "ColorWashLight"
+        case spatialDeck = "SpatialDeck", livingPoster = "LivingPoster"
+        case signalMap = "SignalMap", prismRooms = "PrismRooms"
+
+        public var colorScheme: ColorScheme? {
+            [.monochrome, .timeline, .colorWashLight, .signalMap].contains(self) ? .light : .dark
+        }
+
+        /// Понимает и самые первые названия: System, Light и Dark.
+        public static func migrated(rawValue: String) -> Self? {
+            Self(rawValue: rawValue) ?? ["System": .matrix, "Dark": .matrix, "Light": .colorWashLight][rawValue]
+        }
+
+        public init(from decoder: Decoder) throws {
+            self = Self.migrated(rawValue: try String(from: decoder)) ?? .matrix
+        }
+    }
+}

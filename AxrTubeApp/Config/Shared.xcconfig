@@ -1,0 +1,34 @@
+// Общие настройки сборки всех целей.
+
+// Меняет Tools/new_version.py
+MARKETING_VERSION = 26
+CURRENT_PROJECT_VERSION = 26
+
+// Имя приложения для Apple и команда. Свои значения пишутся в Secrets.xcconfig рядом:
+//   DEVELOPMENT_TEAM = ...
+//   APP_ID = com.example.axrtube
+APP_ID = com.axrtube.app
+DEVELOPMENT_TEAM =
+#include? "Secrets.xcconfig"
+APP_GROUP = group.$(APP_ID)
+
+PRODUCT_NAME = $(TARGET_NAME)
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = AxrTube
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+
+SWIFT_VERSION = 6.0
+CLANG_ENABLE_MODULES = YES
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+DEAD_CODE_STRIPPING = YES
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym

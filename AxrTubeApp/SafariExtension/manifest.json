@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "AxrTube",
+  "version": "1.1",
+  "description": "Открывает ролики YouTube в AxrTube.",
+  "icons": {
+    "16": "Icon-16.png",
+    "48": "Icon-48.png",
+    "96": "Icon-96.png",
+    "128": "Icon-128.png"
+  },
+  "permissions": [
+    "tabs"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "matches": [
+        "*://www.youtube.com/watch*",
+        "*://www.youtube.com/shorts/*",
+        "*://m.youtube.com/watch*",
+        "*://m.youtube.com/shorts/*",
+        "*://music.youtube.com/watch*",
+        "*://youtu.be/*"
+      ]
+    }
+  ]
+}

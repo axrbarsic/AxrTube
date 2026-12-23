@@ -1,0 +1,944 @@
+{
+ "playabilityStatus": {
+  "status": "OK"
+ },
+ "videoDetails": {
+  "lengthSeconds": "1524",
+  "isLiveContent": true,
+  "videoId": "dubbed",
+  "title": "Fixture",
+  "author": "Fixture"
+ },
+ "streamingData": {
+  "hlsManifestUrl": "https://manifest.googlevideo.com/fixture/dubbed/master.m3u8",
+  "adaptiveFormats": [
+   {
+    "itag": 136,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=136&clen=233902836&mime=video%2Fmp4&rqh=1&c=VISIONOS&dur=1523.999",
+    "mimeType": "video/mp4; codecs=\"avc1.64001F\"",
+    "bitrate": 2196848,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "qualityLabel": "720p",
+    "quality": "hd720",
+    "contentLength": "233902836"
+   },
+   {
+    "itag": 134,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=134&clen=67769848&mime=video%2Fmp4&rqh=1&c=VISIONOS&dur=1523.999",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401E\"",
+    "bitrate": 599073,
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "qualityLabel": "360p",
+    "quality": "medium",
+    "contentLength": "67769848"
+   },
+   {
+    "itag": 243,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=243&clen=57663935&mime=video%2Fwebm&rqh=1&c=VISIONOS&dur=1524.000",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "bitrate": 761073,
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "qualityLabel": "360p",
+    "quality": "medium",
+    "contentLength": "57663935"
+   },
+   {
+    "itag": 160,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=160&clen=16646503&mime=video%2Fmp4&rqh=1&c=VISIONOS&dur=1523.999",
+    "mimeType": "video/mp4; codecs=\"avc1.4D400C\"",
+    "bitrate": 127436,
+    "width": 256,
+    "height": 144,
+    "fps": 30,
+    "qualityLabel": "144p",
+    "quality": "tiny",
+    "contentLength": "16646503"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dar&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Arabic",
+     "id": "ar.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dbn&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Bangla",
+     "id": "bn.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "German (DE)",
+     "id": "de-DE.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Des-US&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Spanish (US)",
+     "id": "es-US.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dfr-FR&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "French (FR)",
+     "id": "fr-FR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dhi&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hindi",
+     "id": "hi.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Did&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Indonesian",
+     "id": "id.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dit&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Italian",
+     "id": "it.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Diw&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hebrew",
+     "id": "iw.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dja&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Japanese",
+     "id": "ja.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dko&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Korean",
+     "id": "ko.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dml&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Malayalam",
+     "id": "ml.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dnl-NL&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Dutch (NL)",
+     "id": "nl-NL.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpa&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50959,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Punjabi",
+     "id": "pa.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpl&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Polish",
+     "id": "pl.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpt-BR&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Portuguese (BR)",
+     "id": "pt-BR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dru&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Russian",
+     "id": "ru.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dta&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Tamil",
+     "id": "ta.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dte&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Telugu",
+     "id": "te.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9295304&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Duk&c=VISIONOS&dur=1524.250",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50855,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Ukrainian",
+     "id": "uk.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "9295304"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=139&clen=9294889&mime=audio%2Fmp4&rqh=1&xtags=acont%3Doriginal%3Alang%3Den-US&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 51103,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "English (US) original",
+     "id": "en-US.4",
+     "audioIsDefault": true
+    },
+    "contentLength": "9294889"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dar&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Arabic",
+     "id": "ar.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dbn&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Bangla",
+     "id": "bn.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "German (DE)",
+     "id": "de-DE.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Des-US&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Spanish (US)",
+     "id": "es-US.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dfr-FR&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "French (FR)",
+     "id": "fr-FR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dhi&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hindi",
+     "id": "hi.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Did&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Indonesian",
+     "id": "id.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dit&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Italian",
+     "id": "it.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Diw&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hebrew",
+     "id": "iw.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dja&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Japanese",
+     "id": "ja.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dko&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Korean",
+     "id": "ko.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dml&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Malayalam",
+     "id": "ml.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dnl-NL&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Dutch (NL)",
+     "id": "nl-NL.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpa&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131708,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Punjabi",
+     "id": "pa.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpl&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Polish",
+     "id": "pl.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpt-BR&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Portuguese (BR)",
+     "id": "pt-BR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dru&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Russian",
+     "id": "ru.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dta&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131655,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Tamil",
+     "id": "ta.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dte&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Telugu",
+     "id": "te.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24667588&mime=audio%2Fmp4&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Duk&c=VISIONOS&dur=1524.157",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131531,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Ukrainian",
+     "id": "uk.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "24667588"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=140&clen=24666409&mime=audio%2Fmp4&rqh=1&xtags=acont%3Doriginal%3Alang%3Den-US&c=VISIONOS&dur=1524.064",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131835,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "English (US) original",
+     "id": "en-US.4",
+     "audioIsDefault": true
+    },
+    "contentLength": "24666409"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22417716&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dar&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 134340,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Arabic",
+     "id": "ar.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22417716"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22277117&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dbn&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 131576,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Bangla",
+     "id": "bn.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22277117"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22828830&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 148668,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "German (DE)",
+     "id": "de-DE.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22828830"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22407325&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Des-US&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 147775,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Spanish (US)",
+     "id": "es-US.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22407325"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22011918&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dfr-FR&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 139482,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "French (FR)",
+     "id": "fr-FR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22011918"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22711736&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dhi&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 145905,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hindi",
+     "id": "hi.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22711736"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22403515&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Did&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 140596,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Indonesian",
+     "id": "id.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22403515"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22891488&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dit&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 151303,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Italian",
+     "id": "it.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22891488"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=21537525&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Diw&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 129192,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Hebrew",
+     "id": "iw.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "21537525"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=21967906&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dja&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 129813,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Japanese",
+     "id": "ja.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "21967906"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=21784660&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dko&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 130647,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Korean",
+     "id": "ko.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "21784660"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22672661&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dml&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 140544,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Malayalam",
+     "id": "ml.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22672661"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22179302&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dnl-NL&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 128887,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Dutch (NL)",
+     "id": "nl-NL.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22179302"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22211733&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpa&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 132584,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Punjabi",
+     "id": "pa.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22211733"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22479760&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpl&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 132456,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Polish",
+     "id": "pl.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22479760"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22346153&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dpt-BR&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 140809,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Portuguese (BR)",
+     "id": "pt-BR.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22346153"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22371551&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dru&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 127474,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Russian",
+     "id": "ru.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22371551"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22822142&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dta&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 134676,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Tamil",
+     "id": "ta.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22822142"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22649676&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Dte&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 134009,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Telugu",
+     "id": "te.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22649676"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22712227&mime=audio%2Fwebm&rqh=1&xtags=acont%3Ddubbed-auto%3Alang%3Duk&c=VISIONOS&dur=1524.121",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 136785,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "Ukrainian",
+     "id": "uk.10",
+     "audioIsDefault": false,
+     "isAutoDubbed": true
+    },
+    "contentLength": "22712227"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-fixture.googlevideo.com/videoplayback?id=dubbed&itag=251&clen=22795252&mime=audio%2Fwebm&rqh=1&xtags=acont%3Doriginal%3Alang%3Den-US&c=VISIONOS&dur=1524.041",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 143897,
+    "quality": "tiny",
+    "audioTrack": {
+     "displayName": "English (US) original",
+     "id": "en-US.4",
+     "audioIsDefault": true
+    },
+    "contentLength": "22795252"
+   }
+  ]
+ }
+}

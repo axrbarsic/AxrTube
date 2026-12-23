@@ -1,0 +1,795 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1D432B91E25B8310E225AF41 /* AxrTube/library file */ = {
+			isa = PBXBuildFile;
+			productRef = 35FA45A302D2E2926A1C7B9C;
+		};
+		30CB1F91D9E7B25B8613EB9B /* AxrTubeShare/library file */ = {
+			isa = PBXBuildFile;
+			productRef = E715717A58EEE35A8CC2D461;
+		};
+		361F070701C66BB0E0137921 /* embed AxrTubeSafari */ = {
+			isa = PBXBuildFile;
+			fileRef = E21655CDCF95BD0C66B38B90;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		77B8EFE37ABFC53617F034DE /* embed AxrTubeWidget */ = {
+			isa = PBXBuildFile;
+			fileRef = D3950EA7A97EEB7F9E754965;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		C8D9C8823846F16DCA65BD77 /* embed AxrTubeShare */ = {
+			isa = PBXBuildFile;
+			fileRef = 031BE9ADFC890FACAFA8F28B;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		E57773051ED9ACF3B69E023E /* AxrTubeWidget/library file */ = {
+			isa = PBXBuildFile;
+			productRef = 11E4574074C268219C675B2A;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B5EEE20B12D853A847E964B9 /* AxrTube->AxrTubeSafari/proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 47B165710D0B58B6D597B709;
+			proxyType = 1;
+			remoteGlobalIDString = E2ECA64E37C335D4EC3AE32A;
+			remoteInfo = AxrTubeSafari;
+		};
+		B98CAF9F34BF4BC4779AB95A /* AxrTube->AxrTubeShare/proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 47B165710D0B58B6D597B709;
+			proxyType = 1;
+			remoteGlobalIDString = CB3D42AEEA27269F43118650;
+			remoteInfo = AxrTubeShare;
+		};
+		CFAB9A1884938F2A3A625A17 /* AxrTube->AxrTubeWidget/proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 47B165710D0B58B6D597B709;
+			proxyType = 1;
+			remoteGlobalIDString = 8DE2C834C671AC2740D9D967;
+			remoteInfo = AxrTubeWidget;
+		};
+		F50C43A27D4E72F9181577F4 /* AxrTubeUITests->AxrTube/proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 47B165710D0B58B6D597B709;
+			proxyType = 1;
+			remoteGlobalIDString = C95F808F503AB075BD409826;
+			remoteInfo = AxrTube;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BEE9BE518931F150891B0332 /* AxrTube/Embed */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				77B8EFE37ABFC53617F034DE,
+				C8D9C8823846F16DCA65BD77,
+				361F070701C66BB0E0137921,
+			);
+			name = "Embed Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		031BE9ADFC890FACAFA8F28B /* AxrTubeShare/product */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = AxrTubeShare.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		6F8091D3057F3555BFFB3421 /* AxrTubeUITests/product */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = AxrTubeUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		91A96CED466FAED11A65A0D5 /* AxrTube/product */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = AxrTube.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D3950EA7A97EEB7F9E754965 /* AxrTubeWidget/product */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = AxrTubeWidget.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		E21655CDCF95BD0C66B38B90 /* AxrTubeSafari/product */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = AxrTubeSafari.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		F5CA644622CBC4552E4446EC /* xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Shared.xcconfig;
+			sourceTree = "<group>";
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		134CC5DB93F775E903EF6E8C /* Resources/exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = C95F808F503AB075BD409826;
+		};
+		42614545F78DDF382ECB5EAC /* ShareExtension/exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CB3D42AEEA27269F43118650;
+		};
+		59C582AA444599DDFC4B8D97 /* Widget/exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 8DE2C834C671AC2740D9D967;
+		};
+		E35AA2BA60A18A9969171A7D /* SafariExtension/exceptions */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E2ECA64E37C335D4EC3AE32A;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0DEB6779C6641F3EC83341FD /* Sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		16CA28E448B3FEDF355BBFB6 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		5B862A95FDA4CE37E9A03723 /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Resources;
+			sourceTree = "<group>";
+			exceptions = (
+				134CC5DB93F775E903EF6E8C,
+			);
+		};
+		74164DE62DAE8BCFFA6B4DDB /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ShareExtension;
+			sourceTree = "<group>";
+			exceptions = (
+				42614545F78DDF382ECB5EAC,
+			);
+		};
+		8639E96DDAC500427961F4DD /* SafariExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SafariExtension;
+			sourceTree = "<group>";
+			exceptions = (
+				E35AA2BA60A18A9969171A7D,
+			);
+		};
+		E1790D991BAA528233705EED /* Widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widget;
+			sourceTree = "<group>";
+			exceptions = (
+				59C582AA444599DDFC4B8D97,
+			);
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8BA0F536CCA5A17FE48F99CD /* AxrTube/Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D432B91E25B8310E225AF41,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		98C6B5309E51131EC429E45D /* AxrTubeShare/Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30CB1F91D9E7B25B8613EB9B,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B8EF31EAA522FA0F647DEE4E /* AxrTubeWidget/Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E57773051ED9ACF3B69E023E,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		07B725A6B54B1EBFC60739FF /* main */ = {
+			isa = PBXGroup;
+			children = (
+				0DEB6779C6641F3EC83341FD,
+				5B862A95FDA4CE37E9A03723,
+				74164DE62DAE8BCFFA6B4DDB,
+				E1790D991BAA528233705EED,
+				8639E96DDAC500427961F4DD,
+				16CA28E448B3FEDF355BBFB6,
+				7F6CA29F1D3AEACBDF6885D8,
+				3E9779C2758F45C11A5B2E25,
+			);
+			sourceTree = "<group>";
+		};
+		3E9779C2758F45C11A5B2E25 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D3950EA7A97EEB7F9E754965,
+				031BE9ADFC890FACAFA8F28B,
+				E21655CDCF95BD0C66B38B90,
+				91A96CED466FAED11A65A0D5,
+				6F8091D3057F3555BFFB3421,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7F6CA29F1D3AEACBDF6885D8 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				F5CA644622CBC4552E4446EC,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		01FDF11F21C61CCEDABD56DD /* AxrTubeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 74D688A29E0DFC2B1A876171;
+			buildPhases = (
+				6060B66907A1EB6C3C79B51E,
+				83944A128F050B0A64B367BB,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DC51519500DC153E113B685C,
+			);
+			fileSystemSynchronizedGroups = (
+				16CA28E448B3FEDF355BBFB6,
+			);
+			name = AxrTubeUITests;
+			productName = AxrTubeUITests;
+			productReference = 6F8091D3057F3555BFFB3421;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		8DE2C834C671AC2740D9D967 /* AxrTubeWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1A77E254B2BB423B885A681;
+			buildPhases = (
+				179FC1C6A50B1C384E474026,
+				D8CF425C89129FCB0BADB413,
+				B8EF31EAA522FA0F647DEE4E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E1790D991BAA528233705EED,
+			);
+			name = AxrTubeWidget;
+			packageProductDependencies = (
+				11E4574074C268219C675B2A,
+			);
+			productName = AxrTubeWidget;
+			productReference = D3950EA7A97EEB7F9E754965;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C95F808F503AB075BD409826 /* AxrTube */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FFB11DAC669BC6A987C91247;
+			buildPhases = (
+				65E59637FD59D5EC909CC4BD,
+				D812F6CF00C3BA0189BE0A5D,
+				8BA0F536CCA5A17FE48F99CD,
+				BEE9BE518931F150891B0332,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				82C382D7B40F914EE1DB5466,
+				7A8039D4ED72359D9F3F6BC2,
+				EEC73D925AE43A38F470EAFF,
+			);
+			fileSystemSynchronizedGroups = (
+				0DEB6779C6641F3EC83341FD,
+				5B862A95FDA4CE37E9A03723,
+			);
+			name = AxrTube;
+			packageProductDependencies = (
+				35FA45A302D2E2926A1C7B9C,
+			);
+			productName = AxrTube;
+			productReference = 91A96CED466FAED11A65A0D5;
+			productType = "com.apple.product-type.application";
+		};
+		CB3D42AEEA27269F43118650 /* AxrTubeShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 05E925B84C7B008A89B72D36;
+			buildPhases = (
+				7ADFE06178C4DDCDBA9E1B92,
+				07B1BD3D34C336FEF0C73914,
+				98C6B5309E51131EC429E45D,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				74164DE62DAE8BCFFA6B4DDB,
+			);
+			name = AxrTubeShare;
+			packageProductDependencies = (
+				E715717A58EEE35A8CC2D461,
+			);
+			productName = AxrTubeShare;
+			productReference = 031BE9ADFC890FACAFA8F28B;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E2ECA64E37C335D4EC3AE32A /* AxrTubeSafari */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F0EFB228E82A9DEB804F876;
+			buildPhases = (
+				3ED1D424DDD61A422D82536B,
+				69891E9FB11A9BDA07D3CCD6,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				8639E96DDAC500427961F4DD,
+			);
+			name = AxrTubeSafari;
+			productName = AxrTubeSafari;
+			productReference = E21655CDCF95BD0C66B38B90;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		47B165710D0B58B6D597B709 /* project */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					01FDF11F21C61CCEDABD56DD = {
+						TestTargetID = C95F808F503AB075BD409826;
+					};
+				};
+			};
+			buildConfigurationList = B53C4E77A50259B5328CFFAD;
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				Base,
+			);
+			mainGroup = 07B725A6B54B1EBFC60739FF;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4AED2585965AF390F47DD27D,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3E9779C2758F45C11A5B2E25;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C95F808F503AB075BD409826,
+				01FDF11F21C61CCEDABD56DD,
+				8DE2C834C671AC2740D9D967,
+				CB3D42AEEA27269F43118650,
+				E2ECA64E37C335D4EC3AE32A,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		07B1BD3D34C336FEF0C73914 /* AxrTubeShare/Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		69891E9FB11A9BDA07D3CCD6 /* AxrTubeSafari/Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		83944A128F050B0A64B367BB /* AxrTubeUITests/Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D812F6CF00C3BA0189BE0A5D /* AxrTube/Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D8CF425C89129FCB0BADB413 /* AxrTubeWidget/Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		179FC1C6A50B1C384E474026 /* AxrTubeWidget/Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3ED1D424DDD61A422D82536B /* AxrTubeSafari/Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6060B66907A1EB6C3C79B51E /* AxrTubeUITests/Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		65E59637FD59D5EC909CC4BD /* AxrTube/Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7ADFE06178C4DDCDBA9E1B92 /* AxrTubeShare/Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7A8039D4ED72359D9F3F6BC2 /* AxrTube->AxrTubeShare */ = {
+			isa = PBXTargetDependency;
+			target = CB3D42AEEA27269F43118650;
+			targetProxy = B98CAF9F34BF4BC4779AB95A;
+		};
+		82C382D7B40F914EE1DB5466 /* AxrTube->AxrTubeWidget */ = {
+			isa = PBXTargetDependency;
+			target = 8DE2C834C671AC2740D9D967;
+			targetProxy = CFAB9A1884938F2A3A625A17;
+		};
+		DC51519500DC153E113B685C /* AxrTubeUITests->AxrTube */ = {
+			isa = PBXTargetDependency;
+			target = C95F808F503AB075BD409826;
+			targetProxy = F50C43A27D4E72F9181577F4;
+		};
+		EEC73D925AE43A38F470EAFF /* AxrTube->AxrTubeSafari */ = {
+			isa = PBXTargetDependency;
+			target = E2ECA64E37C335D4EC3AE32A;
+			targetProxy = B5EEE20B12D853A847E964B9;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		03250BA883A0F0C34A02F411 /* AxrTubeWidget/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).downloadwidget";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		110D990D845EDF717FCA952A /* project/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+			baseConfigurationReference = F5CA644622CBC4552E4446EC;
+		};
+		218E73125E46142348B36E40 /* AxrTube/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				PRODUCT_MODULE_NAME = AxrTubeApp;
+			};
+			name = Debug;
+		};
+		652B741082F70BB14B195FD4 /* project/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+			baseConfigurationReference = F5CA644622CBC4552E4446EC;
+		};
+		87F30729DDEB37883F497ADD /* AxrTubeWidget/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).downloadwidget";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		AC890C11FCBCB8F5932B0D8B /* AxrTubeSafari/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = SafariExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).safari";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		B2294527AF70B4446BC45C8D /* AxrTube/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/App.entitlements;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID)";
+				PRODUCT_MODULE_NAME = AxrTubeApp;
+			};
+			name = Release;
+		};
+		B60BBD68E1E4ED4A68A31765 /* AxrTubeUITests/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).uitests";
+				TEST_TARGET_NAME = AxrTube;
+			};
+			name = Debug;
+		};
+		E4D97A3762C0E891BD713376 /* AxrTubeSafari/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = SafariExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).safari";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		EC3504B9B55BE55D5C5BEEE3 /* AxrTubeShare/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).share";
+				SKIP_INSTALL = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/Share.entitlements;
+			};
+			name = Release;
+		};
+		F6A5C6FF5BCF0E846C07EF5A /* AxrTubeUITests/config/Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).uitests";
+				TEST_TARGET_NAME = AxrTube;
+			};
+			name = Release;
+		};
+		F6E40574DB002C7DE95C7D23 /* AxrTubeShare/config/Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).share";
+				SKIP_INSTALL = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/Share.entitlements;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		05E925B84C7B008A89B72D36 /* AxrTubeShare/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6E40574DB002C7DE95C7D23,
+				EC3504B9B55BE55D5C5BEEE3,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F0EFB228E82A9DEB804F876 /* AxrTubeSafari/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E4D97A3762C0E891BD713376,
+				AC890C11FCBCB8F5932B0D8B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		74D688A29E0DFC2B1A876171 /* AxrTubeUITests/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B60BBD68E1E4ED4A68A31765,
+				F6A5C6FF5BCF0E846C07EF5A,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1A77E254B2BB423B885A681 /* AxrTubeWidget/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				03250BA883A0F0C34A02F411,
+				87F30729DDEB37883F497ADD,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B53C4E77A50259B5328CFFAD /* project/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				652B741082F70BB14B195FD4,
+				110D990D845EDF717FCA952A,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FFB11DAC669BC6A987C91247 /* AxrTube/configs */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				218E73125E46142348B36E40,
+				B2294527AF70B4446BC45C8D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		4AED2585965AF390F47DD27D /* package */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../AxrTube;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		11E4574074C268219C675B2A /* AxrTubeWidget/library */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4AED2585965AF390F47DD27D;
+			productName = AxrTubeCore;
+		};
+		35FA45A302D2E2926A1C7B9C /* AxrTube/library */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4AED2585965AF390F47DD27D;
+			productName = AxrTube;
+		};
+		E715717A58EEE35A8CC2D461 /* AxrTubeShare/library */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4AED2585965AF390F47DD27D;
+			productName = AxrTubeCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 47B165710D0B58B6D597B709 /* Project object */;
+}

@@ -1,0 +1,90 @@
+#if os(iOS)
+import SwiftUI
+import AxrTubeCore
+@preconcurrency import Translation
+
+/// Вкладки, мини-плеер над ними и страница ролика поверх всего.
+struct MainTabView: View {
+    @State private var search: SearchModel
+    @State private var followed: FollowedChannelsModel
+    @State private var selectedTab: YTTab = .home
+    @Environment(SettingsStore.self) private var store
+    @Environment(PlayerStateStore.self) private var playerState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(api: InnerTubeAPI) {
+        // Поиск идёт без аккаунта: выдача не зависит от того, кто вошёл.
+        _search = State(initialValue: SearchModel(catalog: InnerTubeAPI()))
+        _followed = State(initialValue: FollowedChannelsModel(catalog: api))
+    }
+
+    private var tabs: [YTTab] { YTTab.visible(hideShorts: !store.settings.showShorts) }
+    private var hasMiniPlayer: Bool { playerState.presentation == .miniPlayer }
+
+    var body: some View {
+        let transcripts = playerState.vm.russianTranscriptTranslation
+        TabView(selection: $selectedTab) {
+            ForEach(tabs) { tab in
+                YTTabRoot(tab: tab, isSelected: tab == selectedTab).tag(tab)
+            }
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if hasMiniPlayer {
+                    MiniPlayerView {
+                        AxrHaptics.shared.perform(.contentSelection)
+                        playerState.expand()
+                    }
+                    .transition(.opacity)
+                }
+                tabBar
+            }
+            .background((selectedTab == .shorts ? Color.black : YTColor.background).ignoresSafeArea(edges: .bottom))
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hasMiniPlayer)
+        .onChange(of: store.settings.showShorts) { selectedTab = selectedTab.resolved(hideShorts: !store.settings.showShorts) }
+        .environment(search)
+        .environment(followed)
+        .translationTask(transcripts.configuration) { await transcripts.prepareTranslation(using: $0) }
+        .background { PlayerCover().frame(width: 0, height: 0) }
+    }
+
+    /// Flat, equally spaced YouTube tab bar (not system glass tabs).
+    private var tabBar: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(YTColor.divider).frame(height: 0.5)
+            HStack(spacing: 0) {
+                ForEach(tabs) { tab in
+                    Button {
+                        guard selectedTab != tab else {
+                            // YouTube: re-tapping the open tab scrolls to top, then refreshes.
+                            NotificationCenter.default.post(name: .ytTabReselected, object: tab.rawValue)
+                            return
+                        }
+                        AxrHaptics.shared.perform(.tabSelection)
+                        selectedTab = tab
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: tab.icon(selected: selectedTab == tab))
+                                .font(.system(size: 22))
+                                .frame(height: 26)
+                            Text(tab.title).font(.system(size: 10, weight: selectedTab == tab ? .medium : .regular))
+                        }
+                        .foregroundStyle(selectedTab == .shorts ? Color.white : YTColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tab.title)
+                    .accessibilityAddTraits(selectedTab == tab ? [.isSelected] : [])
+                    .accessibilityIdentifier("tab.\(tab.rawValue)")
+                }
+            }
+        }
+        .background(selectedTab == .shorts ? Color.black : YTColor.background)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("navigation.tabs")
+    }
+}
+#endif

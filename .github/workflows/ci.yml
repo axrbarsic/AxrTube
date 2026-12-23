@@ -1,0 +1,40 @@
+name: AxrTube CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: axrtube-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-and-simulator-build:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check Swift file sizes
+        run: python3 Tools/check_file_size.py
+
+      - name: Check architecture rules
+        run: python3 Tools/check_architecture.py
+
+      - name: Tests
+        run: swift test --package-path AxrTube
+
+      - name: iOS Simulator build
+        run: >-
+          xcodebuild
+          -workspace AxrTube.xcworkspace
+          -scheme AxrTube
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build

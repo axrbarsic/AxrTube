@@ -1,0 +1,16 @@
+{
+  "configurations" : [
+    { "id" : "5B0B7E0C-6C1D-4D0C-9E0B-2F6F2E6E0A11", "name" : "AxrTube", "options" : { "language" : "ru" } }
+  ],
+  "defaultOptions" : { "testTimeoutsEnabled" : true },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:AxrTubeApp.xcodeproj",
+        "identifier" : "01FDF11F21C61CCEDABD56DD",
+        "name" : "AxrTubeUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

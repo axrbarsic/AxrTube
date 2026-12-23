@@ -1,0 +1,38 @@
+import AxrYouTube
+import Foundation
+import AxrTubeCore
+
+/// Меняет ТВ-вход на куку сайта SAPISID: некоторые запросы youtube.com понимают только её.
+/// Google отдаёт её не всем, поэтому без неё приложение тоже работает.
+enum SiteCookie {
+    static func fetch(accessToken: String, accountID: String?) async -> String? {
+        // У временной сессии своё хранилище: чужие куки в приложение не попадут.
+        let session = TrafficSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+
+        var direct = URLRequest(url: URL(string: "https://accounts.google.com/accounts/OAuthLogin?source=youtube&issueuberauth=1")!)
+        direct.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        // Переадресации доводят до youtube.com и по дороге ставят куки.
+        _ = try? await session.data(for: direct, .account)
+        let site = URL(string: "https://www.youtube.com")!
+        if let cookie = session.configuration.httpCookieStorage?.cookies(for: site)?.first(where: { $0.name == "SAPISID" }) {
+            return cookie.value
+        }
+
+        guard let accountID else { return nil }
+        var browser = GoogleAccountAPI.form("https://accounts.google.com/oauth/multilogin?source=ChromiumBrowser&reuseCookies=0", [:])
+        browser.setValue("MultiBearer \(accessToken):\(accountID)", forHTTPHeaderField: "Authorization")
+        browser.httpBody = Data(" ".utf8)
+        guard let (body, _) = try? await session.data(for: browser, .account) else { return nil }
+        return cookie(inBrowserAnswer: body)
+    }
+
+    /// Перед JSON стоит `)]}'`, чтобы ответ нельзя было выполнить как скрипт.
+    static func cookie(inBrowserAnswer body: Data) -> String? {
+        guard let start = body.firstIndex(of: UInt8(ascii: "{")) else { return nil }
+        // Первая скобка может быть и частью защитной приставки, но в ней только закрывающая.
+        let answer = JSON(try? JSONSerialization.jsonObject(with: body[start...]))
+        guard answer["status"].string == "OK" else { return nil }
+        return answer["cookies"].list.first { $0["name"].string == "SAPISID" }?["value"].string
+    }
+}

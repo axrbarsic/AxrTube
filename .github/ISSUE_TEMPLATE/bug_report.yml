@@ -1,0 +1,25 @@
+name: Ошибка
+description: Что-то работает не так
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Версия AxrTube и iOS
+      description: Например, 24 на iOS 26
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что вы сделали, чего ждали и что вышло
+    validations:
+      required: true
+  - type: textarea
+    id: stats
+    attributes:
+      label: Снимок экрана
+      description: Для сбоев плеера включите окно статистики. Личные данные закройте
+    validations:
+      required: false

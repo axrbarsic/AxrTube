@@ -1,0 +1,34 @@
+# Система и редакторы
+.DS_Store
+*~
+*.log
+*.tmp
+tmp/
+
+# Xcode и Swift Package Manager
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+.build/
+.swiftpm/
+Package.resolved
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Подпись и секреты: только на этом компьютере
+AxrTubeApp/Config/Secrets.xcconfig
+GoogleService-Info.plist
+*.env
+*.p8
+*.p12
+*.mobileprovision
+
+# Локальные инструменты и опыты
+.codex-yandex-poc/
+.playwright-cli/
+.freebuff/
+.venv/
+Tools/.phone/
+experiments/
