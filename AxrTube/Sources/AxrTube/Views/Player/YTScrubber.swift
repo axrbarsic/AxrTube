@@ -63,8 +63,8 @@ struct YTScrubber: View {
         .accessibilityValue("\(formatDuration(vm.shownTime)) из \(formatDuration(vm.duration))")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: vm.seekRelative(seconds: Double(settingsStore.settings.seekForwardSeconds))
-            case .decrement: vm.seekRelative(seconds: -Double(settingsStore.settings.seekBackSeconds))
+            case .increment: vm.seekRelative(seconds: Double(TapSeek.step))
+            case .decrement: vm.seekRelative(seconds: -Double(TapSeek.step))
             @unknown default: break
             }
         }

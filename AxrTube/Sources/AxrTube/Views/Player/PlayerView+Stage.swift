@@ -48,11 +48,12 @@ extension PlayerView {
             guard !vm.hasVisibleEndCards else { return }
             AxrHaptics.shared.perform(.primaryAction)
             vm.toggleControls()
-        case .doubleTap(let forward):
+        case .seek(let forward, let total):
             AxrHaptics.shared.perform(.seekCommit)
-            let step = forward ? store.settings.seekForwardSeconds : store.settings.seekBackSeconds
-            vm.seekRelative(seconds: Double(forward ? step : -step))
-            seekHint = forward ? "\(step) с »" : "« \(step) с"
+            vm.seekRelative(seconds: Double(forward ? TapSeek.step : -TapSeek.step))
+            // Иначе появившиеся кнопки перехватят следующее касание.
+            vm.hideControls()
+            seekHint = forward ? "\(total) с »" : "« \(-total) с"
         case .holdBegan: vm.beginHoldSpeed()
         case .holdEnded: vm.endHoldSpeed()
         case .dragged(let distance):

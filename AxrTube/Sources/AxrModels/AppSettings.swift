@@ -18,6 +18,7 @@ public struct AppSettings: Sendable {
     public var pipEnabled = true
     public var miniPlayerEnabled = true
     public var landscapeAlwaysPlay = false
+    /// Плеер всегда перематывает на 10 секунд; поля хранятся ради старых записей.
     public var seekBackSeconds = 10
     public var seekForwardSeconds = 30
     /// Через сколько секунд прячутся кнопки плеера.

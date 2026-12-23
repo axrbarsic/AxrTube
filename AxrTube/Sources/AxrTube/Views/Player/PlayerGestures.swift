@@ -1,9 +1,11 @@
 #if os(iOS)
+import AxrTubeCore
 import SwiftUI
 
 enum PlayerGesture: Equatable {
     case tap
-    case doubleTap(forward: Bool)
+    /// Два касания у края и каждое следующее; `total` — сколько секунд набралось подряд.
+    case seek(forward: Bool, total: Int)
     case holdBegan, holdEnded
     /// Палец ведут вниз или вверх; расстояние в точках.
     case dragged(CGFloat)
@@ -26,18 +28,22 @@ struct PlayerGestures: UIViewRepresentable {
     }
 }
 
-final class PlayerGestureView: UIView {
+final class PlayerGestureView: UIView, UIGestureRecognizerDelegate {
     var action: (PlayerGesture) -> Void = { _ in }
+    private var tapSeek = TapSeek()
+    /// Работает только сразу после перемотки, вместо обычных касаний.
+    private lazy var further = UITapGestureRecognizer(target: self, action: #selector(seekTapped))
 
     init() {
         super.init(frame: .zero)
-        let double = UITapGestureRecognizer(target: self, action: #selector(doubleTapped))
+        let double = UITapGestureRecognizer(target: self, action: #selector(seekTapped))
         double.numberOfTapsRequired = 2
         let single = UITapGestureRecognizer(target: self, action: #selector(tapped))
         single.require(toFail: double)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
         hold.minimumPressDuration = 0.4
-        for recognizer in [double, single, hold, UIPanGestureRecognizer(target: self, action: #selector(dragged))] {
+        for tap in [double, single, further] { tap.delegate = self }
+        for recognizer in [double, single, further, hold, UIPanGestureRecognizer(target: self, action: #selector(dragged))] {
             addGestureRecognizer(recognizer)
         }
     }
@@ -53,8 +59,13 @@ final class PlayerGestureView: UIView {
 
     @objc private func tapped() { action(.tap) }
 
-    @objc private func doubleTapped(_ recognizer: UITapGestureRecognizer) {
-        action(.doubleTap(forward: recognizer.location(in: self).x >= bounds.midX))
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        (recognizer === further) == tapSeek.isRunning(at: touch.timestamp)
+    }
+
+    @objc private func seekTapped(_ recognizer: UITapGestureRecognizer) {
+        let forward = recognizer.location(in: self).x >= bounds.midX
+        action(.seek(forward: forward, total: tapSeek.add(forward: forward, at: ProcessInfo.processInfo.systemUptime)))
     }
 
     @objc private func held(_ recognizer: UILongPressGestureRecognizer) {

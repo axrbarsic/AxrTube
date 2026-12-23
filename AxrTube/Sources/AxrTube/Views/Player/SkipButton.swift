@@ -4,8 +4,6 @@ import AxrTubeCore
 
 /// Перемотка на 10 секунд. Быстрые нажатия складываются.
 struct SkipButton: View {
-    static let step = 10
-
     let vm: PlaybackViewModel
     let forward: Bool
     var size: CGFloat = 28
@@ -17,7 +15,7 @@ struct SkipButton: View {
     var body: some View {
         Button {
             AxrHaptics.shared.perform(.seekCommit)
-            vm.seekRelative(seconds: Double(forward ? Self.step : -Self.step))
+            vm.seekRelative(seconds: Double(forward ? TapSeek.step : -TapSeek.step))
             if !revealsControls { vm.hideControls() }
         } label: {
             Image(systemName: forward ? "goforward.10" : "gobackward.10")
