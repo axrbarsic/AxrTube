@@ -16,7 +16,7 @@ struct YTStorageSettingsView: View {
         @Bindable var store = store
         List {
             Section {
-                row("Сохранённое", library.totalBytes, icon: "bookmark.fill", tint: YTProgressLayers.cacheColor)
+                row("Сохранённое", library.totalBytes, icon: "bookmark.fill", tint: YTColor.cached)
                 row("Кэш просмотра", cacheBytes, icon: "clock.arrow.circlepath", tint: .orange)
             } header: {
                 Text("Занято · \(Self.format(library.totalBytes + cacheBytes))")

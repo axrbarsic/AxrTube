@@ -8,8 +8,12 @@ public enum YouTubeMetaFormatter {
     }
 
     public static func metaLine(for video: Video, published: String?) -> String {
+        [video.channelTitle, details(for: video, published: published)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// То же без названия канала: "1,2 млн просмотров · 3 дня назад".
+    public static func details(for video: Video, published: String?) -> String {
         var parts: [String] = []
-        if !video.channelTitle.isEmpty { parts.append(video.channelTitle) }
         if let count = video.viewCount {
             parts.append(video.isLive
                 ? "\(compactNumber(count)) \(plural(count, "зритель", "зрителя", "зрителей"))"

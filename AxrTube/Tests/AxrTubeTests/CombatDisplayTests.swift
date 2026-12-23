@@ -45,6 +45,8 @@ struct CombatDisplayTests {
         #expect(WatchedProgress(local: local, video: video)?.fraction == 0.25)
         let done = VideoStateStore.State(position: 3_600, watchedFraction: 1, duration: 3_600, isCompleted: true)
         #expect(WatchedProgress(local: done, video: video)?.label == "Просмотрено")
+        #expect(WatchedProgress(local: done, video: video)?.isFinished == true)
+        #expect(WatchedProgress(local: local, video: video)?.isFinished == false)
     }
 
     @Test("Нет даты в ответе — карточка молчит")
@@ -52,6 +54,8 @@ struct CombatDisplayTests {
         let video = Video(id: "v", title: "t", channelTitle: "Канал")
         #expect(VideoPublicationFormatter.knownString(for: video) == nil)
         #expect(YouTubeMetaFormatter.metaLine(for: video, published: nil) == "Канал")
+        #expect(YouTubeMetaFormatter.details(for: video, published: nil).isEmpty)
+        #expect(YouTubeMetaFormatter.details(for: video, published: "2 дня назад") == "2 дня назад")
     }
 
     @Test("Счётчик раскладывает байты по времени и обнуляет ролик, но не запуск")

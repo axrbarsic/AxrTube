@@ -13,8 +13,10 @@ public struct WatchedProgress: Equatable, Sendable {
         duration = local.map(\.duration).flatMap { $0 > 0 ? $0 : nil } ?? video.duration ?? 0
     }
 
+    public var isFinished: Bool { fraction >= PlaybackPositionPolicy.completionFraction }
+
     public var label: String {
-        if fraction >= PlaybackPositionPolicy.completionFraction { return "Просмотрено" }
+        if isFinished { return "Просмотрено" }
         guard duration >= 60 else { return "Просмотрено \(Int(fraction * 100)) %" }
         return "Просмотрено \(max(1, Int(fraction * duration / 60))) из \(Int((duration / 60).rounded())) мин"
     }

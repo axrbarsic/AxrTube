@@ -81,7 +81,7 @@ struct YTScrubber: View {
                     .frame(width: max(width * CGFloat((segment.end - segment.start) / duration), 2))
                     .offset(x: width * CGFloat(segment.start / duration))
             }
-            Rectangle().fill(YTColor.brandRed).frame(width: x)
+            Rectangle().fill(YTColor.played).frame(width: x)
             ForEach(vm.chapters.dropFirst()) { chapter in
                 Rectangle().fill(.black).frame(width: 2)
                     .offset(x: width * CGFloat(chapter.startTime / duration) - 1)
@@ -89,14 +89,14 @@ struct YTScrubber: View {
             // Короткая вспышка, когда ролик скачан целиком.
             Color.clear.ytEDRFlash(on: vm.isFullyCached,
                                    enabled: vm.isFullyCached && settingsStore.settings.experimentalEDRPressGlowEnabled,
-                                   tint: .blue)
+                                   tint: YTTheme.isMatrix ? .mint : .blue)
         }
         .frame(width: width, height: thickness)
         .overlay(alignment: .leading) {
-            Circle().fill(YTColor.brandRed)
+            Circle().fill(YTColor.played)
                 .frame(width: knobSize, height: knobSize)
                 .ytEDRHold(vm.isScrubbing && settingsStore.settings.experimentalEDRPressGlowEnabled,
-                           tint: .red, cornerRadius: knobSize / 2)
+                           tint: YTTheme.isMatrix ? .mint : .red, cornerRadius: knobSize / 2)
                 .offset(x: x - knobSize / 2)
         }
     }

@@ -18,7 +18,12 @@ struct MiniPlayerView: View {
             HStack(spacing: 0) {
                 Button(action: open) {
                     HStack(spacing: 10) {
-                        picture(of: video).frame(width: 107, height: 60).background(.black).clipped()
+                        if vm.settings.combatMode {
+                            Image(systemName: "bolt.shield.fill").font(.system(size: 22)).foregroundStyle(YTColor.accent)
+                                .frame(height: 60).padding(.leading, 16)
+                        } else {
+                            picture(of: video).frame(width: 107, height: 60).background(.black).clipped()
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(video?.title ?? "").font(.system(size: 14, weight: .medium)).foregroundStyle(YTColor.primaryText)
                             Text(video?.channelTitle ?? "").font(.system(size: 12)).foregroundStyle(YTColor.secondaryText)
@@ -31,6 +36,15 @@ struct MiniPlayerView: View {
                 .accessibilityLabel(video?.title ?? "Текущее видео")
                 .accessibilityHint("Открыть видео")
                 .accessibilityIdentifier("miniPlayer.open")
+                if vm.settings.combatMode, vm.duration > 0 {
+                    // Сколько осталось: главное число, когда картинки нет.
+                    Text("−" + formatDuration(max(vm.duration - vm.shownTime, 0)))
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(YTColor.accent)
+                        .padding(.leading, 8)
+                        .accessibilityLabel("Осталось \(formatDuration(max(vm.duration - vm.shownTime, 0)))")
+                }
                 transport
                 button("Закрыть", "xmark", id: "close", action: close)
             }
@@ -46,9 +60,7 @@ struct MiniPlayerView: View {
     }
 
     @ViewBuilder private func picture(of video: Video?) -> some View {
-        if vm.settings.combatMode {
-            Image(systemName: "bolt.shield.fill").foregroundStyle(YTColor.accent)
-        } else if vm.isAudioOnlyMode {
+        if vm.isAudioOnlyMode {
             ThumbnailFillView(primaryURL: video?.thumbnailURL, fallbackURLs: video?.thumbnailFallbackURLs ?? [])
                 .overlay(alignment: .bottomLeading) {
                     Image(systemName: "headphones")

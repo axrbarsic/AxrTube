@@ -153,7 +153,7 @@ struct YTPlayerControls: View {
                 if vm.isFullyCached {
                     Label("В кэше", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(YTProgressLayers.cacheColor)
+                        .foregroundStyle(YTColor.cached)
                         .accessibilityIdentifier("player.fullyCachedBadge")
                 }
                 if let chapter = vm.currentChapter {

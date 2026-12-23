@@ -256,10 +256,24 @@ struct YTFeedMessage: View {
 
 /// Grey placeholder card shown while the first page loads.
 struct YTVideoCardSkeleton: View {
+    @Environment(SettingsStore.self) private var store
     @State private var dim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            if store.settings.combatMode { textOnly } else { withCover }
+        }
+        // Gentle breathing while loading, like YouTube's placeholders.
+        .opacity(dim ? 0.55 : 1)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var withCover: some View {
         VStack(alignment: .leading, spacing: 10) {
             Rectangle().fill(YTColor.placeholder).aspectRatio(16 / 9, contentMode: .fit)
             HStack(alignment: .top, spacing: 12) {
@@ -272,13 +286,15 @@ struct YTVideoCardSkeleton: View {
             .padding(.horizontal, 12)
         }
         .padding(.bottom, 18)
-        // Gentle breathing while loading, like YouTube's placeholders.
-        .opacity(dim ? 0.55 : 1)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+    }
+
+    private var textOnly: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(height: 18)
+            RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(width: 220, height: 12)
         }
-        .accessibilityHidden(true)
+        .padding(16)
+        .overlay(alignment: .bottom) { Rectangle().fill(YTColor.track).frame(height: 1) }
     }
 }
 #endif

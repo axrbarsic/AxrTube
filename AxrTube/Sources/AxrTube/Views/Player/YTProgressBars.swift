@@ -11,9 +11,9 @@ struct YTThinProgress: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Rectangle().fill(.white.opacity(0.35))
+                Rectangle().fill(YTColor.track)
                 YTProgressLayers(vm: vm, width: geo.size.width, height: Self.height)
-                Rectangle().fill(YTColor.brandRed)
+                Rectangle().fill(YTColor.played)
                     .frame(width: geo.size.width * CGFloat(min(max(vm.shownTime / max(vm.duration, 1), 0), 1)))
             }
         }
@@ -21,12 +21,10 @@ struct YTThinProgress: View {
     }
 }
 
-/// Download state under the red played part: blue for what is saved on disk
+/// Download state under the played part: `YTColor.cached` for what is saved on disk
 /// (plays without network), light grey for the player's in-memory buffer
 /// when the stream cache is not in use (live, AirPlay).
 struct YTProgressLayers: View {
-    static let cacheColor = Color(hex: 0x3EA6FF)
-
     let vm: PlaybackViewModel
     let width: CGFloat
     let height: CGFloat
@@ -40,7 +38,7 @@ struct YTProgressLayers: View {
                     bar(range, duration: duration, color: .white.opacity(0.75))
                 }
                 ForEach(vm.cachedTimeRanges, id: \.lowerBound) { range in
-                    bar(range, duration: duration, color: Self.cacheColor)
+                    bar(range, duration: duration, color: YTColor.cached)
                 }
             }
             .frame(width: width, alignment: .leading)

@@ -22,9 +22,8 @@ struct YTVideoCard: View {
             onSelect()
         } label: {
             if store.settings.combatMode {
-                YTCombatCard(title: displayTitle, meta: metaLine, watched: watched) {
-                    durationBadge
-                } menu: {
+                YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
+                             length: video.formattedDuration, isLive: video.isLive, watched: watched) {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
             } else {
@@ -139,6 +138,10 @@ struct YTVideoCard: View {
 
     private var displayTitle: String {
         video.title
+    }
+
+    private var details: String {
+        YouTubeMetaFormatter.details(for: video, published: VideoPublicationFormatter.knownString(for: video))
     }
 
     private var metaLine: String {

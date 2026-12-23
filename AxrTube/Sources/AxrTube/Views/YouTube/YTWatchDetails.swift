@@ -183,7 +183,7 @@ struct YTWatchDetails: View {
                     ZStack {
                         Circle().stroke(YTColor.divider, lineWidth: 2.5)
                         Circle().trim(from: 0, to: progress)
-                            .stroke(YTProgressLayers.cacheColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .stroke(YTColor.cached, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 0.2), value: progress)
                     }

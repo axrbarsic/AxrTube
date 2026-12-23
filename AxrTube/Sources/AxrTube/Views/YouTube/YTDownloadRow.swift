@@ -55,7 +55,7 @@ struct YTDownloadRow: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Rectangle().fill(.white.opacity(0.35))
-                            Rectangle().fill(YTProgressLayers.cacheColor).frame(width: geo.size.width * fraction)
+                            Rectangle().fill(YTColor.cached).frame(width: geo.size.width * fraction)
                         }
                         .frame(height: 4)
                         .frame(maxHeight: .infinity, alignment: .bottom)

@@ -55,6 +55,15 @@ enum YTColor {
     /// Links and accents: YouTube blue, «Матрица» mint.
     static var accent: Color { accentPair.current }
     private static let accentPair = adaptive(dark: 0x3EA6FF, light: 0x065FD4, matrix: 0x4FFF94)
+    /// Просмотренная часть ролика: красная, как в YouTube, в «Матрице» зелёная.
+    static var played: Color { playedPair.current }
+    private static let playedPair = adaptive(dark: 0xFF0000, light: 0xFF0000, matrix: 0x4FFF94)
+    /// Скачанная часть: доиграет без сети.
+    static var cached: Color { cachedPair.current }
+    private static let cachedPair = adaptive(dark: 0x3EA6FF, light: 0x3EA6FF, matrix: 0x1E8F50)
+    /// Ещё не просмотренная часть полосы.
+    static var track: Color { trackPair.current }
+    private static let trackPair = adaptive(dark: 0x3F3F3F, light: 0xD9D9D9, matrix: 0x12381F)
     static let brandRed = Color(hex: 0xFF0000)
     static let liveRed = Color(hex: 0xCC0000)
 
