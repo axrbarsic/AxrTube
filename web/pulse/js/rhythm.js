@@ -1,6 +1,8 @@
 // Внутренний ритм вместо звука: удары через случайные промежутки, нарастания и затишья. Отдаёт то же, что в приложении даёт звук.
+import { between } from './random.js';
+
 export const BANDS = 24;
-const ease = (step, settle) => 1 - Math.exp(-step / settle), between = (low, high) => low + Math.random() * (high - low);
+const ease = (step, settle) => 1 - Math.exp(-step / settle);
 
 export class Rhythm {
     constructor() {

@@ -7,7 +7,11 @@ export class Panel {
 
     liked = [];
 
-    constructor() {
+    // modes: эффекты витрины; turn(±1) листает их.
+    constructor(modes, turn) {
+        this.modes = modes;
+        $('back').addEventListener('click', () => turn(-1));
+        $('forth').addEventListener('click', () => turn(1));
         try { this.liked = JSON.parse(localStorage.getItem(LIKED)) ?? []; } catch { /* первый запуск */ }
         try { Object.assign(this.values, JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* первый запуск */ }
         for (const name of NAMES) $(name).addEventListener('input', event => this.set(name, Number(event.target.value)));
@@ -23,6 +27,12 @@ export class Panel {
         this.count();
         // Кнопки прячутся, чтобы не мешать смотреть; касание их возвращает.
         addEventListener('pointerdown', () => this.wake());
+        this.wake();
+    }
+
+    name(mode, at) {
+        $('name').textContent = mode.name;
+        $('place').textContent = `${at + 1} из ${this.modes.length}`;
         this.wake();
     }
 
@@ -58,9 +68,9 @@ export class Panel {
         $('liked').textContent = `Отправить коды сцен (${this.liked.length})`;
     }
 
-    show(pace, canvas, director) {
+    show(pace, canvas, director, mode) {
         // Пока палец дотянется до кнопки, сцена может смениться: тогда понравилась предыдущая.
-        this.scene = (director.age < 0.5 ? director.before : director.now).code;
+        this.scene = `${mode.key}:${(director.age < 0.5 ? director.before : director.now).code}`;
         if (this.shown === pace.seconds) return;
         this.shown = pace.seconds;
         $('fps').textContent = `${Math.round(pace.fps)} к/с`;

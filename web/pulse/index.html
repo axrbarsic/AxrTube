@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Импульс</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23030b07'/><g fill='%234fff94'><circle cx='16' cy='16' r='4'/><circle cx='7' cy='11' r='2'/><circle cx='25' cy='21' r='2'/><circle cx='22' cy='7' r='1.5'/><circle cx='10' cy='25' r='1.5'/></g></svg>">
-<link rel="stylesheet" href="style.css?v=261223164821">
-<script type="importmap">{"imports": {"./gpu/genome.js": "./gpu/genome.js?v=261223164821", "./gpu/pulse.js": "./gpu/pulse.js?v=261223164821", "./gpu/renderer.js": "./gpu/renderer.js?v=261223164821", "./js/director.js": "./js/director.js?v=261223164821", "./js/genome.js": "./js/genome.js?v=261223164821", "./js/main.js": "./js/main.js?v=261223164821", "./js/pace.js": "./js/pace.js?v=261223164821", "./js/panel.js": "./js/panel.js?v=261223164821", "./js/quat.js": "./js/quat.js?v=261223164821", "./js/random.js": "./js/random.js?v=261223164821", "./js/rhythm.js": "./js/rhythm.js?v=261223164821", "./js/scene.js": "./js/scene.js?v=261223164821"}}</script>
+<link rel="stylesheet" href="style.css?v=261223171717">
+<script type="importmap">{"imports": {"./gpu/genome.js": "./gpu/genome.js?v=261223171717", "./gpu/kinds/creature.js": "./gpu/kinds/creature.js?v=261223171717", "./gpu/kinds/fluid.js": "./gpu/kinds/fluid.js?v=261223171717", "./gpu/kinds/life.js": "./gpu/kinds/life.js?v=261223171717", "./gpu/kinds/silk.js": "./gpu/kinds/silk.js?v=261223171717", "./gpu/kinds/spring.js": "./gpu/kinds/spring.js?v=261223171717", "./gpu/kinds/web.js": "./gpu/kinds/web.js?v=261223171717", "./gpu/pulse.js": "./gpu/pulse.js?v=261223171717", "./gpu/renderer.js": "./gpu/renderer.js?v=261223171717", "./gpu/stage.js": "./gpu/stage.js?v=261223171717", "./gpu/swarm.js": "./gpu/swarm.js?v=261223171717", "./js/director.js": "./js/director.js?v=261223171717", "./js/genome.js": "./js/genome.js?v=261223171717", "./js/kinds/creature.js": "./js/kinds/creature.js?v=261223171717", "./js/kinds/fit.js": "./js/kinds/fit.js?v=261223171717", "./js/kinds/flat.js": "./js/kinds/flat.js?v=261223171717", "./js/kinds/silk.js": "./js/kinds/silk.js?v=261223171717", "./js/main.js": "./js/main.js?v=261223171717", "./js/modes.js": "./js/modes.js?v=261223171717", "./js/muse.js": "./js/muse.js?v=261223171717", "./js/pace.js": "./js/pace.js?v=261223171717", "./js/panel.js": "./js/panel.js?v=261223171717", "./js/quat.js": "./js/quat.js?v=261223171717", "./js/random.js": "./js/random.js?v=261223171717", "./js/rhythm.js": "./js/rhythm.js?v=261223171717", "./js/scene.js": "./js/scene.js?v=261223171717", "./js/swipes.js": "./js/swipes.js?v=261223171717"}}</script>
 </head>
 <body>
 <main>
-  <canvas id="scene" aria-label="Частицы, которые складываются в фигуры"></canvas>
+  <canvas id="scene" aria-label="Живые частицы. Проведи вбок, чтобы сменить эффект"></canvas>
 
   <p id="error" role="alert"></p>
 
@@ -27,6 +27,11 @@
       <label for="light">Яркость</label><input id="light" type="range" min="0.3" max="3" step="0.1"><output id="light-value"></output>
       <span id="detail"></span><button id="liked" type="button" hidden></button><button id="reset" type="button">Сбросить</button>
     </div>
+    <div id="modes">
+      <button id="back" type="button" aria-label="Предыдущий эффект">‹</button>
+      <p aria-live="polite"><b id="name"></b><span id="place"></span></p>
+      <button id="forth" type="button" aria-label="Следующий эффект">›</button>
+    </div>
     <div id="bar">
       <span id="fps"></span>
       <span></span>
@@ -35,6 +40,6 @@
     </div>
   </section>
 </main>
-<script type="module" src="js/main.js?v=261223164821"></script>
+<script type="module" src="js/main.js?v=261223171717"></script>
 </body>
 </html>

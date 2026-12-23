@@ -6,7 +6,7 @@ cd ${0:a:h}/..
 V=$(date +%y%m%d%H%M%S) python3 - <<'P'
 import glob, json, os, re
 root, v = 'web/pulse', os.environ['V']
-files = sorted(p[len(root) + 1:] for p in glob.glob(f'{root}/js/*.js') + glob.glob(f'{root}/gpu/*.js'))
+files = sorted(p[len(root) + 1:] for p in glob.glob(f'{root}/js/**/*.js', recursive=True) + glob.glob(f'{root}/gpu/**/*.js', recursive=True))
 table = json.dumps({'imports': {f'./{f}': f'./{f}?v={v}' for f in files}})
 page = open(f'{root}/index.html').read()
 page = re.sub(r'<script type="importmap">.*?</script>\n', '', page)
