@@ -4,6 +4,7 @@ import AxrTubeCore
 
 /// Карточка боевого режима: только текст, без обложки и аватара.
 /// Полоса просмотра идёт от края до края экрана и заодно отделяет ролики друг от друга.
+/// Высота у всех одинаковая: место под каждую строку занято, даже если YouTube её не прислал.
 struct YTCombatCard<Menu: View>: View {
     let title: String
     let channel: String
@@ -23,24 +24,30 @@ struct YTCombatCard<Menu: View>: View {
                 Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(isFinished ? YTColor.secondaryText : YTColor.primaryText)
-                    .lineLimit(3)
+                    .lineLimit(2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Кнопка выше строки текста: под коротким названием она оставляла бы пустоту.
                 menu.padding(.vertical, -6)
             }
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if !channel.isEmpty { Text(channel) }
+                    // Нет просмотров и даты — канал опускается на нижнюю строку, высота та же.
+                    if details.isEmpty { Text(verbatim: " ") }
+                    Text(channel.isEmpty ? " " : channel)
                     if !details.isEmpty { Text(details) }
-                    if let watched { Text(watched.label).monospacedDigit() }
                 }
-                .font(.footnote)
-                .foregroundStyle(YTColor.secondaryText)
-                .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                time.padding(.trailing, 6)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(watched?.shortLabel ?? " ").monospacedDigit()
+                    time
+                }
+                .fixedSize()
+                .padding(.trailing, 6)
             }
+            .font(.footnote)
+            .foregroundStyle(YTColor.secondaryText)
+            .lineLimit(1)
         }
         .multilineTextAlignment(.leading)
         .padding(.leading, 16)
@@ -57,15 +64,11 @@ struct YTCombatCard<Menu: View>: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder private var time: some View {
-        if isLive || !length.isEmpty {
-            Text(isLive ? "ЭФИР" : length)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(isFinished ? YTColor.secondaryText : YTColor.accent)
-                .lineLimit(1)
-                .fixedSize()
-        }
+    private var time: some View {
+        Text(isLive ? "ЭФИР" : length.isEmpty ? " " : length)
+            .font(.system(.title2, design: .rounded, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(isFinished ? YTColor.secondaryText : YTColor.accent)
     }
 }
 

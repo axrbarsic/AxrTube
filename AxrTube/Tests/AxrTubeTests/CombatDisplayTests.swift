@@ -41,6 +41,7 @@ struct CombatDisplayTests {
         #expect(WatchedProgress(local: nil, video: video) == nil)
         video.watchProgress = 0.5
         #expect(WatchedProgress(local: nil, video: video)?.label == "Просмотрено 30 из 60 мин")
+        #expect(WatchedProgress(local: nil, video: video)?.shortLabel == "30 из 60 мин")
         let local = VideoStateStore.State(position: 900, watchedFraction: 0.25, duration: 3_600)
         #expect(WatchedProgress(local: local, video: video)?.fraction == 0.25)
         let done = VideoStateStore.State(position: 3_600, watchedFraction: 1, duration: 3_600, isCompleted: true)

@@ -291,6 +291,7 @@ struct YTVideoCardSkeleton: View {
     private var textOnly: some View {
         VStack(alignment: .leading, spacing: 10) {
             RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(height: 18)
+            RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(width: 160, height: 18)
             RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(width: 220, height: 12)
         }
         .padding(16)

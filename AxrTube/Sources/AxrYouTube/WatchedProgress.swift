@@ -16,8 +16,13 @@ public struct WatchedProgress: Equatable, Sendable {
     public var isFinished: Bool { fraction >= PlaybackPositionPolicy.completionFraction }
 
     public var label: String {
+        isFinished ? shortLabel : "Просмотрено \(shortLabel)"
+    }
+
+    /// Для узкого места рядом с длительностью: "16 из 24 мин".
+    public var shortLabel: String {
         if isFinished { return "Просмотрено" }
-        guard duration >= 60 else { return "Просмотрено \(Int(fraction * 100)) %" }
-        return "Просмотрено \(max(1, Int(fraction * duration / 60))) из \(Int((duration / 60).rounded())) мин"
+        guard duration >= 60 else { return "\(Int(fraction * 100)) %" }
+        return "\(max(1, Int(fraction * duration / 60))) из \(Int((duration / 60).rounded())) мин"
     }
 }
