@@ -1,5 +1,5 @@
 // Мягкая пружина: общий для «Существ» и «Шёлка». Цель вычисляет сам эффект функцией aim(), её размер и центр приходят в числах 14 и 15.
-export const spring = /* wgsl */`
+export const numbers = /* wgsl */`
 // n — нынешние числа; was и will — сцены, между которыми идёт превращение.
 fn n(at: i32) -> vec4f { return w.s[at]; }
 fn was(at: i32) -> vec4f { return w.s[16 + at]; }
@@ -10,6 +10,9 @@ fn wind(p: vec3f, t: f32) -> vec3f {
     let q = p * 2.1 + vec3f(t * 0.31, -t * 0.23, t * 0.27);
     return vec3f(sin(q.z) + cos(q.y), sin(q.x) + cos(q.z), sin(q.y) + cos(q.x));
 }
+`;
+
+export const spring = numbers + /* wgsl */`
 @compute @workgroup_size(256) fn fly(@builtin(global_invocation_id) which: vec3u) {
     let id = which.x;
     if (id >= arrayLength(&motes)) { return; }

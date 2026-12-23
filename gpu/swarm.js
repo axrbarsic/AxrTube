@@ -36,11 +36,11 @@ fn project(q: vec3f, x: vec4f, y: vec4f, z: vec4f) -> vec4f { return vec4f((q.xy
 `;
 
 export class Swarm extends Stage {
-    // kind: { count, code, runs, first, grids, isFlat, live }
+    // kind: { count, code, runs, first, grids, isFlat, camera, live }
     static open(shared, kind) {
         const swarm = new Swarm(shared, kind.count, WORLD);
         swarm.kind = kind;
-        return swarm.build(world + chance, { flight: flight + kind.code, dashes: (kind.isFlat ? flat : camera) + dashes, screen }, [...new Set(kind.runs.map(r => r[0]))], kind.grids);
+        return swarm.build(world + chance, { flight: flight + kind.code, dashes: (kind.camera ?? (kind.isFlat ? flat : camera)) + dashes, screen }, [...new Set(kind.runs.map(r => r[0]))], kind.grids);
     }
 
     draw(state) {
@@ -58,6 +58,7 @@ export class Swarm extends Stage {
             this.hasTrail ? s.keep : 0, s.contrast, s.swell, s.grain, s.light * this.kind.light, s.speed], AT.rest);
         i.set([this.isNew ? 1 : 0, 0, word(), word(), word(), word()], AT.rest + 18);
         f[AT.rest + 19] = s.puff ?? 0;
+        if (s.feed) this.device.queue.writeBuffer(this.grids[0], 0, s.feed);
         this.show(this.kind.runs);
     }
 }
