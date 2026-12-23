@@ -299,7 +299,7 @@ struct YTVideoCardSkeleton: View {
             RoundedRectangle(cornerRadius: 4).fill(YTColor.placeholder).frame(width: 220, height: 12)
         }
         .padding(16)
-        .overlay(alignment: .bottom) { Rectangle().fill(YTColor.track).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(YTColor.divider).frame(height: 1) }
     }
 }
 #endif

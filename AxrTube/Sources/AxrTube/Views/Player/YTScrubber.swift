@@ -96,7 +96,7 @@ struct YTScrubber: View {
             Circle().fill(YTColor.played)
                 .frame(width: knobSize, height: knobSize)
                 .ytEDRHold(vm.isScrubbing && settingsStore.settings.experimentalEDRPressGlowEnabled,
-                           tint: YTTheme.isMatrix ? .mint : .red, cornerRadius: knobSize / 2)
+                           tint: .red, cornerRadius: knobSize / 2)
                 .offset(x: x - knobSize / 2)
         }
     }

@@ -39,7 +39,7 @@ struct YTCombatSwipe: ViewModifier {
             .foregroundStyle(isArmed ? YTColor.chipSelectedText : YTColor.accent)
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: opensTranscript ? .leading : .trailing)
-            .background(isArmed ? YTColor.accent : YTColor.track)
+            .background(isArmed ? YTColor.accent : YTColor.divider)
             .accessibilityHidden(true)
     }
 

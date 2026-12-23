@@ -79,7 +79,7 @@ struct YTCombatCard<Menu: View>: View {
             } else if let watched {
                 YTWatchedBar(fraction: watched.fraction, track: YTColor.track, height: 5)
             } else {
-                Rectangle().fill(YTColor.track).frame(height: 1)
+                Rectangle().fill(YTColor.divider).frame(height: 1)
             }
         }
         .nowPlayingBackground(nowPlaying)
