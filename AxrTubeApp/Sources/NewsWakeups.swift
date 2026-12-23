@@ -18,7 +18,10 @@ enum NewsWakeups {
     }
 
     static func plan() {
-        guard AppParts.shared.settings.settings.newsAutoDownload else { return BGTaskScheduler.shared.cancelAllTaskRequests() }
+        guard AppParts.shared.settings.settings.newsAutoDownload else {
+            for name in [check, download] { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: name) }
+            return
+        }
         let short = BGAppRefreshTaskRequest(identifier: check)
         short.earliestBeginDate = Date(timeIntervalSinceNow: 2 * 3600)
         let long = BGProcessingTaskRequest(identifier: download)

@@ -8,6 +8,7 @@
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).news.check</string>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).news.download</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).downloads.all</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

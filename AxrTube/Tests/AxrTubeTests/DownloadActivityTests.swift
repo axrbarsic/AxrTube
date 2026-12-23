@@ -39,6 +39,20 @@ import Testing
         #expect(activity.overview([entry("b", 0)])?.total == 1)
     }
 
+    @Test func patienceEndsOnlyWhenDoneOrStuck() {
+        let left = [entry("a", 0)], start = Date()
+        func overview(_ running: Int) -> DownloadOverview? { DownloadOverview(left, now: now(running), isOnline: true, wifi: .free) }
+        var patience = DownloadPatience()
+        #expect(patience.judge(overview(3), now: start) == .going)
+        #expect(patience.judge(overview(0), now: start.addingTimeInterval(1)) == .going)
+        #expect(patience.judge(overview(0), now: start.addingTimeInterval(80)) == .going)
+        // Загрузка ожила: отсчёт начинается заново.
+        #expect(patience.judge(overview(1), now: start.addingTimeInterval(85)) == .going)
+        #expect(patience.judge(overview(0), now: start.addingTimeInterval(100)) == .going)
+        #expect(patience.judge(overview(0), now: start.addingTimeInterval(200)) == .stuck)
+        #expect(patience.judge(nil, now: start) == .finished)
+    }
+
     @Test func standstillIsExplained() {
         let news = [entry("a", 0)], date = Date()
         func status(_ now: DownloadActivity.Now, online: Bool = true, wifi: WiFiState = .free) -> String? {

@@ -56,6 +56,8 @@ struct DownloadCount: View {
 
 /// Строка с подробностями вверху списка скачанного.
 struct DownloadStatusRow: View {
+    @State private var marathon = DownloadMarathon.shared
+
     var body: some View {
         OverviewReader { overview in
             VStack(alignment: .leading, spacing: 8) {
@@ -68,10 +70,26 @@ struct DownloadStatusRow: View {
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 ProgressView(value: overview.fraction).tint(YTColor.cached)
+                Button {
+                    AxrHaptics.shared.perform(.primaryAction)
+                    marathon.isActive ? marathon.stop() : marathon.start()
+                } label: {
+                    Label(marathon.isActive ? "Остановить загрузку в фоне" : "Докачать всё",
+                          systemImage: marathon.isActive ? "stop.fill" : "arrow.down.to.line")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(marathon.isActive ? YTColor.primaryText : .black)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(marathon.isActive ? YTColor.chip : YTColor.cached, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("downloads.all")
+                Text(marathon.isActive ? "Приложение можно свернуть: ход загрузки виден на экране блокировки."
+                    : "Загрузка продолжится, даже если свернуть приложение.")
+                    .font(.footnote)
+                    .foregroundStyle(YTColor.secondaryText)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("downloads.progress")
         }
     }

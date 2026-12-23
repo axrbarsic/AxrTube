@@ -1,3 +1,4 @@
+import AxrTube
 import UIKit
 
 /// Разрешает все положения экрана, кроме перевёрнутого. Когда поворачиваться
@@ -6,6 +7,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         NewsWakeups.register()
+        DownloadMarathon.shared.register()
         return true
     }
 
