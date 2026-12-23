@@ -12,11 +12,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--glow); outl
 #error:empty { display: none; }
 
 #controls { display: grid; gap: 10px; position: absolute; inset: auto 0 0; padding: 0 18px calc(env(safe-area-inset-bottom) + 84px); pointer-events: none; }
-#bar { transition: opacity .4s; }
-.idle:not(.tuning) #bar { opacity: 0; pointer-events: none; }
-.idle:not(.tuning) #bar button { pointer-events: none; }
+#bar, #modes { transition: opacity .4s; }
+.idle:not(.tuning) :is(#bar, #modes) { opacity: 0; }
+#modes { display: grid; grid-template-columns: 52px auto 52px; justify-content: center; align-items: center; text-align: center; }
+#modes p { min-width: 8.5em; text-shadow: 0 1px 12px var(--ground), 0 0 4px var(--ground); }
+#modes b { display: block; font-size: 22px; font-weight: 600; line-height: 1.2; }
+#modes span { font-size: 13px; color: #9fcdb3; font-variant-numeric: tabular-nums; }
+#modes button { height: 52px; border-radius: 26px; background: rgb(6 64 42 / .75); font-size: 28px; line-height: 1; padding-bottom: 5px; }
+.tuning #modes { display: none; }
 #bar { display: grid; grid-template-columns: 4em 1fr auto auto; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; color: #9fcdb3; }
-#bar button, #sliders, #cap { pointer-events: auto; }
+#bar button, #modes button, #sliders, #cap { pointer-events: auto; }
+.idle:not(.tuning) :is(#bar, #modes) button { pointer-events: none; }
 #bar button { padding: 0 16px; border-radius: 22px; background: rgb(6 64 42 / .75); color: var(--pale); font-size: 15px; }
 #sliders { display: none; grid-template-columns: auto 1fr 2.2em; gap: 4px 14px; align-items: center; padding: 12px 18px; border-radius: 22px; background: rgb(3 20 12 / .9); font-size: 15px; }
 .tuning #sliders { display: grid; }

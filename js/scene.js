@@ -54,7 +54,7 @@ function look(g) {
 }
 
 // Нрав сцены: сколько живёт, как собирается, движется, светится и насколько она непредсказуема.
-function temper({ between, next, chance }) {
+export function temper({ between, next, chance }) {
     return { length: Math.exp(between(Math.log(0.3), Math.log(2.6))), restless: between(0.2, 2.4), share: between(0.12, 0.55), spread: 0.5 * next() ** 3, order: next(),
         stiffness: Math.exp(between(Math.log(16), Math.log(90))), damping: between(0, 1.3), swell: between(0.1, 1), style: Math.floor(between(0, 1000)),
         folds: Math.floor(between(1, 14)), distance: between(3, 5.4), sway: between(0.1, 1.3) * (chance(0.5) ? 1 : -1), roll: chance(0.25) ? between(-1.6, 1.6) : between(-0.4, 0.4),
@@ -99,6 +99,8 @@ export class Scenes {
     best = null;
     score = -1;
     tries = 0;
+
+    build = build;
 
     prepare() {
         if (this.tries >= TRIES) return;

@@ -9,12 +9,6 @@ struct World {
 };
 struct Mote { at: vec4f, speed: vec4f, was: vec4f };
 @group(0) @binding(0) var<uniform> w: World;
-
-fn fate(id: u32) -> vec4f {
-    var v = vec4u(id, id * 7u + 13u, id * 31u + 101u, id * 113u + 7u) * 1664525u + 1013904223u;
-    v += v.yzwx * v.wxyz; v ^= v >> vec4u(16u); v += v.yzwx * v.wxyz;
-    return vec4f(v >> vec4u(8u)) / 16777216.0;
-}
 `;
 
 export const flight = /* wgsl */`
@@ -66,14 +60,17 @@ fn band(x: f32) -> f32 {
 }
 `;
 
-export const dashes = /* wgsl */`
-@group(0) @binding(1) var<storage, read> motes: array<Mote>;
-struct Dash { @builtin(position) place: vec4f, @location(0) at: vec2f, @location(1) @interpolate(flat) body: vec3f };
-
+export const camera = /* wgsl */`
 fn project(q: vec3f, x: vec4f, y: vec4f, z: vec4f) -> vec4f {
     let p = x.xyz * q.x + y.xyz * q.y + z.xyz * q.z; let away = w.distance - p.z;
     return vec4f(vec2f(-p.y, p.x) * 3.15 * w.size.x * 0.5 / max(away, 0.01), p.z, away);
 }
+`;
+
+export const dashes = /* wgsl */`
+@group(0) @binding(1) var<storage, read> motes: array<Mote>;
+struct Dash { @builtin(position) place: vec4f, @location(0) at: vec2f, @location(1) @interpolate(flat) body: vec3f };
+
 @vertex fn dash(@builtin(vertex_index) corner: u32, @builtin(instance_index) id: u32) -> Dash {
     let u = fate(id + 90001u); let m = motes[id];
     // Черта идёт ровно от места в прошлом кадре: соседние кадры смыкаются в непрерывный путь.

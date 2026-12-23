@@ -1,16 +1,16 @@
-import { build, Scenes } from './scene.js';
+import { between, chance, next } from './random.js';
 import { still, around, times, unit, blend, columns } from './quat.js';
 
 const ease = (step, settle) => 1 - Math.exp(-step / settle);
-const between = (low, high) => low + Math.random() * (high - low), chance = part => Math.random() < part;
 const side = () => chance(0.5) ? 1 : -1;
 const SOFT = ['grain', 'trail', 'hue', 'contrast', 'roll'], SHORTEST = 0.22;
 
 // Ничего не идёт по расписанию: и смена сцен, и всё, что случается внутри них, приходит внезапно.
 export class Director {
-    constructor(held) {
-        this.scenes = new Scenes();
-        this.held = held ? build(held) : null;
+    // scenes: кто сочиняет сцены этого эффекта; held: код одной удержанной сцены.
+    constructor(scenes, held) {
+        this.scenes = scenes;
+        this.held = held ? scenes.build(held) : null;
         this.now = this.before = this.held ?? this.scenes.take();
         Object.assign(this, { age: 1, life: 0, sinceShock: 10, shock: 0, distance: 4.2, goal: 4.2, sway: between(0, 6.28), lean: between(0, 6.28), settled: still(), pose: still(),
             flip: null, clock: 0, tempo: 1, pull: 1, untilSurprise: 1, grain: 1, trail: 0.03, hue: 0, contrast: 0.5, roll: 0 });
@@ -43,8 +43,8 @@ export class Director {
 
     surprise() {
         // Промежутки случайны, как между каплями дождя: предугадать следующий нельзя.
-        this.untilSurprise = -Math.log(1 - Math.random()) * 0.8 + 0.08;
-        const roll = Math.random();
+        this.untilSurprise = -Math.log(1 - next()) * 0.8 + 0.08;
+        const roll = next();
         if (roll < 0.3) this.become(this.held ? null : this.scenes.mutate(this.now));
         else if (roll < 0.45) this.pull = side() * Math.exp(between(-2.2, 1.3));
         else if (roll < 0.6) this.tumble();
@@ -57,7 +57,7 @@ export class Director {
         [this.life, this.pull] = [0, chance(0.8) ? 1 : side() * between(0.2, 2.5)];
         if (this.held) return;
         this.become(this.scenes.take());
-        this.now.main.birth = this.now.side.birth = this.clock;
+        if (this.now.main) this.now.main.birth = this.now.side.birth = this.clock;
         this.goal = this.now.distance;
         if (chance(0.2)) this.tumble();
     }
@@ -90,7 +90,7 @@ export class Director {
     get state() {
         const { now, before, clock, age, sinceShock, shock, distance, hue, contrast } = this;
         const { share, spread, order, stiffness, damping, swell, style, folds } = now;
-        return { turn: columns(this.pose), genes: [now.main, now.side, before.main, before.side], time: clock, age, sinceShock, shock, distance, hue, contrast,
+        return { turn: columns(this.pose), now, before, time: clock, age, sinceShock, shock, distance, hue, contrast,
             share, shareBefore: before.share, spread, order, stiffness, damping, swell, style, folds };
     }
 }
