@@ -145,7 +145,8 @@ extension PlayerView {
                     AxrHaptics.shared.perform(.contentSelection)
                     playerState.play(video: next)
                 }
-            )
+            ),
+            spoken: showsCombatDeck && store.settings.spokenTranscript ? vm : nil
         )
         .id(current.id)
     }

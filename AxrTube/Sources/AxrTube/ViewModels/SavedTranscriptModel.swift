@@ -30,9 +30,12 @@ final class SavedTranscriptModel {
             return
         }
         do {
-            let info = try await api.fetchAudioPlayerInfo(videoId: video.id)
+            let known = await CaptionShelf.shared.saved(video.id).map { [$0] }
+            let tracks = if let known { known } else {
+                await CaptionShelf.shared.keep(video.id, from: try await api.fetchAudioPlayerInfo(videoId: video.id).captionTracks)
+            }
             try Task.checkCancellation()
-            captions.applyAvailableCaptions(info.captionTracks, for: identity, preferredLanguage: "ru")
+            captions.applyAvailableCaptions(tracks, for: identity, preferredLanguage: "ru")
         } catch {
             if !Task.isCancelled { captions.failCaptionMetadata(for: identity) }
         }

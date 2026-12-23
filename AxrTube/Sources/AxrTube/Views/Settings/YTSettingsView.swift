@@ -46,6 +46,10 @@ struct YTSettingsView: View {
                     caption("Скрывать просмотренное", "Ролики, досмотренные до конца, исчезают с Главной и из подписок. В истории они остаются.")
                 }
                 .accessibilityIdentifier("settings.hideWatched")
+                Toggle(isOn: $store.settings.spokenTranscript) {
+                    caption("Бегущая стенограмма", "В боевом режиме текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.")
+                }
+                .accessibilityIdentifier("settings.spokenTranscript")
                 Toggle("Яркие эффекты", isOn: $store.settings.experimentalEDRPressGlowEnabled)
                     .accessibilityIdentifier("settings.edrEffects")
             }

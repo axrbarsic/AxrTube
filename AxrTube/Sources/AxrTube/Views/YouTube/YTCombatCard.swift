@@ -16,6 +16,9 @@ struct YTCombatCard<Menu: View>: View {
     let watched: WatchedProgress?
     /// Сколько уже на телефоне; `nil`, если ролик не скачивали.
     var saved: String?
+    /// Ролик сейчас в плеере.
+    var nowPlaying: NowPlaying?
+    var player: PlayerStateStore?
     @ViewBuilder let menu: Menu
 
     private var isFinished: Bool { watched?.isFinished == true }
@@ -25,7 +28,7 @@ struct YTCombatCard<Menu: View>: View {
             HStack(alignment: .top, spacing: 8) {
                 Text(title)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(isFinished ? YTColor.secondaryText : YTColor.primaryText)
+                    .foregroundStyle(nowPlaying != nil ? YTColor.accent : isFinished ? YTColor.secondaryText : YTColor.primaryText)
                     .lineLimit(2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Кнопка выше строки текста: под коротким названием она оставляла бы пустоту.
@@ -51,7 +54,11 @@ struct YTCombatCard<Menu: View>: View {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(watched?.shortLabel ?? " ").monospacedDigit()
+                    if let nowPlaying {
+                        NowPlayingLabel(state: nowPlaying).foregroundStyle(YTColor.accent)
+                    } else {
+                        Text(watched?.shortLabel ?? " ").monospacedDigit()
+                    }
                     time
                 }
                 .fixedSize()
@@ -67,12 +74,15 @@ struct YTCombatCard<Menu: View>: View {
         .padding(.top, 14)
         .padding(.bottom, 12)
         .overlay(alignment: .bottom) {
-            if let watched {
+            if nowPlaying != nil, let player {
+                NowPlayingBar(player: player, track: YTColor.track, height: 5)
+            } else if let watched {
                 YTWatchedBar(fraction: watched.fraction, track: YTColor.track, height: 5)
             } else {
                 Rectangle().fill(YTColor.track).frame(height: 1)
             }
         }
+        .nowPlayingBackground(nowPlaying)
         .contentShape(Rectangle())
     }
 
@@ -80,7 +90,7 @@ struct YTCombatCard<Menu: View>: View {
         Text(isLive ? "ЭФИР" : length.isEmpty ? " " : length)
             .font(.system(.title2, design: .rounded, weight: .bold))
             .monospacedDigit()
-            .foregroundStyle(isFinished ? YTColor.secondaryText : YTColor.accent)
+            .foregroundStyle(isFinished && nowPlaying == nil ? YTColor.secondaryText : YTColor.accent)
     }
 }
 

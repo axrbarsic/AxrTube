@@ -35,6 +35,8 @@ public struct AppSettings: Sendable {
     // Трафик
     public var dataSaver = DataSaverMode.cellular
     public var combatMode = false
+    /// Бегущая стенограмма под плеером боевого режима.
+    public var spokenTranscript = true
     public var audioOnlyMode = false
     public var lowBandwidthAudioMode = false
 

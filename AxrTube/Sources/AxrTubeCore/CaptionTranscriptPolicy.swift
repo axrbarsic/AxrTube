@@ -43,7 +43,8 @@ public enum CaptionTranscriptPolicy {
                             max(0, cue.endTime),
                             max(max(0, cue.startTime), $0)
                         )
-                    }
+                    },
+                    wordTimes: cue.wordTimes
                 )
             }
             .filter { !$0.text.isEmpty }

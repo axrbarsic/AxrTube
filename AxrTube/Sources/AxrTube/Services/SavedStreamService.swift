@@ -67,8 +67,11 @@ final class SavedStreamService {
                 }
                 await completer.setLightResolver { [weak self] videoID, needsFiles in
                     let preferred = await self?.preferredAudioLanguage
-                    return try await CombatResolution.resolve(api: api, videoID: videoID, preferred: preferred,
-                                                              needsFiles: needsFiles).tracks.map(\.track)
+                    let found = try await CombatResolution.resolve(api: api, videoID: videoID, preferred: preferred,
+                                                                   needsFiles: needsFiles)
+                    // Вместе со звуком на телефон ложится и текст: он в сто раз легче.
+                    _ = await CaptionShelf.shared.keep(videoID, from: found.info.captionTracks)
+                    return found.tracks.map(\.track)
                 }
                 await library.validateCompleted()
                 self?.resume()

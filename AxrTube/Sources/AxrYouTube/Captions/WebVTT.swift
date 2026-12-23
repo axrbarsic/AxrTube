@@ -7,6 +7,7 @@ import Foundation
 /// которые только повторяют текст.
 public enum WebVTT {
     public static func load(_ url: URL, session: TrafficSession = .shared) async throws -> [CaptionCue] {
+        if url.isFileURL { return cues(in: try String(contentsOf: url, encoding: .utf8)) }
         var request = URLRequest(url: url)
         request.setValue("text/vtt, */*", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request, .transcript)
@@ -106,7 +107,9 @@ public enum WebVTT {
             let first = group[0].time, last = group[group.count - 1].time
             return CaptionCue(
                 startTime: first, endTime: block.end, text: group.map(\.text).joined(separator: " "),
-                activationTime: min(max(first, block.end - 0.01), max(first, last - headStart))
+                activationTime: min(max(first, block.end - 0.01), max(first, last - headStart)),
+                // Метка может накрывать сразу два слова: они начинаются вместе.
+                wordTimes: group.flatMap { word in word.text.split(separator: " ").map { _ in word.time } }
             )
         }
     }
@@ -119,7 +122,7 @@ public enum WebVTT {
             return CaptionCue(
                 startTime: cue.startTime,
                 endTime: max(cue.effectiveActivationTime + 0.01, cues[index + 1].effectiveActivationTime),
-                text: cue.text, activationTime: cue.activationTime
+                text: cue.text, activationTime: cue.activationTime, wordTimes: cue.wordTimes
             )
         }
     }

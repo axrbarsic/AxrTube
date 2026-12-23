@@ -14,6 +14,7 @@ struct YTVideoCard: View {
 
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
+    @Environment(PlayerStateStore.self) private var player: PlayerStateStore?
     @State private var saved: VideoStateStore.State?
     @State private var library = PinnedStreamLibrary.shared
     @State private var isSwiping = false
@@ -26,6 +27,8 @@ struct YTVideoCard: View {
         }
     }
 
+    private var nowPlaying: NowPlaying? { NowPlaying(video, in: player) }
+
     private var card: some View {
         Button {
             guard !isSwiping else { return }
@@ -35,7 +38,8 @@ struct YTVideoCard: View {
             if store.settings.combatMode {
                 YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
                              length: video.formattedDuration, isLive: video.isLive, watched: watched,
-                             saved: library.entry(video.id).map(DownloadLibraryList.shortStatus)) {
+                             saved: library.entry(video.id).map(DownloadLibraryList.shortStatus),
+                             nowPlaying: nowPlaying, player: player) {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
             } else {
@@ -85,6 +89,7 @@ struct YTVideoCard: View {
             .padding(.top, 10)
             .padding(.bottom, 18)
         }
+        .nowPlayingBackground(nowPlaying)
         .contentShape(Rectangle())
     }
 
@@ -109,6 +114,7 @@ struct YTVideoCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .nowPlayingBackground(nowPlaying)
         .contentShape(Rectangle())
     }
 
@@ -118,6 +124,17 @@ struct YTVideoCard: View {
         ThumbnailFillView(primaryURL: video.thumbnailURL, fallbackURLs: video.thumbnailFallbackURLs)
             .background(YTColor.placeholder)
             .overlay(alignment: .bottomTrailing) { durationBadge.padding(6) }
+            .overlay(alignment: .topLeading) {
+                if let nowPlaying {
+                    NowPlayingLabel(state: nowPlaying)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(.black.opacity(0.8), in: .rect(cornerRadius: 4, style: .continuous))
+                        .padding(6)
+                }
+            }
             .overlay(alignment: .bottom) { progressBar }
             .clipped()
     }
@@ -143,7 +160,9 @@ struct YTVideoCard: View {
 
     @ViewBuilder
     private var progressBar: some View {
-        if let watched { YTWatchedBar(fraction: watched.fraction) }
+        if nowPlaying != nil, let player {
+            NowPlayingBar(player: player)
+        } else if let watched { YTWatchedBar(fraction: watched.fraction) }
     }
 
     private var watched: WatchedProgress? { WatchedProgress(local: saved, video: video) }

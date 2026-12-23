@@ -165,14 +165,23 @@ extension PlaybackViewModel {
     /// Текст запрашивается только при открытой стенограмме.
     func loadCombatTranscriptIfNeeded() async {
         guard settings.policy.defersExtras, let video = currentVideo, captionsManager.captionCues.isEmpty,
-              captionsManager.transcriptSource == nil else { return }
+              captionsManager.transcriptSource == nil || captionsManager.transcriptState == .failed else { return }
         let session = session
-        if availableCaptions.isEmpty,
-           let info = try? await session.wait({ try await self.api.fetchAudioPlayerInfo(videoId: video.id) }) {
-            availableCaptions = info.captionTracks
+        let saved = await CaptionShelf.shared.saved(video.id)
+        if saved == nil, availableCaptions.isEmpty {
+            do {
+                availableCaptions = try await session.wait { try await self.api.fetchAudioPlayerInfo(videoId: video.id) }.captionTracks
+            } catch {
+                // Сеть подвела: это не значит, что у ролика нет текста.
+                if session.isActive, let identity = captionsManager.activePlaybackIdentity {
+                    captionsManager.failCaptionMetadata(for: identity)
+                }
+                return
+            }
         }
-        guard session.isActive else { return }
-        showCaptions(availableCaptions)
+        let tracks = await CaptionShelf.shared.keep(video.id, from: availableCaptions)
+        guard session.isActive, captionsManager.captionCues.isEmpty else { return }
+        showCaptions(tracks)
     }
 
     /// Рекомендации (~100–250 КБ) запрашиваются, только когда они понадобились.

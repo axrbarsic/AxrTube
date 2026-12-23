@@ -20,10 +20,13 @@ public struct CaptionCue: Codable, Hashable, Sendable {
     /// Когда произнесены уже все слова реплики. В распознанных субтитрах слова
     /// появляются позже начала реплики; раньше этого времени её не подсвечиваем.
     public let activationTime: TimeInterval?
+    /// Начало каждого слова; есть только у распознанной речи.
+    public let wordTimes: [TimeInterval]?
 
-    public init(startTime: TimeInterval, endTime: TimeInterval, text: String, activationTime: TimeInterval? = nil) {
+    public init(startTime: TimeInterval, endTime: TimeInterval, text: String, activationTime: TimeInterval? = nil,
+                wordTimes: [TimeInterval]? = nil) {
         (self.startTime, self.endTime) = (startTime, endTime)
-        (self.text, self.activationTime) = (text, activationTime)
+        (self.text, self.activationTime, self.wordTimes) = (text, activationTime, wordTimes)
     }
 
     public var effectiveActivationTime: TimeInterval { activationTime ?? startTime }
