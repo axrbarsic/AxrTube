@@ -8,12 +8,14 @@ import { fluid as fluidGpu } from '../gpu/kinds/fluid.js';
 import { life as lifeGpu } from '../gpu/kinds/life.js';
 import { Scenes } from './scene.js';
 import { Muse } from './muse.js';
+import { Breath } from './breath.js';
 import { creature } from './kinds/creature.js';
 import { silk } from './kinds/silk.js';
 import { web, fluid, life } from './kinds/flat.js';
 
-const swarm = (key, kind, gpu) => ({ key, name: kind.name, scenes: () => new Muse(kind), open: shared => Swarm.open(shared, { ...gpu, live: kind.live }) });
+// Lead: кто ведёт сцены; без него — ровный Director.
+const swarm = (key, kind, gpu, Lead) => ({ key, Lead, name: kind.name, scenes: () => new Muse(kind), open: shared => Swarm.open(shared, { ...gpu, live: kind.live }) });
 export const MODES = [
-    swarm('creature', creature, creatureGpu), swarm('silk', silk, silkGpu), swarm('web', web, webGpu), swarm('fluid', fluid, fluidGpu), swarm('life', life, lifeGpu),
+    swarm('creature', creature, creatureGpu, Breath), swarm('silk', silk, silkGpu), swarm('web', web, webGpu), swarm('fluid', fluid, fluidGpu), swarm('life', life, lifeGpu),
     { key: 'pulse', name: 'Импульс', scenes: () => new Scenes(), open: Renderer.open },
 ];

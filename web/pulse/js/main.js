@@ -29,7 +29,7 @@ async function go(where) {
     stage?.rest();
     [stage, mode, presence] = [ready, chosen, 0];
     stage.isNew = true;
-    director = new Director(chosen.scenes(), heldKey === chosen.key ? heldCode : null);
+    director = new (chosen.Lead ?? Director)(chosen.scenes(), heldKey === chosen.key ? heldCode : null);
     fit();
     Object.assign(window.pulse, { director, mode: chosen.key });
     try { localStorage.setItem('pulse.mode', chosen.key); } catch { /* частный режим */ }

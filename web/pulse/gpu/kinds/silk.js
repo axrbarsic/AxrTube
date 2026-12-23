@@ -11,4 +11,5 @@ fn aim(u: vec4f, v: vec4f) -> vec3f {
     for (var k = 0; f32(k) < g.x; k++) { p = mix(p, sin(a * p.yzx + f) + c * cos(b * p), min(g.x - f32(k), 1.0)); }
     return p;
 }
+fn place(u: vec4f, v: vec4f) -> vec3f { return (aim(u, v) - n(15).xyz) * n(14).xyz; }
 ` };

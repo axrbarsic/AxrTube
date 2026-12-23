@@ -19,7 +19,7 @@ export class Director {
     }
 
     fresh() {
-        const old = this.line?.[2], scene = this.held ?? (old && chance(0.2) ? this.scenes.mutate(old) : null) ?? this.scenes.take();
+        const old = this.line?.[2], scene = this.held ?? (old && !this.scenes.look && chance(0.2) ? this.scenes.mutate(old) : null) ?? this.scenes.take();
         if (!scene.main || this.held) return scene;
         // Копии: мутация делит вторую фигуру с прежней сценой, а часы у каждой свои.
         const birth = this.clock ?? 0;
@@ -31,17 +31,24 @@ export class Director {
         this.sinceShock += step;
         // Пробы идут вразрядку, чтобы не занимать несколько кадров подряд.
         if (this.frames++ % 5 === 0) this.scenes.prepare();
+        this.march(step, time);
+        if ((this.untilSurprise -= time) <= 0) this.surprise();
+        for (const name of SOFT) this.soft[name].to(this.line[this.phase < 0.4 ? 1 : 2][name], step);
+        this.clock += time * this.soft.rush.value * this.tempo.to(this.pull, step) * (0.6 + 1.2 * energy) * this.rush;
+        this.turn(time, energy);
+    }
+
+    // Ровный путь от сцены к сцене.
+    march(step, time) {
         this.hurry += (1 - this.hurry) * (1 - Math.exp(-step / 0.8));
         this.phase += time * this.pace.to(this.hurry / this.line[1].length, step);
         if (this.phase >= 1) {
             this.phase -= 1;
             this.line = [this.line[1], this.line[2], this.fresh()];
         }
-        if ((this.untilSurprise -= time) <= 0) this.surprise();
-        for (const name of SOFT) this.soft[name].to(this.line[this.phase < 0.4 ? 1 : 2][name], step);
-        this.clock += time * this.soft.rush.value * this.tempo.to(this.pull, step) * (0.6 + 1.2 * energy);
-        this.turn(time, energy);
     }
+
+    get rush() { return 1; }
 
     // Касание экрана: мягкая волна, и превращение ускоряется.
     strike() { [this.sinceShock, this.shock, this.hurry] = [0, 0.8, 3.2]; }
