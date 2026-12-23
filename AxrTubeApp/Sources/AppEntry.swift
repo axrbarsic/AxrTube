@@ -6,7 +6,7 @@ import AxrTubeCore
 struct AxrTubeApp: App {
     @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var parts = AppParts()
+    @State private var parts = AppParts.shared
 
     var body: some Scene {
         WindowGroup {
@@ -25,6 +25,7 @@ struct AxrTubeApp: App {
                 .onChange(of: scenePhase, initial: true) {
                     parts.inbox.setActive(scenePhase == .active)
                     if scenePhase == .active { parts.account.handleForeground() }
+                    if scenePhase == .background { NewsWakeups.plan() }
                 }
                 .onOpenURL { link in
                     if !parts.inbox.handleOpenURL(link), let id = AppLink.videoID(in: link) { parts.open(id) }
@@ -35,7 +36,10 @@ struct AxrTubeApp: App {
 
 /// Общие части приложения: создаются один раз при запуске и живут до закрытия.
 @MainActor
-private final class AppParts {
+final class AppParts {
+    /// Нужен и без экрана: система может разбудить приложение в фоне.
+    static let shared = AppParts()
+
     let api: InnerTubeAPI
     let account: AuthService
     let settings: SettingsStore
@@ -43,7 +47,7 @@ private final class AppParts {
     let router: PlayerRouter
     let inbox: ShareIntentCoordinator
 
-    init() {
+    private init() {
         PlaybackMetricsMonitor.start()
         (api, account, settings) = (InnerTubeAPI(), AuthService(), SettingsStore())
         player = PlayerStateStore(api: api, settingsStore: settings)
