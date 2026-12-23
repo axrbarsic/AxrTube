@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Подпись на карточке: сколько скачано, а у готового — залитая метка «Офлайн».
+/// Подпись на карточке: сколько скачано, а у готового слово «Офлайн» и размер.
 struct SavedOnPhoneBadge: View {
     let state: SavedOnPhone
 
@@ -13,12 +13,7 @@ struct SavedOnPhoneBadge: View {
             .labelIconToTitleSpacing(3)
             .fontWeight(.bold)
             .monospacedDigit()
-            .foregroundStyle(isReady ? Color.black : YTColor.cached)
-            .padding(.horizontal, isReady ? 7 : 0)
-            .padding(.vertical, 1)
-            .background(isReady ? YTColor.cached : .clear, in: .capsule)
-            // Метка не должна менять высоту строки: все карточки одинаковые.
-            .padding(.vertical, -1)
+            .foregroundStyle(YTColor.cached)
             .fixedSize()
     }
 }
@@ -46,25 +41,17 @@ struct SavedOnPhoneBar: View {
     }
 }
 
-/// Фон карточки: пока ролик качается, синева заливает её слева направо, у готового закрывает целиком.
-struct SavedOnPhoneBackground: View {
-    let state: SavedOnPhone?
-
-    private var part: Double {
-        switch state {
-        case nil: 0
-        case .loading(let part): part
-        case .ready: 1
-        }
-    }
-
+/// Тонкое окаймление скачанного ролика. Фон карточки не меняется: цветная подложка спорит с темой.
+struct SavedOnPhoneFrame: View {
     var body: some View {
-        GeometryReader { geo in
-            YTColor.cached.opacity(0.17)
-                .frame(width: geo.size.width * part)
-                .animation(.easeOut(duration: 0.6), value: part)
-        }
-        .accessibilityHidden(true)
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(YTColor.cached, lineWidth: 1.5)
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            // Снизу проходит полоса просмотра, рамка её не касается.
+            .padding(.bottom, 8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 #endif

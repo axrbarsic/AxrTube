@@ -23,8 +23,6 @@ struct YTCombatCard<Menu: View>: View {
 
     private var isFinished: Bool { watched?.isFinished == true }
     private var isOffline: Bool { if case .ready = saved { true } else { false } }
-    /// Как в плеере: синее лежит на телефоне, красное просмотрено.
-    private var track: Color { isOffline ? YTColor.cached : YTColor.track }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -73,15 +71,15 @@ struct YTCombatCard<Menu: View>: View {
             VStack(spacing: 0) {
                 if case .loading(let part) = saved { SavedOnPhoneBar(part: part) }
                 if nowPlaying != nil, let player {
-                    NowPlayingBar(player: player, track: track, height: 5)
-                } else if watched != nil || isOffline {
-                    YTWatchedBar(fraction: watched?.fraction ?? 0, track: track, height: 5)
+                    NowPlayingBar(player: player, track: YTColor.track, height: 5)
+                } else if let watched {
+                    YTWatchedBar(fraction: watched.fraction, track: YTColor.track, height: 5)
                 } else {
                     Rectangle().fill(YTColor.divider).frame(height: 1)
                 }
             }
         }
-        .background { SavedOnPhoneBackground(state: saved) }
+        .overlay { if isOffline { SavedOnPhoneFrame() } }
         .nowPlayingBackground(nowPlaying)
         .contentShape(Rectangle())
     }
