@@ -14,12 +14,19 @@ public final class DownloadActivity {
     public static let shared = DownloadActivity()
 
     public private(set) var now = Now()
+    private var isOnline = true
+    private var wifi = WiFiState.free
     /// Ролики, с которых начался нынешний заход: от них считается общий прогресс.
     private var batch: Set<String> = []
 
     public init() {}
 
     public func set(_ now: Now) { if self.now != now { self.now = now } }
+
+    public func set(isOnline: Bool, wifi: WiFiState) {
+        if self.isOnline != isOnline { self.isOnline = isOnline }
+        if self.wifi != wifi { self.wifi = wifi }
+    }
 
     /// Дополняет заход новыми роликами, а законченный забывает.
     public func follow(_ entries: [PinnedStream]) {
@@ -28,8 +35,8 @@ public final class DownloadActivity {
         if updated != batch { batch = updated }
     }
 
-    public func overview(_ entries: [PinnedStream], isOnline: Bool, isFree: Bool) -> DownloadOverview? {
-        DownloadOverview(entries.filter { !$0.isComplete || batch.contains($0.videoId) }, now: now, isOnline: isOnline, isFree: isFree)
+    public func overview(_ entries: [PinnedStream]) -> DownloadOverview? {
+        DownloadOverview(entries.filter { !$0.isComplete || batch.contains($0.videoId) }, now: now, isOnline: isOnline, wifi: wifi)
     }
 }
 
@@ -44,7 +51,7 @@ public struct DownloadOverview: Equatable, Sendable {
     public var waiting: Int { total - ready }
 
     /// `nil`, если докачивать нечего.
-    init?(_ batch: [PinnedStream], now: DownloadActivity.Now, isOnline: Bool, isFree: Bool, date: Date = Date()) {
+    init?(_ batch: [PinnedStream], now: DownloadActivity.Now, isOnline: Bool, wifi: WiFiState, date: Date = Date()) {
         let left = batch.filter { !$0.isComplete }
         guard !left.isEmpty else { return nil }
         (total, ready, isMoving) = (batch.count, batch.count - left.count, now.running > 0 && isOnline)
@@ -58,8 +65,12 @@ public struct DownloadOverview: Equatable, Sendable {
             status = "Качается: \(now.running)" + speed
         } else if let until = now.pausedUntil, until > date {
             status = "Пауза до " + until.formatted(date: .omitted, time: .shortened) + ", YouTube просит подождать"
-        } else if !isFree, left.allSatisfy(\.isFromNews) {
-            status = "Ждёт безлимитный Wi-Fi"
+        } else if wifi != .free, left.allSatisfy(\.isFromNews) {
+            status = switch wifi {
+            case .saving: "В настройках этой сети включена экономия данных"
+            case .hotspot: "Этот Wi-Fi раздаётся с телефона"
+            default: "Нет связи по Wi-Fi"
+            }
         } else {
             status = "Ждёт очереди"
         }

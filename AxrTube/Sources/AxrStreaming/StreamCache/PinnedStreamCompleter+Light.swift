@@ -45,7 +45,7 @@ extension PinnedStreamCompleter {
     private func mayContinue(_ video: String, pin: UUID) async -> Bool {
         guard !Task.isCancelled, network().available, await cache.pinGeneration(video) == pin else { return false }
         // Новинки без просьбы качаются только там, где трафик ничего не стоит.
-        if network().mobile, await isNews(video) { return false }
+        if !hasFreeWiFi(), await isNews(video) { return false }
         return await proxy.activeVideoID != video
     }
 
@@ -83,6 +83,8 @@ extension PinnedStreamCompleter {
     private func downloadLight(_ video: String, pin: UUID, track: PinnedStreamManifest.Track,
                                manifest: PinnedStreamManifest, report: GuardedReport) async -> Progress {
         let done = await cache.cachedIndices(video: video, rendition: track.key)
+        // Новинка идёт строго через Wi-Fi, даже если остальное iPhone пустил по сотовой.
+        let allowsMobile = await !isNews(video)
         var pieces: [(name: String?, index: Int, url: URL)] = []
         for url in track.resources {
             let name = HLSPlaylistText.resourceName(url, rendition: track.key)
@@ -100,7 +102,7 @@ extension PinnedStreamCompleter {
                         try? await Task.sleep(for: .seconds(1))
                     }
                     guard await self.mayContinue(video, pin: pin) else { return .interrupted }
-                    let request = HLSCachingProxy.originRequest(piece.url, headers: manifest.source.headers, allowsMobileNetwork: true)
+                    let request = HLSCachingProxy.originRequest(piece.url, headers: manifest.source.headers, allowsMobileNetwork: allowsMobile)
                     guard let (data, response) = try? await http.data(for: request, .requestedAudio) else { return .interrupted }
                     if (response as? HTTPURLResponse)?.statusCode == 429 { return .throttled }
                     guard let code = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= code, !data.isEmpty else { return .refused }

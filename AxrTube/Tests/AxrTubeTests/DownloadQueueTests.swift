@@ -19,7 +19,7 @@ import Testing
     }
 
     /// Запускает очередь, пока не спросят `count` роликов или не пройдёт `limit`.
-    private func run(news: Int, asked: [String] = [], isMobile: Bool = false, count: Int, limit: Duration = .seconds(5),
+    private func run(news: Int, asked: [String] = [], isMobile: Bool = false, isWiFi: Bool? = nil, count: Int, limit: Duration = .seconds(5),
                      error: APIError = .unavailable("нет звука")) async -> Probe {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let origin = StreamTestOrigin(), probe = Probe()
@@ -28,13 +28,14 @@ import Testing
         let library = PinnedStreamLibrary(fileURL: root.appendingPathComponent("pins.json"), cache: cache)
         let proxy = HLSCachingProxy(cache: cache, configuration: origin.configuration, estimateKey: "t.\(UUID())", policy: { .combat })
         let completer = PinnedStreamCompleter(cache: cache, proxy: proxy, configuration: origin.configuration, addressGap: 0,
+                                              hasFreeWiFi: { isWiFi ?? !isMobile },
                                               network: { (true, isMobile) })
         for id in asked { await library.pin(Video(id: id, title: id, channelTitle: "К"), progress: 0, isComplete: false, light: true) }
         for index in 0..<news {
             await library.pin(Video(id: "n\(index)", title: "", channelTitle: "К"), progress: 0, isComplete: false, light: true, fromNews: true)
         }
         await completer.setLightResolver { id, _ in await probe.hold(id); throw error }
-        await completer.start(pending: { @MainActor in library.pendingInOrder(onlyLight: true, onMobileNetwork: isMobile) },
+        await completer.start(pending: { @MainActor in library.pendingInOrder(onlyLight: true, hasFreeWiFi: isWiFi ?? !isMobile) },
                               report: { _, _, _ in })
         let deadline = ContinuousClock.now + limit
         while await probe.asked.count < count, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
@@ -58,6 +59,12 @@ import Testing
         let probe = await run(news: 3, asked: ["a", "b", "c"], isMobile: true, count: 3)
         #expect(await probe.most == 1)
         #expect(Set(await probe.asked) == ["a", "b", "c"])
+    }
+
+    /// iPhone увёл приложение на сотовую, но Wi-Fi подключён: новинки качаются через него.
+    @Test func connectedWiFiIsEnough() async {
+        let probe = await run(news: 6, isMobile: true, isWiFi: true, count: 3)
+        #expect(await probe.most == 3)
     }
 
     /// Первый же отказ останавливает новинки: спрашивают только те, кто уже был в пути.

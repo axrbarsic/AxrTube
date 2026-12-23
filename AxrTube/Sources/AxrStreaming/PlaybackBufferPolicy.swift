@@ -1,6 +1,4 @@
 import Foundation
-import Network
-import os
 
 /// How far ahead the player may buffer once the first frame is on screen.
 /// AVPlayer's automatic choice keeps only tens of seconds, which a weak or
@@ -71,27 +69,6 @@ public enum StallRecoveryPolicy {
         if nudges < maxNudges { return .nudge }
         return secondsStalled >= escalateAfter ? .escalate : .wait
     }
-}
-
-/// Process-wide "is there a usable network path" flag.
-public final class NetworkPathObserver: Sendable {
-    public static let shared = NetworkPathObserver()
-
-    private let monitor = NWPathMonitor()
-    private let state = OSAllocatedUnfairLock(initialState: (available: true, mobile: false))
-
-    private init() {
-        monitor.pathUpdateHandler = { [state] path in
-            state.withLock {
-                $0 = (path.status == .satisfied, path.isExpensive || path.isConstrained)
-            }
-        }
-        monitor.start(queue: DispatchQueue(label: "axrtube.network-path", qos: .utility))
-    }
-
-    public var isAvailable: Bool { state.withLock { $0.available } }
-    /// Cellular, personal hotspot or Low Data Mode.
-    public var isMobile: Bool { state.withLock { $0.mobile } }
 }
 
 /// Whether a video should stream as audio only («Экономия трафика» or the

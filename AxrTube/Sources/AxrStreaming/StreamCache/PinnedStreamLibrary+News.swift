@@ -10,9 +10,9 @@ extension PinnedStreamLibrary {
     public var news: [PinnedStream] { entries.filter(\.isFromNews) }
 
     /// Сначала то, о чём попросили. Новинки в конце, а на платной сети их нет вовсе.
-    public func pendingInOrder(onlyLight: Bool, onMobileNetwork: Bool) -> [String] {
+    public func pendingInOrder(onlyLight: Bool, hasFreeWiFi: Bool) -> [String] {
         let waiting = entries.filter { !$0.isComplete && (!onlyLight || $0.isLightAudio) }
-        return (waiting.filter { !$0.isFromNews } + (onMobileNetwork ? [] : waiting.filter(\.isFromNews))).map(\.videoId)
+        return (waiting.filter { !$0.isFromNews } + (hasFreeWiFi ? waiting.filter(\.isFromNews) : [])).map(\.videoId)
     }
 
     /// Новинку решили оставить: теперь это обычное сохранение, и само оно не удалится.

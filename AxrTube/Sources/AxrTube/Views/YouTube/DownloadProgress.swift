@@ -10,9 +10,8 @@ private struct OverviewReader<Content: View>: View {
     @State private var activity = DownloadActivity.shared
 
     var body: some View {
-        let network = NetworkPathObserver.shared
         ZStack {
-            if let overview = activity.overview(library.entries, isOnline: network.isAvailable, isFree: !network.isMobile) {
+            if let overview = activity.overview(library.entries) {
                 content(overview)
             }
         }

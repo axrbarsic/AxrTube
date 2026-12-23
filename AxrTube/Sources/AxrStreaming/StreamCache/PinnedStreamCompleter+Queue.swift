@@ -72,17 +72,17 @@ extension PinnedStreamCompleter {
     }
 
     private func next(_ ids: [String], running: [String: Bool], active: String?) async -> [(String, UUID, Bool)] {
-        let state = network(), now = Date()
-        guard state.available else { return [] }
+        let isFree = hasFreeWiFi(), now = Date()
+        guard network().available else { return [] }
         var chosen: [(String, UUID, Bool)] = [], hasHeavy = running.values.contains(false)
         for id in ids where id != active && running[id] == nil {
             let count = running.count + chosen.count
-            guard count < pace.limit(isNews: false, isFree: !state.mobile, now: now) else { break }
+            guard count < pace.limit(isNews: false, isFree: isFree, now: now) else { break }
             guard let pin = await cache.pinGeneration(id) else { continue }
             if let retry = retryAfter[id], retry.generation == pin, retry.date > now { continue }
             let light = await isLight(id)
             if !light, hasHeavy { continue }
-            if await isNews(id), count >= pace.limit(isNews: true, isFree: !state.mobile, now: now) { break } // дальше в списке одни новинки
+            if await isNews(id), count >= pace.limit(isNews: true, isFree: isFree, now: now) { break } // дальше в списке одни новинки
             if !light { hasHeavy = true }
             chosen.append((id, pin, light))
         }

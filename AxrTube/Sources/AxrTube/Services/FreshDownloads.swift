@@ -20,7 +20,7 @@ final class FreshDownloads {
 
     init(service: SavedStreamService = .shared, library: PinnedStreamLibrary = .shared,
          news: SubscriptionNews = .shared, defaults: UserDefaults = .standard,
-         isFree: @escaping () -> Bool = { NetworkPathObserver.shared.isAvailable && !NetworkPathObserver.shared.isMobile }) {
+         isFree: @escaping () -> Bool = { NetworkPathObserver.shared.wifi == .free }) {
         (self.service, self.library, self.news, self.isFree) = (service, library, news, isFree)
         handled = SavedValue("axr.news.downloads.handled.v1", in: defaults)
     }

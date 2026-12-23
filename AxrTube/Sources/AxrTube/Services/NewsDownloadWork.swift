@@ -12,7 +12,7 @@ public enum NewsDownloadWork {
         await FreshDownloads.shared.run(api, settings: settings.settings, as: account.authSnapshot)
         while !Task.isCancelled {
             guard PinnedStreamLibrary.shared.news.contains(where: { !$0.isComplete }) else { return true }
-            guard !NetworkPathObserver.shared.isMobile else { return false }
+            guard NetworkPathObserver.shared.wifi == .free else { return false }
             try? await Task.sleep(for: .seconds(1))
         }
         return false

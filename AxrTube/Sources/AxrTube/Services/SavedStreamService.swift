@@ -22,6 +22,7 @@ final class SavedStreamService {
     private let completer: PinnedStreamCompleter
     private let defaults: UserDefaults
     private var configured = false
+    private var networkWatch: Task<Void, Never>?
     private var settings: () -> AppSettings = { AppSettings() }
     private let coverage: SavedWatchedCoverage
     private let clock: () -> Double
@@ -55,6 +56,12 @@ final class SavedStreamService {
         authenticationChanged()
         if !configured {
             configured = true
+            networkChanged()
+            networkWatch = Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: NetworkPathObserver.didChange).map({ _ in () }) {
+                    self?.networkChanged()
+                }
+            }
             Task { [weak self, completer, library] in
                 await completer.setResolver { videoID in
                     guard let info = try? await api.fetchStartupPlayerInfo(videoId: videoID),
@@ -85,6 +92,12 @@ final class SavedStreamService {
         }
     }
 
+    /// Wi-Fi появился: очередь продолжается сразу.
+    private func networkChanged() {
+        DownloadActivity.shared.set(isOnline: NetworkPathObserver.shared.isAvailable, wifi: NetworkPathObserver.shared.wifi)
+        resume()
+    }
+
     /// У файлов, потерянных прежней версией, не сохранилось названий.
     private func nameRecovered(api: InnerTubeAPI) async {
         for id in library.untitled where settings().policy.allows(.enrichment) {
@@ -108,7 +121,7 @@ final class SavedStreamService {
 
     /// В боевом режиме докачивается только звук, о котором попросили.
     private var pendingNow: [String] {
-        library.pendingInOrder(onlyLight: !allowsDownloads, onMobileNetwork: NetworkPathObserver.shared.isMobile)
+        library.pendingInOrder(onlyLight: !allowsDownloads, hasFreeWiFi: NetworkPathObserver.shared.wifi == .free)
     }
 
     var playingID: String? { activePlaybackID }

@@ -39,8 +39,8 @@ import Testing
     @Test func askedDownloadsGoFirstAndNewsWaitsForFreeNetwork() async {
         await library.pin(video("asked"), progress: 0, isComplete: false, light: true)
         await library.pin(video("news"), progress: 0, isComplete: false, light: true, fromNews: true)
-        #expect(library.pendingInOrder(onlyLight: true, onMobileNetwork: false) == ["asked", "news"])
-        #expect(library.pendingInOrder(onlyLight: true, onMobileNetwork: true) == ["asked"])
+        #expect(library.pendingInOrder(onlyLight: true, hasFreeWiFi: true) == ["asked", "news"])
+        #expect(library.pendingInOrder(onlyLight: true, hasFreeWiFi: false) == ["asked"])
         #expect(PinnedStreamLibrary(fileURL: root.appendingPathComponent("pins.json"), cache: cache).news.map(\.videoId) == ["news"])
     }
 

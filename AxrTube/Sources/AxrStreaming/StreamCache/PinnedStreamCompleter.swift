@@ -5,7 +5,9 @@ import os
 /// rendition and init/key file. Uses the saved variant when refreshing its
 /// expiring YouTube URLs.
 public actor PinnedStreamCompleter {
-    public static let shared = PinnedStreamCompleter(cache: .shared, proxy: .shared)
+    public static let shared = PinnedStreamCompleter(
+        cache: .shared, proxy: .shared, hasFreeWiFi: { NetworkPathObserver.shared.wifi == .free }
+    )
 
     public typealias Resolver = @Sendable (String) async -> StreamSource?
     public typealias Pending = @Sendable () async -> [String]
@@ -18,6 +20,7 @@ public actor PinnedStreamCompleter {
     let proxy: HLSCachingProxy
     let http: TrafficSession
     let network: NetworkState
+    let hasFreeWiFi: @Sendable () -> Bool
     let log = Logger(subsystem: appSubsystem, category: "StreamCache")
     var loop: Task<Void, Never>?
     var wakeGeneration: UInt = 0
@@ -37,13 +40,14 @@ public actor PinnedStreamCompleter {
     static func pause(afterFailures count: Int) -> TimeInterval { min(60 * pow(2, Double(max(count - 1, 0))), 3600) }
 
     public init(cache: StreamSegmentCache, proxy: HLSCachingProxy, configuration: URLSessionConfiguration = .default,
-                addressGap: TimeInterval = 1.5,
+                addressGap: TimeInterval = 1.5, hasFreeWiFi: (@Sendable () -> Bool)? = nil,
                 network: @escaping NetworkState = {
                     (NetworkPathObserver.shared.isAvailable, NetworkPathObserver.shared.isMobile)
                 }) {
         self.cache = cache
         self.proxy = proxy
         self.network = network
+        self.hasFreeWiFi = hasFreeWiFi ?? { !network().mobile }
         pace.addressGap = addressGap
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
