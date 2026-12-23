@@ -1,4 +1,5 @@
 import { luck } from '../random.js';
+import { body } from './bodies.js';
 
 // Одни и те же пробные частицы: примерка не должна зависеть от удачи.
 const dice = luck('fit'), PROBES = Array.from({ length: 160 }, () => [dice.four(), dice.four()]);
@@ -27,4 +28,14 @@ export function isWhole(p, { aim, turns, least }) {
         const then = p.map((x, n) => turns.includes(n) ? x * t : x);
         return edges((u, v) => aim(then, u, v, p)).slice(0, 2).every(e => Number.isFinite(e.high - e.low) && e.inner > (e.high - e.low) * 0.06 && e.high - e.low > least);
     });
+}
+
+// Отпечаток тела на экране 6 × 13: по нему видно, похоже ли оно на прежние.
+export function look(p) {
+    const cells = new Float32Array(78);
+    for (const [u, v] of PROBES) {
+        const [x, y] = body(p, u, v, 0.8).map((q, n) => (q - p[60 + n]) * p[56 + n]), row = Math.floor((x / 2.9 + 0.5) * 13), column = Math.floor((y / 1.34 + 0.5) * 6);
+        if (row >= 0 && row < 13 && column >= 0 && column < 6) cells[row * 6 + column] += 1 / PROBES.length;
+    }
+    return { cells, kind: p[28], plan: p[24] };
 }

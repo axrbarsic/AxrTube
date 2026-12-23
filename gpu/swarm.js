@@ -12,7 +12,7 @@ struct World {
     colors: array<vec4f, 5>, turn: array<vec4f, 3>, turnWas: array<vec4f, 3>, bands: array<vec4f, 6>, s: array<vec4f, 48>,
     size: vec2f, time: f32, dt: f32,
     phase: f32, energy: f32, flash: f32, voice: f32, presence: f32, sinceShock: f32, shock: f32, distance: f32,
-    keep: f32, contrast: f32, swell: f32, grain: f32, light: f32, speed: f32, isNew: i32, pad: i32, salt: vec4u, pads: vec4u,
+    keep: f32, contrast: f32, swell: f32, grain: f32, light: f32, speed: f32, isNew: i32, puff: f32, salt: vec4u, pads: vec4u,
 };
 struct Mote { at: vec4f, speed: vec4f, was: vec4f };
 @group(0) @binding(0) var<uniform> w: World;
@@ -57,6 +57,7 @@ export class Swarm extends Stage {
         f.set([this.canvas.width, this.canvas.height, s.time, s.dt, s.phase, s.energy, s.flash, s.voice, s.presence, s.sinceShock, s.shock, s.distance,
             this.hasTrail ? s.keep : 0, s.contrast, s.swell, s.grain, s.light * this.kind.light, s.speed], AT.rest);
         i.set([this.isNew ? 1 : 0, 0, word(), word(), word(), word()], AT.rest + 18);
+        f[AT.rest + 19] = s.puff ?? 0;
         this.show(this.kind.runs);
     }
 }
