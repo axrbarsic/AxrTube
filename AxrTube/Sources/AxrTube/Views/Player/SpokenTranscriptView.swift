@@ -102,7 +102,7 @@ struct SpokenTranscriptView: View {
     @ViewBuilder private var sheet: some View {
         let pinch: (Bool) -> Void = { opens in if opens == (place == .strip) { toggle() } }
         if store.settings.transcriptStyle == .sea {
-            SeaScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,
+            SeaScope(transcript: model.transcript, voice: voice, time: { [vm] in vm.spokenTime },
                      jump: jump, pinch: pinch, failed: { sheetFailed = true })
         } else {
             SheetScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,

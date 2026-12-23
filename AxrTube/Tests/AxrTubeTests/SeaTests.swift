@@ -77,18 +77,29 @@ import Testing
         #expect(renderer.places(flock).allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
-    /// Камера кренится в обе стороны, снижается и поднимается, но не переворачивается и не ныряет под волны.
-    @Test func flightBanksBothWaysAndStaysAloft() throws {
-        var path = FlightPath(), rolls: [Float] = [], heights: [Float] = []
-        for _ in 0..<(120 * 60) {
-            path.advance(by: 1.0 / 120, energy: 0.6)
-            rolls.append(path.roll)
-            heights.append(path.height)
+    private func lines(_ words: [(String, Double)]) -> [SpokenLine] {
+        SpokenTranscript(cues: [CaptionCue(startTime: words[0].1, endTime: 60, text: words.map(\.0).joined(separator: " "), wordTimes: words.map(\.1))]).lines
+    }
+
+    /// Фраза собрана к первому слову, стоит целой до последнего и распадается прежде, чем придёт следующая.
+    @Test func phraseStandsUntilItIsRead() throws {
+        let spoken = lines([("Сегодня", 2), ("я", 2.5), ("покажу", 2.8), ("этот", 3.2), ("телефон", 3.6), ("внутри.", 4), ("Поехали", 8), ("дальше!", 8.5)])
+        #expect(spoken.count == 2)
+        #expect(SeaCue.at(1, in: spoken) == SeaCue() && SeaCue.at(1.6, in: spoken) == SeaCue(line: 0, word: nil))
+        #expect([2.1, 2.6, 4.1].map { SeaCue.at($0, in: spoken).word } == [0, 1, 5])
+        #expect(SeaCue.at(6, in: spoken) == SeaCue() && SeaCue.at(7.6, in: spoken).line == 1 && SeaCue.at(30, in: spoken) == SeaCue())
+        #expect(SeaCue.at(5, in: []) == SeaCue())
+    }
+
+    /// Даже в скороговорке последнее слово успевает прозвучать, а между фразами есть миг распада.
+    @Test func quickSpeechKeepsTheOrder() {
+        let words = (0..<60).map { ("слово\($0)", Double($0) * 0.18) }, spoken = lines(words)
+        #expect(spoken.count > 3)
+        for index in spoken.indices.dropLast() {
+            let last = spoken[index].words.last?.start ?? 0
+            #expect(SeaCue.fall(index, spoken) > last && SeaCue.fall(index, spoken) < SeaCue.rise(index + 1, spoken))
+            #expect(SeaCue.rise(index + 1, spoken) <= spoken[index + 1].start)
         }
-        let left = try #require(rolls.min()), right = try #require(rolls.max())
-        let low = try #require(heights.min()), high = try #require(heights.max())
-        #expect(left < -0.15 && right > 0.15 && left > -0.3 && right < 0.3)
-        #expect(low < 0.85 && high > 1.15 && low > 0.65)
     }
 
     /// Убранный «Ковёр» мог остаться в настройках телефона.

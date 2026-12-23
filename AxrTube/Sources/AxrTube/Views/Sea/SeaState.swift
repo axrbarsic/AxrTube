@@ -26,11 +26,18 @@ struct SeaState {
 
     /// Новая фраза встаёт на место прежней. Возвращает стаю, которой её отдать.
     mutating func raise() -> Int {
-        if flocks[current].fallen < 0 { flocks[current].fallen = 0 }
+        scatter()
         current = 1 - current
         flocks[current] = Flock(age: 0, fallen: -1)
         restless = 3
         return current
+    }
+
+    /// Фразу дочитали: она распадается на искры.
+    mutating func scatter() {
+        guard flocks[current].fallen < 0 else { return }
+        flocks[current].fallen = 0
+        restless = 4
     }
 
     mutating func say(_ word: Int?) {

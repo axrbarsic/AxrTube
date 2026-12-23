@@ -64,11 +64,10 @@ enum SeaShader {
         float4 home = text[id];
         float passed = f.word - home.w;
 
-        // Слово поднимается по очереди, а давно сказанное понемногу осыпается.
-        float wait = min(home.w * 0.035, 0.5) + luck.x * 0.22;
-        bool isUp = f.age > wait && f.fallen < 0.0;
-        if (passed > 2.0 + luck.y * 4.0 && luck.z < 0.72) { isUp = false; }
-        if (f.fallen >= 0.0 && f.fallen < luck.x * 0.35) { isUp = true; }
+        // Фраза собирается вся сразу, а распадается волной слева направо.
+        bool isUp = f.age > luck.x * 0.09;
+        float loose = f.fallen < 0.0 ? -1.0 : f.fallen - (home.x / s.window.x + 0.5) * 0.16 - luck.x * 0.10;
+        if (loose >= 0.0) { isUp = false; }
 
         float glow = 0.0;
         if (isUp) {
@@ -78,19 +77,25 @@ enum SeaShader {
             // Голос проходит по буквам: частоты выдвигают их навстречу, форма звука качает строку.
             goal.z -= heard(s, history, home.x, 0.0) * s.deck * 0.60 + now * s.deck * (0.40 + 0.35 * s.level);
             goal.y += curve(wave, saturate(u + 0.5)) * s.deck * 0.16 + sin(home.x / (s.deck * 2.2) + s.time * 1.1) * s.deck * 0.045;
+            // Рой: пока фраза собирается, каждая искра ещё вьётся вокруг своего места, как муха.
+            float wild = exp(-max(f.age - 0.12, 0.0) / 0.13);
+            goal += sin(s.time * (11.0 + luck.yzx * 15.0) + luck * 44.0) * s.deck * (0.5 + 1.7 * luck.y) * wild;
             float3 gap = goal - p;
-            float far = saturate(length(gap) / (s.deck * 2.0));
-            v += (gap * 210.0 - v * 24.0 + swirl(p, s.time) * far * 2600.0) * s.dt;
+            float far = saturate(length(gap) / (s.deck * 2.0)), pull = mix(420.0, 170.0, wild);
+            v += (gap * pull - v * sqrt(pull) * 1.75) * s.dt;
             // Удар выбивает из слова искры, и они возвращаются.
             v += normalize(home.xyz - middle + (luck - 0.5) * 9.0) * s.hit * now * (luck.y * luck.y) * 2600.0 * s.dt;
-            glow = (passed > 0.6 ? 0.42 : 0.24) + 0.50 * now * (0.8 + 0.4 * s.level) + 0.35 * far;
+            glow = mix(0.24, 0.46, smoothstep(0.2, 0.9, passed)) + 0.50 * now * (0.8 + 0.4 * s.level) + 0.35 * far;
         } else {
             float level = tide(s, history, p.x, p.z);
             if (p.y > level + 1.0) {
-                // Часть искр летит мимо камеры, остальные падают в воду.
-                float3 push = luck.z > 0.86 ? float3((luck.x - 0.5) * 500.0, 120.0, -1500.0) : float3(0, -760.0, 40.0);
-                v += (push + swirl(p, s.time) * 480.0 - v * 1.6) * s.dt;
-                glow = 0.42;
+                // Распад: искры разлетаются от своего слова, повисают роем, потом оседают в воду. Часть летит мимо камеры.
+                float since = max(loose, 0.0);
+                float3 buzz = sin(s.time * (7.0 + luck.zxy * 12.0) + luck * 51.0);
+                float3 burst = normalize(luck - 0.5 + float3(0, 0.12, -0.10)) * (0.25 + luck.y * luck.y * 1.6) * smoothstep(0.11, 0.0, since) * 4600.0;
+                float3 sink = luck.z > 0.86 ? float3((luck.x - 0.5) * 500.0, 60.0, -1500.0) : float3(0, -900.0, 40.0);
+                v += (burst + buzz * 760.0 + swirl(p, s.time) * 420.0 + sink * smoothstep(0.12, 0.75, since) - v * 3.0) * s.dt;
+                glow = 0.07 + 0.42 * exp(-since * 2.4);
             } else {
                 // На воде искры ждут следующей фразы и расплываются по местам.
                 float2 rest = float2((luck.x - 0.5) * s.window.x * 1.25, (luck.y - 0.30) * s.away * 0.9);

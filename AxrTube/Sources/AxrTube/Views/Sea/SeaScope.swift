@@ -3,13 +3,13 @@ import MetalKit
 import SwiftUI
 import AxrTubeCore
 
-/// Стенограмма «Море слов»: фразы поднимаются из светящейся воды и осыпаются обратно.
+/// Стенограмма «Море слов»: фраза роем слетается из светящейся воды, а прочитанная распадается.
 /// Палец разгоняет искры, короткое касание возвращает к началу фразы.
 struct SeaScope: UIViewRepresentable {
     let transcript: SpokenTranscript
-    let line: Int?
-    let word: Int?
     let voice: SheetScope.Voice
+    /// Точное время звука: по нему слова загораются в тот миг, когда их произносят.
+    let time: () -> TimeInterval
     let jump: (SpokenLine) -> Void
     /// Двумя пальцами развели (`true`) или свели.
     let pinch: (Bool) -> Void
@@ -35,8 +35,8 @@ struct SeaScope: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
-        (context.coordinator.jump, context.coordinator.pinch) = (jump, pinch)
-        context.coordinator.show(view, transcript: transcript, line: line, word: word, voice: voice, palette: palette)
+        (context.coordinator.jump, context.coordinator.pinch, context.coordinator.time) = (jump, pinch, time)
+        context.coordinator.show(view, transcript: transcript, voice: voice, palette: palette)
     }
 
     static func dismantleUIView(_ view: MTKView, coordinator: SeaPainter) { coordinator.stop() }

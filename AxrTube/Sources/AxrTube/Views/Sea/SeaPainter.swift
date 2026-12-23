@@ -10,13 +10,13 @@ final class SeaPainter: NSObject, EffectPainter {
 
     var jump: (SpokenLine) -> Void = { _ in }
     var pinch: (Bool) -> Void = { _ in }
+    var time: () -> TimeInterval = { 0 }
 
     private let driver = WaveformFrameDriver()
     private var renderer: SeaRenderer?
     private var sea = SeaState(), fog = FogState()
     private var palette = FogPalette.dark
     private var transcript = SpokenTranscript(cues: [])
-    private var line: Int?, word: Int?
     private var voice: SheetScope.Voice?
     /// Поднятая фраза и разложенные заранее.
     private var raised: Int?, ready: [Int: SeaText] = [:]
@@ -48,9 +48,9 @@ final class SeaPainter: NSObject, EffectPainter {
         preparing?.cancel()
     }
 
-    func show(_ view: MTKView, transcript: SpokenTranscript, line: Int?, word: Int?, voice: SheetScope.Voice, palette: FogPalette) {
-        if transcript != self.transcript { (self.transcript, raised) = (transcript, nil); forget() }
-        (self.line, self.word, self.voice, self.palette) = (line, word, voice, palette)
+    func show(_ view: MTKView, transcript: SpokenTranscript, voice: SheetScope.Voice, palette: FogPalette) {
+        if transcript != self.transcript { sea.scatter(); (self.transcript, raised) = (transcript, nil); forget() }
+        (self.voice, self.palette) = (voice, palette)
         view.clearColor = palette.backdrop
         driver.synchronize(videoID: voice.videoID, time: voice.time, duration: voice.duration,
                            running: voice.isPlaying && voice.isVisible, reduceMotion: false)
@@ -78,8 +78,8 @@ final class SeaPainter: NSObject, EffectPainter {
             sea.touch(at: point)
         case .ended:
             sea.release()
-            if let pressed, now - pressed.time < Self.tapTime, let raised, transcript.lines.indices.contains(raised),
-               hypot(point.x - pressed.point.x, point.y - pressed.point.y) < Self.tapReach { jump(transcript.lines[raised]) }
+            if let pressed, now - pressed.time < Self.tapTime, let said = raised ?? transcript.line(at: time()), transcript.lines.indices.contains(said),
+               hypot(point.x - pressed.point.x, point.y - pressed.point.y) < Self.tapReach { jump(transcript.lines[said]) }
         default:
             sea.release()
         }
@@ -96,19 +96,23 @@ final class SeaPainter: NSObject, EffectPainter {
 
     // MARK: Фразы
 
-    /// До первого слова видна первая фраза, но ни одно слово в ней не горит.
     private func follow(_ size: CGSize) {
         let place = SeaScene(window: SIMD2(Float(size.width), Float(size.height)))
         if place != scene { (scene, raised) = (place, nil); forget() }
-        let now = line ?? 0
-        guard transcript.lines.indices.contains(now) else { return }
-        if raised != now, let text = ready[now], let renderer {
-            renderer.show(text, as: sea.raise())
-            raised = now
+        let time = time(), cue = SeaCue.at(time, in: transcript.lines)
+        if let now = cue.line {
+            if raised != now, let text = ready[now], let renderer {
+                renderer.show(text, as: sea.raise())
+                raised = now
+            }
+            if raised == now { sea.say(cue.word) }
+        } else if raised != nil {
+            sea.scatter()
+            raised = nil
         }
-        if raised == now { sea.say(line == nil ? nil : word) }
-        ready = ready.filter { (now...now + 1).contains($0.key) }
-        prepare([now, now + 1], place)
+        let near = cue.line ?? transcript.line(at: time).map { $0 + 1 } ?? 0
+        ready = ready.filter { (near...near + 1).contains($0.key) }
+        prepare([near, near + 1], place)
     }
 
     /// Раскладка на искры долгая, поэтому идёт в стороне и на фразу вперёд.
@@ -121,7 +125,7 @@ final class SeaPainter: NSObject, EffectPainter {
             preparing = nil
             ready[next] = text
             // Пустую фразу показывать нечем: считается показанной, чтобы не раскладывать её снова и снова.
-            if text == nil, next == (line ?? 0) { raised = next }
+            if text == nil { sea.scatter(); raised = next }
         }
     }
 
