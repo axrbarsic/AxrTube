@@ -98,16 +98,18 @@ struct LiveScope: UIViewRepresentable {
             guard let renderer, isVisible, size.width >= 1, size.height >= 1 else { return }
             if view.drawableSize != size { view.drawableSize = size }
             let now = CACurrentMediaTime()
+            guard sharpness.cost.hasRoom(at: now) else { return }
             state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands,
                           isPlaying: isPlaying, calm: calm)
             lastFrame = now
             sharpness.watch(view, at: now, granted: clock.granted, itemID: "")
+            let asked = CACurrentMediaTime()
             guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
+            let wait = CACurrentMediaTime() - asked
             renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
-                sharpness.cost.follow($0)
-                $0.present(drawable)
+                sharpness.cost.present(drawable, with: $0)
             }
-            sharpness.cost.prepared(since: now)
+            sharpness.cost.prepared(since: now, wait: wait)
             // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
             if !isPlaying, state.isSettled { clock.stop() }
         }

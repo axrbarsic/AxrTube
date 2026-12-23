@@ -161,17 +161,20 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
         guard let renderer, let voice, voice.isVisible, pixels.width >= 1, pixels.height >= 1 else { return }
         if view.drawableSize != pixels { view.drawableSize = pixels }
         follow(size, scale: view.traitCollection.displayScale)
-        let now = CACurrentMediaTime(), elapsed = lastFrame > 0 ? now - lastFrame : 0
+        let now = CACurrentMediaTime()
+        guard sharpness.cost.hasRoom(at: now) else { return }
+        let elapsed = lastFrame > 0 ? now - lastFrame : 0
         lastFrame = now
         sharpness.watch(view, at: now, granted: clock.granted, itemID: voice.videoID)
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands, isPlaying: voice.isPlaying, calm: false)
         sheet.advance(by: elapsed, swing: fog.swing, rest: style.rest(in: size))
+        let asked = CACurrentMediaTime()
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
+        let wait = CACurrentMediaTime() - asked
         renderer.draw(sheet, voice: fog, palette: palette, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
-            sharpness.cost.follow($0)
-            $0.present(drawable)
+            sharpness.cost.present(drawable, with: $0)
         }
-        sharpness.cost.prepared(since: now)
+        sharpness.cost.prepared(since: now, wait: wait)
         sheet.spendKnock()
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
         if !voice.isPlaying, fog.isSettled, sheet.isSettled, typesetting == nil { clock.stop() }
