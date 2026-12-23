@@ -16,9 +16,13 @@ struct YTCombatDownloadsView: View {
                 if items.isEmpty {
                     empty
                 } else {
-                    Text(summary(items))
-                        .font(.footnote)
-                        .foregroundStyle(YTColor.secondaryText)
+                    HStack {
+                        Text(summary(items)).foregroundStyle(YTColor.secondaryText)
+                        Spacer()
+                        ClearDownloadsButton { Label("Очистить", systemImage: "trash").fontWeight(.semibold) }
+                            .foregroundStyle(YTColor.accent)
+                    }
+                    .font(.footnote)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                     ForEach(items) { item in

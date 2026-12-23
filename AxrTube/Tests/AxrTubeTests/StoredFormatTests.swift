@@ -27,6 +27,7 @@ struct StoredFormatTests {
      "hideLiveShorts":true,"hideVideoPremieres":true,"showMovies":true,"hideWatched":true,"spokenTranscript":false,"transcriptStyle":"calm",
      "themeName":"SignalMap","appearance":"matrix","prefetchUpNextEnabled":true,"dataSaver":"off",
      "combatMode":true,"watchLaterAutoDownload":false,"deleteSavedAfterWatching":true,
+     "newsAutoDownload":false,"newsSkippedChannels":{"UC3":"Три"},
      "historyState":"disabled","sponsorBlockEnabled":false,
      "sponsorBlockActions":["music_offtopic","skip"],"sponsorBlockMinSegmentDuration":2.5,
      "sponsorBlockExcludedChannels":{"UC1":"Один"},"blockedChannels":{"UC2":"Два"},

@@ -18,6 +18,10 @@ struct YTStorageSettingsView: View {
             Section {
                 row("Сохранённое", library.totalBytes, icon: "bookmark.fill", tint: YTColor.cached)
                 row("Кэш просмотра", cacheBytes, icon: "clock.arrow.circlepath", tint: .orange)
+                ClearDownloadsButton(finished: { cacheBytes = await StreamSegmentCache.shared.totalBytes() }) {
+                    Label("Очистить всё скачанное", systemImage: "trash")
+                }
+                .disabled(library.totalBytes + cacheBytes == 0)
             } header: {
                 Text("Занято · \(Self.format(library.totalBytes + cacheBytes))")
             }
@@ -29,7 +33,7 @@ struct YTStorageSettingsView: View {
                 Button("Очистить кэш просмотра", role: .destructive) { confirmCache = true }
                     .disabled(cacheBytes == 0)
             } footer: {
-                Text("Пока ты смотришь, ролик докачивается целиком, чтобы играть без сети. Когда кэш упирается в лимит, первыми удаляются давно просмотренные ролики. На телефоне всегда остаётся не меньше 3 ГБ свободного места. Сохранённое в лимит не входит и само не удаляется.")
+                Text("Пока ты смотришь, ролик докачивается целиком, чтобы играть без сети. Когда кэш упирается в лимит, первыми удаляются давно просмотренные ролики. На телефоне всегда остаётся не меньше 3 ГБ свободного места. Сохранённое вами в лимит не входит и само не удаляется.")
             }
 
         }

@@ -118,6 +118,13 @@ struct YTSettingsView: View {
             Section {
                 Toggle("Скачивать «Смотреть позже»", isOn: $store.settings.watchLaterAutoDownload)
                 Toggle("Удалять после просмотра", isOn: $store.settings.deleteSavedAfterWatching)
+                Toggle("Новинки подписок по Wi-Fi", isOn: $store.settings.newsAutoDownload)
+                    .accessibilityIdentifier("settings.newsAutoDownload")
+                if store.settings.newsAutoDownload, !store.settings.newsSkippedChannels.isEmpty {
+                    Button("Снова качать все каналы (пропускаются: \(store.settings.newsSkippedChannels.count))") {
+                        store.settings.newsSkippedChannels = [:]
+                    }
+                }
                 NavigationLink {
                     YTStorageSettingsView()
                 } label: {
@@ -127,7 +134,7 @@ struct YTSettingsView: View {
             } header: {
                 Text("Сохранённое")
             } footer: {
-                Text("«Сохранить» кладёт ролик в «Смотреть позже» и на телефон. Новые ролики из «Смотреть позже» с других устройств скачиваются сами, последние \(SavedStreamService.autoDownloadLimit).")
+                Text("«Сохранить» кладёт ролик в «Смотреть позже» и на телефон. Новые ролики из «Смотреть позже» с других устройств скачиваются сами, последние \(SavedStreamService.autoDownloadLimit). Новинки подписок: на безлимитном Wi-Fi заранее качается только звук, около 10 МБ за полчаса. Он удаляется сам после прослушивания или через неделю.")
             }
 
             Section {

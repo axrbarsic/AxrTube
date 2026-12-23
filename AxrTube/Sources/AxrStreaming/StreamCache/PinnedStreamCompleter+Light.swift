@@ -19,6 +19,7 @@ extension PinnedStreamCompleter {
 
     /// `.deferred` — помешала сеть, продолжим через пару секунд с того же места.
     func completeLight(_ video: String, pin: UUID, report: GuardedReport) async -> Outcome {
+        guard await mayContinue(video, pin: pin) else { return .deferred }
         for attempt in 0..<2 {
             // Со второго раза адреса берутся заново: прежние устарели.
             var manifest = attempt == 0 ? await PinnedStreamManifest.read(video, cache: cache) : nil
@@ -39,6 +40,8 @@ extension PinnedStreamCompleter {
 
     private func mayContinue(_ video: String, pin: UUID) async -> Bool {
         guard !Task.isCancelled, network().available, await cache.pinGeneration(video) == pin else { return false }
+        // Новинки без просьбы качаются только там, где трафик ничего не стоит.
+        if network().mobile, await cache.named(video: video, name: PinnedStreamLibrary.freeNetworkMarker) == Data("1".utf8) { return false }
         return await proxy.activeVideoID != video
     }
 

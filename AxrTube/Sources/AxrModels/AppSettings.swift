@@ -44,6 +44,10 @@ public struct AppSettings: Sendable {
     // Сохранённое
     public var watchLaterAutoDownload = true
     public var deleteSavedAfterWatching = false
+    /// Заранее качать звук новинок подписок, пока сеть бесплатная.
+    public var newsAutoDownload = true
+    /// Канал → его название: новинки этих каналов сами не качаются.
+    public var newsSkippedChannels: [String: String] = [:]
     public var offlineAutoSaveMode = OfflineAutoSaveMode.off
     /// При нехватке места новое сохранение отменяется, старые ролики не удаляются.
     public var offlineStorageLimitMB = 4096

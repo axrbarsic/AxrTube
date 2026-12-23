@@ -38,6 +38,7 @@ public struct RootView: View {
         .toast(message: $downloadToast, duration: 4, bottomPadding: 100)
         .task {
             saved.start(api: api, settings: { store.settings }, auth: { auth.authSnapshot })
+            await FreshDownloads.shared.watch(api, settings: { store.settings }, auth: { auth.authSnapshot })
         }
         .task { WebCommentAuth.shared.start() }
         .task(id: NewsCheckKey(isActive: scenePhase == .active, snapshot: auth.authSnapshot)) {

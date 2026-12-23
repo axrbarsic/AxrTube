@@ -35,6 +35,11 @@ struct YTVideoMenu: View {
                     Label("Сохранить только звук", systemImage: "headphones")
                 }
             }
+            if saved.isNewsDownload(video.id) {
+                Button(role: .destructive) { saved.removeLocal(video.id) } label: {
+                    Label("Удалить с телефона", systemImage: "trash")
+                }
+            }
             if let url = URL(string: "https://www.youtube.com/watch?v=\(video.id)") {
                 ShareLink(item: url) { Label("Поделиться", systemImage: "square.and.arrow.up") }
             }
@@ -47,6 +52,15 @@ struct YTVideoMenu: View {
                     )
                 } label: {
                     Label("Перейти на канал", systemImage: "person.crop.square")
+                }
+                if store.settings.newsAutoDownload, KnownSubscriptions.shared[channelId] == true {
+                    let isSkipped = store.settings.newsSkippedChannels[channelId] != nil
+                    Button {
+                        store.settings.newsSkippedChannels[channelId] = isSkipped ? nil : video.channelTitle
+                    } label: {
+                        Label(isSkipped ? "Качать новинки канала" : "Не качать новинки канала",
+                              systemImage: isSkipped ? "arrow.down.circle" : "arrow.down.circle.dotted")
+                    }
                 }
             }
             if authService.isSignedIn {

@@ -24,6 +24,11 @@ public actor PinnedStreamCompleter {
     private var resolver: Resolver?
     var lightResolver: LightResolver?
     private var retryAfter: [String: (generation: UUID, date: Date)] = [:]
+    /// Сколько раз подряд ролик не дался.
+    private var failures: [String: Int] = [:]
+
+    /// Минута, две, четыре… и не чаще раза в час: недоступный ролик незачем спрашивать без конца.
+    static func pause(afterFailures count: Int) -> TimeInterval { min(60 * pow(2, Double(max(count - 1, 0))), 3600) }
 
     public init(cache: StreamSegmentCache, proxy: HLSCachingProxy, configuration: URLSessionConfiguration = .default,
                 network: @escaping NetworkState = {
@@ -95,9 +100,10 @@ public actor PinnedStreamCompleter {
             }
             switch await complete(id, pin: pin, allowsMobileVideo: allowsMobileVideo, report: report) {
             case .complete:
-                retryAfter[id] = nil
+                (retryAfter[id], failures[id]) = (nil, nil)
             case .failed:
-                retryAfter[id] = (pin, Date().addingTimeInterval(60))
+                failures[id, default: 0] += 1
+                retryAfter[id] = (pin, Date().addingTimeInterval(Self.pause(afterFailures: failures[id] ?? 1)))
             case .deferred:
                 // Don't starve later audio saves when the first video is on hold.
                 retryAfter[id] = (pin, Date().addingTimeInterval(2))

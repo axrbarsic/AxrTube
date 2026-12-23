@@ -105,7 +105,11 @@ final class SavedStreamService {
     }
 
     /// В боевом режиме докачивается только звук, о котором попросили.
-    private var pendingNow: [String] { allowsDownloads ? library.pending : library.pendingLightAudio }
+    private var pendingNow: [String] {
+        library.pendingInOrder(onlyLight: !allowsDownloads, onMobileNetwork: NetworkPathObserver.shared.isMobile)
+    }
+
+    var playingID: String? { activePlaybackID }
 
     func resume() {
         guard configured, !pendingNow.isEmpty else { return }
@@ -125,7 +129,20 @@ final class SavedStreamService {
 
     private var preferredAudioLanguage: String? { settings().preferredAudioLanguage }
 
-    func isSaved(_ videoID: String) -> Bool { library.entry(videoID) != nil }
+    /// Сохранён по просьбе. Скачанная сама новинка сохранённой не считается.
+    func isSaved(_ videoID: String) -> Bool { library.entry(videoID).map { !$0.isFromNews } ?? false }
+    func isNewsDownload(_ videoID: String) -> Bool { library.entry(videoID)?.isFromNews == true }
+
+    /// Новинка подписок: лёгкий звук, без вопросов и уведомлений.
+    func keepNews(_ video: Video) async {
+        let id = video.id
+        guard library.entry(id) == nil, localWork[id] == nil, !excludedFromAutoDownload.contains(id) else { return }
+        enqueueLocal(id) { eligible in
+            await self.library.pin(video, progress: 0, isComplete: false, light: true, fromNews: true,
+                                   whileAuthorized: { eligible() && !self.excludedFromAutoDownload.contains(id) })
+        }
+        await waitForLocalOperation(id)
+    }
 
     /// Explicit Save keeps the video on this phone and adds it to Watch Later.
     func save(_ video: Video, audioOnly: Bool, onResult: ((LocalSaveResult) -> Void)? = nil) {
@@ -161,6 +178,8 @@ final class SavedStreamService {
             if self.library.entry(id) == nil {
                 await self.library.pin(video, progress: 0, isComplete: false, audioOnly: audioOnly, light: light,
                                        whileAuthorized: authorized)
+            } else if self.isNewsDownload(id) {
+                await self.library.adopt(id, audioOnly: audioOnly, light: light)
             } else if light, self.library.entry(id)?.isComplete == false, self.library.entry(id)?.isLightAudio == false {
                 await self.library.makeLight(id)
             }

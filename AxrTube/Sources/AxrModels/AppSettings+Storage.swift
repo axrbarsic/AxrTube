@@ -53,6 +53,8 @@ extension AppSettings: Codable {
         Field("lowBandwidthAudioMode", \.lowBandwidthAudioMode),
         Field("watchLaterAutoDownload", \.watchLaterAutoDownload),
         Field("deleteSavedAfterWatching", \.deleteSavedAfterWatching),
+        Field("newsAutoDownload", \.newsAutoDownload),
+        Field("newsSkippedChannels", \.newsSkippedChannels),
         Field("offlineAutoSaveMode", \.offlineAutoSaveMode),
         Field("offlineStorageLimitMB", \.offlineStorageLimitMB),
         Field("downloadsWiFiOnly", \.downloadsWiFiOnly),

@@ -23,6 +23,10 @@ public struct PinnedStream: Codable, Identifiable, Equatable, Sendable {
     /// Ролик лежит одним файлом, а не сегментами кэша.
     public var file: SavedFile?
 
+    /// Скачан сам, как новинка подписок: о нём не просили.
+    public var fromNews: Bool?
+    public var isFromNews: Bool { fromNews ?? false }
+
     public var isAudioOnly: Bool { audioOnly ?? false }
     public var isLightAudio: Bool { lightAudio ?? false }
 
@@ -89,7 +93,7 @@ public final class PinnedStreamLibrary {
     static let lightMarkerValue = "light"
 
     @discardableResult
-    public func pin(_ video: Video, progress _: Double, isComplete _: Bool, audioOnly: Bool = false, light: Bool = false,
+    public func pin(_ video: Video, progress _: Double, isComplete _: Bool, audioOnly: Bool = false, light: Bool = false, fromNews: Bool = false,
                     whileAuthorized: @MainActor () -> Bool = { true }) async -> Bool {
         guard whileAuthorized(), entry(video.id) == nil, mutations[video.id] == nil else { return false }
         let operation = UUID()
@@ -101,8 +105,9 @@ public final class PinnedStreamLibrary {
         let wroteMarker = light ? await markLight(video.id, pin: pin)
             : await cache.storeNamed(Data((audioOnly ? "1" : "0").utf8), video: video.id,
                                      name: Self.audioOnlyMarker, expectedPin: pin)
+        let limited = fromNews ? await cache.storeNamed(Data("1".utf8), video: video.id, name: Self.freeNetworkMarker, expectedPin: pin) : true
         guard mutations[video.id] == operation else { return false }
-        guard wroteMarker, whileAuthorized() else {
+        guard wroteMarker, limited, whileAuthorized() else {
             await cache.unpin(video.id)
             return false
         }
@@ -118,7 +123,7 @@ public final class PinnedStreamLibrary {
             videoId: video.id, title: video.title, channelTitle: video.channelTitle,
             thumbnailURL: video.thumbnailURL, duration: video.duration ?? 0, pinnedAt: Date(),
             progress: Self.clamped(savedProgress, complete: complete), isComplete: complete, bytes: bytes,
-            audioOnly: audioOnly || light, lightAudio: light ? true : nil
+            audioOnly: audioOnly || light, lightAudio: light ? true : nil, fromNews: fromNews ? true : nil
         )
         let updated = [entry] + entries
         do { try writeManifest(updated) } catch {
@@ -221,6 +226,11 @@ public final class PinnedStreamLibrary {
 
     private func save() {
         try? writeManifest(entries)
+    }
+
+    func replace(_ updated: [PinnedStream]) {
+        entries = updated
+        save()
     }
 
     func writeManifest(_ entries: [PinnedStream]) throws {

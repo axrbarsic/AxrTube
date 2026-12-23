@@ -92,7 +92,7 @@ extension PlayerView {
     /// Show readiness only after the pinned library verifies this rendition.
     /// A filled playback cache is not itself an offline save.
     func ytSaveState(for video: Video) -> YTWatchDetails.SaveState {
-        guard let saved = PinnedStreamLibrary.shared.entry(video.id) else { return .none }
+        guard let saved = PinnedStreamLibrary.shared.entry(video.id), !saved.isFromNews else { return .none }
         return saved.isComplete ? .saved : .saving(saved.progress)
     }
 
