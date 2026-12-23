@@ -59,8 +59,7 @@ final class WaveformFrameDriver {
 
     private func configure(_ link: CADisplayLink, constrained: Bool) {
         constrainedMode = constrained
-        let rate = Float(EffectFrames.perSecond)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: rate, preferred: rate)
+        link.preferredFrameRateRange = EffectClock.range
         // Экономия и нагрев делают реже только опрос звука, кадры остаются плавными.
         transitionDuration = constrained ? 1.0 / 20.0 : 1.0 / 30.0
     }

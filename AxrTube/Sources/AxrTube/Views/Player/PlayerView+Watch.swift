@@ -65,11 +65,26 @@ extension PlayerView {
             .opacity(1 - min(dragOffset / 900, 0.35))
             .overlay { panels(isFullScreen: isFullScreen) }
         }
+        .overlay { spokenStage }
         .background((showsCombatDeck ? YTColor.background : .black).ignoresSafeArea(edges: .top))
         .task(id: WatchOwnerRequest(videoID: currentVideo.id, auth: authService.authSnapshot, isCombat: store.settings.combatMode)) {
             let snapshot = authService.authSnapshot
             await owner.load(video: currentVideo, api: vm.api, auth: snapshot, allowsNetwork: !store.settings.combatMode)
         }
+    }
+
+    /// Стенограмма на весь экран. Лежит поверх страницы, а не отдельным экраном: уход страницы остановил бы звук.
+    @ViewBuilder private var spokenStage: some View {
+        if showsSpokenStage, showsCombatDeck, store.settings.spokenTranscript {
+            SpokenTranscriptView(vm: vm, place: .stage) { setSpokenStage(false) }
+                .background(YTColor.background.ignoresSafeArea())
+                .persistentSystemOverlays(.hidden)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.86, anchor: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private func setSpokenStage(_ isShown: Bool) {
+        withAnimation(.spring(duration: 0.4, bounce: 0.18)) { showsSpokenStage = isShown }
     }
 
     func leaveCombat() { store.settings.combatMode = false }
@@ -146,7 +161,8 @@ extension PlayerView {
                     playerState.play(video: next)
                 }
             ),
-            spoken: showsCombatDeck && store.settings.spokenTranscript ? vm : nil
+            spoken: showsCombatDeck && store.settings.spokenTranscript
+                ? SpokenTranscriptView(vm: vm, isCovered: showsSpokenStage) { setSpokenStage(true) } : nil
         )
         .id(current.id)
     }

@@ -18,7 +18,7 @@ extension PlayerView {
                 PlayerGestures(isEnabled: !vm.isScrubbing && !vm.controlsVisible) { handle($0, isFullScreen: isFullScreen) }
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
-                if isCombat { CombatDeck(vm: vm, onLeave: leaveCombat) }
+                if isCombat { CombatDeck(vm: vm, isCovered: showsSpokenStage, onLeave: leaveCombat) }
                 if vm.isLoading, !isCombat { LoadingNote(text: vm.retryStatusMessage).transition(.opacity) }
                 if vm.isHoldingToSpeed { HoldSpeedBadge().transition(.opacity.combined(with: .scale(scale: 0.85))) }
                 if vm.controlsVisible { controls(in: area, isFullScreen: isFullScreen).transition(.opacity) }

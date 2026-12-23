@@ -16,7 +16,10 @@ struct SheetScope: UIViewRepresentable {
     let line: Int?
     let word: Int?
     let voice: Voice
+    let style: SheetStyle
     let jump: (SpokenLine) -> Void
+    /// Двумя пальцами развели (`true`) или свели.
+    let pinch: (Bool) -> Void
     /// Видеочип отказался: вместо полотна покажут спокойный список.
     let failed: () -> Void
 
@@ -24,7 +27,7 @@ struct SheetScope: UIViewRepresentable {
 
     private var palette: FogPalette { YTTheme.isMatrix ? .matrix : colorScheme == .dark ? .dark : .light }
 
-    func makeCoordinator() -> SheetPainter { SheetPainter() }
+    func makeCoordinator() -> SheetPainter { SheetPainter(style: style) }
 
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
@@ -37,17 +40,19 @@ struct SheetScope: UIViewRepresentable {
         let finger = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(SheetPainter.finger(_:)))
         finger.minimumPressDuration = 0
         view.addGestureRecognizer(finger)
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(SheetPainter.pinched(_:)))
+        pinch.delegate = context.coordinator
+        view.addGestureRecognizer(pinch)
         context.coordinator.start(view, failed: failed)
         return view
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
-        context.coordinator.jump = jump
+        (context.coordinator.jump, context.coordinator.pinch) = (jump, pinch)
         context.coordinator.show(view, transcript: transcript, line: line, word: word, voice: voice, palette: palette)
     }
 
     static func dismantleUIView(_ view: MTKView, coordinator: SheetPainter) {
-        view.isPaused = true
         coordinator.stop()
     }
 }

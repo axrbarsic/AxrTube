@@ -18,9 +18,17 @@ struct FogPalette: Equatable {
     static let light = FogPalette([0xF2F4F7, 0xC4DBF5, 0x74ABEA, 0x1F74DB, 0x04306E])
 }
 
+/// Живая картинка осциллографа: каждый кадр получает услышанное и рисует его по-своему.
+@MainActor
+protocol ScopeRenderer: AnyObject {
+    init(device: any MTLDevice) async throws
+    func draw(_ state: FogState, palette: FogPalette, sparks: Bool, size: SIMD2<Float>, into pass: MTLRenderPassDescriptor,
+              finish: (any MTLCommandBuffer) -> Void)
+}
+
 /// Двигает и рисует туман видеочипом: процессор только передаёт громкость и форму луча.
 @MainActor
-final class FogRenderer {
+final class FogRenderer: ScopeRenderer {
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
     /// Порядок и размеры полей те же, что у `Fog` в `FogShader`.

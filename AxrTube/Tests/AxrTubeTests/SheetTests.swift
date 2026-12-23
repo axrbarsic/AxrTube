@@ -20,30 +20,34 @@ import Testing
         let renderer: SheetRenderer, page: SheetPage, texture: any MTLTexture
         var sheet = SheetState(), fog = FogState()
 
-        init?(palette: FogPalette = .matrix, scale: Int = 1) async throws {
+        private let size: SIMD2<Float>
+
+        init?(scale: Int = 1, style: SheetStyle = .strip, size: SIMD2<Float> = SheetTests.size) async throws {
+            self.size = size
+            let width = Int(size.x), height = Int(size.y)
             guard let device = MTLCreateSystemDefaultDevice() else { return nil }
-            renderer = try await SheetRenderer(device: device)
-            page = try #require(SheetPage(SheetTests.script, around: 10, width: 378, scale: CGFloat(scale)))
+            renderer = try await SheetRenderer(device: device, style: style)
+            page = try #require(SheetPage(SheetTests.script, around: 10, width: CGFloat(width), scale: CGFloat(scale), style: style))
             renderer.show(page)
-            let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FogRenderer.pixelFormat, width: 378 * scale, height: 230 * scale, mipmapped: false)
+            let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FogRenderer.pixelFormat, width: width * scale, height: height * scale, mipmapped: false)
             info.usage = .renderTarget
             info.storageMode = .shared
             texture = try #require(device.makeTexture(descriptor: info))
             let first = try #require(page.place(line: 10, word: 0))
-            sheet.jump(to: first, height: 230)
+            sheet.jump(to: first, height: CGFloat(size.y))
         }
 
         func play(_ frames: Int, palette: FogPalette = .matrix, isPlaying: Bool = true, rate: Double = 60, loud: (Int) -> Float) async {
             for frame in 0..<frames {
                 fog.advance(by: 1 / rate, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], isPlaying: isPlaying, calm: false)
-                sheet.advance(by: 1 / rate, swing: fog.swing, height: 230)
+                sheet.advance(by: 1 / rate, swing: fog.swing, height: CGFloat(size.y))
                 let pass = MTLRenderPassDescriptor()
                 pass.colorAttachments[0].texture = texture
                 pass.colorAttachments[0].loadAction = .clear
                 pass.colorAttachments[0].clearColor = palette.backdrop
                 pass.colorAttachments[0].storeAction = .store
                 await withCheckedContinuation { done in
-                    renderer.draw(sheet, voice: fog, palette: palette, size: SheetTests.size, into: pass) { buffer in
+                    renderer.draw(sheet, voice: fog, palette: palette, size: size, into: pass) { buffer in
                         buffer.addCompletedHandler { _ in done.resume() }
                     }
                 }
@@ -79,6 +83,17 @@ import Testing
         let loud = stage.bend
         #expect(loud > 4 && loud < 80)
         await stage.play(360) { _ in 0 }
+        #expect(stage.bend < 0.5)
+    }
+
+    /// На весь экран то же полотно крупнее: текста хватает до самого низа, и оно так же дышит и успокаивается.
+    @Test func fillsTheWholeScreen() async throws {
+        guard let stage = try await Stage(style: .stage, size: SIMD2(440, 956)) else { return }
+        let last = try #require(stage.page.words.last?.last), first = try #require(stage.page.place(line: 10, word: 0))
+        #expect(last.maxY - first.midY > 956 * 0.46)
+        await stage.play(60) { $0 / 12 % 2 == 0 ? 0.9 : 0.1 }
+        #expect(stage.bend > 4 && stage.bend < 120)
+        await stage.play(400) { _ in 0 }
         #expect(stage.bend < 0.5)
     }
 
@@ -122,6 +137,9 @@ import Testing
         run(6.2, 60)
         #expect(meter.isSlow)
         meter.pause()
+        #expect(!meter.isSlow)
+        // Экран сам перешёл на 80 кадров: эффект успевает, чёткость снижать не за что.
+        for _ in 0..<800 { now += 1.0 / 80; _ = meter.tick(at: now, granted: 80) }
         #expect(!meter.isSlow)
     }
 

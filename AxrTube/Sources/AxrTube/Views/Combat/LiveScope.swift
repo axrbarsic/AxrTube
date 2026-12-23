@@ -2,26 +2,40 @@
 import MetalKit
 import SwiftUI
 
-/// Туман на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
-struct FogScope: UIViewRepresentable {
+/// Туман или облако символов на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
+struct LiveScope: UIViewRepresentable {
+    enum Kind: String {
+        case fog, cloud
+
+        /// Туман размыт по природе, тройная чёткость ему не нужна. Символы без неё потеряли бы края.
+        var sharpest: CGFloat { self == .fog ? 2 : 3 }
+
+        @MainActor func renderer(on device: any MTLDevice) async throws -> any ScopeRenderer {
+            switch self {
+            case .fog: try await FogRenderer(device: device)
+            case .cloud: try await CloudRenderer(device: device)
+            }
+        }
+    }
+
+    let kind: Kind
     let driver: WaveformFrameDriver
     let isPlaying: Bool
     let isVisible: Bool
     let calm: Bool
-    /// Видеочип отказался: вместо тумана покажут луч.
+    /// Видеочип отказался: вместо картинки покажут луч.
     let failed: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
 
     private var palette: FogPalette { YTTheme.isMatrix ? .matrix : colorScheme == .dark ? .dark : .light }
 
-    func makeCoordinator() -> Painter { Painter(driver: driver) }
+    func makeCoordinator() -> Painter { Painter(kind, driver: driver) }
 
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.colorPixelFormat = FogRenderer.pixelFormat
-        // Туман размыт по природе: тройная чёткость экрана стоила бы вдвое больше работы.
-        view.contentScaleFactor = min(2, context.environment.displayScale)
+        view.contentScaleFactor = min(kind.sharpest, context.environment.displayScale)
         view.autoResizeDrawable = false
         view.isPaused = true
         view.isUserInteractionEnabled = false
@@ -34,23 +48,28 @@ struct FogScope: UIViewRepresentable {
         context.coordinator.show(view, isPlaying: isPlaying, isVisible: isVisible, calm: calm, palette: palette)
     }
 
-    static func dismantleUIView(_ view: MTKView, coordinator: Painter) { view.isPaused = true }
+    static func dismantleUIView(_ view: MTKView, coordinator: Painter) { coordinator.stop() }
 
     @MainActor
     final class Painter: NSObject, MTKViewDelegate {
         private let driver: WaveformFrameDriver
-        private var renderer: FogRenderer?
+        private let kind: Kind
+        private var renderer: (any ScopeRenderer)?
         private var state = FogState()
         private var palette = FogPalette.dark
         private var isPlaying = false, isVisible = true, calm = false
         private var lastFrame: CFTimeInterval = 0
-        private var sharpness = EffectSharpness("fog", lowest: 1.5)
+        private let clock = EffectClock()
+        private var sharpness: EffectSharpness
 
-        init(driver: WaveformFrameDriver) { self.driver = driver }
+        init(_ kind: Kind, driver: WaveformFrameDriver) {
+            (self.kind, self.driver) = (kind, driver)
+            sharpness = EffectSharpness(kind.rawValue, lowest: 1.5)
+        }
 
         func start(_ view: MTKView, failed: @escaping () -> Void) {
             Task { [weak self, weak view] in
-                guard let device = view?.device, let ready = try? await FogRenderer(device: device) else { return failed() }
+                guard let kind = self?.kind, let device = view?.device, let ready = try? await kind.renderer(on: device) else { return failed() }
                 guard let self, let view else { return }
                 renderer = ready
                 wake(view)
@@ -62,12 +81,14 @@ struct FogScope: UIViewRepresentable {
             wake(view)
         }
 
+        func stop() { clock.stop() }
+
         private func wake(_ view: MTKView) {
-            view.preferredFramesPerSecond = EffectFrames.perSecond
             // В фоне рисовать нельзя, без движения — незачем.
             let shouldRun = renderer != nil && isVisible
-            if shouldRun, view.isPaused { lastFrame = 0; sharpness.pause() }
-            view.isPaused = !shouldRun
+            guard shouldRun else { return clock.stop() }
+            if !clock.isRunning { lastFrame = 0; sharpness.pause() }
+            clock.start(view)
         }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -80,13 +101,13 @@ struct FogScope: UIViewRepresentable {
             state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform,
                           isPlaying: isPlaying, calm: calm)
             lastFrame = now
-            sharpness.watch(view, at: now, itemID: "")
+            sharpness.watch(view, at: now, granted: clock.granted, itemID: "")
             guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
             renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
                 $0.present(drawable)
             }
             // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
-            if !isPlaying, state.isSettled { view.isPaused = true }
+            if !isPlaying, state.isSettled { clock.stop() }
         }
     }
 }

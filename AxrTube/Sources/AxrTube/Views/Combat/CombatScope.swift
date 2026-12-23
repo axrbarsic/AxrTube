@@ -2,12 +2,13 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Живой осциллограф. Вид выбирается в настройках: туман или прежний луч со столбиками громкости.
+/// Живой осциллограф. Вид выбирается в настройках или кнопкой над ним: туман, облако символов или луч со столбиками громкости.
 struct CombatScope: View {
     let videoID: String
     let time: TimeInterval
     let duration: TimeInterval
     let isPlaying: Bool
+    let isCovered: Bool
     /// Что показать вместо луча, пока ролик подключается.
     let waiting: String?
 
@@ -15,29 +16,40 @@ struct CombatScope: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(SettingsStore.self) private var store
     @State private var driver = WaveformFrameDriver()
-    @State private var fogFailed = false
+    @State private var failedStyle: AppSettings.ScopeStyle?
 
     private struct Moment: Equatable {
         let videoID: String, time: TimeInterval, isRunning: Bool, reduceMotion: Bool
     }
 
+    private var isOnScreen: Bool { scenePhase == .active && !isCovered }
+
     private var moment: Moment {
-        Moment(videoID: videoID, time: time, isRunning: isPlaying && scenePhase == .active, reduceMotion: reduceMotion)
+        Moment(videoID: videoID, time: time, isRunning: isPlaying && isOnScreen, reduceMotion: reduceMotion)
     }
 
     private var hasSignal: Bool { waiting == nil && driver.scopeState.phase == .realEnvelope }
 
-    private var isFog: Bool { store.settings.scopeStyle == .fog && !fogFailed }
+    private var kind: LiveScope.Kind? {
+        let style = store.settings.scopeStyle
+        guard style != failedStyle else { return nil }
+        return switch style {
+        case .fog: .fog
+        case .cloud: .cloud
+        case .beam: nil
+        }
+    }
 
     var body: some View {
         ZStack {
-            if isFog {
-                FogScope(driver: driver, isPlaying: moment.isRunning && hasSignal, isVisible: scenePhase == .active,
-                         calm: reduceMotion) { fogFailed = true }
+            if let kind {
+                LiveScope(kind: kind, driver: driver, isPlaying: moment.isRunning && hasSignal, isVisible: isOnScreen,
+                         calm: reduceMotion) { failedStyle = store.settings.scopeStyle }
+                    .id(kind)
             } else {
                 ScopeGrid()
             }
-            if hasSignal, !isFog {
+            if hasSignal, kind == nil {
                 ScopeTrace(bars: driver.displayedSamples, wave: driver.waveform)
                     .opacity(isPlaying ? 1 : 0.45)
             } else if !hasSignal, let waiting {
@@ -47,7 +59,7 @@ struct CombatScope: View {
                 }
                 .foregroundStyle(YTColor.secondaryText)
                 .padding(.horizontal, 12)
-            } else if !isFog {
+            } else if kind == nil {
                 // Тишина или звук ещё не разобран: ровный луч.
                 Capsule().fill(YTColor.accent.opacity(0.6)).frame(height: 2)
             }

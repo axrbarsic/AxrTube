@@ -1,20 +1,20 @@
 /// Резиновое полотно для видеочипа: пружины, дым и рисунок. Собирается при первом показе.
 enum SheetShader {
-    static let source = FogShader.tools + shared + rubber + smoke + picture
+    static func source(_ style: SheetStyle) -> String { FogShader.tools + shared(style) + rubber + smoke + picture }
 
-    private static let shared = """
+    private static func shared(_ style: SheetStyle) -> String { """
 
     struct Sheet {
         float4 colors[5];
         /// Плашка слова в координатах окна: место и размер.
         float4 plate;
         float2 size, page, grabHome, grabNow, grabSpeed;
-        float time, dt, scroll, drag, level, hit, glow, knock, grab, flow;
+        float time, dt, scroll, drag, level, hit, glow, knock, grab, flow, plume;
     };
     struct Node { float4 shift, speed; };
     constexpr sampler inkSampler(filter::linear, address::clamp_to_zero);
     constexpr sampler airSampler(filter::linear, address::clamp_to_edge);
-    constant int columns = \(SheetRenderer.columns), rows = \(SheetRenderer.rows);
+    constant int columns = \(style.columns), rows = \(style.rows);
 
     /// Полотно шире окна: когда его тянут, голых краёв не видно.
     static float2 home(constant Sheet &s, int2 at) {
@@ -22,7 +22,7 @@ enum SheetShader {
     }
     static float2 middle(constant Sheet &s) { return s.plate.xy + s.plate.zw * 0.5; }
 
-    """
+    """ }
 
     private static let rubber = """
 
@@ -48,6 +48,7 @@ enum SheetShader {
 
         // Голос: громкость расходится кругами от звучащего слова.
         float sound = value(voice, \(SheetState.voiceCount), far / 560.0) * exp(-far / 420.0);
+        sound *= sqrt(s.plume);
         force.z += sound * 9000.0;
         force.xy += away / far * sound * 3400.0;
 
@@ -100,7 +101,7 @@ enum SheetShader {
     fragment float4 sheetSmoke(Corner in [[stage_in]], constant Sheet &s [[buffer(0)]],
                                texture2d<float> before [[texture(0)]], texture2d<float> page [[texture(1)]]) {
         float2 uv = in.place.xy / float2(before.get_width(), before.get_height()), at = uv * s.size;
-        float2 wind = swirl(at / 62.0, s.time) * (30.0 + 80.0 * s.level + 170.0 * s.hit) + float2(0, -13.0 - 26.0 * s.level);
+        float2 wind = swirl(at / (62.0 * s.plume), s.time / sqrt(s.plume)) * s.plume * (30.0 + 80.0 * s.level + 170.0 * s.hit) + float2(0, -13.0 - 26.0 * s.level) * s.plume;
         float2 gap = at - s.grabNow;
         wind += s.grabSpeed * exp(-dot(gap, gap) / 5000.0) * 0.8 * s.grab;
         float2 from = (at - wind * s.flow) / s.size;
@@ -108,7 +109,7 @@ enum SheetShader {
         float t = melting(s, at.y);
         float2 tear = (float2(noise(at / 15.0 + s.time), noise(at / 15.0 + 40.0 - s.time)) - 0.5) * 16.0 * t;
         float fresh = ink(page, s, at + tear) * t * (1.0 - t * 0.35);
-        float2 smoke = old * exp(-s.flow * float2(0.95, 2.4)) + fresh * s.flow * float2(3.6, 6.5) * (1.0 + 1.6 * s.hit);
+        float2 smoke = old * exp(-s.flow * float2(0.95, 2.4) / sqrt(s.plume)) + fresh * s.flow * float2(3.6, 6.5) / sqrt(s.plume) * (1.0 + 1.6 * s.hit);
         return float4(min(smoke, 1.6), 0, 1);
     }
 
@@ -161,14 +162,14 @@ enum SheetShader {
         float t = melting(s, at.y);
         float clear = ink(page, s, at), letters = clear;
         if (t > 0.01) {
-            float2 bend = (float2(puffs(at / 42.0 + float2(s.time * 0.10, s.time * 0.35), 3),
-                                  puffs(at / 42.0 + float2(17.0 - s.time * 0.1, s.time * 0.3), 3)) - 0.5) * 58.0 * t * t;
+            float2 bend = (float2(puffs(at / (42.0 * s.plume) + float2(s.time * 0.10, s.time * 0.35), 3),
+                                  puffs(at / (42.0 * s.plume) + float2(17.0 - s.time * 0.1, s.time * 0.3), 3)) - 0.5) * 58.0 * s.plume * t * t;
             letters = 0.0;
             for (int i = 0; i < 10; i++) {
                 float turn = float(i) * 2.4, reach = sqrt(float(i) / 10.0) * t * t * 9.0;
                 letters += ink(page, s, at + bend + float2(cos(turn), sin(turn)) * reach) * 0.1;
             }
-            letters *= mix(1.0, smoothstep(t * 0.8 - 0.12, t * 0.8 + 0.30, puffs(at / 24.0 + s.time * 0.25, 3) + 0.12), t);
+            letters *= mix(1.0, smoothstep(t * 0.8 - 0.12, t * 0.8 + 0.30, puffs(at / (24.0 * s.plume) + s.time * 0.25, 3) + 0.12), t);
         }
 
         // Плашка слова: край мягкий, раздувается вместе с голосом.
@@ -189,7 +190,7 @@ enum SheetShader {
         // Дым от сказанных слов: плотные клубы светлее, края прозрачны.
         float2 drift = (float2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;
         float2 cloud = air.sample(airSampler, (at + drift) / s.size).xy * smoothstep(0.0, 22.0, at.y);
-        float threads = puffs(at / 17.0 + float2(0, s.time * 0.5), 4);
+        float threads = puffs(at / (17.0 * s.plume) + float2(0, s.time * 0.5), 4);
         float dense = 1.0 - exp(-(cloud.x * (0.45 + 1.2 * threads) + cloud.y * 0.25) * 1.5);
         color = mix(color, tone(s, 0.30 + 0.62 * dense), dense * 0.88);
 

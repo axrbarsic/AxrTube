@@ -5,7 +5,15 @@ import AxrTubeCore
 /// Бегущая стенограмма под плеером боевого режима: резиновое полотно или спокойный список.
 /// Касание фразы перематывает к ней. Список можно листать, слежение на это время замирает.
 struct SpokenTranscriptView: View {
+    /// Полоса под кнопками или сцена на весь экран.
+    enum Place { case strip, stage }
+
     let vm: PlaybackViewModel
+    var place = Place.strip
+    /// Полосу закрыла сцена: рисовать под ней незачем.
+    var isCovered = false
+    /// Раскрывает полосу или закрывает сцену.
+    let toggle: () -> Void
 
     @State private var model = SpokenTranscriptModel()
     @State private var isHeld = false
@@ -21,13 +29,15 @@ struct SpokenTranscriptView: View {
             if model.transcript.lines.isEmpty { note } else if isSheet { sheet } else { text }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(YTColor.chip, in: .rect(cornerRadius: 12, style: .continuous))
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
-        .task(id: vm.currentVideo?.id) { await vm.loadSpokenTranscript() }
+        .background(place == .strip ? YTColor.chip : YTColor.background)
+        .overlay(alignment: .topTrailing) { toggleButton }
+        .clipShape(.rect(cornerRadius: place == .strip ? 12 : 0, style: .continuous))
+        // Текст загружает полоса: сцена открывается поверх неё.
+        .task(id: vm.currentVideo?.id) { if place == .strip { await vm.loadSpokenTranscript() } }
         .onChange(of: vm.captionsManager.captionCues, initial: true) { _, cues in model.show(cues) }
-        .task(id: Pace(isPlaying: vm.isPlaying, isOnScreen: scenePhase == .active, seek: vm.pendingSeekTarget, lines: model.transcript.lines.count)) {
+        .task(id: Pace(isPlaying: vm.isPlaying, isOnScreen: isOnScreen, seek: vm.pendingSeekTarget, lines: model.transcript.lines.count)) {
             // На заблокированном экране слова никто не видит.
-            if scenePhase == .active { await model.follow(vm) }
+            if isOnScreen { await model.follow(vm) }
         }
         .onDisappear { release?.cancel() }
         .onChange(of: isSheet, initial: true) { _, shown in
@@ -35,7 +45,27 @@ struct SpokenTranscriptView: View {
             AudioDiagnostics.shared.record(source: "effects", event: "effects.calm",
                                            decision: "motion=\(reduceMotion) voiceOver=\(voiceOver) failed=\(sheetFailed)", itemID: "")
         }
-        .accessibilityIdentifier("combat.spokenTranscript")
+        .accessibilityIdentifier(place == .strip ? "combat.spokenTranscript" : "combat.spokenStage")
+    }
+
+    private var isOnScreen: Bool { scenePhase == .active && !isCovered }
+
+    private var toggleButton: some View {
+        Button {
+            AxrHaptics.shared.perform(.contentSelection)
+            toggle()
+        } label: {
+            Image(systemName: place == .strip ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: place == .strip ? 12 : 15, weight: .bold))
+                .foregroundStyle(YTColor.accent)
+                .frame(width: place == .strip ? 28 : 38, height: place == .strip ? 28 : 38)
+                .background(YTColor.background.opacity(0.55), in: .circle)
+                .padding(8)
+                .contentShape(.rect)
+        }
+        .buttonStyle(YTPressStyle())
+        .accessibilityLabel(place == .strip ? "Стенограмма на весь экран" : "Свернуть стенограмму")
+        .accessibilityIdentifier("combat.spokenToggle")
     }
 
     private struct Pace: Equatable {
@@ -53,8 +83,9 @@ struct SpokenTranscriptView: View {
     private var sheet: some View {
         SheetScope(transcript: model.transcript, line: model.line, word: model.word,
                    voice: .init(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration,
-                                isPlaying: vm.isPlaying, isVisible: scenePhase == .active),
-                   jump: jump) { sheetFailed = true }
+                                isPlaying: vm.isPlaying, isVisible: isOnScreen),
+                   style: place == .strip ? .strip : .stage, jump: jump,
+                   pinch: { opens in if opens == (place == .strip) { toggle() } }, failed: { sheetFailed = true })
     }
 
     private var text: some View {

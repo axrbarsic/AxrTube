@@ -27,6 +27,8 @@ struct PlayerView: View {
     /// Страница тянется за пальцем вниз, к мини-плееру.
     @State var dragOffset: CGFloat = 0
     @State var seekHint: String?
+    /// Стенограмма раскрыта на весь экран.
+    @State var showsSpokenStage = false
     /// Положение, выбранное кнопкой; важнее того, как держат телефон.
     @State private var chosenOrientation: ScreenRotation.Side?
     @State private var isOnScreen = false
@@ -44,7 +46,7 @@ struct PlayerView: View {
 
     var body: some View {
         watchPage
-            .statusBarHidden(vm.isLandscape)
+            .statusBarHidden(vm.isLandscape || showsSpokenStage)
             .onAppear(perform: appeared)
             .onDisappear(perform: disappeared)
             .onChange(of: scenePhase) { _, phase in sceneChanged(to: phase) }

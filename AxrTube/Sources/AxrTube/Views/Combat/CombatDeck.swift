@@ -9,7 +9,11 @@ struct CombatDeck: View {
     static let portraitRatio: CGFloat = 1.02
 
     let vm: PlaybackViewModel
+    /// Поверх раскрыта стенограмма: осциллографа не видно, рисовать его незачем.
+    var isCovered = false
     let onLeave: () -> Void
+
+    @Environment(SettingsStore.self) private var store
 
     var body: some View {
         GeometryReader { area in
@@ -47,6 +51,20 @@ struct CombatDeck: View {
                 .foregroundStyle(YTColor.accent)
                 .allowsHitTesting(false)
             Spacer()
+            Button {
+                AxrHaptics.shared.perform(.contentSelection)
+                store.settings.scopeStyle = store.settings.scopeStyle.next
+            } label: {
+                Image(systemName: "waveform")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(YTColor.accent)
+                    .frame(width: 44, height: 32)
+                    .background(YTColor.chip, in: .capsule)
+            }
+            .buttonStyle(YTPressStyle())
+            .accessibilityLabel("Вид осциллографа: \(store.settings.scopeStyle.displayName)")
+            .accessibilityHint("Переключает на следующий")
+            .accessibilityIdentifier("combat.scopeStyle")
             Button("Выключить", action: onLeave)
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 12)
@@ -61,7 +79,7 @@ struct CombatDeck: View {
 
     private var scope: some View {
         CombatScope(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration,
-                    isPlaying: vm.isPlaying, waiting: vm.isLoading ? vm.retryStatusMessage ?? "Подключение…" : nil)
+                    isPlaying: vm.isPlaying, isCovered: isCovered, waiting: vm.isLoading ? vm.retryStatusMessage ?? "Подключение…" : nil)
             .allowsHitTesting(false)
     }
 

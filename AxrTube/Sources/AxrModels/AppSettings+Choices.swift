@@ -20,11 +20,18 @@ public extension AppSettings {
 
     /// Вид осциллографа в боевом режиме.
     enum ScopeStyle: String, Codable, CaseIterable, Sendable {
-        case fog, beam
+        case fog, cloud, beam
+
+        /// По кругу: так кнопка над осциллографом перебирает виды.
+        public var next: Self {
+            let all = Self.allCases
+            return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
+        }
 
         public var displayName: String {
             switch self {
             case .fog: "Туман"
+            case .cloud: "ASCII-облако"
             case .beam: "Луч"
             }
         }

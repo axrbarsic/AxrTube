@@ -4,11 +4,14 @@ import AxrTubeCore
 
 /// Ведёт полотно на экране: слушает голос, набирает текст кусками и решает, когда можно не рисовать.
 @MainActor
-final class SheetPainter: NSObject, MTKViewDelegate {
+final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate {
     /// Короче и ближе этого касание считается нажатием на фразу.
     private static let tapTime = 0.3, tapReach: CGFloat = 10
 
     var jump: (SpokenLine) -> Void = { _ in }
+    var pinch: (Bool) -> Void = { _ in }
+
+    private let style: SheetStyle
 
     private let driver = WaveformFrameDriver()
     private var renderer: SheetRenderer?
@@ -21,14 +24,17 @@ final class SheetPainter: NSObject, MTKViewDelegate {
     private var needsPage = false
     private var typesetting: Task<Void, Never>?
     private var lastFrame: CFTimeInterval = 0
+    private let clock = EffectClock()
     private var sharpness = EffectSharpness("sheet", lowest: 1.5)
     private var pressed: (point: CGPoint, time: TimeInterval)?
 
+    init(style: SheetStyle) { self.style = style }
+
     func start(_ view: MTKView, failed: @escaping () -> Void) {
-        Task { [weak self, weak view] in
+        Task { [weak self, weak view, sheetStyle = style] in
             guard let device = view?.device else { return failed() }
             do {
-                let ready = try await SheetRenderer(device: device)
+                let ready = try await SheetRenderer(device: device, style: sheetStyle)
                 guard let self, let view else { return }
                 renderer = ready
                 wake(view)
@@ -41,6 +47,7 @@ final class SheetPainter: NSObject, MTKViewDelegate {
 
     func stop() {
         driver.stop()
+        clock.stop()
         typesetting?.cancel()
     }
 
@@ -54,11 +61,11 @@ final class SheetPainter: NSObject, MTKViewDelegate {
     }
 
     private func wake(_ view: MTKView) {
-        view.preferredFramesPerSecond = EffectFrames.perSecond
         // В фоне рисовать нельзя.
         let shouldRun = renderer != nil && voice?.isVisible == true
-        if shouldRun, view.isPaused { lastFrame = 0; sharpness.pause() }
-        view.isPaused = !shouldRun
+        guard shouldRun else { return clock.stop() }
+        if !clock.isRunning { lastFrame = 0; sharpness.pause() }
+        clock.start(view)
     }
 
     // MARK: Палец
@@ -80,6 +87,19 @@ final class SheetPainter: NSObject, MTKViewDelegate {
         default:
             sheet.release()
         }
+    }
+
+    /// Разводят или сводят пальцы: срабатывает один раз за жест.
+    @objc func pinched(_ spread: UIPinchGestureRecognizer) {
+        guard spread.state == .changed, spread.scale > 1.3 || spread.scale < 0.75 else { return }
+        let opens = spread.scale > 1
+        spread.state = .cancelled
+        pressed = nil
+        pinch(opens)
+    }
+
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        one.view === other.view
     }
 
     private func seek(to point: CGPoint) {
@@ -104,10 +124,10 @@ final class SheetPainter: NSObject, MTKViewDelegate {
     private func typeset(around line: Int, _ size: CGSize, scale: CGFloat) {
         guard typesetting == nil else { return }
         needsPage = false
-        let transcript = transcript
+        let transcript = transcript, style = style
         typesetting = Task { [weak self] in
             let fresh = await Task.detached(priority: .userInitiated) {
-                SheetPage(transcript, around: line, width: size.width, scale: scale)
+                SheetPage(transcript, around: line, width: size.width, scale: scale, style: style)
             }.value
             guard let self, !Task.isCancelled else { return }
             typesetting = nil
@@ -135,7 +155,7 @@ final class SheetPainter: NSObject, MTKViewDelegate {
         follow(size, scale: view.traitCollection.displayScale)
         let now = CACurrentMediaTime(), elapsed = lastFrame > 0 ? now - lastFrame : 0
         lastFrame = now
-        sharpness.watch(view, at: now, itemID: voice.videoID)
+        sharpness.watch(view, at: now, granted: clock.granted, itemID: voice.videoID)
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
         sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
@@ -144,7 +164,7 @@ final class SheetPainter: NSObject, MTKViewDelegate {
         }
         sheet.spendKnock()
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
-        if !voice.isPlaying, fog.isSettled, sheet.isSettled, typesetting == nil { view.isPaused = true }
+        if !voice.isPlaying, fog.isSettled, sheet.isSettled, typesetting == nil { clock.stop() }
     }
 }
 #endif

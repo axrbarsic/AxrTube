@@ -8,9 +8,10 @@ import AxrTubeCore
 /// Перебирается, только когда звучащая фраза подходит к краю куска.
 struct SheetPage: Sendable {
     /// Сколько фраз лежит вокруг звучащей и как близко к краю она может подойти.
-    static let before = 5, after = 8, reserve = 3
-    static let fontSize: CGFloat = 25, rowHeight: CGFloat = 37, lineGap: CGFloat = 9, margin: CGFloat = 18
+    static let before = 5, reserve = 3
+    static let margin: CGFloat = 18
 
+    let style: SheetStyle
     let lines: Range<Int>
     let size: CGSize
     /// Место каждого слова: по фразам, начиная с `lines.lowerBound`.
@@ -19,23 +20,23 @@ struct SheetPage: Sendable {
     let pixels: [UInt8]
     let pixelWidth: Int, pixelHeight: Int
 
-    init?(_ transcript: SpokenTranscript, around line: Int, width: CGFloat, scale: CGFloat) {
-        let lines = max(0, line - Self.before)..<min(transcript.lines.count, line + Self.after + 1)
+    init?(_ transcript: SpokenTranscript, around line: Int, width: CGFloat, scale: CGFloat, style: SheetStyle = .strip) {
+        let lines = max(0, line - Self.before)..<min(transcript.lines.count, line + style.after + 1)
         guard transcript.lines.indices.contains(line), width > Self.margin * 4, scale > 0 else { return nil }
-        let font = Self.font
+        let font = Self.font(style.fontSize)
         let space = Self.width(of: Self.typeset(" ", font))
         var placed: [[CGRect]] = [], drawn: [(CTLine, CGPoint)] = [], top: CGFloat = 0
         for spoken in transcript.lines[lines] {
             var x = Self.margin, rects: [CGRect] = []
             for word in spoken.words {
                 let text = Self.typeset(word.text, font), length = Self.width(of: text)
-                if x > Self.margin, x + length > width - Self.margin { (x, top) = (Self.margin, top + Self.rowHeight) }
-                rects.append(CGRect(x: x, y: top, width: length, height: Self.rowHeight))
-                drawn.append((text, CGPoint(x: x, y: top + Self.rowHeight * 0.72)))
+                if x > Self.margin, x + length > width - Self.margin { (x, top) = (Self.margin, top + style.rowHeight) }
+                rects.append(CGRect(x: x, y: top, width: length, height: style.rowHeight))
+                drawn.append((text, CGPoint(x: x, y: top + style.rowHeight * 0.72)))
                 x += length + space
             }
             placed.append(rects)
-            top += Self.rowHeight + Self.lineGap
+            top += style.rowHeight + style.lineGap
         }
         let size = CGSize(width: width, height: top)
         (pixelWidth, pixelHeight) = (Int(width * scale), Int(top * scale))
@@ -51,7 +52,7 @@ struct SheetPage: Sendable {
         }
         guard let data = canvas.data else { return nil }
         pixels = Array(UnsafeRawBufferPointer(start: data, count: pixelWidth * pixelHeight))
-        (self.lines, self.size, words) = (lines, size, placed)
+        (self.style, self.lines, self.size, words) = (style, lines, size, placed)
     }
 
     /// Хватит ли этого куска, когда звучит фраза `line`.
@@ -67,7 +68,7 @@ struct SheetPage: Sendable {
     }
 
     func line(at y: CGFloat) -> Int? {
-        words.firstIndex { row in row.last.map { y < $0.maxY + Self.lineGap / 2 } ?? false }.map { $0 + lines.lowerBound }
+        words.firstIndex { row in row.last.map { y < $0.maxY + style.lineGap / 2 } ?? false }.map { $0 + lines.lowerBound }
     }
 
     // MARK: Шрифт
@@ -78,7 +79,7 @@ struct SheetPage: Sendable {
     private typealias PlatformFont = UIFont
     #endif
 
-    private static var font: CTFont {
+    private static func font(_ fontSize: CGFloat) -> CTFont {
         let plain = PlatformFont.systemFont(ofSize: fontSize, weight: .semibold)
         guard let round = plain.fontDescriptor.withDesign(.rounded) else { return plain as CTFont }
         let font: PlatformFont? = PlatformFont(descriptor: round, size: fontSize)

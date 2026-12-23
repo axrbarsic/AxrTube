@@ -38,7 +38,7 @@ struct YTWatchDetails: View {
     let saveState: SaveState
     let actions: Actions
     /// Бегущая стенограмма на свободном месте под кнопками; `nil` — не показывать.
-    var spoken: PlaybackViewModel?
+    var spoken: SpokenTranscriptView?
     @State private var headHeight: CGFloat = 0
     @State private var confirmRemove = false
     @Environment(SettingsStore.self) private var settingsStore
@@ -56,7 +56,7 @@ struct YTWatchDetails: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
                 if let spoken {
-                    SpokenTranscriptView(vm: spoken)
+                    spoken
                         .containerRelativeFrame(.vertical) { height, _ in max(200, height - headHeight - 8) }
                         .padding(.horizontal, 12)
                         .padding(.bottom, 8)
