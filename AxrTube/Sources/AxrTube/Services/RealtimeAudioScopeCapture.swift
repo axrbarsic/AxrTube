@@ -1,5 +1,4 @@
 import AVFoundation
-import MediaToolbox
 import os
 import AxrTubeCore
 
@@ -8,6 +7,8 @@ struct RealtimeAudioScopeSnapshot: Sendable {
     let sequence: UInt64
     let samples: [Float]
     let waveform: [Float]
+    /// Полосы частот от басов к шипящим, 0…1. Пусто, пока не разобраны.
+    let bands: [Float]
 }
 
 /// Anything that can draw the downloads amplitude scope: the live audio tap
@@ -78,6 +79,12 @@ final class AudioScopeTapContext: AudioScopeSource, @unchecked Sendable {
     private var lock = os_unfair_lock_s()
     private var values = Array(repeating: Float.zero, count: capacity)
     private var waveform = Array(repeating: Float.zero, count: 128)
+    /// Последние отсчёты подряд, по кругу: из них считаются частоты.
+    private var recent = Array(repeating: Float.zero, count: AudioSpectrum.window)
+    private var recentIndex = 0
+    /// Разбирает частоты тот, кто рисует, а не поток звука.
+    private var spectrum: AudioSpectrum?
+    private var spectrumRate: Double = 0
     private var times = Array(repeating: TimeInterval.zero, count: capacity)
     private var writeIndex = 0
     private var storedCount = 0
@@ -163,6 +170,7 @@ final class AudioScopeTapContext: AudioScopeSource, @unchecked Sendable {
 
         elapsedTime += Double(frameCount) / sampleRate
         guard os_unfair_lock_trylock(&lock) else { return }
+        if let buffer = buffers.first { keepRecent(buffer) }
         // Capture signed PCM from the latest audio buffer, not a synthetic wave.
         if let buffer = buffers.first, let data = buffer.mData {
             let scalarSize = Int(bitsPerChannel / 8)
@@ -192,7 +200,39 @@ final class AudioScopeTapContext: AudioScopeSource, @unchecked Sendable {
         os_unfair_lock_unlock(&lock)
     }
 
+    /// Один канал, без выделения памяти: вызывается в потоке звука.
+    private func keepRecent(_ buffer: AudioBuffer) {
+        guard let data = buffer.mData else { return }
+        let stride = max(1, Int(buffer.mNumberChannels)), size = Int(bitsPerChannel / 8)
+        let count = size > 0 ? Int(buffer.mDataByteSize) / size / stride : 0
+        for frame in max(0, count - recent.count)..<count {
+            let index = frame * stride
+            recent[recentIndex] = if isFloat, bitsPerChannel == 32 {
+                data.assumingMemoryBound(to: Float.self)[index]
+            } else if isSignedInteger, bitsPerChannel == 16 {
+                Float(data.assumingMemoryBound(to: Int16.self)[index]) / 32_768
+            } else if isSignedInteger, bitsPerChannel == 32 {
+                Float(data.assumingMemoryBound(to: Int32.self)[index]) / 2_147_483_648
+            } else { 0 }
+            recentIndex = (recentIndex + 1) % recent.count
+        }
+    }
+
+    private func bands(of samples: [Float], rate: Double) -> [Float] {
+        if spectrumRate != rate { (spectrum, spectrumRate) = (AudioSpectrum(sampleRate: rate), rate) }
+        return spectrum?.bands(of: samples) ?? []
+    }
+
+    /// Зовут только с главного потока.
     func snapshot() -> RealtimeAudioScopeSnapshot? {
+        guard let heard = envelope() else { return nil }
+        return RealtimeAudioScopeSnapshot(identity: identity, sequence: heard.sequence, samples: heard.bars,
+                                          waveform: heard.waveform, bands: bands(of: heard.recent, rate: heard.rate))
+    }
+
+    private typealias Heard = (sequence: UInt64, bars: [Float], waveform: [Float], recent: [Float], rate: Double)
+
+    private func envelope() -> Heard? {
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
         guard storedCount >= 3 else { return nil }
@@ -227,110 +267,6 @@ final class AudioScopeTapContext: AudioScopeSource, @unchecked Sendable {
                 last = bars[index]
             }
         }
-        return RealtimeAudioScopeSnapshot(
-            identity: identity,
-            sequence: sequence,
-            samples: bars,
-            waveform: waveform
-        )
-    }
-}
-
-struct RealtimeAudioScopeAttachment {
-    let mix: AVAudioMix
-    let context: AudioScopeTapContext
-}
-
-// MTAudioProcessingTap invokes these callbacks on CoreMedia-owned queues. Keep
-// them outside the @MainActor attachment factory so Swift 6 does not inherit
-// main-actor isolation for the C function pointers and trap at runtime.
-private nonisolated func audioScopeTapInitialize(
-    _ tap: MTAudioProcessingTap,
-    _ clientInfo: UnsafeMutableRawPointer?,
-    _ storageOut: UnsafeMutablePointer<UnsafeMutableRawPointer?>
-) {
-    storageOut.pointee = clientInfo
-}
-
-private nonisolated func audioScopeTapFinalize(_ tap: MTAudioProcessingTap) {
-    let storage = MTAudioProcessingTapGetStorage(tap)
-    Unmanaged<AudioScopeTapContext>.fromOpaque(storage).release()
-}
-
-private nonisolated func audioScopeTapPrepare(
-    _ tap: MTAudioProcessingTap,
-    _ maximumFrames: CMItemCount,
-    _ format: UnsafePointer<AudioStreamBasicDescription>
-) {
-    let storage = MTAudioProcessingTapGetStorage(tap)
-    Unmanaged<AudioScopeTapContext>.fromOpaque(storage)
-        .takeUnretainedValue()
-        .prepare(format: format.pointee)
-}
-
-private nonisolated func audioScopeTapProcess(
-    _ tap: MTAudioProcessingTap,
-    _ frameCount: CMItemCount,
-    _ flags: MTAudioProcessingTapFlags,
-    _ bufferList: UnsafeMutablePointer<AudioBufferList>,
-    _ framesOut: UnsafeMutablePointer<CMItemCount>,
-    _ flagsOut: UnsafeMutablePointer<MTAudioProcessingTapFlags>
-) {
-    var timeRange = CMTimeRange.invalid
-    let status = MTAudioProcessingTapGetSourceAudio(
-        tap,
-        frameCount,
-        bufferList,
-        flagsOut,
-        &timeRange,
-        framesOut
-    )
-    guard status == noErr else {
-        framesOut.pointee = 0
-        return
-    }
-    let storage = MTAudioProcessingTapGetStorage(tap)
-    Unmanaged<AudioScopeTapContext>.fromOpaque(storage)
-        .takeUnretainedValue()
-        .consume(
-            bufferList: bufferList,
-            frameCount: UInt32(framesOut.pointee),
-            startsNewStream: flags & MTAudioProcessingTapFlags(kMTAudioProcessingTapFlag_StartOfStream) != 0
-        )
-}
-
-enum RealtimeAudioScopeCapture {
-    @MainActor
-    static func makeAttachment(on item: AVPlayerItem, videoID: String) async throws -> RealtimeAudioScopeAttachment {
-        guard let track = try await item.asset.loadTracks(withMediaType: .audio).first else {
-            throw NSError(domain: "AxrAudioScope", code: 1)
-        }
-        let context = RealtimeAudioScopeRegistry.shared.makeContext(videoID: videoID)
-        let retainedContext = Unmanaged.passRetained(context)
-        var callbacks = MTAudioProcessingTapCallbacks(
-            version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: retainedContext.toOpaque(),
-            init: audioScopeTapInitialize,
-            finalize: audioScopeTapFinalize,
-            prepare: audioScopeTapPrepare,
-            unprepare: nil,
-            process: audioScopeTapProcess
-        )
-        var tap: MTAudioProcessingTap?
-        let status = MTAudioProcessingTapCreate(
-            kCFAllocatorDefault,
-            &callbacks,
-            kMTAudioProcessingTapCreationFlag_PostEffects,
-            &tap
-        )
-        guard status == noErr, let tap else {
-            retainedContext.release()
-            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-        }
-        let parameters = AVMutableAudioMixInputParameters(track: track)
-        parameters.audioTapProcessor = tap
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = [parameters]
-        return RealtimeAudioScopeAttachment(mix: mix, context: context)
+        return (sequence, bars, waveform, Array(recent[recentIndex...] + recent[..<recentIndex]), sampleRate)
     }
 }

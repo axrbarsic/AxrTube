@@ -5,17 +5,15 @@ import SwiftUI
 /// Живая картинка осциллографа на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
 struct LiveScope: UIViewRepresentable {
     enum Kind: String {
-        case fog, eclipse, aurora, ridges
+        case fog, waves
 
-        /// Свет и дымка размыты по природе, тройная чёткость нужна только тонким гребням.
-        var sharpest: CGFloat { self == .ridges ? 3 : 2 }
+        /// Туман размыт по природе, тройная чёткость нужна только тонким гребням.
+        var sharpest: CGFloat { self == .waves ? 3 : 2 }
 
         @MainActor func renderer(on device: any MTLDevice) async throws -> any ScopeRenderer {
             switch self {
             case .fog: try await FogRenderer(device: device)
-            case .eclipse: try await GlowRenderer(device: device, picture: .eclipse)
-            case .aurora: try await GlowRenderer(device: device, picture: .aurora)
-            case .ridges: try await GlowRenderer(device: device, picture: .ridges)
+            case .waves: try await WavesRenderer(device: device)
             }
         }
     }
@@ -100,14 +98,16 @@ struct LiveScope: UIViewRepresentable {
             guard let renderer, isVisible, size.width >= 1, size.height >= 1 else { return }
             if view.drawableSize != size { view.drawableSize = size }
             let now = CACurrentMediaTime()
-            state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform,
+            state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands,
                           isPlaying: isPlaying, calm: calm)
             lastFrame = now
             sharpness.watch(view, at: now, granted: clock.granted, itemID: "")
             guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
             renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
+                sharpness.cost.follow($0)
                 $0.present(drawable)
             }
+            sharpness.cost.prepared(since: now)
             // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
             if !isPlaying, state.isSettled { clock.stop() }
         }

@@ -160,8 +160,10 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
         sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
         renderer.draw(sheet, voice: fog, palette: palette, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
+            sharpness.cost.follow($0)
             $0.present(drawable)
         }
+        sharpness.cost.prepared(since: now)
         sheet.spendKnock()
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
         if !voice.isPlaying, fog.isSettled, sheet.isSettled, typesetting == nil { clock.stop() }

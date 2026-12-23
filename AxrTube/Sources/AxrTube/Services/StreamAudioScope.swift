@@ -93,8 +93,15 @@ final class StreamAudioScope: AudioScopeSource, @unchecked Sendable {
             identity: identity,
             sequence: UInt64(max(0, t) * 60),
             samples: samples,
-            waveform: waveform(at: t, timeline: timeline, envelopes: envelopes, gain: gain)
+            waveform: waveform(at: t, timeline: timeline, envelopes: envelopes, gain: gain),
+            bands: bands(at: t, timeline: timeline, envelopes: envelopes)
         )
+    }
+
+    private func bands(at t: Double, timeline: StreamAudioTimeline, envelopes: [Int: TSAudioEnvelope.Signal]) -> [Float] {
+        guard let i = timeline.segment(at: t), let all = envelopes[i]?.bands else { return [] }
+        let bin = Int((t - timeline.starts[i]) * TSAudioEnvelope.binsPerSecond)
+        return all.indices.contains(bin) ? all[bin] : []
     }
 
     /// 128 points of the real decoded signal ending at `t`, scaled like the

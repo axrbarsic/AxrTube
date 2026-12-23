@@ -28,16 +28,14 @@ struct CombatScope: View {
         Moment(videoID: videoID, time: time, isRunning: isPlaying && isOnScreen, reduceMotion: reduceMotion)
     }
 
-    private var hasSignal: Bool { waiting == nil && driver.scopeState.phase == .realEnvelope }
+    private var hasSignal: Bool { waiting == nil && driver.hasEnvelope }
 
     private var kind: LiveScope.Kind? {
         let style = store.settings.scopeStyle
         guard style != failedStyle else { return nil }
         return switch style {
         case .fog: .fog
-        case .eclipse: .eclipse
-        case .aurora: .aurora
-        case .ridges: .ridges
+        case .ridges: .waves
         case .beam: nil
         }
     }

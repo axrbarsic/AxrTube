@@ -11,6 +11,10 @@ final class WaveformFrameDriver {
     private(set) var scopeState = ProgressiveAudioScopeState()
     private(set) var displayedSamples: [Float] = []
     private(set) var waveform: [Float] = []
+    /// Полосы частот: читает их только видеочип, SwiftUI ради них не пересчитывается.
+    @ObservationIgnored private(set) var bands: [Float] = []
+    /// Есть ли живой звук. Меняется редко, поэтому экран следит за ним, а не за каждым замером.
+    private(set) var hasEnvelope = false
     private var displayLink: CADisplayLink?
     private var videoID = ""
     private var lastSnapshotSequence: UInt64 = 0
@@ -35,6 +39,8 @@ final class WaveformFrameDriver {
             scopeState = ProgressiveAudioScopeState()
             displayedSamples = []
             waveform = []
+            bands = []
+            hasEnvelope = false
             previousSamples = []
             targetSamples = []
             lastSnapshotSequence = 0
@@ -104,7 +110,10 @@ final class WaveformFrameDriver {
             let identityChanged = scopeState.identity != snapshot.identity
             // На стыке сегментов кривой на мгновение нет: держится прежняя, чтобы луч не мигал.
             if identityChanged || !snapshot.waveform.isEmpty { waveform = snapshot.waveform }
+            if identityChanged || !snapshot.bands.isEmpty { bands = snapshot.bands }
             scopeState.accept(identity: snapshot.identity, samples: snapshot.samples)
+            let isLive = scopeState.phase == .realEnvelope
+            if hasEnvelope != isLive { hasEnvelope = isLive }
             let incoming = AudioScopeCadencePolicy.resample(scopeState.samples)
             if identityChanged || displayedSamples.isEmpty {
                 previousSamples = incoming

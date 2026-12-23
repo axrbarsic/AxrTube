@@ -7,6 +7,7 @@ import MetalKit
 struct EffectSharpness {
     let name: String
     let lowest: CGFloat
+    let cost = EffectCost()
     private var meter = FrameMeter()
     private var reported = 0
     /// Чёткость и частота до первого снижения.
@@ -33,7 +34,7 @@ struct EffectSharpness {
         }
         reported = rate
         let state = "\(name) \(rate) fps of \(granted) scale=\(view.contentScaleFactor) screen=\(view.window?.screen.maximumFramesPerSecond ?? 0)"
-            + " saver=\(ProcessInfo.processInfo.isLowPowerModeEnabled) heat=\(ProcessInfo.processInfo.thermalState.rawValue)"
+            + " \(cost.summary) saver=\(ProcessInfo.processInfo.isLowPowerModeEnabled) heat=\(ProcessInfo.processInfo.thermalState.rawValue)"
         AudioDiagnostics.shared.record(source: "effects", event: "effects.frames", decision: state, itemID: itemID)
     }
 }

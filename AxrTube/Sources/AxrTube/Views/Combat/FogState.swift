@@ -22,6 +22,8 @@ struct FogState {
     private(set) var time = 0.0
     /// Длина этого кадра для симуляции.
     private(set) var step = 0.0
+    /// Полосы частот от басов к шипящим. Пусто, когда ничего не звучит.
+    private(set) var bands: [Float] = []
     private var usual: Float = 0
     private var sincePrint = 0.0
 
@@ -32,11 +34,12 @@ struct FogState {
     var isSettled: Bool { presence < 0.004 }
 
     /// - Parameter calm: «Уменьшение движения»: толчки почти не видны.
-    mutating func advance(by elapsed: Double, bars: [Float], wave: [Float], isPlaying: Bool, calm: Bool) {
+    mutating func advance(by elapsed: Double, bars: [Float], wave: [Float], bands: [Float] = [], isPlaying: Bool, calm: Bool) {
         let elapsed = min(max(elapsed, 0), 0.05), force: Float = calm ? 0.2 : 1
         step = elapsed * (calm ? 0.4 : 1)
         time += step
         let heard = isPlaying && !bars.isEmpty
+        self.bands = heard ? bands : []
         presence += ((heard ? 1 : 0) - presence) * Self.share(elapsed, heard ? 0.35 : 0.9)
 
         let recent = bars.suffix(Self.recentBars)

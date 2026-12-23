@@ -17,6 +17,8 @@ public enum TSAudioEnvelope {
         /// Mono samples (-1…1) at `waveRate` Hz.
         public var wave: [Float]
         public var waveRate: Double
+        /// Полосы частот (`AudioSpectrum`) на каждый отрезок громкости.
+        public var bands: [[Float]] = []
     }
 
     public static func envelope(of segment: Data) -> [Float]? {
@@ -203,13 +205,13 @@ public enum TSAudioEnvelope {
             values.append(min(1, (sum / Float((end - start) * Int(output.channelCount))).squareRoot()))
             start = end
         }
-        var wave: [Float] = []
-        wave.reserveCapacity(count / waveDecimation + 1)
-        for i in stride(from: 0, to: count, by: waveDecimation) {
-            var mono: Float = 0
-            for c in 0..<Int(channelCount) { mono += channels[c][i] }
-            wave.append(mono / Float(channelCount))
+        let mono = (0..<count).map { i in (0..<Int(channelCount)).reduce(Float.zero) { $0 + channels[$1][i] } / Float(channelCount) }
+        let wave = stride(from: 0, to: count, by: waveDecimation).map { mono[$0] }
+        let spectrum = AudioSpectrum(sampleRate: sampleRate)
+        let bands = values.indices.map { index in
+            let middle = index * bin + bin / 2, from = min(max(middle - AudioSpectrum.window / 2, 0), count)
+            return spectrum?.bands(of: mono[from..<min(from + AudioSpectrum.window, count)]) ?? []
         }
-        return Signal(rms: values, wave: wave, waveRate: sampleRate / Double(waveDecimation))
+        return Signal(rms: values, wave: wave, waveRate: sampleRate / Double(waveDecimation), bands: bands)
     }
 }
