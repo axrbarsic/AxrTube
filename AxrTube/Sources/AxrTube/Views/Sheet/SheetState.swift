@@ -30,8 +30,6 @@ struct SheetState {
     private(set) var step = 0.0
     private var scrollSpeed: Float = 0
     private var goal: CGRect?
-    /// Насколько строка уже ушла к следующей: ковёр едет вместе со словами, а не рывками по строкам.
-    private var lead: Float = 0
     private var isSpoken = true
     private var sinceVoice = 0.0
     /// Сколько ещё полотно качается после пальца или прыжка.
@@ -57,11 +55,10 @@ struct SheetState {
     // MARK: Слово
 
     /// Плашка переходит на новое слово, а оно толкает полотно тем сильнее, чем громче голос.
-    /// - Parameter rest: где от верха полотна держится звучащая строка.
-    mutating func say(_ place: CGRect, level: Float, lead: CGFloat = 0, isSpoken: Bool = true, rest: CGFloat) {
-        (self.isSpoken, self.lead) = (isSpoken, Float(lead))
+    mutating func say(_ place: CGRect, level: Float, isSpoken: Bool = true, height: CGFloat) {
+        self.isSpoken = isSpoken
         guard goal != place else { return }
-        if abs(Self.scroll(to: place, rest: rest) - scroll) > Float(rest) * 2.8 { return jump(to: place, rest: rest) }
+        if abs(Self.scroll(to: place, height: height) - scroll) > Float(height) * 1.5 { return jump(to: place, height: height) }
         let sameRow = goal.map { abs($0.minY - place.minY) < 1 } ?? false
         if !sameRow { plate = place }
         goal = place
@@ -77,20 +74,20 @@ struct SheetState {
     }
 
     /// Прыжок к далёкому месту: ехать до него через весь текст незачем.
-    mutating func jump(to place: CGRect, rest: CGFloat) {
+    mutating func jump(to place: CGRect, height: CGFloat) {
         (goal, plate) = (place, place)
-        scroll = Self.scroll(to: place, rest: rest) - 60
+        scroll = Self.scroll(to: place, height: height) - 60
         (scrollSpeed, knock) = (0, 300)
         stir()
     }
 
     private mutating func stir() { restless = 2.5 }
 
-    private static func scroll(to place: CGRect, rest: CGFloat) -> Float { Float(place.midY - rest) }
+    private static func scroll(to place: CGRect, height: CGFloat) -> Float { Float(place.midY - height * 0.54) }
 
     // MARK: Кадр
 
-    mutating func advance(by elapsed: Double, swing: Float, rest: CGFloat) {
+    mutating func advance(by elapsed: Double, swing: Float, height: CGFloat) {
         step = min(max(elapsed, 0), 1.0 / 30)
         time += step
         restless = max(0, restless - step)
@@ -99,7 +96,7 @@ struct SheetState {
         glow += ((isSpoken && goal != nil ? 1 : 0) - glow) * Float(1 - exp(-step / 0.12))
         if let goal {
             // Чуть недодавленная пружина: строки проезжают место и возвращаются.
-            drag = (Self.scroll(to: goal, rest: rest) - lead - scroll) * 34 - scrollSpeed * 7.5
+            drag = (Self.scroll(to: goal, height: height) - scroll) * 34 - scrollSpeed * 7.5
             scrollSpeed += drag * dt
             scroll += scrollSpeed * dt
             let share = CGFloat(1 - exp(-step / 0.045))

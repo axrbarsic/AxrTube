@@ -10,7 +10,6 @@ struct SheetPage: Sendable {
     /// Сколько фраз лежит вокруг звучащей и как близко к краю она может подойти.
     static let before = 5, reserve = 3
     static let margin: CGFloat = 18
-    private static let tallest: CGFloat = 16_000
 
     let style: SheetStyle
     let lines: Range<Int>
@@ -26,25 +25,20 @@ struct SheetPage: Sendable {
         guard transcript.lines.indices.contains(line), width > Self.margin * 4, scale > 0 else { return nil }
         let font = Self.font(style.fontSize)
         let space = Self.width(of: Self.typeset(" ", font))
-        var placed: [[CGRect]] = [], drawn: [(text: CTLine, x: CGFloat, row: CGFloat)] = [], top: CGFloat = 0
+        var placed: [[CGRect]] = [], drawn: [(CTLine, CGPoint)] = [], top: CGFloat = 0
         for spoken in transcript.lines[lines] {
             var x = Self.margin, rects: [CGRect] = []
             for word in spoken.words {
                 let text = Self.typeset(word.text, font), length = Self.width(of: text)
                 if x > Self.margin, x + length > width - Self.margin { (x, top) = (Self.margin, top + style.rowHeight) }
                 rects.append(CGRect(x: x, y: top, width: length, height: style.rowHeight))
-                drawn.append((text, x, top))
+                drawn.append((text, CGPoint(x: x, y: top + style.rowHeight * 0.72)))
                 x += length + space
             }
             placed.append(rects)
             top += style.rowHeight + style.lineGap
         }
-        let size = CGSize(width: width, height: top), height = top
-        // У ковра первая строка внизу: она ближе всех.
-        func place(_ row: CGFloat) -> CGFloat { style.isCarpet ? height - row - style.rowHeight : row }
-        placed = placed.map { $0.map { $0.offsetBy(dx: 0, dy: place($0.minY) - $0.minY) } }
-        // Больше видеочип не примет одной картинкой.
-        let scale = min(scale, Self.tallest / top)
+        let size = CGSize(width: width, height: top)
         (pixelWidth, pixelHeight) = (Int(width * scale), Int(top * scale))
         guard pixelWidth > 0, pixelHeight > 0, let canvas = CGContext(
             data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8, bytesPerRow: pixelWidth,
@@ -52,9 +46,9 @@ struct SheetPage: Sendable {
         ) else { return nil }
         canvas.scaleBy(x: scale, y: scale)
         canvas.setFillColor(gray: 1, alpha: 1)
-        for word in drawn {
-            canvas.textPosition = CGPoint(x: word.x, y: top - place(word.row) - style.rowHeight * 0.72)
-            CTLineDraw(word.text, canvas)
+        for (text, spot) in drawn {
+            canvas.textPosition = CGPoint(x: spot.x, y: top - spot.y)
+            CTLineDraw(text, canvas)
         }
         guard let data = canvas.data else { return nil }
         pixels = Array(UnsafeRawBufferPointer(start: data, count: pixelWidth * pixelHeight))
@@ -74,10 +68,7 @@ struct SheetPage: Sendable {
     }
 
     func line(at y: CGFloat) -> Int? {
-        let edge = style.lineGap / 2
-        return words.firstIndex { row in
-            row.last.map { style.isCarpet ? y > $0.minY - edge : y < $0.maxY + edge } ?? false
-        }.map { $0 + lines.lowerBound }
+        words.firstIndex { row in row.last.map { y < $0.maxY + style.lineGap / 2 } ?? false }.map { $0 + lines.lowerBound }
     }
 
     // MARK: Шрифт

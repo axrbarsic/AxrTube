@@ -30,12 +30,7 @@ struct SheetScope: UIViewRepresentable {
     func makeCoordinator() -> SheetPainter { SheetPainter(style: style) }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.colorPixelFormat = FogRenderer.pixelFormat
-        view.contentScaleFactor = context.environment.displayScale
-        view.autoResizeDrawable = false
-        view.isPaused = true
-        view.delegate = context.coordinator
+        let view = EffectClock.view(scale: context.environment.displayScale)
         // Срабатывает в миг касания и тем самым не даёт странице под пальцем поехать.
         let finger = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(SheetPainter.finger(_:)))
         finger.minimumPressDuration = 0

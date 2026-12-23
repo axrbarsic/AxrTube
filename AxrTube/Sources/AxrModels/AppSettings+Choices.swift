@@ -40,15 +40,15 @@ public extension AppSettings {
 
     /// Вид бегущей стенограммы в боевом режиме.
     enum TranscriptStyle: String, Codable, CaseIterable, Sendable {
-        case sheet, carpet, calm
+        case sheet, sea, calm
 
         /// Кнопка на стенограмме переключает два живых вида, спокойный выбирают в настройках.
-        public var other: Self { self == .sheet ? .carpet : .sheet }
+        public var other: Self { self == .sheet ? .sea : .sheet }
 
         public var displayName: String {
             switch self {
             case .sheet: "Желе"
-            case .carpet: "Ковёр 3D"
+            case .sea: "Море слов"
             case .calm: "Спокойный"
             }
         }

@@ -9,7 +9,7 @@ struct EffectSharpness {
     let lowest: CGFloat
     let cost = EffectCost()
     private var meter = FrameMeter()
-    private var reported = 0
+    private var reported = 0, reportedShown = 0
     /// Чёткость и частота до первого снижения.
     private var before: (scale: CGFloat, rate: Int)?
     private var isUseless = false
@@ -20,20 +20,21 @@ struct EffectSharpness {
 
     mutating func watch(_ view: MTKView, at now: CFTimeInterval, granted: Int, itemID: String) {
         guard let rate = meter.tick(at: now, granted: granted) else { return }
+        let shown = cost.shownRate(at: now)
         if meter.isSlow, let before, rate <= before.rate + 5 {
             view.contentScaleFactor = before.scale
             (self.before, isUseless) = (nil, true)
         }
         let isLowered = meter.isSlow && !isUseless && view.contentScaleFactor > lowest
         // В журнал идёт первый замер и каждая перемена частоты.
-        guard isLowered || abs(rate - reported) > 6 else { return }
+        guard isLowered || abs(rate - reported) > 6 || abs(shown - reportedShown) > 6 else { return }
         if isLowered {
             if before == nil { before = (view.contentScaleFactor, rate) }
             view.contentScaleFactor = max(lowest, view.contentScaleFactor - 0.5)
             meter.pause()
         }
-        reported = rate
-        let state = "\(name) \(rate) fps of \(granted) scale=\(view.contentScaleFactor) screen=\(view.window?.screen.maximumFramesPerSecond ?? 0)"
+        (reported, reportedShown) = (rate, shown)
+        let state = "\(name) \(rate) fps of \(granted) shown=\(shown) scale=\(view.contentScaleFactor) screen=\(view.window?.screen.maximumFramesPerSecond ?? 0)"
             + " \(cost.summary) saver=\(ProcessInfo.processInfo.isLowPowerModeEnabled) heat=\(ProcessInfo.processInfo.thermalState.rawValue)"
         AudioDiagnostics.shared.record(source: "effects", event: "effects.frames", decision: state, itemID: itemID)
     }

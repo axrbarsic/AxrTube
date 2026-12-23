@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Бегущая стенограмма под плеером боевого режима: резиновое полотно или спокойный список.
+/// Бегущая стенограмма под плеером боевого режима: резиновое полотно, море слов или спокойный список.
 /// Касание фразы перематывает к ней. Список можно листать, слежение на это время замирает.
 struct SpokenTranscriptView: View {
     /// Полоса под кнопками или сцена на весь экран.
@@ -53,7 +53,7 @@ struct SpokenTranscriptView: View {
     private var buttons: some View {
         HStack(spacing: 0) {
             if isSheet, !model.transcript.lines.isEmpty {
-                button(store.settings.transcriptStyle == .sheet ? "road.lanes" : "water.waves",
+                button(store.settings.transcriptStyle == .sheet ? "sparkles" : "water.waves",
                        "Вид стенограммы: \(store.settings.transcriptStyle.displayName)", "combat.transcriptStyle") {
                     store.settings.transcriptStyle = store.settings.transcriptStyle.other
                 }
@@ -95,18 +95,19 @@ struct SpokenTranscriptView: View {
         store.settings.transcriptStyle != .calm && !sheetFailed && !reduceMotion && !voiceOver
     }
 
-    private var style: SheetStyle {
-        let isCarpet = store.settings.transcriptStyle == .carpet
-        return place == .strip ? (isCarpet ? .carpetStrip : .strip) : (isCarpet ? .carpetStage : .stage)
+    private var voice: SheetScope.Voice {
+        .init(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration, isPlaying: vm.isPlaying, isVisible: isOnScreen)
     }
 
-    private var sheet: some View {
-        SheetScope(transcript: model.transcript, line: model.line, word: model.word,
-                   voice: .init(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration,
-                                isPlaying: vm.isPlaying, isVisible: isOnScreen),
-                   style: style, jump: jump,
-                   pinch: { opens in if opens == (place == .strip) { toggle() } }, failed: { sheetFailed = true })
-            .id(store.settings.transcriptStyle)
+    @ViewBuilder private var sheet: some View {
+        let pinch: (Bool) -> Void = { opens in if opens == (place == .strip) { toggle() } }
+        if store.settings.transcriptStyle == .sea {
+            SeaScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,
+                     jump: jump, pinch: pinch, failed: { sheetFailed = true })
+        } else {
+            SheetScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,
+                       style: place == .strip ? .strip : .stage, jump: jump, pinch: pinch, failed: { sheetFailed = true })
+        }
     }
 
     private var text: some View {

@@ -1,6 +1,6 @@
 /// Резиновое полотно для видеочипа: пружины, дым и рисунок. Собирается при первом показе.
 enum SheetShader {
-    static func source(_ style: SheetStyle) -> String { FogShader.tools + shared(style) + rubber + (style.isCarpet ? CarpetShader.picture : smoke + picture) }
+    static func source(_ style: SheetStyle) -> String { FogShader.tools + shared(style) + rubber + smoke + picture }
 
     private static func shared(_ style: SheetStyle) -> String { """
 
@@ -8,11 +8,8 @@ enum SheetShader {
         float4 colors[5];
         /// Плашка слова в координатах окна: место и размер.
         float4 plate;
-        /// Ковёр: горизонт и звучащая строка на экране, расстояние до неё и её место на ковре.
-        float4 camera;
-        /// Крен и сдвиг точки, откуда прилетает ковёр.
-        float2 pose, window, size, page, grabHome, grabNow, grabSpeed;
-        float time, dt, scroll, drag, level, hit, glow, knock, grab, flow, plume, energy, shift, pitch;
+        float2 size, page, grabHome, grabNow, grabSpeed;
+        float time, dt, scroll, drag, level, hit, glow, knock, grab, flow, plume;
     };
     struct Node { float4 shift, speed; };
     constexpr sampler inkSampler(filter::linear, address::clamp_to_zero);

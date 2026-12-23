@@ -33,13 +33,8 @@ struct LiveScope: UIViewRepresentable {
     func makeCoordinator() -> Painter { Painter(kind, driver: driver) }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.colorPixelFormat = FogRenderer.pixelFormat
-        view.contentScaleFactor = min(kind.sharpest, context.environment.displayScale)
-        view.autoResizeDrawable = false
-        view.isPaused = true
+        let view = EffectClock.view(scale: min(kind.sharpest, context.environment.displayScale))
         view.isUserInteractionEnabled = false
-        view.delegate = context.coordinator
         context.coordinator.start(view, failed: failed)
         return view
     }
@@ -51,7 +46,7 @@ struct LiveScope: UIViewRepresentable {
     static func dismantleUIView(_ view: MTKView, coordinator: Painter) { coordinator.stop() }
 
     @MainActor
-    final class Painter: NSObject, MTKViewDelegate {
+    final class Painter: EffectPainter {
         private let driver: WaveformFrameDriver
         private let kind: Kind
         private var renderer: (any ScopeRenderer)?
@@ -88,28 +83,19 @@ struct LiveScope: UIViewRepresentable {
             let shouldRun = renderer != nil && isVisible
             guard shouldRun else { return clock.stop() }
             if !clock.isRunning { lastFrame = 0; sharpness.pause() }
-            clock.start(view)
+            clock.start(view, painter: self)
         }
 
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-
-        func draw(in view: MTKView) {
-            let size = CGSize(width: view.bounds.width * view.contentScaleFactor, height: view.bounds.height * view.contentScaleFactor)
-            guard let renderer, isVisible, size.width >= 1, size.height >= 1 else { return }
-            if view.drawableSize != size { view.drawableSize = size }
-            let now = CACurrentMediaTime()
-            guard sharpness.cost.hasRoom(at: now) else { return }
+        func paint(_ view: MTKView, on drawable: any CAMetalDrawable, at now: CFTimeInterval) {
+            guard let renderer, isVisible else { return }
+            let began = CACurrentMediaTime(), texture = drawable.texture
             state.advance(by: lastFrame > 0 ? now - lastFrame : 0, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands,
                           isPlaying: isPlaying, calm: calm)
             lastFrame = now
             sharpness.watch(view, at: now, granted: clock.granted, itemID: "")
-            let asked = CACurrentMediaTime()
-            guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
-            let wait = CACurrentMediaTime() - asked
-            renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
-                sharpness.cost.present(drawable, with: $0)
-            }
-            sharpness.cost.prepared(since: now, wait: wait)
+            renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(texture.width), Float(texture.height)),
+                          into: EffectClock.pass(drawable, palette.backdrop)) { sharpness.cost.present(drawable, with: $0) }
+            sharpness.cost.prepared(since: began)
             // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
             if !isPlaying, state.isSettled { clock.stop() }
         }

@@ -20,10 +20,10 @@ import Testing
         let renderer: SheetRenderer, page: SheetPage, texture: any MTLTexture
         var sheet = SheetState(), fog = FogState()
 
-        private let size: SIMD2<Float>, rest: CGFloat
+        private let size: SIMD2<Float>
 
         init?(scale: Int = 1, style: SheetStyle = .strip, size: SIMD2<Float> = SheetTests.size) async throws {
-            (self.size, rest) = (size, style.rest(in: CGSize(width: Double(size.x), height: Double(size.y))))
+            self.size = size
             let width = Int(size.x), height = Int(size.y)
             guard let device = MTLCreateSystemDefaultDevice() else { return nil }
             renderer = try await SheetRenderer(device: device, style: style)
@@ -34,15 +34,13 @@ import Testing
             info.storageMode = .shared
             texture = try #require(device.makeTexture(descriptor: info))
             let first = try #require(page.place(line: 10, word: 0))
-            sheet.jump(to: first, rest: rest)
+            sheet.jump(to: first, height: CGFloat(size.y))
         }
-
-        private func bands(_ loud: Float) -> [Float] { (0..<WavesState.bandCount).map { 0.2 + loud * (abs($0 % 9 - 4) < 2 ? 0.6 : 0.1) } }
 
         func play(_ frames: Int, palette: FogPalette = .matrix, isPlaying: Bool = true, rate: Double = 60, loud: (Int) -> Float) async {
             for frame in 0..<frames {
-                fog.advance(by: 1 / rate, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], bands: bands(loud(frame)), isPlaying: isPlaying, calm: false)
-                sheet.advance(by: 1 / rate, swing: fog.swing, rest: rest)
+                fog.advance(by: 1 / rate, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], isPlaying: isPlaying, calm: false)
+                sheet.advance(by: 1 / rate, swing: fog.swing, height: CGFloat(size.y))
                 let pass = MTLRenderPassDescriptor()
                 pass.colorAttachments[0].texture = texture
                 pass.colorAttachments[0].loadAction = .clear
@@ -150,7 +148,7 @@ import Testing
         let second = try #require(SheetPage(Self.script, around: 16, width: 378, scale: 1))
         let old = try #require(first.place(line: 15, word: 2)), new = try #require(second.place(line: 15, word: 2))
         var sheet = SheetState()
-        sheet.jump(to: old, rest: 124)
+        sheet.jump(to: old, height: 230)
         let before = Float(old.minY) - sheet.scroll
         sheet.shift(by: new.minY - old.minY)
         #expect(abs(Float(new.minY) - sheet.scroll - before) < 0.01 && abs(sheet.plate.minY - new.minY) < 0.01)
