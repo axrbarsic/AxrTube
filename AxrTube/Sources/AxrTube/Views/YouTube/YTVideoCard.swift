@@ -38,7 +38,7 @@ struct YTVideoCard: View {
             if store.settings.combatMode {
                 YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
                              length: video.formattedDuration, isLive: video.isLive, watched: watched,
-                             saved: library.entry(video.id).map(SavedOnPhone.init),
+                             saved: library.entry(video.id).map(SavedOnPhone.init), isNew: isNew,
                              nowPlaying: nowPlaying, player: player) {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
@@ -77,7 +77,7 @@ struct YTVideoCard: View {
                         .foregroundStyle(nowPlaying == nil ? YTColor.primaryText : YTColor.accent)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text(metaLine)
+                    metaText
                         .font(.system(size: 12))
                         .foregroundStyle(YTColor.secondaryText)
                         .lineLimit(2)
@@ -104,7 +104,7 @@ struct YTVideoCard: View {
                     .foregroundStyle(nowPlaying == nil ? YTColor.primaryText : YTColor.accent)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
-                Text(metaLine)
+                metaText
                     .font(.system(size: 12))
                     .foregroundStyle(YTColor.secondaryText)
                     .lineLimit(2)
@@ -164,6 +164,10 @@ struct YTVideoCard: View {
     private var details: String {
         YouTubeMetaFormatter.details(for: video, published: VideoPublicationFormatter.knownString(for: video))
     }
+
+    private var isNew: Bool { SubscriptionNews.shared.isNew(video.id) }
+
+    private var metaText: Text { isNew ? Text("\(NewVideoMark.text) · \(metaLine)") : Text(metaLine) }
 
     private var metaLine: String {
         YouTubeMetaFormatter.metaLine(for: video, published: VideoPublicationFormatter.knownString(for: video))

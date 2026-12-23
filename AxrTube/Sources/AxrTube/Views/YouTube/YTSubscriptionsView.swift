@@ -27,11 +27,16 @@ struct YTSubscriptionsView: View {
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerRouter.self) private var playerRouter
-    @Environment(\.openScreen) private var openScreen
 
     private static let topID = "subs.top"
 
-    init(api: InnerTubeAPI) {
+    /// Вкладка сейчас на экране.
+    let isSelected: Bool
+    @State private var news = SubscriptionNews.shared
+    @State private var notice: String?
+
+    init(api: InnerTubeAPI, isSelected: Bool) {
+        self.isSelected = isSelected
         _feed = State(initialValue: FeedModel(.subscriptions, catalog: api))
     }
 
@@ -40,7 +45,7 @@ struct YTSubscriptionsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 0).id(Self.topID)
-                    channelStrip
+                    YTChannelStrip(channels: followed.channels)
                     chips
                     content
                 }
@@ -57,6 +62,17 @@ struct YTSubscriptionsView: View {
         .background(YTColor.background)
         .shortsPlayer($shorts)
         .trackCompletion($completion)
+        .toast(message: $notice, duration: 3, bottomPadding: 24)
+        .onChange(of: feed.videos) { _, videos in receive(videos) }
+        .onChange(of: isSelected, initial: true) { wasSelected, selected in
+            if selected {
+                news.visit()
+                catchUp()
+            } else if wasSelected {
+                // Вкладку могли создать заранее, ни разу не показав: это не заход.
+                news.settle()
+            }
+        }
         .task(id: auth.authSnapshot) {
             async let videos: Void = feed.open(as: auth.authSnapshot)
             async let channels: Void = followed.open(as: auth.authSnapshot)
@@ -68,45 +84,6 @@ struct YTSubscriptionsView: View {
             shorts = nil
         }
         .accessibilityIdentifier("subscriptions.feed")
-    }
-
-    // MARK: Channels strip
-
-    @ViewBuilder private var channelStrip: some View {
-        let channels = PinnedChannelStore.shared.orderedChannels(followed.channels)
-        if !channels.isEmpty {
-            HStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(channels) { item in
-                            Button { openScreen(.channel(item.id, .mediaLibrary)) } label: {
-                                VStack(spacing: 6) {
-                                    CachedRemoteImage(url: item.thumbnailURL) { image in
-                                        Image(uiImage: image).resizable().scaledToFill()
-                                    } placeholder: {
-                                            YTChannelAvatar(title: item.title, size: 56)
-                                    }
-                                    .frame(width: 56, height: 56)
-                                    .clipShape(Circle())
-                                    Text(item.title)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(YTColor.secondaryText)
-                                        .lineLimit(1)
-                                        .frame(width: 64)
-                                }
-                            }
-                            .buttonStyle(YTPressStyle())
-                        }
-                    }
-                    .padding(.leading, 12)
-                }
-                Button("Все") { openScreen(.section(.channels)) }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(YTColor.accent)
-                    .padding(.horizontal, 14)
-            }
-            .padding(.vertical, 10)
-        }
     }
 
     private var chips: some View {
@@ -156,12 +133,13 @@ struct YTSubscriptionsView: View {
             if filter == .shorts {
                 YTShortsShelf(videos: items) { video in shorts = ShortsLaunch(videos: items, startID: video.id) }
             } else {
-                ForEach(items) { video in
-                    YTVideoCard(video: video, onSelect: { playerRouter.open(video: video) })
-                        .onAppear {
-                            if video.id == items.last?.id, feed.error == nil { feed.loadMore() }
-                        }
+                let fresh = filter == .all ? items.filter { video in news.items.contains { $0.id == video.id } } : []
+                if !fresh.isEmpty {
+                    NewVideosHeader(count: fresh.count)
+                    ForEach(fresh) { card($0, last: items.last?.id) }
+                    SeenDivider()
                 }
+                ForEach(fresh.isEmpty ? items : items.filter { !fresh.contains($0) }) { card($0, last: items.last?.id) }
             }
             // Works even if the last card didn't change after a filtered page, or
             // is in the horizontal Shorts shelf and has no vertical row sentinel.
@@ -171,6 +149,14 @@ struct YTSubscriptionsView: View {
                 Button("Показать ещё") { feed.loadMore() }.frame(maxWidth: .infinity).padding()
             }
         }
+    }
+
+    private func card(_ video: Video, last: String?) -> some View {
+        YTVideoCard(video: video, onSelect: { playerRouter.open(video: video) })
+            .seenAfterPause(video.id, isTracking: isSelected)
+            .onAppear {
+                if video.id == last, feed.error == nil { feed.loadMore() }
+            }
     }
 
     private var emptyTitle: String {
@@ -187,10 +173,29 @@ struct YTSubscriptionsView: View {
             .apply(to: filter.apply(to: feed.videos, showShorts: store.settings.showShorts))
     }
 
+    /// Пока ключ аккаунта обновляется, приходит лента гостя: сравнивать с ней нельзя.
+    private func receive(_ videos: [Video]) {
+        let snapshot = auth.authSnapshot
+        guard !snapshot.isSignedIn || snapshot.accessToken != nil else { return }
+        news.receive(videos, isAccount: snapshot.accessToken != nil)
+    }
+
+    /// О новом узнали раньше, чем обновилась сама лента.
+    private func catchUp() {
+        guard isAtTop, !feed.videos.isEmpty, !feed.isLoading,
+              news.items.contains(where: { item in !feed.videos.contains { $0.id == item.id } }) else { return }
+        Task { await feed.refresh() }
+    }
+
     private func reload() async {
+        news.dropShown()
+        let before = Set(feed.videos.map(\.id))
         async let videos: Void = feed.refresh()
         async let channels: Void = followed.refresh()
         _ = await (videos, channels)
+        guard !before.isEmpty, feed.error == nil, !Task.isCancelled else { return }
+        receive(feed.videos)
+        notice = SubscriptionNews.summary(news.items.filter { !before.contains($0.id) })
     }
 }
 #endif

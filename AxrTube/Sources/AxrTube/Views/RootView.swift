@@ -40,8 +40,16 @@ public struct RootView: View {
             saved.start(api: api, settings: { store.settings }, auth: { auth.authSnapshot })
         }
         .task { WebCommentAuth.shared.start() }
+        .task(id: NewsCheckKey(isActive: scenePhase == .active, snapshot: auth.authSnapshot)) {
+            // В боевом режиме на платной сети лишних запросов нет.
+            guard scenePhase == .active, !store.settings.combatMode || !NetworkPathObserver.shared.isMobile else { return }
+            await SubscriptionNewsCheck.shared.run(api, as: auth.authSnapshot)
+        }
+        .onChange(of: playerState.currentVideo?.id) { _, id in
+            if let id { SubscriptionNews.shared.markOpened(id) }
+        }
         .onChange(of: auth.authSnapshot) { _, snapshot in
-            if snapshot.phase == .signedOut { KnownSubscriptions.shared.forget() }
+            if snapshot.phase == .signedOut { KnownSubscriptions.shared.forget(); SubscriptionNews.shared.forget() }
             SavedStreamService.shared.authenticationChanged()
         }
         .onChange(of: store.settings.combatMode, initial: true) { old, active in
@@ -57,5 +65,10 @@ public struct RootView: View {
         }
     }
 
+}
+
+private struct NewsCheckKey: Equatable {
+    let isActive: Bool
+    let snapshot: AuthSessionSnapshot
 }
 #endif

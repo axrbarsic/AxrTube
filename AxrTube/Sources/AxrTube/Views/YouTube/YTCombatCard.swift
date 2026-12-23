@@ -16,6 +16,8 @@ struct YTCombatCard<Menu: View>: View {
     let watched: WatchedProgress?
     /// Скачан или качается; `nil`, если ролик не скачивали.
     var saved: SavedOnPhone?
+    /// Появился в подписках с прошлого захода.
+    var isNew = false
     /// Ролик сейчас в плеере.
     var nowPlaying: NowPlaying?
     var player: PlayerStateStore?
@@ -50,6 +52,8 @@ struct YTCombatCard<Menu: View>: View {
                 VStack(alignment: .trailing, spacing: 0) {
                     if let nowPlaying {
                         NowPlayingLabel(state: nowPlaying).foregroundStyle(YTColor.accent)
+                    } else if isNew, watched == nil {
+                        NewVideoMark.text
                     } else {
                         Text(watched?.shortLabel ?? " ").monospacedDigit()
                     }

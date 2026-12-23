@@ -83,7 +83,7 @@ struct YTTabRoot: View {
         case .home: YTHomeFeedView(api: api)
         case .shorts:
             if isSelected { YTShortsTabView(api: api) } else { Color.black }
-        case .subscriptions: YTSubscriptionsView(api: api)
+        case .subscriptions: YTSubscriptionsView(api: api, isSelected: isSelected)
         case .downloads: YTCombatDownloadsView()
         case .you: YTYouView(api: api)
         }

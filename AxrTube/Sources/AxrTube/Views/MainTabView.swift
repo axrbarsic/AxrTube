@@ -8,6 +8,7 @@ struct MainTabView: View {
     @State private var search: SearchModel
     @State private var followed: FollowedChannelsModel
     @State private var selectedTab: YTTab = .home
+    @State private var news = SubscriptionNews.shared
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerStateStore.self) private var playerState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,6 +53,8 @@ struct MainTabView: View {
         .background { PlayerCover().frame(width: 0, height: 0) }
     }
 
+    private func hasNews(_ tab: YTTab) -> Bool { tab == .subscriptions && tab != selectedTab && news.hasUnvisited }
+
     /// Flat, equally spaced YouTube tab bar (not system glass tabs).
     private var tabBar: some View {
         VStack(spacing: 0) {
@@ -71,6 +74,9 @@ struct MainTabView: View {
                             Image(systemName: tab.icon(selected: selectedTab == tab))
                                 .font(.system(size: 22))
                                 .frame(height: 26)
+                                .overlay(alignment: .topTrailing) {
+                                    if hasNews(tab) { Circle().fill(YTColor.accent).frame(width: 9, height: 9).offset(x: 5, y: -1) }
+                                }
                             Text(tab.title).font(.system(size: 10, weight: selectedTab == tab ? .medium : .regular))
                         }
                         .foregroundStyle(selectedTab == .shorts ? Color.white : YTColor.primaryText)
@@ -78,7 +84,7 @@ struct MainTabView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(tab.title)
+                    .accessibilityLabel(hasNews(tab) ? "\(tab.title), есть новое" : tab.title)
                     .accessibilityAddTraits(selectedTab == tab ? [.isSelected] : [])
                     .accessibilityIdentifier("tab.\(tab.rawValue)")
                 }
