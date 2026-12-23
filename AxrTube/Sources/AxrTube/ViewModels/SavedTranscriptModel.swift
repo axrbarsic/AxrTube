@@ -30,7 +30,7 @@ final class SavedTranscriptModel {
             return
         }
         do {
-            let info = try await api.fetchPlayerInfo(videoId: video.id)
+            let info = try await api.fetchAudioPlayerInfo(videoId: video.id)
             try Task.checkCancellation()
             captions.applyAvailableCaptions(info.captionTracks, for: identity, preferredLanguage: "ru")
         } catch {

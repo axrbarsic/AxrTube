@@ -29,7 +29,9 @@ struct YTVideoMenu: View {
                 Button { saved.save(video, audioOnly: saved.wantsAudioOnlyDownload) } label: {
                     Label("Сохранить", systemImage: "bookmark")
                 }
-                Button { saved.save(video, audioOnly: true) } label: {
+                Button {
+                    if store.settings.policy.isCombat { saved.downloadLightAudio(video) } else { saved.save(video, audioOnly: true) }
+                } label: {
                     Label("Сохранить только звук", systemImage: "headphones")
                 }
             }

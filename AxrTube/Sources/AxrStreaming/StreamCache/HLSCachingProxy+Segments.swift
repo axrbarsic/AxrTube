@@ -11,7 +11,10 @@ extension HLSCachingProxy {
         guard !data.isEmpty, (200...299).contains(status) else {
             throw URLError(.badServerResponse)
         }
-        record(bytes: data.count, seconds: Date().timeIntervalSince(started))
+        let spent = Date().timeIntervalSince(started)
+        record(bytes: data.count, seconds: spent)
+        // Мельче 4 КБ — это задержка сети, а не её скорость. Соседняя загрузка скорость делит.
+        if data.count >= 4096, spent > 0, inFlight.count <= 1 { recentRate = Double(data.count) * 8 / spent }
         return (data, response.mimeType ?? "application/octet-stream")
     }
 
@@ -92,6 +95,10 @@ extension HLSCachingProxy {
             })
             if s.direct != nil {
                 let skipped = skippedIndices(pl)
+                // Запаса почти нет: куски идут по одному. Иначе они делят слабый канал
+                // и приходят все разом, а нужный прямо сейчас ждёт остальных. Канал медленнее
+                // самого звука — исключение: там плееру всё равно нужен запас побольше.
+                if !busy.isEmpty, outrunsAudio, Self.isStarved(cursor: pl.cursor, count: pl.segments.count, done: pl.done.union(skipped)) { return nil }
                 let starts = skipped.isEmpty ? pl.starts : Self.heardStarts(durations: pl.durations, skipped: skipped)
                 let index = session?.window.next(cursor: pl.cursor, starts: starts, done: pl.done.union(skipped),
                                                  unavailable: busy.union(waiting))
@@ -107,10 +114,19 @@ extension HLSCachingProxy {
         return best.map { ($0.playlist, $0.index) }
     }
 
+    /// Самая лёгкая дорожка просит около 48 кбит/с.
+    private var outrunsAudio: Bool { recentRate.map { $0 > 48_000 } ?? true }
+
+    /// Впереди меньше трёх готовых кусков, около 15 секунд звука.
+    static func isStarved(cursor: Int, count: Int, done: Set<Int>) -> Bool {
+        (cursor..<min(cursor + 3, count)).contains { !done.contains($0) }
+    }
+
     func workLoop(session id: String) async {
         while !Task.isCancelled, session?.id == id {
             guard NetworkPathObserver.shared.isAvailable, let job = claimJob(session: id) else {
-                try? await Task.sleep(for: .seconds(session?.direct != nil ? 3 : 1))
+                let idle: Duration = session?.direct == nil ? .seconds(1) : isFillingAhead ? .milliseconds(200) : .seconds(3)
+                try? await Task.sleep(for: idle)
                 continue
             }
             if await loadSegment(session: id, playlist: job.playlist, index: job.index) == nil {

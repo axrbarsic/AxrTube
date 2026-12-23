@@ -3,6 +3,8 @@ import Foundation
 /// Одна заранее выбранная аудиодорожка: прокси не выбирает голос сам.
 public struct CombatAudioTrack: Codable, Equatable, Sendable {
     package static let fileName = "combat-audio"
+    /// Дорожка, которую попросили скачать целиком. Прослушивание её не меняет.
+    package static let pinnedFileName = "pin-track"
     public var url: URL
     public var key: String
     /// Язык, который пользователь выбрал явно на момент сохранения.
@@ -22,10 +24,12 @@ struct CombatPrefetchWindow: Equatable, Sendable {
     package static let maximum = 300.0
     private(set) var listened = 0.0
     package private(set) var lastIndex: Int?
+    /// Ролик попросили сохранить: запас не ограничен.
+    package var isUnlimited = false
     /// Докачка пачками: радиомодуль отдыхает, пока запас не упадёт вдвое.
-    private(set) var filling = true
+    package private(set) var filling = true
 
-    package var seconds: Double { min(Self.maximum, Self.initial + listened) }
+    package var seconds: Double { isUnlimited ? .infinity : min(Self.maximum, Self.initial + listened) }
 
     mutating func served(_ index: Int, duration: Double, skipped: Set<Int> = []) {
         defer { lastIndex = index }
@@ -67,21 +71,48 @@ extension HLSCachingProxy {
     /// Дорожка, целиком лежащая на диске; с ней сеть не нужна совсем.
     public func savedCombatTrack(video: String, preferredLanguage: String?, requireComplete: Bool = true,
                                  skipping parts: SkippedParts = .none) async -> CombatAudioTrack? {
-        guard let data = await cache.named(video: video, name: CombatAudioTrack.fileName),
+        for name in [CombatAudioTrack.fileName, CombatAudioTrack.pinnedFileName] {
+            guard let data = await cache.named(video: video, name: name),
+                  let track = try? JSONDecoder().decode(CombatAudioTrack.self, from: data),
+                  track.preferredLanguage == preferredLanguage else { continue }
+            if await isSaved(track, video: video, requireComplete: requireComplete, skipping: parts) { return track }
+        }
+        return nil
+    }
+
+    /// Дорожка, скачанная заранее по просьбе пользователя.
+    public func pinnedCombatTrack(video: String, requireComplete: Bool) async -> CombatAudioTrack? {
+        guard let data = await cache.named(video: video, name: CombatAudioTrack.pinnedFileName),
               let track = try? JSONDecoder().decode(CombatAudioTrack.self, from: data),
-              track.preferredLanguage == preferredLanguage,
-              let stored = await cache.named(video: video, name: "pl-" + track.key) else { return nil }
+              await isSaved(track, video: video, requireComplete: requireComplete, skipping: .none) else { return nil }
+        return track
+    }
+
+    /// Скачать до конца то, что играет: ролик попросили сохранить.
+    func keepWholeTrack(_ video: String) {
+        guard session?.video == video, session?.direct != nil else { return }
+        session?.window.isUnlimited = true
+    }
+
+    /// Играющий ролик ещё набирает запас, и вся сеть нужна ему.
+    var isFillingAhead: Bool {
+        guard let session, session.direct != nil, !workers.isEmpty else { return false }
+        return session.window.filling && !session.window.isUnlimited
+    }
+
+    private func isSaved(_ track: CombatAudioTrack, video: String, requireComplete: Bool,
+                         skipping parts: SkippedParts) async -> Bool {
+        guard let stored = await cache.named(video: video, name: "pl-" + track.key) else { return false }
         let info = HLSPlaylistText.mediaPlaylist(String(decoding: stored, as: UTF8.self), base: track.url)
-        guard info.isComplete else { return nil }
+        guard info.isComplete else { return false }
         for resource in info.resources {
-            guard await cache.hasNamed(video: video, name: HLSPlaylistText.resourceName(resource, rendition: track.key)) else { return nil }
+            guard await cache.hasNamed(video: video, name: HLSPlaylistText.resourceName(resource, rendition: track.key)) else { return false }
         }
         let done = await cache.cachedIndices(video: video, rendition: track.key)
         var starts: [Double] = [], time = 0.0
         for duration in info.segmentDurations { starts.append(time); time += duration }
         let ready = done.union(parts.indices(starts: starts, durations: info.segmentDurations))
-        guard requireComplete ? info.segments.indices.allSatisfy(ready.contains) : !done.isEmpty else { return nil }
-        return track
+        return requireComplete ? info.segments.indices.allSatisfy(ready.contains) : !done.isEmpty
     }
 
     /// Старые сохранения «только звук» могли содержать автоматический дубляж:

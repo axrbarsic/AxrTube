@@ -7,12 +7,18 @@ import Testing
 
 @Suite("YouTube mobile navigation")
 struct MobileAppTabTests {
-    @Test func donorOrder() {
+    @Test func youTubeOrder() {
         #expect(MobileAppTab.visible(hideShorts: false) == [.home, .shorts, .subscriptions, .you])
     }
 
     @Test func hiddenShortsRemovesOnlyShorts() {
         #expect(MobileAppTab.visible(hideShorts: true) == [.home, .subscriptions, .you])
+    }
+
+    @Test func downloadsTabExistsOnlyInCombat() {
+        #expect(MobileAppTab.visible(hideShorts: false, isCombat: true) == [.home, .shorts, .subscriptions, .downloads, .you])
+        #expect(MobileAppTab.downloads.resolved(hideShorts: false, isCombat: true) == .downloads)
+        #expect(MobileAppTab.downloads.resolved(hideShorts: false) == .home)
     }
 
     @Test func hiddenSelectionReturnsHome() {

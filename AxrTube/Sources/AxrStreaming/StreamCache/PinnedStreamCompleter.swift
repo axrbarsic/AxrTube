@@ -14,14 +14,15 @@ public actor PinnedStreamCompleter {
     public typealias AllowsMobileVideo = @Sendable () async -> Bool
     public typealias NetworkState = @Sendable () -> (available: Bool, mobile: Bool)
 
-    private let cache: StreamSegmentCache
-    private let proxy: HLSCachingProxy
-    private let http: TrafficSession
-    private let network: NetworkState
-    private let log = Logger(subsystem: appSubsystem, category: "StreamCache")
+    let cache: StreamSegmentCache
+    let proxy: HLSCachingProxy
+    let http: TrafficSession
+    let network: NetworkState
+    let log = Logger(subsystem: appSubsystem, category: "StreamCache")
     private var loop: Task<Void, Never>?
     private var wakeGeneration: UInt = 0
     private var resolver: Resolver?
+    var lightResolver: LightResolver?
     private var retryAfter: [String: (generation: UUID, date: Date)] = [:]
 
     public init(cache: StreamSegmentCache, proxy: HLSCachingProxy, configuration: URLSessionConfiguration = .default,
@@ -63,7 +64,7 @@ public actor PinnedStreamCompleter {
         }
     }
 
-    private enum Outcome { case complete, deferred, failed }
+    enum Outcome { case complete, deferred, failed }
 
     private func run(pending: Pending, allowsMobileVideo: @escaping AllowsMobileVideo, report: GuardedReport) async {
         defer { loop = nil }
@@ -78,6 +79,7 @@ public actor PinnedStreamCompleter {
             retryAfter = retryAfter.filter { pendingIDs.contains($0.key) }
             let active = await proxy.activeVideoID
             let now = Date()
+            if let active, pendingIDs.contains(active), await isLight(active) { await proxy.keepWholeTrack(active) }
             var nextJob: (String, UUID)?
             if network().available {
                 for id in ids where id != active {
@@ -104,6 +106,7 @@ public actor PinnedStreamCompleter {
     }
 
     private func complete(_ video: String, pin: UUID, allowsMobileVideo: @escaping AllowsMobileVideo, report: GuardedReport) async -> Outcome {
+        if await isLight(video) { return await completeLight(video, pin: pin, report: report) }
         let audioOnly = await cache.named(video: video, name: PinnedStreamLibrary.audioOnlyMarker)
             .flatMap { String(data: $0, encoding: .utf8) } == "1"
         let allowsMobile = await allowsMobileVideo()

@@ -32,6 +32,27 @@ struct CurrentPlaybackTranscriptPanel: View {
     }
 }
 
+/// Стенограмма любого ролика поверх списка: играющего — вместе со звуком,
+/// остальных — без запуска.
+struct VideoTranscriptCover: View {
+    let video: Video
+    let onDismiss: () -> Void
+    @Environment(PlayerStateStore.self) private var playerState
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.innerTubeAPI) private var api
+
+    var body: some View {
+        if video.id == playerState.currentVideo?.id {
+            CurrentPlaybackTranscriptPanel(onDismiss: onDismiss)
+                .task(id: video.id) { await playerState.vm.loadCombatTranscriptIfNeeded() }
+        } else {
+            SavedVideoTranscriptPanel(video: video, api: api,
+                                      translation: playerState.vm.russianTranscriptTranslation, onDismiss: onDismiss)
+                .preferredColorScheme(store.settings.appearance.colorScheme)
+        }
+    }
+}
+
 @MainActor
 struct SavedVideoTranscriptPanel: View {
     let video: Video

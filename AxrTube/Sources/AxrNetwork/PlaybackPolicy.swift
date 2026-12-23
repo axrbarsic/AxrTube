@@ -16,7 +16,7 @@ public struct PlaybackPolicy: Equatable, Sendable {
         guard isCombat else { return true }
         return switch purpose {
         case .account, .streamAddress, .audio, .segments: true
-        case .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory: true
+        case .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory, .requestedAudio: true
         case .video, .artwork, .enrichment, .refresh, .preload, .download: false
         }
     }

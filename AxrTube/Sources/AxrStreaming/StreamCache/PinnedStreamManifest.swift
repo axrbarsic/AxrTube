@@ -15,6 +15,9 @@ struct PinnedStreamManifest: Sendable {
     package let tracks: [Track]
 
     package static func read(_ video: String, cache: StreamSegmentCache) async -> Self? {
+        if await string(cache, video, PinnedStreamLibrary.audioOnlyMarker) == PinnedStreamLibrary.lightMarkerValue {
+            return await readLight(video, cache: cache)
+        }
         guard let sourceData = await cache.named(video: video, name: StreamSource.fileName),
               let source = try? JSONDecoder().decode(StreamSource.self, from: sourceData),
               let master = await string(cache, video, "master"),
@@ -38,6 +41,17 @@ struct PinnedStreamManifest: Sendable {
         }
         guard Set(tracks.map(\.key)).count == tracks.count else { return nil }
         return Self(source: source, tracks: tracks)
+    }
+
+    /// Одна лёгкая дорожка без мастера: выбор сделан ещё при скачивании.
+    private static func readLight(_ video: String, cache: StreamSegmentCache) async -> Self? {
+        guard let data = await cache.named(video: video, name: CombatAudioTrack.pinnedFileName),
+              let track = try? JSONDecoder().decode(CombatAudioTrack.self, from: data),
+              let text = await string(cache, video, "pl-" + track.key) else { return nil }
+        let info = HLSPlaylistText.mediaPlaylist(text, base: track.url)
+        guard info.isComplete else { return nil }
+        return Self(source: StreamSource(master: track.url, headers: ResolvedStream.webHeaders),
+                    tracks: [Track(key: track.key, segments: info.segments, resources: info.resources, isAudio: true)])
     }
 
     package func state(_ video: String, cache: StreamSegmentCache) async -> (Double, Bool) {

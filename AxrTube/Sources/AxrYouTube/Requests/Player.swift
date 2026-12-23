@@ -4,11 +4,11 @@ import Foundation
 extension InnerTubeAPI {
     /// - Parameter signedIn: отвечать для аккаунта, если вход выполнен.
     package func fetchPlayerInfo(
-        videoId: String, as client: ClientProfile = .iOS, signedIn: Bool = false
+        videoId: String, as client: ClientProfile = .iOS, signedIn: Bool = false, fields: String? = nil
     ) async throws -> PlayerInfo {
         var signature = Signature.none
         if signedIn { signature = client.host == .api ? .account(authToken) : .site }
-        return try PlayerReader.info(try await askPlayer(videoId, as: client, signature: signature), videoId: videoId)
+        return try PlayerReader.info(try await askPlayer(videoId, as: client, signature: signature, fields: fields), videoId: videoId)
     }
 
     /// Плеер сайта, строго по ключу входа.
@@ -49,13 +49,15 @@ extension InnerTubeAPI {
     // MARK: Запрос
 
     func askPlayer(
-        _ videoId: String, as client: ClientProfile, signature: Signature = .none, for purpose: TrafficPurpose = .streamAddress
+        _ videoId: String, as client: ClientProfile, signature: Signature = .none, for purpose: TrafficPurpose = .streamAddress,
+        fields: String? = nil
     ) async throws -> JSON {
         let needs = client.needs
         var body: [String: Any] = ["videoId": videoId], playback: [String: Any] = [:]
         if needs.contains(.ageConsent) { (body["racyCheckOk"], body["contentCheckOk"]) = (true, true) }
         if needs.contains(.html5) { playback["html5Preference"] = "HTML5_PREF_WANTS" }
-        if needs.contains(.timestamp) { playback["signatureTimestamp"] = await signatureTimestamp() }
+        // За версией плеера пришлось бы скачать всю главную страницу, а лёгкому ответу она не нужна.
+        if needs.contains(.timestamp), fields == nil { playback["signatureTimestamp"] = await signatureTimestamp() }
         if needs.contains(.embedPage) {
             body["thirdParty"] = ["embedUrl": "\(Self.site)/embed/\(videoId)"]
             playback["referer"] = Self.watchURL(videoId).absoluteString
@@ -68,8 +70,17 @@ extension InnerTubeAPI {
         var call = Call(endpoint: "player", client: client, signature: signature, purpose: purpose, body: body)
         let isStranger = visitorData == nil
         call.context = client.context(visitor: needs.contains(.visitor) ? visitorData : nil)
-        let response = try await send(call)
-        guard needs.contains(.secondTry), isStranger, rememberVisitor(response) else { return response }
+        // Первый ответ незнакомцу нужен только ради номера посетителя.
+        let introduces = needs.contains(.secondTry) && isStranger
+        call.fields = introduces && fields != nil ? "responseContext.visitorData" : fields
+        var response = try await send(call)
+        guard introduces, rememberVisitor(response) else {
+            guard call.fields != fields else { return response }
+            call.fields = fields
+            response = try await send(call)
+            return response
+        }
+        call.fields = fields
         call.context = client.context(visitor: visitorData)
         return try await send(call)
     }

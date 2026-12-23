@@ -135,18 +135,23 @@ extension PlaybackViewModel {
         let sourceItem = player.currentItem
         let seekAtRequest = seekSequence
         let anchorAtRequest = airPlayHandoffPosition()
-        guard !usesAirPlayRoute,
-              let data = try await session.wait({
-                  await StreamSegmentCache.shared.named(video: video.id, name: StreamSource.fileName)
-              }), !usesAirPlayRoute,
-              seekTo == nil || player.currentItem === sourceItem,
-              let source = try? JSONDecoder().decode(StreamSource.self, from: data) else { return false }
-        let audioOnly = wantsAudioOnly(video)
+        guard !usesAirPlayRoute else { return false }
+        let offline = !NetworkPathObserver.shared.isAvailable
+        let light = try await session.wait {
+            await HLSCachingProxy.shared.pinnedCombatTrack(video: video.id, requireComplete: !offline)
+        }
+        let data = try await session.wait {
+            await StreamSegmentCache.shared.named(video: video.id, name: StreamSource.fileName)
+        }
+        guard !usesAirPlayRoute, seekTo == nil || player.currentItem === sourceItem,
+              let source = light.map({ StreamSource(master: $0.url, headers: CombatResolution.headers) })
+                ?? data.flatMap({ try? JSONDecoder().decode(StreamSource.self, from: $0) }) else { return false }
+        let audioOnly = light != nil || wantsAudioOnly(video)
         let cacheOnly = !settings.policy.allowsVideo
         let started = try await session.waitForProxy {
             await HLSCachingProxy.shared.startSession(
                 videoID: video.id, masterURL: source.master, headers: source.headers,
-                preferredMaxHeight: nil, audioOnly: audioOnly, cacheOnly: cacheOnly
+                preferredMaxHeight: nil, audioOnly: audioOnly, cacheOnly: cacheOnly, direct: light
             )
         }
         guard let local = started else { return false }
@@ -168,7 +173,7 @@ extension PlaybackViewModel {
         }
         ensureCacheProgressUpdates()
         playingSource = nil
-        streamCacheDirectSource = DirectFileHLS.isFile(source.master) ? nil : (source.master, source.headers)
+        streamCacheDirectSource = light != nil || DirectFileHLS.isFile(source.master) ? nil : (source.master, source.headers)
         noteConfiguredProxy(local, audioOnly: audioOnly)
         if let known = video.duration, known > 0 { duration = known }
         let item = AVPlayerItem(asset: AVURLAsset(url: local))

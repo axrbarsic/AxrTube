@@ -5,10 +5,8 @@ import AxrTubeCore
 /// «Сохранённое» on iPhone: YouTube «Смотреть позже» merged with what is on
 /// the phone in one YouTube-style list with filters.
 struct YTDownloadsView: View {
-    @Environment(SettingsStore.self) private var settingsStore
     @Environment(PlayerRouter.self) private var playerRouter
     @Environment(PlayerStateStore.self) private var playerState
-    @Environment(\.innerTubeAPI) private var api
     @State private var library = PinnedStreamLibrary.shared
     @State private var pendingDelete: DownloadLibraryItem?
     @State private var confirmDeleteAll = false
@@ -95,15 +93,7 @@ struct YTDownloadsView: View {
             Button("Отмена", role: .cancel) {}
         }
         .fullScreenCover(item: $transcriptVideo) { video in
-            if video.id != playerState.currentVideo?.id {
-                SavedVideoTranscriptPanel(video: video, api: api,
-                                          translation: playerState.vm.russianTranscriptTranslation) {
-                    transcriptVideo = nil
-                }
-                .preferredColorScheme(settingsStore.settings.appearance.colorScheme)
-            } else {
-                CurrentPlaybackTranscriptPanel { transcriptVideo = nil }
-            }
+            VideoTranscriptCover(video: video) { transcriptVideo = nil }
         }
     }
 

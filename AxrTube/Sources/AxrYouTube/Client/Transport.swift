@@ -23,6 +23,8 @@ struct Call {
     var context: [String: Any]?
     var body: [String: Any] = [:]
     var timeout: TimeInterval?
+    /// Какие поля ответа прислать; без этого YouTube присылает всё.
+    var fields: String?
 }
 
 extension InnerTubeAPI {
@@ -52,6 +54,7 @@ extension InnerTubeAPI {
         case .siteToken(let token): (headers["Authorization"], headers["X-Goog-AuthUser"]) = ("Bearer " + token, "0")
         }
 
+        if let fields = call.fields { query["$fields"] = fields }
         guard var link = URLComponents(string: host.rawValue + call.endpoint) else { throw APIError.invalidURL(call.endpoint) }
         if !query.isEmpty { link.queryItems = query.sorted { $0.key < $1.key }.map(URLQueryItem.init) }
         guard let url = link.url else { throw APIError.invalidURL(call.endpoint) }

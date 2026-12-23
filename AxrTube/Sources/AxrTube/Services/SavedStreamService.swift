@@ -9,28 +9,6 @@ import AxrTubeCore
 final class SavedStreamService {
     static let shared = SavedStreamService()
 
-    enum LocalSaveResult: Equatable {
-        case ready(audioOnly: Bool), queued(audioOnly: Bool), failed, superseded
-
-        var message: String? {
-            switch self {
-            case .ready(audioOnly: true): "Звук сохранён и доступен без интернета"
-            case .ready(audioOnly: false): "Видео сохранено и доступно без интернета"
-            case .queued(audioOnly: true): "Сохранение звука в очереди"
-            case .queued(audioOnly: false): "Сохранение видео в очереди"
-            case .failed: "Не удалось начать сохранение"
-            case .superseded: nil
-            }
-        }
-
-        fileprivate var accepted: Bool {
-            switch self {
-            case .ready, .queued: true
-            case .failed, .superseded: false
-            }
-        }
-    }
-
     private let remoteState: SavedWatchLaterState
     var watchLater: [Video] { remoteState.videos }
     var isSyncing: Bool { remoteState.loading }
@@ -87,6 +65,11 @@ final class SavedStreamService {
                         "Referer": "https://www.youtube.com/",
                     ], fileMaster: DirectFileHLS.master(formats: info.formats))
                 }
+                await completer.setLightResolver { [weak self] videoID, needsFiles in
+                    let preferred = await self?.preferredAudioLanguage
+                    return try await CombatResolution.resolve(api: api, videoID: videoID, preferred: preferred,
+                                                              needsFiles: needsFiles).tracks.map(\.track)
+                }
                 await library.validateCompleted()
                 self?.resume()
                 await self?.nameRecovered(api: api)
@@ -115,15 +98,17 @@ final class SavedStreamService {
 
     func reconcileTrafficMode() async {
         if !allowsDownloads { await completer.suspendTransfers() }
-        if allowsDownloads { resume() }
+        resume()
     }
 
+    /// В боевом режиме докачивается только звук, о котором попросили.
+    private var pendingNow: [String] { allowsDownloads ? library.pending : library.pendingLightAudio }
+
     func resume() {
-        guard configured, allowsDownloads, !library.pending.isEmpty else { return }
+        guard configured, !pendingNow.isEmpty else { return }
         Task { [weak self, library, completer] in
-            guard self?.allowsDownloads == true else { return }
             await completer.startVerified(
-                pending: { @MainActor [weak self] in self?.allowsDownloads == true ? library.pending : [] },
+                pending: { @MainActor [weak self] in self?.pendingNow ?? [] },
                 allowsMobileVideo: { @MainActor [weak self] in
                     guard let self else { return false }
                     return !self.settings().downloadsWiFiOnly
@@ -134,6 +119,8 @@ final class SavedStreamService {
             )
         }
     }
+
+    private var preferredAudioLanguage: String? { settings().preferredAudioLanguage }
 
     func isSaved(_ videoID: String) -> Bool { library.entry(videoID) != nil }
 
@@ -150,20 +137,29 @@ final class SavedStreamService {
         }
     }
 
+    /// Весь звук самой лёгкой дорожкой, без воспроизведения и без изменений в аккаунте.
+    func downloadLightAudio(_ video: Video, onResult: ((LocalSaveResult) -> Void)? = nil) {
+        setExcluded(video.id, false)
+        keepOnPhone(video, audioOnly: true, light: true, onResult: onResult)
+    }
+
     /// The download action on a remote-only row has no remote side effect.
     func download(_ video: Video, onResult: ((LocalSaveResult) -> Void)? = nil) {
         setExcluded(video.id, false)
         keepOnPhone(video, audioOnly: wantsAudioOnlyDownload, onResult: onResult)
     }
 
-    private func keepOnPhone(_ video: Video, audioOnly: Bool, onResult: ((LocalSaveResult) -> Void)?) {
+    private func keepOnPhone(_ video: Video, audioOnly: Bool, light: Bool = false, onResult: ((LocalSaveResult) -> Void)?) {
         let id = video.id
         pendingAutoDelete[id] = nil // an explicit re-save must survive old cleanup
         enqueueLocal(id) { eligible in
             let authorized = { @MainActor in eligible() && !self.excludedFromAutoDownload.contains(id) }
             guard authorized() else { onResult?(.superseded); return }
             if self.library.entry(id) == nil {
-                await self.library.pin(video, progress: 0, isComplete: false, audioOnly: audioOnly, whileAuthorized: authorized)
+                await self.library.pin(video, progress: 0, isComplete: false, audioOnly: audioOnly, light: light,
+                                       whileAuthorized: authorized)
+            } else if light, self.library.entry(id)?.isComplete == false, self.library.entry(id)?.isLightAudio == false {
+                await self.library.makeLight(id)
             }
             guard authorized() else { onResult?(.superseded); return }
             guard let entry = self.library.entry(id) else { onResult?(.failed); return }

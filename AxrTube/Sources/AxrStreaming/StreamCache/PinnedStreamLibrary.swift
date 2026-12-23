@@ -15,6 +15,8 @@ public struct PinnedStream: Codable, Identifiable, Equatable, Sendable {
     public var bytes: Int64
     /// Saved under data saver: only the audio track is kept.
     public var audioOnly: Bool?
+    /// Скачана заранее самая лёгкая дорожка; докачивается и в боевом режиме.
+    public var lightAudio: Bool?
     /// Played to (almost) the end.
     public var watchedAt: Date?
 
@@ -22,6 +24,7 @@ public struct PinnedStream: Codable, Identifiable, Equatable, Sendable {
     public var file: SavedFile?
 
     public var isAudioOnly: Bool { audioOnly ?? false }
+    public var isLightAudio: Bool { lightAudio ?? false }
 
     public var video: Video {
         Video(id: videoId, title: title, channelTitle: channelTitle, thumbnailURL: thumbnailURL, duration: duration)
@@ -64,6 +67,11 @@ public final class PinnedStreamLibrary {
         entries.filter { !$0.isComplete }.map(\.videoId)
     }
 
+    /// То, что можно докачивать даже в боевом режиме.
+    public var pendingLightAudio: [String] {
+        entries.filter { !$0.isComplete && $0.isLightAudio }.map(\.videoId)
+    }
+
     /// Saves to finish now: on a mobile network with «видео только по Wi-Fi»
     /// only sound-only saves continue.
     public func pending(onMobileNetwork: Bool, videoOverWiFiOnly: Bool) -> [String] {
@@ -78,9 +86,10 @@ public final class PinnedStreamLibrary {
 
     /// Marker the background completer reads: "1" = finish the audio only.
     public static let audioOnlyMarker = "pin-audio-only"
+    static let lightMarkerValue = "light"
 
     @discardableResult
-    public func pin(_ video: Video, progress _: Double, isComplete _: Bool, audioOnly: Bool = false,
+    public func pin(_ video: Video, progress _: Double, isComplete _: Bool, audioOnly: Bool = false, light: Bool = false,
                     whileAuthorized: @MainActor () -> Bool = { true }) async -> Bool {
         guard whileAuthorized(), entry(video.id) == nil, mutations[video.id] == nil else { return false }
         let operation = UUID()
@@ -89,8 +98,9 @@ public final class PinnedStreamLibrary {
         guard await cache.pin(video.id), mutations[video.id] == operation,
               let pin = await cache.pinGeneration(video.id),
               mutations[video.id] == operation else { return false }
-        let wroteMarker = await cache.storeNamed(Data((audioOnly ? "1" : "0").utf8), video: video.id,
-                                                name: Self.audioOnlyMarker, expectedPin: pin)
+        let wroteMarker = light ? await markLight(video.id, pin: pin)
+            : await cache.storeNamed(Data((audioOnly ? "1" : "0").utf8), video: video.id,
+                                     name: Self.audioOnlyMarker, expectedPin: pin)
         guard mutations[video.id] == operation else { return false }
         guard wroteMarker, whileAuthorized() else {
             await cache.unpin(video.id)
@@ -108,7 +118,7 @@ public final class PinnedStreamLibrary {
             videoId: video.id, title: video.title, channelTitle: video.channelTitle,
             thumbnailURL: video.thumbnailURL, duration: video.duration ?? 0, pinnedAt: Date(),
             progress: Self.clamped(savedProgress, complete: complete), isComplete: complete, bytes: bytes,
-            audioOnly: audioOnly
+            audioOnly: audioOnly || light, lightAudio: light ? true : nil
         )
         let updated = [entry] + entries
         do { try writeManifest(updated) } catch {
@@ -117,6 +127,23 @@ public final class PinnedStreamLibrary {
         }
         entries = updated
         return true
+    }
+
+    /// Недокачанное сохранение становится лёгким звуком. Скачанное раньше остаётся на диске.
+    public func makeLight(_ videoID: String) async {
+        guard let pin = await cache.pinGeneration(videoID), await markLight(videoID, pin: pin),
+              let index = entries.firstIndex(where: { $0.videoId == videoID && !$0.isComplete }) else { return }
+        (entries[index].audioOnly, entries[index].lightAudio, entries[index].progress) = (true, true, 0)
+        save()
+    }
+
+    /// Прослушанное в боевом режиме идёт в зачёт: та же дорожка продолжается с того же места.
+    private func markLight(_ videoID: String, pin: UUID) async -> Bool {
+        if let heard = await cache.named(video: videoID, name: CombatAudioTrack.fileName) {
+            _ = await cache.storeNamed(heard, video: videoID, name: CombatAudioTrack.pinnedFileName, expectedPin: pin)
+        }
+        return await cache.storeNamed(Data(Self.lightMarkerValue.utf8), video: videoID,
+                                      name: Self.audioOnlyMarker, expectedPin: pin)
     }
 
     /// Entry checks and manifest replacement run without an actor suspension:

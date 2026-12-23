@@ -15,15 +15,27 @@ struct YTVideoCard: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @State private var saved: VideoStateStore.State?
+    @State private var library = PinnedStreamLibrary.shared
+    @State private var isSwiping = false
 
     var body: some View {
+        if store.settings.combatMode {
+            card.modifier(YTCombatSwipe(video: video, isSwiping: $isSwiping))
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         Button {
+            guard !isSwiping else { return }
             AxrHaptics.shared.perform(.contentSelection)
             onSelect()
         } label: {
             if store.settings.combatMode {
                 YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
-                             length: video.formattedDuration, isLive: video.isLive, watched: watched) {
+                             length: video.formattedDuration, isLive: video.isLive, watched: watched,
+                             saved: library.entry(video.id).map(DownloadLibraryList.shortStatus)) {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
             } else {

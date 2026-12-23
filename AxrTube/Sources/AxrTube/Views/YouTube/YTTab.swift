@@ -10,6 +10,7 @@ extension MobileAppTab {
         case .home: "Главная"
         case .shorts: "Shorts"
         case .subscriptions: "Подписки"
+        case .downloads: "Скачанное"
         case .you: "Вы"
         }
     }
@@ -20,6 +21,7 @@ extension MobileAppTab {
         case .home: selected ? "house.fill" : "house"
         case .shorts: selected ? "play.square.stack.fill" : "play.square.stack"
         case .subscriptions: selected ? "play.rectangle.on.rectangle.fill" : "play.rectangle.on.rectangle"
+        case .downloads: selected ? "arrow.down.circle.fill" : "arrow.down.circle"
         case .you: selected ? "person.crop.circle.fill" : "person.crop.circle"
         }
     }
@@ -82,6 +84,7 @@ struct YTTabRoot: View {
         case .shorts:
             if isSelected { YTShortsTabView(api: api) } else { Color.black }
         case .subscriptions: YTSubscriptionsView(api: api)
+        case .downloads: YTCombatDownloadsView()
         case .you: YTYouView(api: api)
         }
     }

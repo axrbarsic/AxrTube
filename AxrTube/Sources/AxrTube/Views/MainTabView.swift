@@ -18,7 +18,7 @@ struct MainTabView: View {
         _followed = State(initialValue: FollowedChannelsModel(catalog: api))
     }
 
-    private var tabs: [YTTab] { YTTab.visible(hideShorts: !store.settings.showShorts) }
+    private var tabs: [YTTab] { YTTab.visible(hideShorts: !store.settings.showShorts, isCombat: store.settings.policy.isCombat) }
     private var hasMiniPlayer: Bool { playerState.presentation == .miniPlayer }
 
     var body: some View {
@@ -43,7 +43,9 @@ struct MainTabView: View {
             .background((selectedTab == .shorts ? Color.black : YTColor.background).ignoresSafeArea(edges: .bottom))
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hasMiniPlayer)
-        .onChange(of: store.settings.showShorts) { selectedTab = selectedTab.resolved(hideShorts: !store.settings.showShorts) }
+        .onChange(of: tabs) {
+            selectedTab = selectedTab.resolved(hideShorts: !store.settings.showShorts, isCombat: store.settings.policy.isCombat)
+        }
         .environment(search)
         .environment(followed)
         .translationTask(transcripts.configuration) { await transcripts.prepareTranslation(using: $0) }

@@ -3,16 +3,17 @@ import Foundation
 /// Navigation contract shared by the native shell and its parity tests.
 /// Mirrors the PWA tab order without importing web runtime or account state.
 public enum MobileAppTab: String, CaseIterable, Identifiable, Sendable {
-    case home, shorts, subscriptions, you
+    case home, shorts, subscriptions, downloads, you
 
     public var id: String { rawValue }
 
-    public static func visible(hideShorts: Bool) -> [Self] {
-        allCases.filter { !hideShorts || $0 != .shorts }
+    /// «Скачанное» есть только в боевом режиме: в обычном нижняя панель как в YouTube.
+    public static func visible(hideShorts: Bool, isCombat: Bool = false) -> [Self] {
+        allCases.filter { (!hideShorts || $0 != .shorts) && (isCombat || $0 != .downloads) }
     }
 
-    public func resolved(hideShorts: Bool) -> Self {
-        self == .shorts && hideShorts ? .home : self
+    public func resolved(hideShorts: Bool, isCombat: Bool = false) -> Self {
+        Self.visible(hideShorts: hideShorts, isCombat: isCombat).contains(self) ? self : .home
     }
 }
 

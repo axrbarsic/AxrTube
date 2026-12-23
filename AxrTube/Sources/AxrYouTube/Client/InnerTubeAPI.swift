@@ -16,7 +16,7 @@ public actor InnerTubeAPI {
     /// Cookie сайта. С ней сайт узнаёт аккаунт там, где ключ входа не принимает.
     package internal(set) var sapisid: String?
     /// Под этим кодом YouTube запоминает рекомендации для устройства.
-    var visitorData: String?
+    package var visitorData: String?
     /// Номер версии плеера сайта и время, когда мы его узнали.
     var playerTimestamp: (value: Int, date: Date)?
 

@@ -13,7 +13,7 @@ import Testing
 struct PlaybackPolicyTests {
     private static let allowed: Set<TrafficPurpose> = [
         .account, .streamAddress, .audio, .segments,
-        .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory,
+        .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory, .requestedAudio,
     ]
 
     private func replay(_ body: String = "{}") -> YouTubeReplay {

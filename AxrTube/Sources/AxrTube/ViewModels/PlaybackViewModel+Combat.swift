@@ -14,9 +14,9 @@ struct CombatResolution: Sendable {
     static let headers = ["User-Agent": ClientProfile.web.userAgent,
                           "Origin": "https://www.youtube.com", "Referer": "https://www.youtube.com/"]
 
-    static func resolve(api: InnerTubeAPI, videoID: String, preferred: String?,
+    static func resolve(api: InnerTubeAPI, videoID: String, preferred: String?, needsFiles: Bool = false,
                         session: TrafficSession = .shared) async throws -> Self {
-        let info = try await api.fetchStartupPlayerInfo(videoId: videoID)
+        let info = try await api.fetchAudioPlayerInfo(videoId: videoID, needsFiles: needsFiles)
         guard info.video.id == videoID else { throw URLError(.badServerResponse) }
         var master = ""
         if let url = info.hlsURL, url.scheme == "https" {
@@ -32,7 +32,7 @@ struct CombatResolution: Sendable {
             preferred: preferred, speechLanguage: speech.count == 1 ? speech.first : nil
         )
         // Прямые файлы — запас: у части роликов YouTube отвечает 404 на HLS-дорожки.
-        let tracks = all.filter(\.isHLS).prefix(2) + (info.video.isLive ? [] : all.filter { !$0.isHLS }.prefix(2))
+        let tracks = (needsFiles ? [] : all.filter(\.isHLS).prefix(2)) + (info.video.isLive ? [] : all.filter { !$0.isHLS }.prefix(2))
         return Self(info: info, tracks: Array(tracks))
     }
 }
@@ -43,8 +43,9 @@ extension PlaybackViewModel {
     /// Запас самого AVPlayer. Основной запас на случай обрыва лежит на диске.
     static let combatForwardBuffer: TimeInterval = 30
 
-    func failCombatAudio() {
-        engine.fail(NSError(domain: "AxrTube.Audio", code: 1, userInfo: [
+    /// Если YouTube назвал причину, показываем её, а не общие слова.
+    func failCombatAudio(_ reason: APIError? = nil) {
+        engine.fail(reason ?? NSError(domain: "AxrTube.Audio", code: 1, userInfo: [
             NSLocalizedDescriptionKey: "Отдельный звук недоступен. Боевой режим не загружает видео. Повторите попытку или выключите режим."
         ]))
         updateNowPlayingPlayback()
@@ -78,27 +79,31 @@ extension PlaybackViewModel {
             if try await startCombat(heard, isHLS: true, video: video, session: session, cacheOnly: false) == .started { return }
         }
         do {
-            let resolved = try await session.wait {
-                try await CombatResolution.resolve(api: self.api, videoID: video.id, preferred: preferred)
-            }
-            playerInfo = resolved.info
-            // Только список: сам текст загрузится, когда откроют стенограмму.
-            availableCaptions = resolved.info.captionTracks
-            // Источника нет вообще: повторять бессмысленно.
-            guard !resolved.tracks.isEmpty else { failCombatAudio(); return }
-            for source in resolved.tracks {
-                switch try await startCombat(source.track, isHLS: source.isHLS, video: resolved.info.video,
-                                             session: session, cacheOnly: false) {
-                case .started: return
-                case .unusable: continue
-                // Медленная сеть не повод брать дорожку тяжелее.
-                case .noData: scheduleCombatRecovery(); return
+            // Файлы запрашиваются, только если YouTube не отдаёт HLS-дорожки: их список удваивает ответ.
+            for needsFiles in [false, true] {
+                let resolved = try await session.wait {
+                    try await CombatResolution.resolve(api: self.api, videoID: video.id, preferred: preferred,
+                                                       needsFiles: needsFiles)
+                }
+                playerInfo = resolved.info
+                // Только список: сам текст загрузится, когда откроют стенограмму.
+                availableCaptions = resolved.info.captionTracks
+                // Источника нет вообще: повторять бессмысленно.
+                if needsFiles, resolved.tracks.isEmpty { failCombatAudio(); return }
+                for source in resolved.tracks {
+                    switch try await startCombat(source.track, isHLS: source.isHLS, video: resolved.info.video,
+                                                 session: session, cacheOnly: false) {
+                    case .started: return
+                    case .unusable: continue
+                    // Медленная сеть не повод брать дорожку тяжелее.
+                    case .noData: scheduleCombatRecovery(); return
+                    }
                 }
             }
             scheduleCombatRecovery()
         } catch {
             guard !(error is CancellationError) else { throw error }
-            if error is URLError || (error as NSError).domain == NSURLErrorDomain { scheduleCombatRecovery() } else { failCombatAudio() }
+            if error is URLError || (error as NSError).domain == NSURLErrorDomain { scheduleCombatRecovery() } else { failCombatAudio(error as? APIError) }
         }
     }
 
@@ -122,8 +127,8 @@ extension PlaybackViewModel {
                     videoID: videoID, masterURL: track.url, headers: CombatResolution.headers, preferredMaxHeight: nil,
                     audioOnly: true, cacheOnly: cacheOnly, direct: track, isLive: video.isLive, startAt: startAt,
                     refresh: {
-                        try? await CombatResolution.resolve(api: api, videoID: videoID, preferred: preferred)
-                            .tracks.first { $0.track.key == key }?.track.url
+                        try? await CombatResolution.resolve(api: api, videoID: videoID, preferred: preferred,
+                                                              needsFiles: !isHLS).tracks.first { $0.track.key == key }?.track.url
                     }
                 )
             }
@@ -163,7 +168,7 @@ extension PlaybackViewModel {
               captionsManager.transcriptSource == nil else { return }
         let session = session
         if availableCaptions.isEmpty,
-           let info = try? await session.wait({ try await self.api.fetchStartupPlayerInfo(videoId: video.id) }) {
+           let info = try? await session.wait({ try await self.api.fetchAudioPlayerInfo(videoId: video.id) }) {
             availableCaptions = info.captionTracks
         }
         guard session.isActive else { return }

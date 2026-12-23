@@ -14,6 +14,8 @@ struct YTCombatCard<Menu: View>: View {
     let length: String
     let isLive: Bool
     let watched: WatchedProgress?
+    /// Сколько уже на телефоне; `nil`, если ролик не скачивали.
+    var saved: String?
     @ViewBuilder let menu: Menu
 
     private var isFinished: Bool { watched?.isFinished == true }
@@ -33,7 +35,17 @@ struct YTCombatCard<Menu: View>: View {
                 VStack(alignment: .leading, spacing: 2) {
                     // Нет просмотров и даты — канал опускается на нижнюю строку, высота та же.
                     if details.isEmpty { Text(verbatim: " ") }
-                    Text(channel.isEmpty ? " " : channel)
+                    HStack(spacing: 8) {
+                        Text(channel.isEmpty ? " " : channel)
+                        if let saved {
+                            Label(saved, systemImage: "arrow.down.circle.fill")
+                                .labelIconToTitleSpacing(3)
+                                .monospacedDigit()
+                                .foregroundStyle(YTColor.accent)
+                                .fixedSize()
+                                .accessibilityLabel("Скачано: \(saved)")
+                        }
+                    }
                     if !details.isEmpty { Text(details) }
                 }
                 .minimumScaleFactor(0.8)

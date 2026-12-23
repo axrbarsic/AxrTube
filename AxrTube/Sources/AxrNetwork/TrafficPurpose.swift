@@ -25,6 +25,8 @@ public enum TrafficPurpose: String, CaseIterable, Sendable {
     case link
     /// Отметка о просмотре в истории аккаунта.
     case watchHistory
+    /// Звук ролика, который попросили скачать заранее.
+    case requestedAudio
 
     // Приложение делает без просьбы
     /// Обложки, кадры и значки каналов.

@@ -54,4 +54,36 @@ extension InnerTubeAPI {
             secondary: { try await self.fetchPlayerInfo(videoId: videoId, as: .visionOS) }
         )
     }
+
+    /// Ответ для запуска одного звука: в 20 раз легче обычного. На медленной сети
+    /// полные ответы двух клиентов (около 100 КБ) загружались дольше самого звука.
+    ///
+    /// - Parameter needsFiles: прислать и прямые файлы — запас на случай, когда HLS не отдаётся.
+    public func fetchAudioPlayerInfo(videoId: String, needsFiles: Bool = false) async throws -> PlayerInfo {
+        let streams = needsFiles ? "hlsManifestUrl,adaptiveFormats" : "hlsManifestUrl"
+        let light = "responseContext.visitorData,playabilityStatus,videoDetails,captions,streamingData(\(streams))"
+        let full = "responseContext.visitorData,playabilityStatus,videoDetails,captions,streamingData"
+        // Отказ одному клиенту — ещё не отказ ролику. Каждый спрашивается один раз.
+        var clients: [(profile: ClientProfile, signedIn: Bool, fields: String?)] = [
+            (.visionOS, false, light), (.visionOS, false, light), (.androidVR, false, full),
+        ]
+        clients += authToken == nil ? [(.iOS, false, nil)] : [(.iOS, true, nil), (.tv, true, nil)]
+        var refusal: Error?
+        for (index, client) in clients.enumerated() {
+            // Второй раз тот же клиент спрашивается только с новым номером посетителя.
+            if index == 1, visitorData != nil { continue }
+            do {
+                let info = try await fetchPlayerInfo(videoId: videoId, as: client.profile, signedIn: client.signedIn,
+                                                     fields: client.fields)
+                if info.hlsURL != nil || info.formats.contains(where: { $0.url != nil }) { return info }
+            } catch {
+                // Сеть подвела: другой клиент не поможет, только потратит трафик.
+                if error is CancellationError || error is URLError { throw error }
+                refusal = refusal ?? error
+                // Номер посетителя под подозрением: с ним откажут и дальше.
+                if index == 0, case APIError.ipBlocked = error { visitorData = nil }
+            }
+        }
+        throw refusal ?? APIError.unavailable("Источник звука не найден")
+    }
 }

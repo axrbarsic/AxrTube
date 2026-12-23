@@ -78,6 +78,8 @@ public actor HLSCachingProxy {
     var refreshTask: Task<Void, Never>?
     package var inFlight: [String: Task<SegmentResponse?, Never>] = [:]
     var estimate: ThroughputEstimate
+    /// Скорость последней загрузки, бит/с. В отличие от `estimate`, без памяти.
+    var recentRate: Double?
     var skipped = (video: "", parts: SkippedParts.none)
     var progressContinuation: AsyncStream<StreamCacheProgress?>.Continuation?
     /// «Лимит кэша просмотра» from settings.

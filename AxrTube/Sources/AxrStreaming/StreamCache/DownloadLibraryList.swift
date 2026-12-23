@@ -100,6 +100,13 @@ public enum DownloadLibraryList {
         }
     }
 
+    /// Для узкого места на карточке: размер готового или процент скачанного.
+    public static func shortStatus(_ entry: PinnedStream) -> String {
+        if entry.isComplete { return ByteCountFormatter.string(fromByteCount: entry.bytes, countStyle: .file) }
+        let amount = percent(entry.progress)
+        return amount > 0 ? "\(amount)%" : "в очереди"
+    }
+
     private static func percent(_ progress: Double) -> Int {
         progress.isFinite ? Int(min(max(progress, 0), 0.99) * 100) : 0
     }
