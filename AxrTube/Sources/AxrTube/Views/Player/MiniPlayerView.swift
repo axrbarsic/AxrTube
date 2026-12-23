@@ -25,7 +25,14 @@ struct MiniPlayerView: View {
                             picture(of: video).frame(width: 107, height: 60).background(.black).clipped()
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(video?.title ?? "").font(.system(size: 14, weight: .medium)).foregroundStyle(YTColor.primaryText)
+                            HStack(spacing: 6) {
+                                // Тот же знак, что на карточке этого ролика в ленте.
+                                if !vm.settings.combatMode, !vm.videoEnded {
+                                    NowPlayingBars(state: vm.isPlaying ? .playing : .paused, height: 14)
+                                }
+                                Text(video?.title ?? "").font(.system(size: 14, weight: vm.settings.combatMode ? .medium : .bold))
+                            }
+                            .foregroundStyle(vm.settings.combatMode ? YTColor.primaryText : YTColor.accent)
                             Text(video?.channelTitle ?? "").font(.system(size: 12)).foregroundStyle(YTColor.secondaryText)
                         }
                         .lineLimit(1)

@@ -14,14 +14,17 @@ struct YTCombatCard<Menu: View>: View {
     let length: String
     let isLive: Bool
     let watched: WatchedProgress?
-    /// Сколько уже на телефоне; `nil`, если ролик не скачивали.
-    var saved: String?
+    /// Скачан или качается; `nil`, если ролик не скачивали.
+    var saved: SavedOnPhone?
     /// Ролик сейчас в плеере.
     var nowPlaying: NowPlaying?
     var player: PlayerStateStore?
     @ViewBuilder let menu: Menu
 
     private var isFinished: Bool { watched?.isFinished == true }
+    private var isOffline: Bool { if case .ready = saved { true } else { false } }
+    /// Как в плеере: синее лежит на телефоне, красное просмотрено.
+    private var track: Color { isOffline ? YTColor.cached : YTColor.track }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -40,14 +43,7 @@ struct YTCombatCard<Menu: View>: View {
                     if details.isEmpty { Text(verbatim: " ") }
                     HStack(spacing: 8) {
                         Text(channel.isEmpty ? " " : channel)
-                        if let saved {
-                            Label(saved, systemImage: "arrow.down.circle.fill")
-                                .labelIconToTitleSpacing(3)
-                                .monospacedDigit()
-                                .foregroundStyle(YTColor.accent)
-                                .fixedSize()
-                                .accessibilityLabel("Скачано: \(saved)")
-                        }
+                        if let saved { SavedOnPhoneBadge(state: saved) }
                     }
                     if !details.isEmpty { Text(details) }
                 }
@@ -74,14 +70,18 @@ struct YTCombatCard<Menu: View>: View {
         .padding(.top, 14)
         .padding(.bottom, 12)
         .overlay(alignment: .bottom) {
-            if nowPlaying != nil, let player {
-                NowPlayingBar(player: player, track: YTColor.track, height: 5)
-            } else if let watched {
-                YTWatchedBar(fraction: watched.fraction, track: YTColor.track, height: 5)
-            } else {
-                Rectangle().fill(YTColor.divider).frame(height: 1)
+            VStack(spacing: 0) {
+                if case .loading(let part) = saved { SavedOnPhoneBar(part: part) }
+                if nowPlaying != nil, let player {
+                    NowPlayingBar(player: player, track: track, height: 5)
+                } else if watched != nil || isOffline {
+                    YTWatchedBar(fraction: watched?.fraction ?? 0, track: track, height: 5)
+                } else {
+                    Rectangle().fill(YTColor.divider).frame(height: 1)
+                }
             }
         }
+        .background { SavedOnPhoneBackground(state: saved) }
         .nowPlayingBackground(nowPlaying)
         .contentShape(Rectangle())
     }

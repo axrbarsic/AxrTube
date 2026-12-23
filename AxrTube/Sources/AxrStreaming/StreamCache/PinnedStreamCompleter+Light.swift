@@ -106,7 +106,7 @@ extension PinnedStreamCompleter {
             for await result in group {
                 guard result == .finished else { group.cancelAll(); return result }
                 stored += 1
-                if stored % 4 == 0 { await report(video, pin, await manifest.state(video, cache: cache).0, false) }
+                if stored % 2 == 0 { await report(video, pin, await manifest.state(video, cache: cache).0, false) }
                 add()
             }
             return .finished

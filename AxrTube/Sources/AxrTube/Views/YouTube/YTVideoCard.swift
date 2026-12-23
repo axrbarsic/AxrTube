@@ -38,7 +38,7 @@ struct YTVideoCard: View {
             if store.settings.combatMode {
                 YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
                              length: video.formattedDuration, isLive: video.isLive, watched: watched,
-                             saved: library.entry(video.id).map(DownloadLibraryList.shortStatus),
+                             saved: library.entry(video.id).map(SavedOnPhone.init),
                              nowPlaying: nowPlaying, player: player) {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
@@ -73,8 +73,8 @@ struct YTVideoCard: View {
                 YTCardAvatar(video: video, size: 36)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(displayTitle)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(YTColor.primaryText)
+                        .font(.system(size: 15, weight: nowPlaying == nil ? .medium : .bold))
+                        .foregroundStyle(nowPlaying == nil ? YTColor.primaryText : YTColor.accent)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(metaLine)
@@ -89,7 +89,7 @@ struct YTVideoCard: View {
             .padding(.top, 10)
             .padding(.bottom, 18)
         }
-        .nowPlayingBackground(nowPlaying)
+        .nowPlayingFrame(nowPlaying)
         .contentShape(Rectangle())
     }
 
@@ -100,8 +100,8 @@ struct YTVideoCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 4) {
                 Text(displayTitle)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(YTColor.primaryText)
+                    .font(.system(size: 14, weight: nowPlaying == nil ? .medium : .bold))
+                    .foregroundStyle(nowPlaying == nil ? YTColor.primaryText : YTColor.accent)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                 Text(metaLine)
@@ -114,7 +114,7 @@ struct YTVideoCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .nowPlayingBackground(nowPlaying)
+        .nowPlayingFrame(nowPlaying)
         .contentShape(Rectangle())
     }
 
@@ -123,18 +123,8 @@ struct YTVideoCard: View {
     private var thumbnail: some View {
         ThumbnailFillView(primaryURL: video.thumbnailURL, fallbackURLs: video.thumbnailFallbackURLs)
             .background(YTColor.placeholder)
+            .overlay { if let nowPlaying { NowPlayingCover(state: nowPlaying, isCompact: style == .row) } }
             .overlay(alignment: .bottomTrailing) { durationBadge.padding(6) }
-            .overlay(alignment: .topLeading) {
-                if let nowPlaying {
-                    NowPlayingLabel(state: nowPlaying)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.black.opacity(0.8), in: .rect(cornerRadius: 4, style: .continuous))
-                        .padding(6)
-                }
-            }
             .overlay(alignment: .bottom) { progressBar }
             .clipped()
     }
