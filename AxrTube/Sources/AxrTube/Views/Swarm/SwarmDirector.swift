@@ -61,7 +61,7 @@ struct SwarmDirector {
         }
         recent = Array((recent + [act.main.kind]).suffix(Self.memory))
         age = 0
-        goal = temper.away + .random(in: 3.5...4.9, using: &luck)
+        goal = .random(in: 3.5...4.9, using: &luck)
         swayRate = .random(in: 0.25...0.75, using: &luck) * (chance(0.5) ? 1 : -1)
         if !isCalm, flip == nil, chance(temper.flips) { tumble(0.5) }
     }
@@ -69,7 +69,7 @@ struct SwarmDirector {
     private mutating func tumble(_ force: Float) {
         func part(_ limit: Double) -> Double { .random(in: -limit...limit, using: &luck) }
         // Ряд фигур переворачивается вдоль самого себя: поперёк он улетел бы за экран.
-        let isRow = act.main.copies > 1
+        let isRow = act.main.copies > 1 || temper.isWide
         let axis = SIMD3<Double>(isRow ? 1 : part(1), part(isRow ? 0.15 : 1), part(isRow ? 0.15 : 0.7))
         guard length(axis) > 0.2 else { return }
         let turns: Double = [1.0, 1, 1, 2, 0.5].randomElement(using: &luck) ?? 1
@@ -81,11 +81,11 @@ struct SwarmDirector {
 
     private mutating func turn(_ step: Double, energy: Double) {
         // После неполного кувырка рой сам выравнивается: ряд и сердце быстро, шару спешить некуда.
-        let isStrict = act.main.copies > 1 || SwarmFigure.Kind(rawValue: act.main.kind)?.isUpright == true
+        let isStrict = temper.isWide || act.main.copies > 1 || SwarmFigure.Kind(rawValue: act.main.kind)?.isUpright == true
         settled = simd_slerp(settled, simd_quatd(angle: 0, axis: SIMD3(0, 1, 0)), 1 - exp(-step / (isStrict ? 0.8 : 5)))
-        sway += step * swayRate * (0.5 + 1.3 * energy) * (isCalm ? 0.3 : 1)
+        sway += step * swayRate * temper.rush.lowerBound * (0.5 + 1.3 * energy) * (isCalm ? 0.3 : 1)
         // Плавное покачивание видно всегда: без него объём не читается.
-        let wide = act.main.copies > 1 ? 0.42 : 0.95
+        let wide = temper.isWide ? 0.24 : act.main.copies > 1 ? 0.42 : 0.95
         let base = simd_quatd(angle: wide * sin(sway), axis: SIMD3(0, 1, 0)) * simd_quatd(angle: 0.38 * sin(sway * 0.71 + 1), axis: SIMD3(1, 0, 0))
         var whirl = simd_quatd(angle: 0, axis: SIMD3(0, 1, 0))
         spin = SIMD4(0, 1, 0, 0)

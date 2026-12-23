@@ -7,9 +7,10 @@ enum SwarmShader {
     struct Swarm {
         float4 colors[5];
         float4 turn[3];
+        float4 turnWas[3];
         float4 spin;
         float2 size;
-        float time, dt, age, energy, flash, voice, presence, sinceShock, shock, distance, keep;
+        float time, dt, age, energy, flash, voice, presence, sinceShock, shock, distance, keep, contrast;
         float share, spread, order, stiffness, damping, swell, shareBefore;
         int style, isNew;
     };
@@ -142,6 +143,7 @@ enum SwarmShader {
         // Логарифм, как у глаза: видна и одинокая искра, и отдельные частицы в самой гуще.
         light += halo * (0.10 + 0.25 * w.voice);
         float amount = log(1.0 + light * 7.0) / log(1.0 + 7.0 * 11.0);
+        amount = mix(amount, amount * amount * (3.0 - 2.0 * amount), w.contrast);
         amount += (hash(in.place.xy + fract(w.time) * 61.0) - 0.5) * (0.006 + 0.016 * amount);
         float at = clamp(amount, 0.0, 1.0) * 4.0;
         int low = min(int(at), 3);

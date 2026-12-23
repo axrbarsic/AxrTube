@@ -62,7 +62,7 @@ import Testing
         #expect(fastest > 3 && calmest == 0)
     }
 
-    /// В «Импульсе» фигура живёт секунды, а не десятки секунд, но разглядеть её успеваешь.
+    /// «Импульс» меняет форму по нескольку раз в секунду, но каждая успевает встать на место.
     @Test func pulseChangesFastButNotTooFast() {
         var director = SwarmDirector(temper: .pulse, luck: Known(state: 3)), ages: [Double] = [], last = director.act, age = 0.0
         for frame in 0..<(120 * 60) {
@@ -70,8 +70,8 @@ import Testing
             if director.act != last { ages.append(age); last = director.act }
             age = director.age
         }
-        #expect(ages.count > 25 && ages.allSatisfy { $0 >= 0.7 && $0 < 3.6 })
-        #expect(director.act.spread <= 0.2)
+        #expect(ages.count > 120 && ages.allSatisfy { $0 >= 0.12 && $0 < 0.8 })
+        #expect(director.act.spread <= 0.04)
     }
 
     @Test func swarmKeepsItsOwnFigures() {
@@ -84,7 +84,9 @@ import Testing
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         // Подбирается случай, с которого рой начинает именно с этой фигуры.
         let isPulse = kind.rawValue >= SwarmFigure.Kind.tesseract.rawValue
-        let temper = isPulse ? SwarmTemper.pulse : .flow
+        var temper = isPulse ? SwarmTemper.pulse : .flow
+        // Одна фигура на весь снимок, иначе в кадр попала бы уже следующая.
+        if isPulse { (temper.length, temper.shortest) = (60...60, 60) }
         let seed = try #require((0..<2000).first { SwarmDirector(temper: temper, luck: Known(state: $0)).act.main.kind == kind.rawValue })
         let renderer = try await SwarmRenderer(device: device, style: isPulse ? .pulse : .flow,
                                                director: SwarmDirector(temper: temper, luck: Known(state: seed)))
@@ -105,7 +107,13 @@ import Testing
         var pixels = [UInt8](repeating: 0, count: 240 * 100 * 4)
         texture.getBytes(&pixels, bytesPerRow: 960, from: MTLRegionMake2D(0, 0, 240, 100), mipmapLevel: 0)
         let green = stride(from: 1, to: pixels.count, by: 4).map { pixels[$0] }
-        // Фигура видна, но не заливает экран: вокруг остаётся темнота.
-        #expect(green.count { $0 > 90 } > 250 && green.count { $0 < 60 } > 5000, "\(kind)")
+        #expect(green.count { $0 > 90 } > 250, "\(kind)")
+        if isPulse {
+            // «Импульс» занимает весь экран, но не засвечивает его: ослепительна меньше четверти точек.
+            #expect(green.count { $0 > 200 } < green.count / 4, "\(kind)")
+        } else {
+            // Вокруг фигуры «Роя» остаётся темнота.
+            #expect(green.count { $0 < 60 } > 5000, "\(kind)")
+        }
     }
 }

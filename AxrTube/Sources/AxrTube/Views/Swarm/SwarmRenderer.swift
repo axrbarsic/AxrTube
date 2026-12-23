@@ -13,10 +13,12 @@ final class SwarmRenderer: ScopeRenderer {
     private struct Uniforms {
         var colors: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
         var turn: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+        /// Поворот прошлого кадра: от него тянется след.
+        var turnWas: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
         var spin: SIMD4<Float>
         var size: SIMD2<Float>
         var time: Float, dt: Float, age: Float, energy: Float, flash: Float, voice: Float, presence: Float
-        var sinceShock: Float, shock: Float, distance: Float, keep: Float
+        var sinceShock: Float, shock: Float, distance: Float, keep: Float, contrast: Float
         var share: Float, spread: Float, order: Float, stiffness: Float, damping: Float, swell: Float, shareBefore: Float
         var style: Int32, isNew: Int32
     }
@@ -30,6 +32,9 @@ final class SwarmRenderer: ScopeRenderer {
     private var scene: (any MTLTexture)?, last: (any MTLTexture)?
     private var ear = WavesState()
     private var director: SwarmDirector
+    /// Часы внутри фигур: в «Импульсе» громкий звук их подгоняет.
+    private var clock = 0.0
+    private var poseWas: simd_quatd?
     private var isCalm = false, isNew = true, hasTrail = false
 
     init(device: any MTLDevice, style: Style = .flow, director: SwarmDirector? = nil) async throws {
@@ -52,7 +57,7 @@ final class SwarmRenderer: ScopeRenderer {
         fade = try await pipeline("swarmCorner", "swarmTrail", Self.sceneFormat)
         tone = try await pipeline("swarmCorner", "swarmTone", FogRenderer.pixelFormat)
         guard let function = library.makeFunction(name: isPulse ? "pulseFly" : "swarmFly"), let queue = device.makeCommandQueue(),
-              let motes = device.makeBuffer(length: count * 2 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)
+              let motes = device.makeBuffer(length: count * 3 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)
         else { throw CocoaError(.featureUnsupported) }
         fly = try await device.makeComputePipelineState(function: function)
         (self.device, self.queue, self.motes, self.director) = (device, queue, motes, director ?? SwarmDirector(temper: isPulse ? .pulse : .flow))
@@ -61,8 +66,10 @@ final class SwarmRenderer: ScopeRenderer {
     func draw(_ state: FogState, palette: FogPalette, sparks: Bool, size: SIMD2<Float>, into pass: MTLRenderPassDescriptor,
               finish: (any MTLCommandBuffer) -> Void) {
         ear.advance(state)
-        if isCalm == sparks { (isCalm, director) = (!sparks, SwarmDirector(calm: !sparks, temper: style == .pulse ? .pulse : .flow)) }
+        if isCalm == sparks { (isCalm, director) = (!sparks, SwarmDirector(calm: !sparks, temper: temper(calm: !sparks))) }
         director.advance(by: state.step * Double(state.presence), energy: ear.energy, flash: ear.flash, hit: state.hit * state.presence)
+        let rush = temper(calm: isCalm).rush
+        clock += state.step * (rush.lowerBound + (rush.upperBound - rush.lowerBound) * Double(ear.energy))
         guard size.x >= 1, size.y >= 1 else { return }
         prepareScene(size)
         guard let scene, let last, let buffer = queue.makeCommandBuffer() else { return }
@@ -81,20 +88,28 @@ final class SwarmRenderer: ScopeRenderer {
         encoder.endEncoding()
         finish(buffer)
         buffer.commit()
+        poseWas = director.pose
         (self.scene, self.last, isNew, hasTrail) = (last, scene, false, true)
     }
 
+    /// «Уменьшение движения» возвращает «Импульсу» спокойный нрав «Роя».
+    private func temper(calm: Bool) -> SwarmTemper { style == .pulse && !calm ? .pulse : .flow }
+
     private func uniforms(_ state: FogState, _ palette: FogPalette, _ size: SIMD2<Float>) -> Uniforms {
-        let c = palette.colors, turn = simd_double3x3(director.pose), act = director.act
+        let c = palette.colors, turn = simd_double3x3(director.pose), was = simd_double3x3(poseWas ?? director.pose), act = director.act
         func column(_ v: SIMD3<Double>) -> SIMD4<Float> { SIMD4(SIMD3<Float>(v), 0) }
         return Uniforms(colors: (c[0], c[1], c[2], c[3], c[4]), turn: (column(turn.columns.0), column(turn.columns.1), column(turn.columns.2)),
-                        spin: director.spin, size: size, time: Float(state.time.truncatingRemainder(dividingBy: 3600)),
+                        turnWas: (column(was.columns.0), column(was.columns.1), column(was.columns.2)),
+                        spin: director.spin, size: size, time: Float((style == .pulse ? clock : state.time).truncatingRemainder(dividingBy: 3600)),
                         dt: Float(min(state.step, 1.0 / 40)), age: Float(director.age), energy: ear.energy, flash: ear.flash,
                         voice: state.level * state.presence, presence: state.presence, sinceShock: Float(director.sinceShock),
-                        shock: director.shock, distance: Float(director.distance), keep: hasTrail ? Float(exp(-state.step / Self.trail)) : 0,
-                        share: act.share, spread: act.spread, order: act.order, stiffness: act.stiffness, damping: act.damping,
+                        shock: director.shock, distance: Float(director.distance), keep: hasTrail ? Float(exp(-state.step / (style == .pulse ? 0.03 : Self.trail))) : 0,
+                        contrast: style == .pulse ? 0.5 : 0, share: act.share, spread: act.spread, order: act.order, stiffness: act.stiffness, damping: act.damping,
                         swell: act.swell, shareBefore: director.before.share, style: act.style, isNew: isNew ? 1 : 0)
     }
+
+    /// За частицами в том же буфере лежат их места в прошлом кадре.
+    private var placesOffset: Int { count * 2 * MemoryLayout<SIMD4<Float>>.stride }
 
     private func moveMotes(_ uniforms: inout Uniforms, in buffer: any MTLCommandBuffer) {
         guard let encoder = buffer.makeComputeCommandEncoder() else { return }
@@ -105,6 +120,7 @@ final class SwarmRenderer: ScopeRenderer {
         encoder.setBytes(figures, length: figures.count * MemoryLayout<SwarmFigure>.stride, index: 1)
         encoder.setBytes(bands, length: bands.count * MemoryLayout<Float>.stride, index: 2)
         encoder.setBuffer(motes, offset: 0, index: 3)
+        encoder.setBuffer(motes, offset: placesOffset, index: 4)
         encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: min(256, fly.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
         encoder.endEncoding()
@@ -124,6 +140,7 @@ final class SwarmRenderer: ScopeRenderer {
         encoder.setVertexBytes(&uniforms, length: length, index: 0)
         encoder.setVertexBuffer(motes, offset: 0, index: 1)
         if style == .pulse {
+            encoder.setVertexBuffer(motes, offset: placesOffset, index: 2)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
         } else {
             encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)

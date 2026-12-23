@@ -5,11 +5,16 @@ struct SwarmFigure: Equatable {
     enum Kind: Int32, CaseIterable {
         case bloom, knot, urchin, mandala, galaxy, helix, crystal, loops, flower, heart, butterfly, star, comets, tornado, rings
         case tesseract, lattice, gyroid, braid, globe
+        case nebula, mass, sheets, streams, grid, dust, tunnel
 
         /// Фигуры «Роя».
         static let flowing = Array(allCases.prefix(15))
         /// Фигуры «Импульса»: только то, что объёмно с любой стороны.
         static let solid: [Kind] = [.tesseract, .lattice, .gyroid, .braid, .globe, .crystal, .knot, .urchin, .star, .bloom, .loops, .helix]
+
+        /// Формы во весь экран.
+        static let space: [Kind] = [.nebula, .mass, .sheets, .streams, .grid, .dust, .tunnel]
+        var fillsScreen: Bool { Self.space.contains(self) }
 
         /// Хороша вторым голосом: обнимает главную фигуру, а не спорит с ней.
         static let companions: [Kind] = [.mandala, .galaxy, .loops, .comets, .rings]
@@ -40,9 +45,9 @@ struct SwarmFigure: Equatable {
         figure.folds = .random(in: 3...9, using: &luck)
         figure.turns = .random(in: 2...7, using: &luck)
         (figure.a, figure.b, figure.c) = (four(&luck), four(&luck), four(&luck))
-        figure.copies = alone || kind.isWide ? 1 : [1, 1, 1, 2, 3, 3, 5].randomElement(using: &luck) ?? 1
+        figure.copies = alone || kind.isWide || kind.fillsScreen ? 1 : [1, 1, 1, 2, 3, 3, 5].randomElement(using: &luck) ?? 1
         let room: Float = figure.copies == 1 ? 1 : figure.copies == 2 ? 0.86 : figure.copies == 3 ? 0.74 : 0.52
-        figure.size = room * .random(in: 0.88...1.18, using: &luck)
+        if kind.fillsScreen { (figure.size, figure.gap) = (.random(in: 0.92...1.12, using: &luck), 0) } else { figure.size = room * .random(in: 0.88...1.18, using: &luck) }
         figure.gap = figure.size * .random(in: 1.75...2.1, using: &luck)
         figure.seed = .random(in: 0..<100, using: &luck)
         figure.pace = .random(in: 0.5...1.5, using: &luck) * (Bool.random(using: &luck) ? 1 : -1)
@@ -77,8 +82,10 @@ struct SwarmAct: Equatable {
         let fresh = temper.kinds.filter { !recent.contains($0.rawValue) }
         act.main = .random(fresh.isEmpty ? temper.kinds : fresh, using: &luck)
         act.side = .random(temper.companions.filter { $0.rawValue != act.main.kind }, alone: true, using: &luck)
-        act.side.size *= 1.45
-        act.share = Float.random(in: 0..<1, using: &luck) < 0.6 ? .random(in: 0.12...0.34, using: &luck) : 0.05
+        act.main.size *= temper.main
+        act.main.gap *= temper.main
+        act.side.size *= temper.side
+        act.share = Float.random(in: 0..<1, using: &luck) < temper.pairs ? .random(in: temper.share, using: &luck) : 0.05
         act.spread = .random(in: temper.spread, using: &luck)
         act.order = .random(in: 0...1, using: &luck)
         act.stiffness = .random(in: temper.stiffness, using: &luck) * (calm ? 0.4 : 1)

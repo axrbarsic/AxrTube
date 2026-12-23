@@ -1,7 +1,7 @@
 /// Из чего рой складывает фигуры: по четырём случайным числам частицы — её место в фигуре.
 /// Числа фигуры дробные, поэтому каждый вид — не одна картинка, а бесконечное семейство.
 enum SwarmShapes {
-    static let source = types + solids + curves + living + deep + choice
+    static let source = types + solids + curves + living + deep + space + choice
 
     private static let types = """
 
@@ -198,6 +198,13 @@ enum SwarmShapes {
         case 17: p = gyroid(f, u, time); break;
         case 18: p = braid(f, u, time); break;
         case 19: p = globe(f, u, time); break;
+        case 20: p = nebula(f, u, time); break;
+        case 21: p = mass(f, u, time); break;
+        case 22: p = sheets(f, u, time); break;
+        case 23: p = streams(f, u, time); break;
+        case 24: p = grid(f, u, time); break;
+        case 25: p = dust(f, u, time); break;
+        case 26: p = tunnel(f, u, time); break;
         default: p = rings(f, u, time); break;
         }
         if (copy & 1) { p.x = -p.x; }
