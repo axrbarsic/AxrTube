@@ -14,7 +14,7 @@ export class Rhythm {
 
     // Меняется и сам нрав ритма: то дробь, то редкие тяжёлые удары, то почти тишина.
     whim() {
-        Object.assign(this, { untilMood: Math.exp(between(-0.7, 1.7)), goal: between(0.05, 1), gap: Math.exp(between(-2.2, -0.2)), fade: between(0.06, 0.45) });
+        Object.assign(this, { untilMood: Math.exp(between(-0.7, 1.7)), goal: between(0.05, 1), gap: Math.exp(between(-2.2, -0.2)), fade: between(0.2, 0.7) });
     }
 
     // power: ползунок «Размах».
@@ -28,14 +28,14 @@ export class Rhythm {
         }
         this.beat *= Math.exp(-step / this.fade);
         const loud = Math.min((0.25 * this.mood + this.beat) * power, 1);
-        this.level += (loud - this.level) * ease(step, loud > this.level ? 0.035 : 0.13);
+        this.level += (loud - this.level) * ease(step, loud > this.level ? 0.18 : 0.5);
         this.usual += (this.level - this.usual) * ease(step, 0.35);
         this.hit = Math.min(Math.max(this.level - this.usual - 0.04, 0) * 2.2, 1);
         this.energy += (this.level - this.energy) * ease(step, this.level > this.energy ? 0.5 : 1.4);
-        this.flash += (this.hit - this.flash) * ease(step, this.hit > this.flash ? 0.03 : 0.3);
+        this.flash += (this.hit - this.flash) * ease(step, this.hit > this.flash ? 0.15 : 0.5);
         for (let n = 0; n < BANDS; n++) {
             const goal = this.level * this.peaks.reduce((top, p) => Math.max(top, p.high * Math.exp(-(((n - p.at) / p.wide) ** 2))), 0);
-            this.bands[n] += (goal - this.bands[n]) * ease(step, goal > this.bands[n] ? 0.04 : 0.18);
+            this.bands[n] += (goal - this.bands[n]) * ease(step, goal > this.bands[n] ? 0.22 : 0.6);
         }
     }
 }

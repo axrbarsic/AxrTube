@@ -69,8 +69,7 @@ export class Panel {
     }
 
     show(pace, canvas, director, mode) {
-        // Пока палец дотянется до кнопки, сцена может смениться: тогда понравилась предыдущая.
-        this.scene = `${mode.key}:${(director.age < 0.5 ? director.before : director.now).code}`;
+        this.scene = `${mode.key}:${director.now.code}`;
         if (this.shown === pace.seconds) return;
         this.shown = pace.seconds;
         $('fps').textContent = `${Math.round(pace.fps)} к/с`;

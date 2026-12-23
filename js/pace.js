@@ -27,7 +27,7 @@ export class Pace {
             this.ceiling = --this.at;
             return true;
         }
-        if (this.seconds % 3 === 0 && this.at < this.ceiling) { this.at++; return true; }
+        if (this.seconds % 4 === 0 && this.seconds < 25 && this.at < this.ceiling) { this.at++; return true; }
         return false;
     }
 }
