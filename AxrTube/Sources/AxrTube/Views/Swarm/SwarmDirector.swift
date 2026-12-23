@@ -23,15 +23,15 @@ struct SwarmDirector {
     private var sinceFlip = 0.0
     private var sway = 0.0, swayRate = 0.5, goal = 4.2
     private var recent: [Int32] = []
-    private let isCalm: Bool
+    private let isCalm: Bool, temper: SwarmTemper
     private var luck: any RandomNumberGenerator
 
-    private static let shortestAct = 2.8, flipRest = 2.0, memory = 7
+    private static let memory = 7
 
-    init(calm: Bool = false, luck: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+    init(calm: Bool = false, temper: SwarmTemper = .flow, luck: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         var luck = luck
-        isCalm = calm
-        act = .random(avoiding: [], calm: calm, using: &luck)
+        (isCalm, self.temper) = (calm, temper)
+        act = .random(avoiding: [], calm: calm, temper: temper, using: &luck)
         before = act
         recent = [act.main.kind]
         sway = .random(in: 0..<(2 * .pi), using: &luck)
@@ -42,23 +42,28 @@ struct SwarmDirector {
         age += step
         sinceShock += step
         sinceFlip += step
-        if hit > 0.34, sinceShock > 0.28 { (sinceShock, shock) = (0, min(hit * 1.4, 1)) }
+        if hit > temper.threshold, sinceShock > temper.shockRest { (sinceShock, shock) = (0, min(hit * 1.4, 1)) }
         // Громкий удар меняет фигуру раньше срока, но не каждый: иначе ничего нельзя было бы разглядеть.
         let struck = sinceShock == 0
-        if age > act.length || struck && age > Self.shortestAct && chance(0.3) { change() }
-        if !isCalm, flip == nil, sinceFlip > Self.flipRest, struck && chance(0.45) || sinceFlip > 7 { tumble(shock) }
+        if age > act.length || struck && age > temper.shortest * (isCalm ? 4 : 1) && chance(temper.changes) { change() }
+        if !isCalm, flip == nil, sinceFlip > temper.flipRest, struck && chance(0.45) || sinceFlip > 7 { tumble(shock) }
         turn(step, energy: Double(energy))
         distance += (goal - 0.35 * Double(flash) - distance) * (1 - exp(-step / 1.1))
     }
 
     private mutating func change() {
         before = act
-        act = .random(avoiding: recent, calm: isCalm, using: &luck)
+        act = .random(avoiding: recent, calm: isCalm, temper: temper, using: &luck)
+        if temper.mutates > 0, chance(temper.mutates) {
+            // Тот же вид с новыми числами: узор перестраивается, а фигура узнаётся.
+            act.main = before.main
+            act.main.reshape(using: &luck)
+        }
         recent = Array((recent + [act.main.kind]).suffix(Self.memory))
         age = 0
-        goal = .random(in: 3.5...4.9, using: &luck)
+        goal = temper.away + .random(in: 3.5...4.9, using: &luck)
         swayRate = .random(in: 0.25...0.75, using: &luck) * (chance(0.5) ? 1 : -1)
-        if !isCalm, flip == nil, chance(0.55) { tumble(0.5) }
+        if !isCalm, flip == nil, chance(temper.flips) { tumble(0.5) }
     }
 
     private mutating func tumble(_ force: Float) {
@@ -69,7 +74,7 @@ struct SwarmDirector {
         guard length(axis) > 0.2 else { return }
         let turns: Double = [1.0, 1, 1, 2, 0.5].randomElement(using: &luck) ?? 1
         let angle: Double = turns * 2 * .pi * (chance(0.5) ? 1 : -1)
-        let haste: Double = .random(in: 0.85...1.3, using: &luck) * (1.2 - 0.3 * Double(force))
+        let haste: Double = temper.haste * .random(in: 0.85...1.3, using: &luck) * (1.2 - 0.3 * Double(force))
         flip = Flip(axis: normalize(axis), angle: angle, length: (0.9 + 0.75 * turns) * haste)
         sinceFlip = 0
     }

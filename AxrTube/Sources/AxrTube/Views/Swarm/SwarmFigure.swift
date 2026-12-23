@@ -4,6 +4,12 @@ import Foundation
 struct SwarmFigure: Equatable {
     enum Kind: Int32, CaseIterable {
         case bloom, knot, urchin, mandala, galaxy, helix, crystal, loops, flower, heart, butterfly, star, comets, tornado, rings
+        case tesseract, lattice, gyroid, braid, globe
+
+        /// Фигуры «Роя».
+        static let flowing = Array(allCases.prefix(15))
+        /// Фигуры «Импульса»: только то, что объёмно с любой стороны.
+        static let solid: [Kind] = [.tesseract, .lattice, .gyroid, .braid, .globe, .crystal, .knot, .urchin, .star, .bloom, .loops, .helix]
 
         /// Хороша вторым голосом: обнимает главную фигуру, а не спорит с ней.
         static let companions: [Kind] = [.mandala, .galaxy, .loops, .comets, .rings]
@@ -42,6 +48,12 @@ struct SwarmFigure: Equatable {
         figure.pace = .random(in: 0.5...1.5, using: &luck) * (Bool.random(using: &luck) ? 1 : -1)
         return figure
     }
+
+    /// Новые числа у той же фигуры. Место, размер и ход времени прежние, поэтому она не прыгает.
+    mutating func reshape(using luck: inout some RandomNumberGenerator) {
+        let fresh = Self.random([Kind(rawValue: kind) ?? .bloom], using: &luck)
+        (folds, turns, a, b, c) = (fresh.folds, fresh.turns, fresh.a, fresh.b, fresh.c)
+    }
 }
 
 /// Одно выступление роя: главная фигура, спутница и то, как частицы перелетают из прежних фигур в новые.
@@ -60,20 +72,20 @@ struct SwarmAct: Equatable {
     var style: Int32 = 0
     var length = 6.0
 
-    static func random(avoiding recent: [Int32], calm: Bool, using luck: inout some RandomNumberGenerator) -> Self {
+    static func random(avoiding recent: [Int32], calm: Bool, temper: SwarmTemper = .flow, using luck: inout some RandomNumberGenerator) -> Self {
         var act = SwarmAct()
-        let fresh = SwarmFigure.Kind.allCases.filter { !recent.contains($0.rawValue) }
-        act.main = .random(fresh.isEmpty ? SwarmFigure.Kind.allCases : fresh, using: &luck)
-        act.side = .random(SwarmFigure.Kind.companions.filter { $0.rawValue != act.main.kind }, alone: true, using: &luck)
+        let fresh = temper.kinds.filter { !recent.contains($0.rawValue) }
+        act.main = .random(fresh.isEmpty ? temper.kinds : fresh, using: &luck)
+        act.side = .random(temper.companions.filter { $0.rawValue != act.main.kind }, alone: true, using: &luck)
         act.side.size *= 1.45
         act.share = Float.random(in: 0..<1, using: &luck) < 0.6 ? .random(in: 0.12...0.34, using: &luck) : 0.05
-        act.spread = .random(in: 0.3...1.5, using: &luck)
+        act.spread = .random(in: temper.spread, using: &luck)
         act.order = .random(in: 0...1, using: &luck)
-        act.stiffness = .random(in: 16...46, using: &luck) * (calm ? 0.4 : 1)
-        act.damping = calm ? 1 : .random(in: 0.38...0.85, using: &luck)
-        act.swell = .random(in: 0.25...0.6, using: &luck) * (calm ? 0.4 : 1)
+        act.stiffness = .random(in: temper.stiffness, using: &luck) * (calm ? 0.4 : 1)
+        act.damping = calm ? 1 : .random(in: temper.damping, using: &luck)
+        act.swell = .random(in: temper.swell, using: &luck) * (calm ? 0.4 : 1)
         act.style = .random(in: 0..<styles, using: &luck)
-        act.length = .random(in: 4.2...8.5, using: &luck) * (calm ? 2 : 1)
+        act.length = .random(in: temper.length, using: &luck) * (calm ? 2 : 1)
         return act
     }
 }

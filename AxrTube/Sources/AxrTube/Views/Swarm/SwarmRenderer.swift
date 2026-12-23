@@ -1,10 +1,10 @@
 import Metal
 import simd
 
-/// Рисует «Рой»: двигает частицы видеочипом, оставляет за быстрыми след и переводит свет в цвета темы.
+/// Рисует «Рой» и его быстрого родственника «Импульс»: двигает частицы видеочипом, оставляет за быстрыми след и переводит свет в цвета темы.
 @MainActor
 final class SwarmRenderer: ScopeRenderer {
-    nonisolated static let count = 72_000
+    enum Style { case flow, pulse }
     private static let sceneFormat = MTLPixelFormat.r16Float
     /// За столько секунд след гаснет почти втрое.
     private static let trail = 0.045
@@ -21,6 +21,7 @@ final class SwarmRenderer: ScopeRenderer {
         var style: Int32, isNew: Int32
     }
 
+    private let style: Style, count: Int
     private let device: any MTLDevice
     private let queue: any MTLCommandQueue
     private let fly: any MTLComputePipelineState
@@ -31,8 +32,12 @@ final class SwarmRenderer: ScopeRenderer {
     private var director: SwarmDirector
     private var isCalm = false, isNew = true, hasTrail = false
 
-    init(device: any MTLDevice, director: SwarmDirector = SwarmDirector()) async throws {
-        let library = try await device.makeLibrary(source: SwarmShader.source, options: nil)
+    init(device: any MTLDevice, style: Style = .flow, director: SwarmDirector? = nil) async throws {
+        let isPulse = style == .pulse
+        // В «Импульсе» частицы мельче, зато их больше: фигуры тоньше прорисованы.
+        count = isPulse ? 96_000 : 72_000
+        self.style = style
+        let library = try await device.makeLibrary(source: isPulse ? PulseShader.source : SwarmShader.source, options: nil)
         func pipeline(_ vertex: String, _ fragment: String, _ format: MTLPixelFormat, adds: Bool = false) async throws -> any MTLRenderPipelineState {
             let setup = MTLRenderPipelineDescriptor()
             setup.vertexFunction = library.makeFunction(name: vertex)
@@ -43,20 +48,20 @@ final class SwarmRenderer: ScopeRenderer {
             setup.colorAttachments[0].destinationRGBBlendFactor = adds ? .one : .zero
             return try await device.makeRenderPipelineState(descriptor: setup)
         }
-        dots = try await pipeline("swarmSpark", "swarmDot", Self.sceneFormat, adds: true)
+        dots = try await pipeline(isPulse ? "pulseDash" : "swarmSpark", isPulse ? "pulseDot" : "swarmDot", Self.sceneFormat, adds: true)
         fade = try await pipeline("swarmCorner", "swarmTrail", Self.sceneFormat)
         tone = try await pipeline("swarmCorner", "swarmTone", FogRenderer.pixelFormat)
-        guard let function = library.makeFunction(name: "swarmFly"), let queue = device.makeCommandQueue(),
-              let motes = device.makeBuffer(length: Self.count * 2 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)
+        guard let function = library.makeFunction(name: isPulse ? "pulseFly" : "swarmFly"), let queue = device.makeCommandQueue(),
+              let motes = device.makeBuffer(length: count * 2 * MemoryLayout<SIMD4<Float>>.stride, options: .storageModePrivate)
         else { throw CocoaError(.featureUnsupported) }
         fly = try await device.makeComputePipelineState(function: function)
-        (self.device, self.queue, self.motes, self.director) = (device, queue, motes, director)
+        (self.device, self.queue, self.motes, self.director) = (device, queue, motes, director ?? SwarmDirector(temper: isPulse ? .pulse : .flow))
     }
 
     func draw(_ state: FogState, palette: FogPalette, sparks: Bool, size: SIMD2<Float>, into pass: MTLRenderPassDescriptor,
               finish: (any MTLCommandBuffer) -> Void) {
         ear.advance(state)
-        if isCalm == sparks { (isCalm, director) = (!sparks, SwarmDirector(calm: !sparks)) }
+        if isCalm == sparks { (isCalm, director) = (!sparks, SwarmDirector(calm: !sparks, temper: style == .pulse ? .pulse : .flow)) }
         director.advance(by: state.step * Double(state.presence), energy: ear.energy, flash: ear.flash, hit: state.hit * state.presence)
         guard size.x >= 1, size.y >= 1 else { return }
         prepareScene(size)
@@ -100,7 +105,7 @@ final class SwarmRenderer: ScopeRenderer {
         encoder.setBytes(figures, length: figures.count * MemoryLayout<SwarmFigure>.stride, index: 1)
         encoder.setBytes(bands, length: bands.count * MemoryLayout<Float>.stride, index: 2)
         encoder.setBuffer(motes, offset: 0, index: 3)
-        encoder.dispatchThreads(MTLSize(width: Self.count, height: 1, depth: 1),
+        encoder.dispatchThreads(MTLSize(width: count, height: 1, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: min(256, fly.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
         encoder.endEncoding()
     }
@@ -118,7 +123,11 @@ final class SwarmRenderer: ScopeRenderer {
         encoder.setRenderPipelineState(dots)
         encoder.setVertexBytes(&uniforms, length: length, index: 0)
         encoder.setVertexBuffer(motes, offset: 0, index: 1)
-        encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: Self.count)
+        if style == .pulse {
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
+        } else {
+            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)
+        }
         encoder.endEncoding()
     }
 

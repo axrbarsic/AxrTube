@@ -5,7 +5,7 @@ import SwiftUI
 /// Живая картинка осциллографа на экране. Кадры берёт сам, поэтому SwiftUI ради него ничего не пересчитывает.
 struct LiveScope: UIViewRepresentable {
     enum Kind: String {
-        case fog, waves, swarm
+        case fog, waves, swarm, pulse
 
         /// Туман размыт по природе, тройная чёткость нужна гребням и мелким частицам.
         var sharpest: CGFloat { self == .fog ? 2 : 3 }
@@ -15,6 +15,7 @@ struct LiveScope: UIViewRepresentable {
             case .fog: try await FogRenderer(device: device)
             case .waves: try await WavesRenderer(device: device)
             case .swarm: try await SwarmRenderer(device: device)
+            case .pulse: try await SwarmRenderer(device: device, style: .pulse)
             }
         }
     }

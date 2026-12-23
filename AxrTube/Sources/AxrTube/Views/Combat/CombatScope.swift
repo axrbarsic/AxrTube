@@ -37,6 +37,7 @@ struct CombatScope: View {
         case .fog: .fog
         case .ridges: .waves
         case .swarm: .swarm
+        case .pulse: .pulse
         case .beam: nil
         }
     }

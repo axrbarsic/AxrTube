@@ -62,12 +62,32 @@ import Testing
         #expect(fastest > 3 && calmest == 0)
     }
 
+    /// В «Импульсе» фигура живёт секунды, а не десятки секунд, но разглядеть её успеваешь.
+    @Test func pulseChangesFastButNotTooFast() {
+        var director = SwarmDirector(temper: .pulse, luck: Known(state: 3)), ages: [Double] = [], last = director.act, age = 0.0
+        for frame in 0..<(120 * 60) {
+            director.advance(by: 1 / 120, energy: 0.6, flash: 0, hit: frame % 45 == 0 ? 0.6 : 0)
+            if director.act != last { ages.append(age); last = director.act }
+            age = director.age
+        }
+        #expect(ages.count > 25 && ages.allSatisfy { $0 >= 0.7 && $0 < 3.6 })
+        #expect(director.act.spread <= 0.2)
+    }
+
+    @Test func swarmKeepsItsOwnFigures() {
+        #expect(SwarmFigure.Kind.flowing.count == 15 && !SwarmFigure.Kind.flowing.contains(.tesseract))
+        #expect(SwarmFigure.Kind.solid.contains(.tesseract) && !SwarmFigure.Kind.solid.contains(.heart))
+    }
+
     /// Код для видеочипа собирается уже на телефоне, поэтому ошибку в нём обязан поймать тест.
     @Test(arguments: SwarmFigure.Kind.allCases) func everyFigureIsVisible(kind: SwarmFigure.Kind) async throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         // Подбирается случай, с которого рой начинает именно с этой фигуры.
-        let seed = try #require((0..<2000).first { SwarmDirector(luck: Known(state: $0)).act.main.kind == kind.rawValue })
-        let renderer = try await SwarmRenderer(device: device, director: SwarmDirector(luck: Known(state: seed)))
+        let isPulse = kind.rawValue >= SwarmFigure.Kind.tesseract.rawValue
+        let temper = isPulse ? SwarmTemper.pulse : .flow
+        let seed = try #require((0..<2000).first { SwarmDirector(temper: temper, luck: Known(state: $0)).act.main.kind == kind.rawValue })
+        let renderer = try await SwarmRenderer(device: device, style: isPulse ? .pulse : .flow,
+                                               director: SwarmDirector(temper: temper, luck: Known(state: seed)))
         let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FogRenderer.pixelFormat, width: 240, height: 100, mipmapped: false)
         info.usage = .renderTarget
         info.storageMode = .shared
