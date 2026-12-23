@@ -18,6 +18,7 @@ struct WavesState {
     /// Сколько голоса было за последнюю секунду.
     private(set) var energy: Float = 0
     private(set) var flash: Float = 0
+    private(set) var path = FlightPath()
     private var live = [Float](repeating: 0, count: bandCount)
     private var loudest: Float = 0.6
     private var sinceSlot = 0.0
@@ -27,6 +28,7 @@ struct WavesState {
         energy += (sound - energy) * Self.share(step, sound > energy ? 0.5 : 1.4)
         flash += (hit - flash) * Self.share(step, hit > flash ? 0.03 : 0.3)
         flight += step * (1.1 + 2.6 * Double(energy) + 1.2 * Double(flash)) * Double(fog.presence)
+        path.advance(by: step * Double(fog.presence), energy: energy)
         hear(fog, step)
 
         sinceSlot += step

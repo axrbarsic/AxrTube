@@ -4,7 +4,7 @@ import Metal
 @MainActor
 final class WavesRenderer: ScopeRenderer {
     /// Столько волн до горизонта и столько клеток поперёк.
-    nonisolated static let hills = 24, columns = 96
+    nonisolated static let hills = 24, columns = 128
     private static let sceneFormat = MTLPixelFormat.r16Float, samples = 4
 
     /// Порядок и размеры полей те же, что у `Waves` в `WavesShader`.
@@ -12,6 +12,7 @@ final class WavesRenderer: ScopeRenderer {
         var colors: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
         var size: SIMD2<Float>
         var time: Float, level: Float, presence: Float, shift: Float, energy: Float, flash: Float, flight: Float, drift: Float
+        var roll: Float, yaw: Float, side: Float, height: Float, pitch: Float
     }
 
     private let device: any MTLDevice
@@ -53,9 +54,13 @@ final class WavesRenderer: ScopeRenderer {
         let c = palette.colors
         // Большие числа во `Float` теряют дробную часть, поэтому счётчики идут по кругу.
         func wrap(_ value: Double, _ limit: Double) -> Float { Float(value.truncatingRemainder(dividingBy: limit)) }
+        // При «Уменьшении движения» камера почти не кренится.
+        let path = waves.path, sway: Float = sparks ? 1 : 0.12
         var uniforms = Uniforms(colors: (c[0], c[1], c[2], c[3], c[4]), size: size, time: wrap(state.time, 3600),
                                 level: state.level * state.presence, presence: state.presence, shift: waves.shift, energy: waves.energy,
-                                flash: sparks ? waves.flash : 0, flight: wrap(waves.flight, 997), drift: wrap(waves.flight * 0.35, 3600))
+                                flash: sparks ? waves.flash : 0, flight: wrap(waves.flight, 997), drift: wrap(waves.flight * 0.35, 3600),
+                                roll: path.roll * sway, yaw: path.yaw * sway, side: path.side * sway,
+                                height: 1 + (path.height - 1) * sway, pitch: path.pitch * sway)
         paintScene(&uniforms, state, in: buffer)
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         encoder.setRenderPipelineState(tone)

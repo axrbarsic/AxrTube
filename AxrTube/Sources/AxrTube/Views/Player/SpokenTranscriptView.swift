@@ -30,7 +30,7 @@ struct SpokenTranscriptView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(place == .strip ? YTColor.chip : YTColor.background)
-        .overlay(alignment: .topTrailing) { toggleButton }
+        .overlay(alignment: .topTrailing) { buttons }
         .clipShape(.rect(cornerRadius: place == .strip ? 12 : 0, style: .continuous))
         // Текст загружает полоса: сцена открывается поверх неё.
         .task(id: vm.currentVideo?.id) { if place == .strip { await vm.loadSpokenTranscript() } }
@@ -50,22 +50,37 @@ struct SpokenTranscriptView: View {
 
     private var isOnScreen: Bool { scenePhase == .active && !isCovered }
 
-    private var toggleButton: some View {
-        Button {
+    private var buttons: some View {
+        HStack(spacing: 0) {
+            if isSheet, !model.transcript.lines.isEmpty {
+                button(store.settings.transcriptStyle == .sheet ? "road.lanes" : "water.waves",
+                       "Вид стенограммы: \(store.settings.transcriptStyle.displayName)", "combat.transcriptStyle") {
+                    store.settings.transcriptStyle = store.settings.transcriptStyle.other
+                }
+            }
+            button(place == .strip ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+                   place == .strip ? "Стенограмма на весь экран" : "Свернуть стенограмму", "combat.spokenToggle", action: toggle)
+        }
+        .padding(4)
+    }
+
+    private func button(_ icon: String, _ label: String, _ name: String, action: @escaping () -> Void) -> some View {
+        let side: CGFloat = place == .strip ? 28 : 38
+        return Button {
             AxrHaptics.shared.perform(.contentSelection)
-            toggle()
+            action()
         } label: {
-            Image(systemName: place == .strip ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+            Image(systemName: icon)
                 .font(.system(size: place == .strip ? 12 : 15, weight: .bold))
                 .foregroundStyle(YTColor.accent)
-                .frame(width: place == .strip ? 28 : 38, height: place == .strip ? 28 : 38)
+                .frame(width: side, height: side)
                 .background(YTColor.background.opacity(0.55), in: .circle)
-                .padding(8)
+                .padding(4)
                 .contentShape(.rect)
         }
         .buttonStyle(YTPressStyle())
-        .accessibilityLabel(place == .strip ? "Стенограмма на весь экран" : "Свернуть стенограмму")
-        .accessibilityIdentifier("combat.spokenToggle")
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(name)
     }
 
     private struct Pace: Equatable {
@@ -77,15 +92,21 @@ struct SpokenTranscriptView: View {
 
     /// Полотно не прочитать вслух, а при «Уменьшении движения» ему нечем быть.
     private var isSheet: Bool {
-        store.settings.transcriptStyle == .sheet && !sheetFailed && !reduceMotion && !voiceOver
+        store.settings.transcriptStyle != .calm && !sheetFailed && !reduceMotion && !voiceOver
+    }
+
+    private var style: SheetStyle {
+        let isCarpet = store.settings.transcriptStyle == .carpet
+        return place == .strip ? (isCarpet ? .carpetStrip : .strip) : (isCarpet ? .carpetStage : .stage)
     }
 
     private var sheet: some View {
         SheetScope(transcript: model.transcript, line: model.line, word: model.word,
                    voice: .init(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration,
                                 isPlaying: vm.isPlaying, isVisible: isOnScreen),
-                   style: place == .strip ? .strip : .stage, jump: jump,
+                   style: style, jump: jump,
                    pinch: { opens in if opens == (place == .strip) { toggle() } }, failed: { sheetFailed = true })
+            .id(store.settings.transcriptStyle)
     }
 
     private var text: some View {

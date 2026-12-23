@@ -72,7 +72,7 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
 
     @objc func finger(_ press: UILongPressGestureRecognizer) {
         guard let view = press.view as? MTKView else { return }
-        let point = press.location(in: view), now = CACurrentMediaTime()
+        let point = ground(press.location(in: view), in: view), now = CACurrentMediaTime()
         switch press.state {
         case .began:
             pressed = (point, now)
@@ -87,6 +87,12 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
         default:
             sheet.release()
         }
+    }
+
+    /// Ковёр лежит в глубину, поэтому палец касается его не там, где стекла.
+    private func ground(_ point: CGPoint, in view: UIView) -> CGPoint {
+        guard style.isCarpet, let renderer, view.bounds.height > 0 else { return point }
+        return renderer.carpet(in: SIMD2(Float(view.bounds.width), Float(view.bounds.height))).ground(point)
     }
 
     /// Разводят или сводят пальцы: срабатывает один раз за жест.
@@ -117,7 +123,9 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
             typeset(around: line, size, scale: scale)
         }
         guard let place = page?.place(line: line, word: word ?? 0) else { return }
-        sheet.say(place, level: fog.level, isSpoken: self.line != nil && word != nil, height: size.height)
+        // Ковёр едет непрерывно: к концу строки следующая уже на её месте.
+        let lead = style.isCarpet ? style.rowHeight * place.midX / max(size.width, 1) : 0
+        sheet.say(place, level: fog.level, lead: lead, isSpoken: self.line != nil && word != nil, rest: style.rest(in: size))
     }
 
     /// Набор занимает почти целый кадр, поэтому идёт в стороне, а полотно тем временем движется.
@@ -131,16 +139,16 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
             }.value
             guard let self, !Task.isCancelled else { return }
             typesetting = nil
-            if let fresh { put(fresh, line: line, height: size.height) }
+            if let fresh { put(fresh, line: line, rest: style.rest(in: size)) }
         }
     }
 
-    private func put(_ fresh: SheetPage, line: Int, height: CGFloat) {
+    private func put(_ fresh: SheetPage, line: Int, rest: CGFloat) {
         let old = page?.size.width == fresh.size.width ? page?.place(line: line, word: 0) : nil
         page = fresh
         renderer?.show(fresh)
         guard let place = fresh.place(line: line, word: 0) else { return }
-        if let old { sheet.shift(by: place.minY - old.minY) } else { sheet.jump(to: place, height: height) }
+        if let old { sheet.shift(by: place.minY - old.minY) } else { sheet.jump(to: place, rest: rest) }
     }
 
     // MARK: Кадр
@@ -156,8 +164,8 @@ final class SheetPainter: NSObject, MTKViewDelegate, UIGestureRecognizerDelegate
         let now = CACurrentMediaTime(), elapsed = lastFrame > 0 ? now - lastFrame : 0
         lastFrame = now
         sharpness.watch(view, at: now, granted: clock.granted, itemID: voice.videoID)
-        fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
-        sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
+        fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands, isPlaying: voice.isPlaying, calm: false)
+        sheet.advance(by: elapsed, swing: fog.swing, rest: style.rest(in: size))
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
         renderer.draw(sheet, voice: fog, palette: palette, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
             sharpness.cost.follow($0)
