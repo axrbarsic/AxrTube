@@ -1,11 +1,11 @@
 // Полёт частиц и рисование. Перевод PulseShader.swift; отличие одно: длинная сторона фигур идёт вдоль вертикального экрана.
 export const world = /* wgsl */`
 struct World {
-    colors: array<vec4f, 5>, turn: array<vec4f, 3>, turnWas: array<vec4f, 3>, bands: array<vec4f, 6>, figures: array<Figure, 4>,
+    colors: array<vec4f, 5>, turn: array<vec4f, 3>, turnWas: array<vec4f, 3>, bands: array<vec4f, 6>, genes: array<Gene, 4>,
     size: vec2f, time: f32, dt: f32,
     age: f32, energy: f32, flash: f32, voice: f32, presence: f32, sinceShock: f32, shock: f32, distance: f32,
     keep: f32, contrast: f32, share: f32, spread: f32, order: f32, stiffness: f32, damping: f32, swell: f32,
-    shareBefore: f32, grain: f32, light: f32, style: i32, isNew: i32, pad0: i32, pad1: i32, pad2: i32,
+    shareBefore: f32, grain: f32, light: f32, style: i32, isNew: i32, folds: i32, pad1: i32, pad2: i32,
 };
 struct Mote { at: vec4f, speed: vec4f, was: vec4f };
 @group(0) @binding(0) var<uniform> w: World;
@@ -34,7 +34,7 @@ fn band(x: f32) -> f32 {
 @compute @workgroup_size(256) fn fly(@builtin(global_invocation_id) which: vec3u) {
     let id = which.x;
     if (id >= arrayLength(&motes)) { return; }
-    let u = fate(id); let v = fate(id + 7000003u);
+    let u = fate(id); let v = fate(id + 7000003u); let h = fate(id + 40009u);
     var m = motes[id];
     if (w.isNew != 0) { m.at = vec4f(ball(v.xy) * (0.3 + 1.6 * v.z), 0.0); m.speed = vec4f(0.0); }
     let was = m.at; let dt = w.dt;
@@ -42,9 +42,8 @@ fn band(x: f32) -> f32 {
 
     let since = w.age - mix(v.x, u.x, w.order) * w.spread;
     let moved = since >= 0.0; let side = v.y < select(w.shareBefore, w.share, moved);
-    let f = w.figures[select(2, 0, moved) + select(0, 1, side)];
-    var goal = shape(f, u, w.time);
-    let loud = band(abs(fract(u.x * f32(f.folds) + 0.25) * 2.0 - 1.0));
+    var goal = grow(w.genes[select(2, 0, moved) + select(0, 1, side)], u, h, w.time, w.voice);
+    let loud = band(abs(fract(u.x * f32(w.folds) + 0.25) * 2.0 - 1.0));
     let far = length(goal); let away = goal / max(far, 0.12);
     goal *= 1.0 + w.swell * (loud * (0.25 + 0.75 * v.z) + 0.3 * w.voice) * select(1.0, 0.6, side) - 0.08 * w.swell;
     // Удар проходит по фигуре изнутри наружу гребнем.
