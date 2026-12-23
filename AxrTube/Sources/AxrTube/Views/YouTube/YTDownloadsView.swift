@@ -34,6 +34,7 @@ struct YTDownloadsView: View {
                 if all.isEmpty {
                     empty
                 } else {
+                    DownloadStatusRow()
                     header(all)
                     chips
                     if items.isEmpty {

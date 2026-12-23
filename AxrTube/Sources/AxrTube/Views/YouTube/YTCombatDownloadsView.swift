@@ -16,6 +16,7 @@ struct YTCombatDownloadsView: View {
                 if items.isEmpty {
                     empty
                 } else {
+                    DownloadStatusRow()
                     HStack {
                         Text(summary(items)).foregroundStyle(YTColor.secondaryText)
                         Spacer()
@@ -39,9 +40,7 @@ struct YTCombatDownloadsView: View {
 
     private func summary(_ items: [PinnedStream]) -> String {
         let size = ByteCountFormatter.string(fromByteCount: library.totalBytes, countStyle: .file)
-        let waiting = items.count { !$0.isComplete }
         return "\(items.count) \(YTDownloadsView.videosWord(items.count)) · \(size)"
-            + (waiting > 0 ? " · докачивается \(waiting)" : "")
     }
 
     private var empty: some View {

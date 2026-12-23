@@ -27,6 +27,11 @@ public actor PinnedStreamCompleter {
     /// Сколько раз подряд ролик не дался.
     var failures: [String: Int] = [:]
     var pace = DownloadPace()
+    /// Скачано с прошлого отчёта о скорости.
+    var received = 0
+    var measuredAt = Date()
+    var speed = 0.0
+    var onActivity: (@Sendable (DownloadActivity.Now) async -> Void)?
 
     /// Минута, две, четыре… и не чаще раза в час: недоступный ролик незачем спрашивать без конца.
     static func pause(afterFailures count: Int) -> TimeInterval { min(60 * pow(2, Double(max(count - 1, 0))), 3600) }
@@ -177,6 +182,7 @@ public actor PinnedStreamCompleter {
                     guard let (data, response) = try? await http.data(for: request, .download), !data.isEmpty,
                           let code = (response as? HTTPURLResponse)?.statusCode, (200...299).contains(code),
                           await mayContinue() else { return false }
+                    await self.count(data)
                     switch piece {
                     case .resource(let name, _):
                         return await cache.storeNamed(data, video: video, name: name, expectedPin: pin)

@@ -104,6 +104,7 @@ extension PinnedStreamCompleter {
                     guard let (data, response) = try? await http.data(for: request, .requestedAudio) else { return .interrupted }
                     if (response as? HTTPURLResponse)?.statusCode == 429 { return .throttled }
                     guard let code = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= code, !data.isEmpty else { return .refused }
+                    await self.count(data)
                     let stored = if let name = piece.name {
                         await cache.storeNamed(data, video: video, name: name, expectedPin: pin)
                     } else {

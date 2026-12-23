@@ -7,18 +7,19 @@ struct SavedOnPhoneBadge: View {
     let state: SavedOnPhone
 
     private var isReady: Bool { if case .ready = state { true } else { false } }
+    private var isWaiting: Bool { state == .loading(0) }
 
     var body: some View {
-        Label(state.label, systemImage: isReady ? "checkmark.circle.fill" : "arrow.down.circle")
+        Label(state.label, systemImage: isReady ? "checkmark.circle.fill" : isWaiting ? "clock" : "arrow.down.circle")
             .labelIconToTitleSpacing(3)
-            .fontWeight(.bold)
+            .fontWeight(isWaiting ? .regular : .bold)
             .monospacedDigit()
-            .foregroundStyle(YTColor.cached)
+            .foregroundStyle(isWaiting ? YTColor.secondaryText : YTColor.cached)
             .fixedSize()
     }
 }
 
-/// Полоса скачивания во всю ширину карточки. Пока ролик готовится, мигает её начало.
+/// Полоса скачивания во всю ширину карточки. Пока ролик качается, она мягко мигает.
 struct SavedOnPhoneBar: View {
     let part: Double
     static let height: CGFloat = 6

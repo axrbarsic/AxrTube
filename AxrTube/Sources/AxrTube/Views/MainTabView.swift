@@ -55,10 +55,14 @@ struct MainTabView: View {
 
     private func hasNews(_ tab: YTTab) -> Bool { tab == .subscriptions && tab != selectedTab && news.hasUnvisited }
 
+    /// Число недокачанных — на вкладке, где лежит скачанное.
+    private func showsDownloads(_ tab: YTTab) -> Bool { tab == (tabs.contains(.downloads) ? .downloads : .you) }
+
     /// Flat, equally spaced YouTube tab bar (not system glass tabs).
     private var tabBar: some View {
         VStack(spacing: 0) {
             Rectangle().fill(YTColor.divider).frame(height: 0.5)
+            DownloadLine()
             HStack(spacing: 0) {
                 ForEach(tabs) { tab in
                     Button {
@@ -76,6 +80,7 @@ struct MainTabView: View {
                                 .frame(height: 26)
                                 .overlay(alignment: .topTrailing) {
                                     if hasNews(tab) { Circle().fill(YTColor.accent).frame(width: 9, height: 9).offset(x: 5, y: -1) }
+                                    if showsDownloads(tab) { DownloadCount().alignmentGuide(.trailing) { $0[.leading] + 10 }.offset(y: -4) }
                                 }
                             Text(tab.title).font(.system(size: 10, weight: selectedTab == tab ? .medium : .regular))
                         }

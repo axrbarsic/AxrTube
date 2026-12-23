@@ -73,7 +73,7 @@ struct YTCombatCard<Menu: View>: View {
         .padding(.bottom, 12)
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
-                if case .loading(let part) = saved { SavedOnPhoneBar(part: part) }
+                if case .loading(let part) = saved, part > 0 { SavedOnPhoneBar(part: part) }
                 if nowPlaying != nil, let player {
                     NowPlayingBar(player: player, track: YTColor.track, height: 5)
                 } else if let watched {

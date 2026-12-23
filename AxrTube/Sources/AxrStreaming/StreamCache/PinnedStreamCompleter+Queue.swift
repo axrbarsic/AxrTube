@@ -31,6 +31,7 @@ extension PinnedStreamCompleter {
                         .finished(id, pin, await self.complete(id, pin: pin, allowsMobileVideo: allowsMobileVideo, report: report))
                     }
                 }
+                await tell(running: running.count)
                 // Пока идут загрузки, могла появиться новая просьба: время от времени заглядываем в список.
                 if !isTicking {
                     isTicking = true
@@ -49,6 +50,25 @@ extension PinnedStreamCompleter {
             }
             group.cancelAll()
         }
+        await tell(running: 0)
+    }
+
+    public func setActivityHandler(_ handler: @escaping @Sendable (DownloadActivity.Now) async -> Void) { onActivity = handler }
+
+    func count(_ data: Data) { received += data.count }
+
+    /// Скорость меряется отрезками не короче секунды, иначе цифра прыгала бы.
+    private func tell(running: Int) async {
+        guard let onActivity else { return }
+        let spent = Date().timeIntervalSince(measuredAt)
+        if running == 0 { speed = 0 }
+        if spent >= 0.9 {
+            speed = running == 0 ? 0 : Double(received) / spent
+            (received, measuredAt) = (0, Date())
+        }
+        var now = DownloadActivity.Now()
+        (now.running, now.bytesPerSecond, now.pausedUntil) = (running, speed, pace.pausedUntil)
+        await onActivity(now)
     }
 
     private func next(_ ids: [String], running: [String: Bool], active: String?) async -> [(String, UUID, Bool)] {

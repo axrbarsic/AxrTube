@@ -74,6 +74,7 @@ final class SavedStreamService {
                     _ = await CaptionShelf.shared.keep(videoID, from: found.info.captionTracks)
                     return found.tracks.map(\.track)
                 }
+                await completer.setActivityHandler { await DownloadActivity.shared.set($0) }
                 await library.validateCompleted()
                 self?.resume()
                 await self?.nameRecovered(api: api)

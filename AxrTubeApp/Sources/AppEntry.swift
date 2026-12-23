@@ -24,8 +24,14 @@ struct AxrTubeApp: App {
                 }
                 .onChange(of: scenePhase, initial: true) {
                     parts.inbox.setActive(scenePhase == .active)
-                    if scenePhase == .active { parts.account.handleForeground() }
-                    if scenePhase == .background { NewsWakeups.plan() }
+                    if scenePhase == .active {
+                        parts.account.handleForeground()
+                        DownloadGrace.shared.end()
+                    }
+                    if scenePhase == .background {
+                        NewsWakeups.plan()
+                        DownloadGrace.shared.begin()
+                    }
                 }
                 .onOpenURL { link in
                     if !parts.inbox.handleOpenURL(link), let id = AppLink.videoID(in: link) { parts.open(id) }
