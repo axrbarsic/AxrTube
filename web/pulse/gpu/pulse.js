@@ -1,14 +1,28 @@
 // Полёт частиц и рисование. Перевод PulseShader.swift; отличие одно: длинная сторона фигур идёт вдоль вертикального экрана.
 export const world = /* wgsl */`
 struct World {
-    colors: array<vec4f, 5>, turn: array<vec4f, 3>, turnWas: array<vec4f, 3>, bands: array<vec4f, 6>, genes: array<Gene, 4>,
+    colors: array<vec4f, 5>, turn: array<vec4f, 3>, turnWas: array<vec4f, 3>, bands: array<vec4f, 6>, genes: array<Gene, 6>, minds: array<vec4f, 3>,
     size: vec2f, time: f32, dt: f32,
-    age: f32, energy: f32, flash: f32, voice: f32, presence: f32, sinceShock: f32, shock: f32, distance: f32,
-    keep: f32, contrast: f32, share: f32, spread: f32, order: f32, stiffness: f32, damping: f32, swell: f32,
-    shareBefore: f32, grain: f32, light: f32, style: i32, isNew: i32, folds: i32, pad1: i32, pad2: i32,
+    phase: f32, energy: f32, flash: f32, voice: f32, presence: f32, sinceShock: f32, shock: f32, distance: f32,
+    keep: f32, contrast: f32, swell: f32, grain: f32, light: f32, isNew: i32, pad1: i32, pad2: i32,
 };
 struct Mote { at: vec4f, speed: vec4f, was: vec4f };
 @group(0) @binding(0) var<uniform> w: World;
+`;
+
+// Превращение для сцен с разным строением: частицы перелетают из одной в другую.
+export const morph = /* wgsl */`
+// Где частица на пути между сценами: x — откуда, y — куда (номера сцен), z — сколько пройдено, w — середина пути (0 на концах).
+struct Path { from_: i32, to_: i32, part: f32, middle: f32 };
+fn path(u: vec4f, v: vec4f) -> Path {
+    // Соседние по строению частицы трогаются почти вместе, поэтому превращение идёт волной.
+    let x = w.phase - 0.5 * (0.85 * u.x + 0.15 * v.x); let t = select(x, x + 1.0, x < 0.0);
+    return Path(select(1, 0, x < 0.0), select(2, 1, x < 0.0), t * t * t * (t * (t * 6.0 - 15.0) + 10.0), 16.0 * t * t * (1.0 - t) * (1.0 - t));
+}
+// Летит не по прямой: дугой и чуть завиваясь в потоке, как дым.
+fn along(a: vec3f, b: vec3f, way: Path, bend: f32, blow: vec3f, v: vec4f) -> vec3f {
+    return mix(a, b, way.part) + way.middle * (cross(normalize(vec3f(0.7, 0.2, 0.4) + 0.5 * (v.xyz - 0.5)), b - a) * bend * 0.35 + blow * (0.03 + 0.07 * v.z));
+}
 `;
 
 export const flight = /* wgsl */`
@@ -34,29 +48,29 @@ fn band(x: f32) -> f32 {
     let was = m.at; let dt = w.dt;
     var p = m.at.xyz; var s = m.speed.xyz; let blow = wind(p, w.time);
 
-    let since = w.age - mix(v.x, u.x, w.order) * w.spread;
-    let moved = since >= 0.0; let side = v.y < select(w.shareBefore, w.share, moved);
-    var goal = grow(w.genes[select(2, 0, moved) + select(0, 1, side)], u, h, w.time, w.voice);
-    let loud = band(abs(fract(u.x * f32(w.folds) + 0.25) * 2.0 - 1.0));
+    let way = path(u, v);
+    // minds: доля второй фигуры, сколько раз полосы ритма ложатся на тело, изгиб пути.
+    let from_ = w.minds[way.from_]; let to_ = w.minds[way.to_];
+    let old = grow(w.genes[way.from_ * 2 + select(0, 1, v.y < from_.x)], u, h, w.time, w.voice);
+    let new_ = grow(w.genes[way.to_ * 2 + select(0, 1, v.y < to_.x)], u, h, w.time, w.voice);
+    var goal = along(old, new_, way, to_.z, blow, v);
+    let loud = mix(band(abs(fract(u.x * from_.y + 0.25) * 2.0 - 1.0)), band(abs(fract(u.x * to_.y + 0.25) * 2.0 - 1.0)), way.part);
     let far = length(goal); let away = goal / max(far, 0.12);
-    goal *= 1.0 + w.swell * (loud * (0.25 + 0.75 * v.z) + 0.3 * w.voice) * select(1.0, 0.6, side) - 0.08 * w.swell;
-    // Удар проходит по фигуре изнутри наружу гребнем.
-    let front = (far - w.sinceShock * 5.0) / 0.20; let crest = exp(-front * front) * w.shock * exp(-w.sinceShock * 2.2);
-    goal += away * crest * (0.16 + 0.30 * v.w * v.w);
-    // Редкие искры вылетают на громких полосах звука.
-    goal += away * loud * smoothstep(0.90, 1.0, v.w) * 0.55 + blow * (0.004 + 0.022 * w.energy * v.w * v.w);
+    goal *= 1.0 + w.swell * (loud * (0.25 + 0.75 * v.z) + 0.3 * w.voice) * 0.8 - 0.08 * w.swell;
+    // Волна от касания проходит по фигуре изнутри наружу.
+    let front = (far - w.sinceShock * 2.6) / 0.45; let crest = exp(-front * front) * w.shock * exp(-w.sinceShock * 1.4);
+    goal += away * crest * (0.12 + 0.24 * v.w * v.w);
+    // Редкие искры вылетают на громких полосах ритма.
+    goal += away * loud * smoothstep(0.90, 1.0, v.w) * 0.45 + blow * (0.004 + 0.022 * w.energy * v.w * v.w);
 
-    // Летит по дуге: вокруг чего, решает выступление, у каждой частицы изгиб чуть свой.
-    let axis = normalize(vec3f(sin(f32(w.style) * 2.4), cos(f32(w.style) * 1.7), 0.6) + 0.35 * (v.xyz - 0.5));
-    goal += cross(axis, goal - p) * w.damping * (0.6 + 0.8 * v.z) * select(-1.0, 1.0, (w.style & 1) != 0);
-    let haste = w.stiffness * (0.75 + 0.5 * v.z) * select(1.0, 0.35 + 0.65 * smoothstep(0.0, 0.03, since), moved) * (0.12 + 0.88 * w.presence);
-    // Точное решение для пружины без отскока: одинаково плавно при любой частоте кадров.
+    // Пружина только сглаживает мелочи: сам путь уже непрерывен.
+    let haste = (13.0 + 9.0 * v.z) * (0.12 + 0.88 * w.presence);
     let gap = p - goal; let n = s + haste * gap; let fade = exp(-haste * dt);
     p = goal + (gap + n * dt) * fade;
     s = (s - haste * n * dt) * fade;
 
-    let heat = 0.34 + 1.35 * loud + min(length(s) * 0.012, 0.35) + 1.6 * crest + 0.2 * w.flash;
-    motes[id] = Mote(vec4f(p, m.at.w + (heat - m.at.w) * min(dt * 24.0, 1.0)), vec4f(s, 0.0), was);
+    let heat = 0.34 + 1.35 * loud + min(length(s) * 0.03, 0.35) + 0.9 * crest + 0.2 * w.flash;
+    motes[id] = Mote(vec4f(p, m.at.w + (heat - m.at.w) * min(dt * 8.0, 1.0)), vec4f(s, 0.0), was);
 }
 `;
 
@@ -102,7 +116,7 @@ export const screen = /* wgsl */`
 }
 // Прежний кадр гаснет не сразу: быстрые частицы тянут за собой световой след.
 @fragment fn trail(@builtin(position) at: vec4f) -> @location(0) vec4f {
-    return vec4f(max(textureLoad(scene, vec2i(at.xy), 0).x * w.keep - 0.0004, 0.0), 0.0, 0.0, 1.0);
+    return vec4f(max(textureSampleLevel(scene, soft, at.xy / w.size, 0.0).x * w.keep - 0.0004, 0.0), 0.0, 0.0, 1.0);
 }
 // Уменьшенные копии кадра для ореола.
 @fragment fn shrink(@builtin(position) at: vec4f) -> @location(0) vec4f {

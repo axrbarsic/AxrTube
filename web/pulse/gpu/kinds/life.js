@@ -13,7 +13,7 @@ fn part(o: u32, k: u32) -> f32 { return f32(atomicLoad(&drops[o * 8u + k])) / 25
     let c = vec2i(q.xy); if (c.y >= G.y) { return; }
     var x = vec4f(0.0); var y = vec4f(0.0); var z = 0.0; var far = 0.0; var near = 0.0;
     for (var k = -9; k <= 9; k++) {
-        let o = cell(c + vec2i(k, 0)); let d = f32(k * k); let g = exp(-d / (2.0 * w.p[8].x * w.p[8].x)); let h = exp(-d / (2.0 * w.p[8].y * w.p[8].y));
+        let o = cell(c + vec2i(k, 0)); let d = f32(k * k); let g = exp(-d / (2.0 * num(8).x * num(8).x)); let h = exp(-d / (2.0 * num(8).y * num(8).y));
         let s = vec4f(part(o, 0u), part(o, 1u), part(o, 2u), part(o, 3u)); let t = vec4f(part(o, 4u), part(o, 5u), part(o, 6u), part(o, 7u));
         x += s * g; y += t * g; z += dot(s + t, vec4f(1.0)) * h; far += g; near += h;
     }
@@ -23,7 +23,7 @@ fn part(o: u32, k: u32) -> f32 { return f32(atomicLoad(&drops[o * 8u + k])) / 25
     let c = vec2i(q.xy); if (c.y >= G.y) { return; }
     var x = vec4f(0.0); var y = vec4f(0.0); var z = 0.0; var far = 0.0; var near = 0.0;
     for (var k = -9; k <= 9; k++) {
-        let o = cell(c + vec2i(0, k)) * 3u; let d = f32(k * k); let g = exp(-d / (2.0 * w.p[8].x * w.p[8].x)); let h = exp(-d / (2.0 * w.p[8].y * w.p[8].y));
+        let o = cell(c + vec2i(0, k)) * 3u; let d = f32(k * k); let g = exp(-d / (2.0 * num(8).x * num(8).x)); let h = exp(-d / (2.0 * num(8).y * num(8).y));
         x += half_[o] * g; y += half_[o + 1u] * g; z += half_[o + 2u].x * h; far += g; near += h;
     }
     let o = cell(c); field[o * 3u] = x / far; field[o * 3u + 1u] = y / far; field[o * 3u + 2u] = vec4f(z / near);
@@ -33,8 +33,8 @@ fn pull(q: vec2f, kin: i32) -> f32 {
     let p = q - 0.5; let c = vec2i(floor(p)); let f = fract(p); var sum = 0.0;
     for (var k = 0; k < 4; k++) {
         let s = vec2i(k & 1, k >> 1u); let o = cell(c + s) * 3u; let part = select(1.0 - f.x, f.x, s.x == 1) * select(1.0 - f.y, f.y, s.y == 1);
-        let crowd = field[o + 2u].x * w.p[8].z;
-        sum += part * (dot(field[o], w.p[kin]) - w.p[9].x * crowd * crowd + dot(field[o + 1u], w.p[(kin + 3) % 8].wzyx));
+        let crowd = field[o + 2u].x * num(8).z;
+        sum += part * (dot(field[o], num(kin)) - num(9).x * crowd * crowd + dot(field[o + 1u], num((kin + 3) % 8).wzyx));
     }
     return sum;
 }
@@ -42,13 +42,13 @@ fn pull(q: vec2f, kin: i32) -> f32 {
     let id = which.x;
     if (id >= arrayLength(&motes)) { return; }
     let v = luck(id); let u = fate(id); var m = motes[id]; let g = vec2f(G); let kin = i32(id & 7u);
-    if (w.isNew != 0 || v.w < w.dt * w.p[9].w) { m = Mote(vec4f(v.xy, 0.0, 0.0), vec4f(0.0), vec4f(v.xy, 0.0, 0.0)); }
+    if (w.isNew != 0 || v.w < w.dt * num(9).w) { m = Mote(vec4f(v.xy, 0.0, 0.0), vec4f(0.0), vec4f(v.xy, 0.0, 0.0)); }
     let at = m.at.xy * g;
     let force = 0.5 * vec2f(pull(at + vec2f(1.0, 0.0), kin) - pull(at - vec2f(1.0, 0.0), kin), pull(at + vec2f(0.0, 1.0), kin) - pull(at - vec2f(0.0, 1.0), kin));
-    let gap = at - w.p[10].xy * g; let far = length(gap); let front = (far - w.sinceShock * 300.0) / 14.0; let crest = exp(-front * front) * w.shock * exp(-w.sinceShock * 2.0);
+    let gap = at - num(10).xy * g; let far = length(gap); let front = (far - w.sinceShock * 170.0) / 22.0; let crest = exp(-front * front) * w.shock * exp(-w.sinceShock * 2.0);
     // Боковая доля силы закручивает породы друг вокруг друга.
-    let push = force + vec2f(-force.y, force.x) * w.p[9].z * select(-1.0, 1.0, (kin & 1) == 0);
-    var s = (m.speed.xy + (push * w.p[9].y * (0.6 + 1.6 * w.energy + 1.2 * band(f32(kin) / 7.0)) + gap / max(far, 1.0) * crest * 2600.0 + (v.xy - 0.5) * 200.0) * w.dt * w.speed) * exp(-w.dt * w.p[8].w);
+    let push = force + vec2f(-force.y, force.x) * num(9).z * select(-1.0, 1.0, (kin & 1) == 0);
+    var s = (m.speed.xy + (push * num(9).y * (0.6 + 1.6 * w.energy + 1.2 * band(f32(kin) / 7.0)) + gap / max(far, 1.0) * crest * 1200.0 + (v.xy - 0.5) * 200.0) * w.dt * w.speed) * exp(-w.dt * num(8).w);
     s *= min(1.0, 160.0 / max(length(s), 1.0));
     let next_ = fract(m.at.xy + s * w.dt / g); let isTorn = any(abs(next_ - m.at.xy) > vec2f(0.2));
     let p = next_ * g - 0.5; let c = vec2i(floor(p)); let f = fract(p);

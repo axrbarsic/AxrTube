@@ -54,11 +54,11 @@ function look(g) {
 }
 
 // Нрав сцены: сколько живёт, как собирается, движется, светится и насколько она непредсказуема.
-export function temper({ between, next, chance }) {
-    return { length: Math.exp(between(Math.log(0.3), Math.log(2.6))), restless: between(0.2, 2.4), share: between(0.12, 0.55), spread: 0.5 * next() ** 3, order: next(),
-        stiffness: Math.exp(between(Math.log(16), Math.log(90))), damping: between(0, 1.3), swell: between(0.1, 1), style: Math.floor(between(0, 1000)),
-        folds: Math.floor(between(1, 14)), distance: between(3, 5.4), sway: between(0.1, 1.3) * (chance(0.5) ? 1 : -1), roll: chance(0.25) ? between(-1.6, 1.6) : between(-0.4, 0.4),
-        rush: Math.exp(between(-1.2, 0.9)), grain: Math.exp(between(-0.45, 0.6)), trail: between(0.008, 0.055), hue: between(-1, 1), contrast: between(0.15, 0.85) };
+export function temper({ between, chance }) {
+    return { length: Math.exp(between(Math.log(1.6), Math.log(4.2))), share: between(0.12, 0.55), bend: between(-1, 1),
+        swell: between(0.1, 1), style: Math.floor(between(0, 1000)),
+        folds: Math.floor(between(1, 14)), distance: between(3.2, 5.2), sway: between(0.1, 1.3) * (chance(0.5) ? 1 : -1), roll: between(-0.5, 0.5),
+        rush: Math.exp(between(-1.1, 0.4)), grain: Math.exp(between(-0.45, 0.6)), trail: between(0.008, 0.055), hue: between(-1, 1), contrast: between(0.15, 0.85) };
 }
 
 // Код вида «сцена.мутация.мутация» выращивает то же самое, что было на экране.
@@ -92,7 +92,7 @@ function gap(a, b) {
 
 const TRIES = 8, MEMORY = 80;
 
-// Готовит сцены заранее, по одной пробе за кадр, и отдаёт самую непохожую на восемьдесят последних.
+// Готовит сцены заранее, понемногу, и отдаёт самую непохожую на восемьдесят последних.
 export class Scenes {
     count = 0;
     past = [];

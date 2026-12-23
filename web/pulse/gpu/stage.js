@@ -1,7 +1,7 @@
 // Общая сцена для всех эффектов: полотно, световой след, ореол, цвет и случайные числа для частиц.
 import { noise } from '../js/random.js';
 
-export const GRIT = 1 << 19, SLICE = 1024;
+export const GRIT = 1 << 19, SLICE = 256;
 const SCENE = 'r16float', LEVELS = 6;
 const MATRIX = [0x030B07, 0x06402A, 0x12A05A, 0x4FFF94, 0xE4FFEF];
 
@@ -28,7 +28,7 @@ export class Stage {
         this.bytes = new ArrayBuffer(words * 4);
         [this.f, this.i] = [new Float32Array(this.bytes), new Int32Array(this.bytes)];
         this.uniforms = this.device.createBuffer({ size: words * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-        this.motes = this.device.createBuffer({ size: count * 48, usage: GPUBufferUsage.STORAGE });
+        this.motes = this.device.createBuffer({ size: count * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     }
 
     // extra: буферы сетки у эффектов, где частицы оставляют след или двигают жидкость.
@@ -59,17 +59,20 @@ export class Stage {
         return this;
     }
 
+    // Меняет чёткость. Прежний кадр остаётся и растягивается под новый размер, поэтому след не мигает.
     resize(width, height) {
         if (this.canvas.width === width && this.canvas.height === height && this.scenes) return;
         Object.assign(this.canvas, { width, height });
-        this.rest();
-        this.scenes = [0, 1].map(() => this.scene(width, height));
+        const last = this.hasTrail ? this.scenes[1 - this.side] : null, gone = this.scenes?.filter(s => s !== last) ?? [];
+        this.scenes = [0, 1].map(n => last && n === 1 - this.side ? last : this.scene(width, height));
+        this.late = last && [width, height];
+        gone.forEach(s => s.texture.destroy());
     }
 
     // Эффект ушёл с экрана: кадры отпускает, частицы остаются.
     rest() {
         this.scenes?.forEach(s => s.texture.destroy());
-        [this.scenes, this.hasTrail] = [null, false];
+        [this.scenes, this.hasTrail, this.late] = [null, false, null];
     }
 
     scene(width, height) {
@@ -93,7 +96,7 @@ export class Stage {
     show(jobs) {
         const { device, shared } = this;
         device.queue.writeBuffer(this.uniforms, 0, this.bytes);
-        // Каждый кадр тысяча частиц получает новые числа: их места не повторяются никогда, даже внутри одной сцены.
+        // Каждый кадр часть частиц получает новые числа и плавно улетает на новые места: повтора нет даже внутри одной сцены.
         device.queue.writeBuffer(shared.grit, shared.stir * 16, noise(SLICE * 4));
         shared.stir = (shared.stir + SLICE) % GRIT;
 
@@ -120,5 +123,10 @@ export class Stage {
         paint(shared.context.getCurrentTexture().createView(), [[this.tone, now.all, 3, 1]]);
         device.queue.submit([encoder.finish()]);
         [this.side, this.isNew, this.hasTrail] = [1 - this.side, false, true];
+        if (this.late) {
+            this.scenes[this.side].texture.destroy();
+            this.scenes[this.side] = this.scene(...this.late);
+            this.late = null;
+        }
     }
 }
