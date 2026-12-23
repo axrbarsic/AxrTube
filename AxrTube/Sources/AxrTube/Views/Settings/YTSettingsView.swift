@@ -73,6 +73,10 @@ struct YTSettingsView: View {
                 .accessibilityIdentifier("settings.combat")
                 Text("Только звук на любой сети. Без видеопотока, фоновых загрузок и предзагрузки следующих роликов. Если отдельного звука нет, ролик не запустится. После выключения вернутся обычные настройки.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Picker("Осциллограф боевого режима", selection: $store.settings.scopeStyle) {
+                    ForEach(AppSettings.ScopeStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .accessibilityIdentifier("settings.scopeStyle")
                 Picker("Экономия трафика", selection: $store.settings.dataSaver) {
                     ForEach(AppSettings.DataSaverMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }

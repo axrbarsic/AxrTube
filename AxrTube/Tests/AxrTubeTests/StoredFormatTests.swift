@@ -23,7 +23,7 @@ struct StoredFormatTests {
      "landscapeAlwaysPlay":true,"pipEnabled":false,"miniPlayerEnabled":false,"seekBackSeconds":15,
      "seekForwardSeconds":45,"controlsHideTimeout":7,"videoGravityMode":"fill","loopEnabled":true,
      "shuffleEnabled":true,"queueShuffleEnabled":true,"compactThumbnails":true,
-     "compactSearchCards":true,"compactMediaLibraryCards":true,"oscilloscopeEnabled":true,"hideShorts":true,
+     "compactSearchCards":true,"compactMediaLibraryCards":true,"oscilloscopeEnabled":true,"scopeStyle":"beam","hideShorts":true,
      "hideLiveShorts":true,"hideVideoPremieres":true,
      "themeName":"SignalMap","appearance":"matrix","prefetchUpNextEnabled":true,"dataSaver":"off",
      "combatMode":true,"watchLaterAutoDownload":false,"deleteSavedAfterWatching":true,

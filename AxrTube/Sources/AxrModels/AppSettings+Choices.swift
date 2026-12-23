@@ -18,6 +18,18 @@ public extension AppSettings {
         public static func from(height: Int) -> Self? { Self(rawValue: "\(height)p") }
     }
 
+    /// Вид осциллографа в боевом режиме.
+    enum ScopeStyle: String, Codable, CaseIterable, Sendable {
+        case fog, beam
+
+        public var displayName: String {
+            switch self {
+            case .fog: "Туман"
+            case .beam: "Луч"
+            }
+        }
+    }
+
     enum DataSaverMode: String, Codable, CaseIterable, Sendable {
         case off, cellular, always
 

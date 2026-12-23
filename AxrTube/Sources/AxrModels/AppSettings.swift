@@ -29,6 +29,7 @@ public struct AppSettings: Sendable {
     public var subtitlesLanguage: String?
     public var airPlayMixesWithOtherAudio = false
     public var oscilloscopeEnabled = false
+    public var scopeStyle = ScopeStyle.fog
 
     // Трафик
     public var dataSaver = DataSaverMode.cellular

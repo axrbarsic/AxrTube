@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Живой осциллограф: луч рисует саму волну, столбики за ним — громкость последних двух секунд.
+/// Живой осциллограф. Вид выбирается в настройках: туман или прежний луч со столбиками громкости.
 struct CombatScope: View {
     let videoID: String
     let time: TimeInterval
@@ -13,7 +13,9 @@ struct CombatScope: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(SettingsStore.self) private var store
     @State private var driver = WaveformFrameDriver()
+    @State private var fogFailed = false
 
     private struct Moment: Equatable {
         let videoID: String, time: TimeInterval, isRunning: Bool, reduceMotion: Bool
@@ -25,20 +27,27 @@ struct CombatScope: View {
 
     private var hasSignal: Bool { waiting == nil && driver.scopeState.phase == .realEnvelope }
 
+    private var isFog: Bool { store.settings.scopeStyle == .fog && !fogFailed }
+
     var body: some View {
         ZStack {
-            ScopeGrid()
-            if hasSignal {
+            if isFog {
+                FogScope(driver: driver, isPlaying: moment.isRunning && hasSignal, isVisible: scenePhase == .active,
+                         calm: reduceMotion) { fogFailed = true }
+            } else {
+                ScopeGrid()
+            }
+            if hasSignal, !isFog {
                 ScopeTrace(bars: driver.displayedSamples, wave: driver.waveform)
                     .opacity(isPlaying ? 1 : 0.45)
-            } else if let waiting {
+            } else if !hasSignal, let waiting {
                 HStack(spacing: 10) {
                     ProgressView().tint(YTColor.accent)
                     Text(waiting).font(.system(size: 14, weight: .medium)).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(YTColor.secondaryText)
                 .padding(.horizontal, 12)
-            } else {
+            } else if !isFog {
                 // Тишина или звук ещё не разобран: ровный луч.
                 Capsule().fill(YTColor.accent.opacity(0.6)).frame(height: 2)
             }
@@ -48,6 +57,7 @@ struct CombatScope: View {
         .clipShape(.rect(cornerRadius: 14))
         .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(YTColor.divider) }
         .onChange(of: moment, initial: true) { _, _ in follow() }
+        .onChange(of: isFog, initial: true) { _, fog in driver.topRate = fog ? 30 : 120 }
         .onDisappear { driver.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in follow() }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: RunLoop.main)) { _ in follow() }

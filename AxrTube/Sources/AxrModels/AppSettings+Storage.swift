@@ -46,6 +46,7 @@ extension AppSettings: Codable {
         Field("subtitlesLanguage", \.subtitlesLanguage),
         Field("airPlayMixesWithOtherAudio", \.airPlayMixesWithOtherAudio),
         Field("oscilloscopeEnabled", \.oscilloscopeEnabled),
+        Field("scopeStyle", \.scopeStyle),
         Field("dataSaver", \.dataSaver),
         Field("combatMode", \.combatMode),
         Field("audioOnlyMode", \.audioOnlyMode),
