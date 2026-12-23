@@ -30,6 +30,18 @@ public extension AppSettings {
         }
     }
 
+    /// Вид бегущей стенограммы в боевом режиме.
+    enum TranscriptStyle: String, Codable, CaseIterable, Sendable {
+        case sheet, calm
+
+        public var displayName: String {
+            switch self {
+            case .sheet: "Желе"
+            case .calm: "Спокойный"
+            }
+        }
+    }
+
     enum DataSaverMode: String, Codable, CaseIterable, Sendable {
         case off, cellular, always
 

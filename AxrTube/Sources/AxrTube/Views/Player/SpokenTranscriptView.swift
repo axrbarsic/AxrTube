@@ -2,20 +2,23 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Бегущая стенограмма под плеером боевого режима. Касание фразы перематывает к ней,
-/// прокрутка пальцем на несколько секунд останавливает слежение.
+/// Бегущая стенограмма под плеером боевого режима: резиновое полотно или спокойный список.
+/// Касание фразы перематывает к ней. Список можно листать, слежение на это время замирает.
 struct SpokenTranscriptView: View {
     let vm: PlaybackViewModel
 
     @State private var model = SpokenTranscriptModel()
     @State private var isHeld = false
     @State private var release: Task<Void, Never>?
+    @State private var sheetFailed = false
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
-            if model.transcript.lines.isEmpty { note } else { text }
+            if model.transcript.lines.isEmpty { note } else if isSheet { sheet } else { text }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(YTColor.chip, in: .rect(cornerRadius: 12, style: .continuous))
@@ -35,6 +38,18 @@ struct SpokenTranscriptView: View {
         let isOnScreen: Bool
         let seek: Double?
         let lines: Int
+    }
+
+    /// Полотно не прочитать вслух, а при «Уменьшении движения» ему нечем быть.
+    private var isSheet: Bool {
+        store.settings.transcriptStyle == .sheet && !sheetFailed && !reduceMotion && !voiceOver
+    }
+
+    private var sheet: some View {
+        SheetScope(transcript: model.transcript, line: model.line, word: model.word,
+                   voice: .init(videoID: vm.currentVideo?.id ?? "", time: vm.currentTime, duration: vm.duration,
+                                isPlaying: vm.isPlaying, isVisible: scenePhase == .active),
+                   jump: jump) { sheetFailed = true }
     }
 
     private var text: some View {

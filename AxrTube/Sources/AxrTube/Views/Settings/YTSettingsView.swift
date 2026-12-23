@@ -50,6 +50,12 @@ struct YTSettingsView: View {
                     caption("Бегущая стенограмма", "В боевом режиме текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.")
                 }
                 .accessibilityIdentifier("settings.spokenTranscript")
+                if store.settings.spokenTranscript {
+                    Picker("Вид стенограммы", selection: $store.settings.transcriptStyle) {
+                        ForEach(AppSettings.TranscriptStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }
+                    .accessibilityIdentifier("settings.transcriptStyle")
+                }
                 Toggle("Яркие эффекты", isOn: $store.settings.experimentalEDRPressGlowEnabled)
                     .accessibilityIdentifier("settings.edrEffects")
             }

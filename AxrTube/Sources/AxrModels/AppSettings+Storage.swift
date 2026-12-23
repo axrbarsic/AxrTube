@@ -62,6 +62,7 @@ extension AppSettings: Codable {
         Field("showMovies", \.showMovies),
         Field("hideWatched", \.hideWatched),
         Field("spokenTranscript", \.spokenTranscript),
+        Field("transcriptStyle", \.transcriptStyle),
         Field("historyState", \.historyState),
         Field("blockedChannels", \.blockedChannels),
         Field("appearance", \.appearance),

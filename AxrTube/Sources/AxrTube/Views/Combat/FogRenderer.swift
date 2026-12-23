@@ -8,6 +8,11 @@ struct FogPalette: Equatable {
         colors = hex.map { SIMD4(Float($0 >> 16 & 0xFF), Float($0 >> 8 & 0xFF), Float($0 & 0xFF), 255) / 255 }
     }
 
+    /// Цвет, которым заливают окно до рисования.
+    var backdrop: MTLClearColor {
+        MTLClearColor(red: Double(colors[0].x), green: Double(colors[0].y), blue: Double(colors[0].z), alpha: 1)
+    }
+
     static let matrix = FogPalette([0x030B07, 0x06402A, 0x12A05A, 0x4FFF94, 0xE4FFEF])
     static let dark = FogPalette([0x14181D, 0x163A5F, 0x2272B8, 0x3EA6FF, 0xE6F4FF])
     static let light = FogPalette([0xF2F4F7, 0xC4DBF5, 0x74ABEA, 0x1F74DB, 0x04306E])

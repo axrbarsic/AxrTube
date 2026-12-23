@@ -37,6 +37,7 @@ public struct AppSettings: Sendable {
     public var combatMode = false
     /// Бегущая стенограмма под плеером боевого режима.
     public var spokenTranscript = true
+    public var transcriptStyle = TranscriptStyle.sheet
     public var audioOnlyMode = false
     public var lowBandwidthAudioMode = false
 

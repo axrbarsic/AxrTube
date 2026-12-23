@@ -4,7 +4,7 @@ enum FogShader {
     static let source = tools + FogAirShader.source + picture
 
     /// Общее для движения и рисунка.
-    private static let tools = """
+    static let tools = """
     #include <metal_stdlib>
     using namespace metal;
 

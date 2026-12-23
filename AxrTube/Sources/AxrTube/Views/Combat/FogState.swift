@@ -25,6 +25,9 @@ struct FogState {
     private var usual: Float = 0
     private var sincePrint = 0.0
 
+    /// Громче или тише обычного: этим дышит полотно стенограммы.
+    var swing: Float { level - usual }
+
     /// Рассеялся до конца: рисовать больше нечего.
     var isSettled: Bool { presence < 0.004 }
 

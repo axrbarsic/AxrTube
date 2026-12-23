@@ -1,0 +1,109 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Metal
+import Testing
+@testable import AxrModels
+@testable import AxrYouTube
+@testable import AxrTubeCore
+@testable import AxrTube
+
+@Suite("Резиновое полотно стенограммы") @MainActor struct SheetTests {
+    static let size = SIMD2<Float>(378, 230)
+    static let script = SpokenTranscript(cues: (0..<40).map {
+        CaptionCue(startTime: Double($0) * 4, endTime: Double($0) * 4 + 4,
+                   text: "Вы можете поддержать это видео лайком и подпиской на канал \($0).")
+    })
+
+    /// Полотно с голосом заданной громкости. Возвращает само полотно и последний кадр.
+    @MainActor final class Stage {
+        let renderer: SheetRenderer, page: SheetPage, texture: any MTLTexture
+        var sheet = SheetState(), fog = FogState()
+
+        init?(palette: FogPalette = .matrix, scale: Int = 1) async throws {
+            guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+            renderer = try await SheetRenderer(device: device)
+            page = try #require(SheetPage(SheetTests.script, around: 10, width: 378, scale: CGFloat(scale)))
+            renderer.show(page)
+            let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FogRenderer.pixelFormat, width: 378 * scale, height: 230 * scale, mipmapped: false)
+            info.usage = .renderTarget
+            info.storageMode = .shared
+            texture = try #require(device.makeTexture(descriptor: info))
+            let first = try #require(page.place(line: 10, word: 0))
+            sheet.jump(to: first, height: 230)
+        }
+
+        func play(_ frames: Int, palette: FogPalette = .matrix, isPlaying: Bool = true, loud: (Int) -> Float) async {
+            for frame in 0..<frames {
+                fog.advance(by: 1 / 60, bars: Array(repeating: loud(frame), count: 56), wave: [0, 0], isPlaying: isPlaying, calm: false)
+                sheet.advance(by: 1 / 60, swing: fog.swing, height: 230)
+                let pass = MTLRenderPassDescriptor()
+                pass.colorAttachments[0].texture = texture
+                pass.colorAttachments[0].loadAction = .clear
+                pass.colorAttachments[0].clearColor = palette.backdrop
+                pass.colorAttachments[0].storeAction = .store
+                await withCheckedContinuation { done in
+                    renderer.draw(sheet, voice: fog, palette: palette, size: SheetTests.size, into: pass) { buffer in
+                        buffer.addCompletedHandler { _ in done.resume() }
+                    }
+                }
+                sheet.spendKnock()
+            }
+        }
+
+        var bend: Float { renderer.shifts.map { ($0 * $0).sum().squareRoot() }.max() ?? 0 }
+
+        var picture: [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
+            texture.getBytes(&bytes, bytesPerRow: texture.width * 4, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+            return bytes
+        }
+    }
+
+    @Test func pageKeepsEveryWordInsideAndFindsLines() throws {
+        let page = try #require(SheetPage(Self.script, around: 10, width: 378, scale: 1))
+        #expect(page.lines == 5..<19 && page.covers(10, of: 40) && !page.covers(17, of: 40))
+        #expect(page.words.joined().allSatisfy { $0.minX >= 17 && $0.maxX <= 361 })
+        let word = try #require(page.place(line: 12, word: 3))
+        #expect(page.line(at: word.midY) == 12 && page.place(line: 30, word: 0) == nil)
+        #expect(page.pixels.contains { $0 > 200 })
+        #expect(SheetPage(Self.script, around: 0, width: 378, scale: 1)?.covers(0, of: 40) == true)
+    }
+
+    /// Дышит только голосом: в тишине полотно ложится и лежит ровно.
+    @Test func breathesWithVoiceAndRestsInSilence() async throws {
+        guard let stage = try await Stage() else { return }
+        await stage.play(360) { _ in 0 }
+        #expect(stage.bend < 0.5)
+        await stage.play(60) { $0 / 12 % 2 == 0 ? 0.9 : 0.1 }
+        let loud = stage.bend
+        #expect(loud > 4 && loud < 80)
+        await stage.play(360) { _ in 0 }
+        #expect(stage.bend < 0.5)
+    }
+
+    @Test func followsFingerAndSpringsBack() async throws {
+        guard let stage = try await Stage() else { return }
+        await stage.play(300) { _ in 0 }
+        stage.sheet.touch(CGPoint(x: 190, y: 120))
+        stage.sheet.move(to: CGPoint(x: 260, y: 160))
+        await stage.play(30) { _ in 0 }
+        #expect(stage.bend > 60 && !stage.sheet.isSettled)
+        stage.sheet.release()
+        await stage.play(12) { _ in 0 }
+        let swinging = stage.bend
+        await stage.play(400) { _ in 0 }
+        #expect(swinging > 5 && stage.bend < 0.5 && stage.sheet.isSettled)
+    }
+
+    @Test func pageChangeDoesNotMoveText() throws {
+        let first = try #require(SheetPage(Self.script, around: 10, width: 378, scale: 1))
+        let second = try #require(SheetPage(Self.script, around: 16, width: 378, scale: 1))
+        let old = try #require(first.place(line: 15, word: 2)), new = try #require(second.place(line: 15, word: 2))
+        var sheet = SheetState()
+        sheet.jump(to: old, height: 230)
+        let before = Float(old.minY) - sheet.scroll
+        sheet.shift(by: new.minY - old.minY)
+        #expect(abs(Float(new.minY) - sheet.scroll - before) < 0.01 && abs(sheet.plate.minY - new.minY) < 0.01)
+    }
+}

@@ -1,0 +1,145 @@
+#if os(iOS)
+import MetalKit
+import AxrTubeCore
+
+/// Ведёт полотно на экране: слушает голос, набирает текст кусками и решает, когда можно не рисовать.
+@MainActor
+final class SheetPainter: NSObject, MTKViewDelegate {
+    /// Короче и ближе этого касание считается нажатием на фразу.
+    private static let tapTime = 0.3, tapReach: CGFloat = 10
+
+    var jump: (SpokenLine) -> Void = { _ in }
+
+    private let driver = WaveformFrameDriver()
+    private var renderer: SheetRenderer?
+    private var sheet = SheetState(), fog = FogState()
+    private var page: SheetPage?
+    private var palette = FogPalette.dark
+    private var transcript = SpokenTranscript(cues: [])
+    private var line: Int?, word: Int?
+    private var voice: SheetScope.Voice?
+    private var needsPage = false
+    private var typesetting: Task<Void, Never>?
+    private var lastFrame: CFTimeInterval = 0
+    private var pressed: (point: CGPoint, time: TimeInterval)?
+
+    func start(_ view: MTKView, failed: @escaping () -> Void) {
+        driver.topRate = 60
+        Task { [weak self, weak view] in
+            guard let device = view?.device, let ready = try? await SheetRenderer(device: device) else { return failed() }
+            guard let self, let view else { return }
+            renderer = ready
+            wake(view)
+        }
+    }
+
+    func stop() {
+        driver.stop()
+        typesetting?.cancel()
+    }
+
+    func show(_ view: MTKView, transcript: SpokenTranscript, line: Int?, word: Int?, voice: SheetScope.Voice, palette: FogPalette) {
+        if transcript != self.transcript { (self.transcript, needsPage) = (transcript, true) }
+        (self.line, self.word, self.voice, self.palette) = (line, word, voice, palette)
+        view.clearColor = palette.backdrop
+        driver.synchronize(videoID: voice.videoID, time: voice.time, duration: voice.duration,
+                           running: voice.isPlaying && voice.isVisible, reduceMotion: false)
+        wake(view)
+    }
+
+    private func wake(_ view: MTKView) {
+        let info = ProcessInfo.processInfo
+        let isTight = info.isLowPowerModeEnabled || info.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        view.preferredFramesPerSecond = isTight ? 30 : 60
+        // В фоне рисовать нельзя.
+        let shouldRun = renderer != nil && voice?.isVisible == true
+        if shouldRun, view.isPaused { lastFrame = 0 }
+        view.isPaused = !shouldRun
+    }
+
+    // MARK: Палец
+
+    @objc func finger(_ press: UILongPressGestureRecognizer) {
+        guard let view = press.view as? MTKView else { return }
+        let point = press.location(in: view), now = CACurrentMediaTime()
+        switch press.state {
+        case .began:
+            pressed = (point, now)
+            sheet.touch(point)
+            wake(view)
+        case .changed:
+            sheet.move(to: point)
+        case .ended:
+            sheet.release()
+            if let pressed, now - pressed.time < Self.tapTime,
+               hypot(point.x - pressed.point.x, point.y - pressed.point.y) < Self.tapReach { seek(to: point) }
+        default:
+            sheet.release()
+        }
+    }
+
+    private func seek(to point: CGPoint) {
+        guard let line = page?.line(at: point.y + CGFloat(sheet.scroll)), transcript.lines.indices.contains(line) else { return }
+        jump(transcript.lines[line])
+    }
+
+    // MARK: Текст
+
+    /// Держит звучащее слово в набранном куске. Соседний кусок подменяется незаметно, далёкий открывается сразу.
+    private func follow(_ size: CGSize, scale: CGFloat) {
+        let line = min(line ?? 0, transcript.lines.count - 1)
+        guard line >= 0 else { return }
+        if needsPage || page?.size.width != size.width || page?.covers(line, of: transcript.lines.count) != true {
+            typeset(around: line, size, scale: scale)
+        }
+        guard let place = page?.place(line: line, word: word ?? 0) else { return }
+        sheet.say(place, level: fog.level, isSpoken: self.line != nil && word != nil, height: size.height)
+    }
+
+    /// Набор занимает почти целый кадр, поэтому идёт в стороне, а полотно тем временем движется.
+    private func typeset(around line: Int, _ size: CGSize, scale: CGFloat) {
+        guard typesetting == nil else { return }
+        needsPage = false
+        let transcript = transcript
+        typesetting = Task { [weak self] in
+            let fresh = await Task.detached(priority: .userInitiated) {
+                SheetPage(transcript, around: line, width: size.width, scale: scale)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            typesetting = nil
+            if let fresh { put(fresh, line: line, height: size.height) }
+        }
+    }
+
+    private func put(_ fresh: SheetPage, line: Int, height: CGFloat) {
+        let old = page?.size.width == fresh.size.width ? page?.place(line: line, word: 0) : nil
+        page = fresh
+        renderer?.show(fresh)
+        guard let place = fresh.place(line: line, word: 0) else { return }
+        if let old { sheet.shift(by: place.minY - old.minY) } else { sheet.jump(to: place, height: height) }
+    }
+
+    // MARK: Кадр
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    func draw(in view: MTKView) {
+        let size = view.bounds.size, scale = view.contentScaleFactor
+        let pixels = CGSize(width: size.width * scale, height: size.height * scale)
+        guard let renderer, let voice, voice.isVisible, pixels.width >= 1, pixels.height >= 1 else { return }
+        if view.drawableSize != pixels { view.drawableSize = pixels }
+        follow(size, scale: scale)
+        let now = CACurrentMediaTime(), elapsed = lastFrame > 0 ? now - lastFrame : 0
+        lastFrame = now
+        fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
+        sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable else { return }
+        renderer.draw(sheet, voice: fog, palette: palette, size: SIMD2(Float(size.width), Float(size.height)), into: pass) {
+            $0.present(drawable)
+        }
+        sheet.spendKnock()
+        // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
+        if !voice.isPlaying, fog.isSettled, sheet.isSettled, typesetting == nil { view.isPaused = true }
+    }
+}
+#endif
