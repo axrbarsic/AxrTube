@@ -27,9 +27,32 @@ class MediaFormat {
   bool get isMuxed => mimeType.startsWith('video/') && mimeType.contains(', ');
 }
 
+/// Дорожка субтитров: файл WebVTT на одном языке.
+class CaptionTrack {
+  const CaptionTrack({required this.url, required this.language, required this.name, required this.isRecognized});
+
+  final Uri url;
+  final String language, name;
+
+  /// Распознана автоматически, а не написана автором.
+  final bool isRecognized;
+
+  static List<CaptionTrack> readAll(Json answer) => [
+    for (final track in answer.at(['captions', 'playerCaptionsTracklistRenderer', 'captionTracks']).list)
+      if (track['baseUrl'].link case final url?)
+        CaptionTrack(
+          url: url.replace(queryParameters: {...url.queryParameters, 'fmt': 'vtt'}),
+          language: track['languageCode'].string ?? '',
+          name: track['name'].text ?? track['languageCode'].string ?? '',
+          isRecognized: track['kind'].string == 'asr' || (track['vssId'].string ?? '').startsWith('a.'),
+        ),
+  ];
+}
+
 /// Всё, что нужно плееру: описание ролика и адреса потоков.
 class PlayerInfo {
   const PlayerInfo({
+    this.captions = const [],
     required this.videoId,
     required this.title,
     required this.channel,
@@ -44,6 +67,7 @@ class PlayerInfo {
   final bool isLive;
   final Uri? hls;
   final List<MediaFormat> formats;
+  final List<CaptionTrack> captions;
 
   /// Лучший звук оригинала. На медленной сети берут самый лёгкий.
   MediaFormat? audio({bool lightest = false}) {
@@ -92,6 +116,7 @@ class PlayerInfo {
       isLive: about['isLive'].isTrue,
       hls: hls,
       formats: formats,
+      captions: CaptionTrack.readAll(answer),
     );
   }
 }

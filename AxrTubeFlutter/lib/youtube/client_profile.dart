@@ -57,6 +57,32 @@ class ClientProfile {
       'com.google.android.apps.youtube.vr.oculus/1.65.10 '
       '(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
 
+  static const _chrome =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+  /// Сайт: лента без входа и поиск.
+  static const web = ClientProfile(name: 'WEB', id: '1', version: '2.20260206.01.00', agent: _chrome, visitor: true);
+
+  /// То же с русскими подписями; сами ролики по языку не отбираются.
+  static const search = ClientProfile(
+    name: 'WEB',
+    id: '1',
+    version: '2.20260206.01.00',
+    agent: _chrome,
+    fields: {'hl': 'ru', 'gl': 'RU'},
+  );
+
+  /// Телевизор. К нему привязан вход по коду, поэтому через него идёт всё личное.
+  static const tv = ClientProfile(
+    name: 'TVHTML5',
+    id: '7',
+    version: '7.20260311.12.00',
+    agent: _chrome,
+    host: api,
+    visitor: true,
+  );
+
   /// Vision Pro: первый источник, отдаёт HLS.
   static const vision = ClientProfile(
     name: 'VISIONOS',

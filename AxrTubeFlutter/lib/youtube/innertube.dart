@@ -9,11 +9,16 @@ import 'player_info.dart';
 
 /// Обращения к YouTube от имени одного зрителя.
 class InnerTube {
-  InnerTube(this._http);
+  InnerTube(this._http, {this.token = _noAccount});
 
   static const patience = Duration(seconds: 30);
 
   final http.Client _http;
+
+  /// Действующий ключ входа или `null`, если человек не вошёл.
+  final Future<String?> Function() token;
+
+  static Future<String?> _noAccount() async => null;
 
   /// Под этим кодом YouTube запоминает устройство. Без него часть клиентов отказывает.
   String? _visitor;
@@ -29,22 +34,22 @@ class InnerTube {
       'contentCheckOk': true,
       if (playback.isNotEmpty) 'playbackContext': {'contentPlaybackContext': playback},
     };
-    var answer = await _send('player', client, body);
-    if (_visitor == null) {
-      _visitor = answer.at(['responseContext', 'visitorData']).string;
-      if (stranger && client.secondTry && _visitor != null) answer = await _send('player', client, body);
-    }
+    var answer = await send('player', client, body);
+    if (stranger && client.secondTry && _visitor != null) answer = await send('player', client, body);
     return PlayerInfo.read(answer, videoId);
   }
 
   /// Код посетителя привязан к адресу сети: после её смены старый приводит к отказам.
   void forgetVisitor() => _visitor = null;
 
-  Future<Json> _send(String endpoint, ClientProfile client, Map<String, Object?> body) async {
+  /// Один запрос. `account` — ключ входа; открытый ключ приложения вместе с ним не отправляется.
+  Future<Json> send(String endpoint, ClientProfile client, Map<String, Object?> body, {String? account}) async {
     final visitor = client.visitor ? _visitor : null;
     final answer = await _http
         .post(
-          Uri.parse('${client.host}$endpoint').replace(queryParameters: {'key': client.key, 'prettyPrint': 'false'}),
+          Uri.parse(
+            '${client.host}$endpoint',
+          ).replace(queryParameters: {if (account == null) 'key': client.key, 'prettyPrint': 'false'}),
           headers: {
             'Content-Type': 'application/json',
             'User-Agent': client.agent,
@@ -52,16 +57,25 @@ class InnerTube {
             'X-YouTube-Client-Version': client.version,
             if (client.host == ClientProfile.site) 'Origin': 'https://www.youtube.com',
             'X-Goog-Visitor-Id': ?visitor,
+            if (account != null) 'Authorization': 'Bearer $account',
           },
           body: jsonEncode({...body, 'context': client.context(_visitor)}),
         )
         .timeout(patience);
     if (answer.statusCode ~/ 100 != 2) throw HttpFailure(answer.statusCode);
     try {
-      return Json(jsonDecode(utf8.decode(answer.bodyBytes)));
+      final json = Json(jsonDecode(utf8.decode(answer.bodyBytes)));
+      _visitor ??= json.at(['responseContext', 'visitorData']).string;
+      return json;
     } on FormatException {
       throw const BadAnswer();
     }
+  }
+
+  /// Обычная страница.
+  Future<String?> page(Uri url) async {
+    final answer = await _http.get(url).timeout(patience);
+    return answer.statusCode ~/ 100 == 2 ? utf8.decode(answer.bodyBytes, allowMalformed: true) : null;
   }
 
   /// Версия плеера сайта. Без неё часть клиентов отвечает «обновите страницу».
