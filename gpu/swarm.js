@@ -32,6 +32,7 @@ fn num(at: i32) -> vec4f { let t = w.phase; return mix(w.s[16 + at], w.s[32 + at
 
 // Плоские эффекты живут прямо на экране: место частицы — доля ширины и высоты.
 const flat = /* wgsl */`
+fn bulk(m: Mote) -> f32 { return 1.0; }
 fn project(q: vec3f, x: vec4f, y: vec4f, z: vec4f) -> vec4f { return vec4f((q.xy - 0.5) * w.size, 0.0, 4.2); }
 `;
 
