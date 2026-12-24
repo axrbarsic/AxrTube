@@ -30,7 +30,9 @@ public final class AuthService {
 
     @ObservationIgnored let google: GoogleAccountAPI
     @ObservationIgnored let keys: @Sendable () async -> ClientCredentials
-    @ObservationIgnored private let siteCookie: @Sendable (_ accessToken: String, _ accountID: String?) async -> String?
+    @ObservationIgnored private let siteCookie: @Sendable (_ accessToken: String, _ accountID: String?) async -> SiteCookie.Answer
+    /// Когда Google отказал в куке сайта.
+    @ObservationIgnored private let cookieRefusal: SavedValue<Date>
     @ObservationIgnored private let storage: TokenManager
 
     @ObservationIgnored private var accessToken: String?
@@ -52,7 +54,8 @@ public final class AuthService {
     }
 
     init(storage: TokenManager, google: GoogleAccountAPI, keys: @escaping @Sendable () async -> ClientCredentials,
-         siteCookie: @escaping @Sendable (String, String?) async -> String?) {
+         siteCookie: @escaping @Sendable (String, String?) async -> SiteCookie.Answer, defaults: UserDefaults = .standard) {
+        cookieRefusal = SavedValue("axr.account.cookieRefusedAt.v1", in: defaults)
         (self.storage, self.google, self.keys, self.siteCookie) = (storage, google, keys, siteCookie)
         let saved = storage.initialSnapshot
         (refreshToken, expiry, cookie) = (saved.refreshToken, saved.tokenExpiry, saved.sapisid)
@@ -136,6 +139,7 @@ public final class AuthService {
         startSession()
         // Подробности прошлого аккаунта к новому не относятся.
         forgetAccount()
+        cookieRefusal.defaults.removeObject(forKey: cookieRefusal.key)
         completedSignIns += 1
         await use(tokens)
         loadDetails()
@@ -190,7 +194,11 @@ public final class AuthService {
             let id = await google.accountID(token)
             guard session == self.session else { return }
             accountID = id
-            guard cookie == nil, let fresh = await siteCookie(token, id), session == self.session else { return }
+            guard cookie == nil, cookieRefusal.load().map({ -$0.timeIntervalSinceNow > SiteCookie.pause }) ?? true else { return }
+            let answer = await siteCookie(token, id)
+            guard session == self.session else { return }
+            if answer == .refused { cookieRefusal.save(.now) }
+            guard case .cookie(let fresh) = answer else { return }
             cookie = fresh
             publish()
             await save()

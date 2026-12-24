@@ -43,7 +43,7 @@ private final class FakeGoogle: Sendable {
     }
 
     private func service() -> AuthService {
-        AuthService(storage: storage, google: google.api, keys: { .known }, siteCookie: { token, id in "\(token)/\(id ?? "")" })
+        AuthService(storage: storage, google: google.api, keys: { .known }, siteCookie: { token, id in .cookie("\(token)/\(id ?? "")") })
     }
 
     private func signedIn() async throws -> AuthService {
@@ -143,6 +143,35 @@ private final class FakeGoogle: Sendable {
         #expect(await !auth.signOut())
         #expect(auth.isSignedIn && auth.error != nil && auth.authSnapshot.phase == .secureStoreClearFailed)
         #expect(auth.authSnapshot.accessToken == nil)
+    }
+
+    /// Раньше отклонённый запрос повторялся при каждом запуске.
+    @Test func refusedCookieIsNotAskedAgainUntilNewSignIn() async throws {
+        let name = "axr-cookie-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        func launch() -> AuthService {
+            AuthService(storage: storage, google: google.api, keys: { .known }, siteCookie: { _, _ in
+                asked.withLock { $0 += 1 }
+                return .refused
+            }, defaults: defaults)
+        }
+        let first = launch()
+        first.beginSignIn()
+        try await until { asked.withLock { $0 } == 1 && first.accountID == "42" }
+        try await until { storage.initialSnapshot.refreshToken == "r1" && defaults.dictionaryRepresentation().keys.contains { $0.hasPrefix("axr.account.cookie") } }
+        let second = launch()
+        try await until { second.accountID == "42" }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(second.isSignedIn && asked.withLock { $0 } == 1)
+        second.beginSignIn()
+        try await until { asked.withLock { $0 } == 2 }
+    }
+
+    @Test func onlyClearRefusalStopsAsking() {
+        #expect(SiteCookie.answer(Data(#"{"status":"INVALID_TOKENS"}"#.utf8), status: 403) == .refused)
+        for status in [0, 200, 429, 500] { #expect(SiteCookie.answer(Data(), status: status) == .unknown) }
     }
 
     @Test func readsBrowserAnswer() {

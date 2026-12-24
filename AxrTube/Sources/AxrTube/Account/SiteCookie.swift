@@ -5,7 +5,18 @@ import AxrTubeCore
 /// Меняет ТВ-вход на куку сайта SAPISID: некоторые запросы youtube.com понимают только её.
 /// Google отдаёт её не всем, поэтому без неё приложение тоже работает.
 enum SiteCookie {
-    static func fetch(accessToken: String, accountID: String?) async -> String? {
+    enum Answer: Equatable, Sendable {
+        case cookie(String)
+        /// Google ответил «нет». Повторять то же самое в ближайшее время бесполезно.
+        case refused
+        /// Помешала сеть, или ответ непонятен: можно спросить при следующем запуске.
+        case unknown
+    }
+
+    /// Столько не спрашиваем после отказа.
+    static let pause: TimeInterval = 30 * 86_400
+
+    static func fetch(accessToken: String, accountID: String?) async -> Answer {
         // У временной сессии своё хранилище: чужие куки в приложение не попадут.
         let session = TrafficSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
@@ -16,15 +27,20 @@ enum SiteCookie {
         _ = try? await session.data(for: direct, .account)
         let site = URL(string: "https://www.youtube.com")!
         if let cookie = session.configuration.httpCookieStorage?.cookies(for: site)?.first(where: { $0.name == "SAPISID" }) {
-            return cookie.value
+            return .cookie(cookie.value)
         }
 
-        guard let accountID else { return nil }
+        guard let accountID else { return .unknown }
         var browser = GoogleAccountAPI.form("https://accounts.google.com/oauth/multilogin?source=ChromiumBrowser&reuseCookies=0", [:])
         browser.setValue("MultiBearer \(accessToken):\(accountID)", forHTTPHeaderField: "Authorization")
         browser.httpBody = Data(" ".utf8)
-        guard let (body, _) = try? await session.data(for: browser, .account) else { return nil }
-        return cookie(inBrowserAnswer: body)
+        guard let (body, response) = try? await session.data(for: browser, .account) else { return .unknown }
+        return answer(body, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    static func answer(_ body: Data, status: Int) -> Answer {
+        if let value = cookie(inBrowserAnswer: body) { return .cookie(value) }
+        return [400, 401, 403].contains(status) ? .refused : .unknown
     }
 
     /// Перед JSON стоит `)]}'`, чтобы ответ нельзя было выполнить как скрипт.
