@@ -30,6 +30,20 @@ struct PinnedStreamTests {
         #expect(await cache.segment(video: "v1", rendition: "r", index: 0) == nil)
     }
 
+    /// На заполненном телефоне свайп «Скачать звук» молча ничего не делал.
+    @MainActor
+    @Test func crowdedPhoneStillSavesWhatWasAskedFor() async {
+        let root = tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = StreamSegmentCache(root: root.appendingPathComponent("c"), pinnedRoot: root.appendingPathComponent("p"), minimumFreeBytes: .max / 2)
+        let library = PinnedStreamLibrary(fileURL: root.appendingPathComponent("lib.json"), cache: cache)
+        #expect(await library.pin(Video(id: "asked", title: "", channelTitle: ""), progress: 0, isComplete: false, light: true))
+        #expect(await cache.storeSegment(Data([1]), video: "asked", rendition: "r", index: 0))
+        // Новинки подписок без просьбы последнее место не занимают.
+        #expect(await library.pin(Video(id: "news", title: "", channelTitle: ""), progress: 0, isComplete: false, light: true, fromNews: true) == false)
+        #expect(library.pendingLightAudio == ["asked"])
+    }
+
     @MainActor
     @Test func libraryPinsUpdatesAndRemoves() async {
         let root = tempRoot()

@@ -38,7 +38,8 @@ final class FreshDownloads {
         guard settings.newsAutoDownload, isFree() else { return }
         service.resume()
         if let checkedAt, now.timeIntervalSince(checkedAt) < Self.interval { return }
-        guard hasRoom, let videos = await recent(catalog, as: snapshot, now: now) else { return }
+        guard hasRoom else { service.warn(.newsPaused); return }
+        guard let videos = await recent(catalog, as: snapshot, now: now) else { return }
         checkedAt = now
         news.receive(videos, isAccount: snapshot.accessToken != nil, now: now)
 

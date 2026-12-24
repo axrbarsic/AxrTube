@@ -72,16 +72,19 @@ public enum StreamCachePolicy {
     /// Cache limit: the user's ceiling (2 GB by default), but never leave the
     /// phone with less than ~3 GB free. Играющему ролику немного места остаётся и тогда: без него
     /// запас не копится вовсе, а одни и те же куски качаются заново.
-    public static func limitBytes(availableCapacity: Int64?, current: Int64,
+    /// `reclaimable` — сколько iOS освободит сама, если попросит пользователь.
+    public static func limitBytes(availableCapacity: Int64?, reclaimable: Int64? = nil, current: Int64,
                                   ceiling: Int64 = 2 * 1024 * 1024 * 1024) -> Int64 {
         guard let available = availableCapacity else { return ceiling }
         let allowed = current + available - freeSpaceReserve
-        let playing = min(playingAllowance, current + available - playingReserve)
+        let playing = min(playingAllowance, current + max(available, reclaimable ?? 0) - playingReserve)
         return max(0, min(ceiling, max(allowed, playing)))
     }
 
     /// Около четырёх часов звука.
     static let playingAllowance: Int64 = 256 * 1024 * 1024
+    /// Столько просим освободить сверх остатка: хватит на несколько часов звука.
+    static let downloadRoom: Int64 = 256 * 1024 * 1024
     /// Ниже этого остатка не пишем ничего: телефону он нужнее.
     static let playingReserve: Int64 = 512 * 1024 * 1024
 }

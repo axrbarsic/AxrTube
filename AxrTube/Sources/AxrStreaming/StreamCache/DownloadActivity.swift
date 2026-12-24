@@ -8,6 +8,10 @@ public final class DownloadActivity {
         public var running = 0
         public var bytesPerSecond = 0.0
         public var pausedUntil: Date?
+        /// Сколько места не хватает на iPhone.
+        public var missingSpace: Int64?
+        /// Сколько роликов не далось несколько раз подряд.
+        public var failing = 0
         public init() {}
     }
 
@@ -59,6 +63,8 @@ public struct DownloadOverview: Equatable, Sendable {
         fraction = done / Double(batch.count)
         if !isOnline {
             status = "Ждёт сеть"
+        } else if let missing = now.missingSpace {
+            status = "Мало места: освободите ещё " + missing.formatted(.byteCount(style: .file))
         } else if now.running > 0 {
             let speed = now.bytesPerSecond >= 1000
                 ? " · " + ByteCountFormatter.string(fromByteCount: Int64(now.bytesPerSecond), countStyle: .file) + "/с" : ""
@@ -71,6 +77,8 @@ public struct DownloadOverview: Equatable, Sendable {
             case .hotspot: "Этот Wi-Fi раздаётся с телефона"
             default: "Нет связи по Wi-Fi"
             }
+        } else if now.failing > 0 {
+            status = "Не скачивается: \(now.failing). Попробую ещё раз"
         } else {
             status = "Ждёт очереди"
         }

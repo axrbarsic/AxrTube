@@ -25,6 +25,8 @@ final class SavedStreamService {
     private var networkWatch: Task<Void, Never>?
     private var settings: () -> AppSettings = { AppSettings() }
     private let coverage: SavedWatchedCoverage
+    private let warnings: DownloadWarnings
+    private var spaceWatch: Task<Void, Never>?
     private let clock: () -> Double
     private var activePlaybackID: String?
     private var autoDeleteEpoch: UInt = 0
@@ -46,6 +48,7 @@ final class SavedStreamService {
         self.clock = clock
         self.remoteState = remoteState
         coverage = SavedWatchedCoverage(defaults: defaults)
+        warnings = DownloadWarnings(defaults: defaults)
         excludedFromAutoDownload = Set(defaults.stringArray(forKey: Self.exclusionsKey) ?? [])
     }
 
@@ -60,6 +63,11 @@ final class SavedStreamService {
             networkWatch = Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: NetworkPathObserver.didChange).map({ _ in () }) {
                     self?.networkChanged()
+                }
+            }
+            spaceWatch = Task { [weak self, library] in
+                for await _ in NotificationCenter.default.notifications(named: StreamSegmentCache.ranOutOfSpace).map({ _ in () }) {
+                    if let missing = await library.cache.missingSpace() { self?.warn(.space(missing: missing)) }
                 }
             }
             Task { [weak self, completer, library] in
@@ -81,7 +89,10 @@ final class SavedStreamService {
                     _ = await CaptionShelf.shared.keep(videoID, from: found.info.captionTracks)
                     return found.tracks.map(\.track)
                 }
-                await completer.setActivityHandler { await DownloadActivity.shared.set($0) }
+                await completer.setActivityHandler { [weak self] now in
+                    await DownloadActivity.shared.set(now)
+                    if now.failing > 0 { await self?.warn(.failing(now.failing)) }
+                }
                 await library.validateCompleted()
                 self?.resume()
                 await self?.nameRecovered(api: api)
@@ -90,6 +101,11 @@ final class SavedStreamService {
             resume()
             Task { await syncWatchLater() }
         }
+    }
+
+    /// Говорит о помехе сам, но об одной и той же не чаще положенного.
+    func warn(_ warning: DownloadWarning) {
+        if warnings.shouldShow(warning) { notice = warning.text }
     }
 
     /// Wi-Fi появился: очередь продолжается сразу.
@@ -199,7 +215,10 @@ final class SavedStreamService {
                 await self.library.makeLight(id)
             }
             guard authorized() else { onResult?(.superseded); return }
-            guard let entry = self.library.entry(id) else { onResult?(.failed); return }
+            guard let entry = self.library.entry(id) else {
+                onResult?(await self.library.cache.missingSpace().map { .noSpace(missing: $0) } ?? .failed)
+                return
+            }
             if entry.isComplete { onResult?(.ready(audioOnly: entry.isAudioOnly)) }
             else { self.resume(); onResult?(.queued(audioOnly: entry.isAudioOnly)) }
         }

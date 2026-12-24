@@ -2,7 +2,7 @@ import Foundation
 
 /// Новинки подписок, скачанные без просьбы: живут недолго и качаются только по бесплатной сети.
 extension PinnedStreamLibrary {
-    static let freeNetworkMarker = "pin-free-network-only"
+    nonisolated static let freeNetworkMarker = "pin-free-network-only"
     private static let newsLifetime: TimeInterval = 7 * 86_400
     private static let heardLifetime: TimeInterval = 3600
     private static let newsLimit: Int64 = 4 << 30

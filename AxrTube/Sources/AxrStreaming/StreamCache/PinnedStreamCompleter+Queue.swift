@@ -22,6 +22,7 @@ extension PinnedStreamCompleter {
                     continue
                 }
                 retryAfter = retryAfter.filter { ids.contains($0.key) }
+                failures = failures.filter { ids.contains($0.key) }
                 let active = await proxy.activeVideoID
                 if let active, ids.contains(active), await isLight(active) { await proxy.keepWholeTrack(active) }
 
@@ -68,6 +69,8 @@ extension PinnedStreamCompleter {
         }
         var now = DownloadActivity.Now()
         (now.running, now.bytesPerSecond, now.pausedUntil) = (running, speed, pace.pausedUntil)
+        now.missingSpace = await cache.missingSpace()
+        now.failing = failures.values.count { $0 >= 3 }
         await onActivity(now)
     }
 

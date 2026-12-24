@@ -22,9 +22,16 @@ public actor StreamSegmentCache {
     private var pinGenerations: [String: UUID] = [:]
     private var transientBytes: Int64?
     private let minimumFreeBytes: Int64
+    private let measureFree: (@Sendable (_ isAsked: Bool) -> Int64?)?
+    /// Последняя запись, о которой просил пользователь, не поместилась.
+    private var isShort = false
+
+    /// Не хватило места для того, о чём попросили.
+    public static let ranOutOfSpace = Notification.Name("axr.space.short")
 
     public init(root: URL, pinnedRoot: URL? = nil, limitBytes: Int64 = 2 * 1024 * 1024 * 1024,
-                minimumFreeBytes: Int64 = 0) {
+                minimumFreeBytes: Int64 = 0, freeSpace: (@Sendable (_ isAsked: Bool) -> Int64?)? = nil) {
+        measureFree = freeSpace
         self.root = root
         self.pinnedRoot = pinnedRoot ?? root.deletingLastPathComponent().appendingPathComponent(root.lastPathComponent + "-pinned")
         self.limitBytes = max(0, limitBytes)
@@ -40,9 +47,7 @@ public actor StreamSegmentCache {
     public func setLimit(_ bytes: Int64) { limitBytes = max(0, bytes) }
 
     func applyCeiling(_ ceiling: Int64) {
-        let available = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?
-            .volumeAvailableCapacity.map(Int64.init)
-        setLimit(StreamCachePolicy.limitBytes(availableCapacity: available, current: totalBytes(), ceiling: ceiling))
+        setLimit(StreamCachePolicy.limitBytes(availableCapacity: freeBytes(isAsked: false), reclaimable: freeBytes(isAsked: true), current: totalBytes(), ceiling: ceiling))
         evictIfNeeded()
     }
 
@@ -178,14 +183,45 @@ public actor StreamSegmentCache {
             evict(to: target, alsoProtect: video)
             guard totalBytes() + delta <= limitBytes else { return false }
         }
-        let reserve = video == protectedVideo ? min(minimumFreeBytes, StreamCachePolicy.playingReserve) : minimumFreeBytes
-        if reserve > 0, let free = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?
-            .volumeAvailableCapacity, Int64(free) < reserve + Int64(data.count) { return false }
+        // Большой остаток бережём от того, что приложение качает само. Просьбе пользователя он не помеха.
+        let isAsked = video == protectedVideo || !cacheWrite && !isNews(video, writing: url)
+        let reserve = isAsked ? min(minimumFreeBytes, StreamCachePolicy.playingReserve) : minimumFreeBytes
+        if reserve > 0, let free = freeBytes(isAsked: isAsked), free < reserve + Int64(data.count) {
+            if isAsked {
+                isShort = true
+                NotificationCenter.default.post(name: Self.ranOutOfSpace, object: self)
+            }
+            return false
+        }
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Atomic: a half-written file must never be served as a segment.
         guard (try? data.write(to: url, options: .atomic)) != nil else { return false }
+        if isAsked { isShort = false }
         if cacheWrite, let transientBytes { self.transientBytes = max(0, transientBytes + delta) }
         return true
+    }
+
+    /// Сколько места нужно освободить, чтобы загрузки продолжились. `nil`, если места хватает.
+    public func missingSpace() -> Int64? {
+        guard isShort, let free = freeBytes(isAsked: true) else { return nil }
+        let missing = min(minimumFreeBytes, StreamCachePolicy.playingReserve) + StreamCachePolicy.downloadRoom - free
+        if missing <= 0 { isShort = false }
+        return missing > 0 ? missing : nil
+    }
+
+    /// Новинка подписок, о которой не просили. Метку могут записывать прямо сейчас.
+    private func isNews(_ video: String, writing url: URL) -> Bool {
+        let marker = namedURL(video: video, name: PinnedStreamLibrary.freeNetworkMarker)
+        return url == marker || (try? Data(contentsOf: marker)) == Data("1".utf8)
+    }
+
+    /// Для просьбы пользователя считается и то место, которое iOS освободит сама.
+    private func freeBytes(isAsked: Bool) -> Int64? {
+        if let measureFree { return measureFree(isAsked) }
+        let values = try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+        let plain = values?.volumeAvailableCapacity.map(Int64.init)
+        guard isAsked, let reclaimable = values?.volumeAvailableCapacityForImportantUsage else { return plain }
+        return max(plain ?? 0, reclaimable)
     }
 
     // MARK: Eviction
