@@ -105,6 +105,8 @@ import Testing
     /// Убранный «Ковёр» мог остаться в настройках телефона.
     @Test func removedCarpetFallsBackToJelly() throws {
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"transcriptStyle":"carpet"}"#.utf8))
-        #expect(settings.transcriptStyle == .sheet && AppSettings.TranscriptStyle.sheet.other == .sea)
+        #expect(settings.transcriptStyle == .sheet)
+        let styles = sequence(first: AppSettings.TranscriptStyle.sheet, next: \.next).prefix(4)
+        #expect(Array(styles) == [.sheet, .sea, .wall, .sheet])
     }
 }

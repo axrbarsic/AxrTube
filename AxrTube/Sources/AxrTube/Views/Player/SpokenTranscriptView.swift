@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Бегущая стенограмма под плеером боевого режима: резиновое полотно, море слов или спокойный список.
+/// Бегущая стенограмма под плеером боевого режима: резиновое полотно, море слов, монолит или спокойный список.
 /// Касание фразы перематывает к ней. Список можно листать, слежение на это время замирает.
 struct SpokenTranscriptView: View {
     /// Полоса под кнопками или сцена на весь экран.
@@ -53,15 +53,24 @@ struct SpokenTranscriptView: View {
     private var buttons: some View {
         HStack(spacing: 0) {
             if isSheet, !model.transcript.lines.isEmpty {
-                button(store.settings.transcriptStyle == .sheet ? "sparkles" : "water.waves",
+                button(nextIcon,
                        "Вид стенограммы: \(store.settings.transcriptStyle.displayName)", "combat.transcriptStyle") {
-                    store.settings.transcriptStyle = store.settings.transcriptStyle.other
+                    store.settings.transcriptStyle = store.settings.transcriptStyle.next
                 }
             }
             button(place == .strip ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
                    place == .strip ? "Стенограмма на весь экран" : "Свернуть стенограмму", "combat.spokenToggle", action: toggle)
         }
         .padding(4)
+    }
+
+    /// Значок вида, который откроется следующим.
+    private var nextIcon: String {
+        switch store.settings.transcriptStyle.next {
+        case .sea: "sparkles"
+        case .wall: "text.justify"
+        case .sheet, .calm: "water.waves"
+        }
     }
 
     private func button(_ icon: String, _ label: String, _ name: String, action: @escaping () -> Void) -> some View {
@@ -101,7 +110,10 @@ struct SpokenTranscriptView: View {
 
     @ViewBuilder private var sheet: some View {
         let pinch: (Bool) -> Void = { opens in if opens == (place == .strip) { toggle() } }
-        if store.settings.transcriptStyle == .sea {
+        if store.settings.transcriptStyle == .wall {
+            WallScope(transcript: model.transcript, voice: voice, corner: place == .strip ? CGSize(width: 74, height: 38) : CGSize(width: 94, height: 48),
+                      time: { [vm] in vm.spokenTime }, jump: jump, pinch: pinch, failed: { sheetFailed = true })
+        } else if store.settings.transcriptStyle == .sea {
             SeaScope(transcript: model.transcript, voice: voice, time: { [vm] in vm.spokenTime },
                      jump: jump, pinch: pinch, failed: { sheetFailed = true })
         } else {
@@ -159,11 +171,13 @@ struct SpokenTranscriptView: View {
         }
     }
 
-    private func jump(to line: SpokenLine) {
+    private func jump(to line: SpokenLine) { jump(to: line.start) }
+
+    private func jump(to time: TimeInterval) {
         AxrHaptics.shared.perform(.seekCommit)
         release?.cancel()
         isHeld = false
-        vm.seek(to: line.start)
+        vm.seek(to: time)
     }
 
     private var note: some View {
