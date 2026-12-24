@@ -1,24 +1,38 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../player/player.dart';
 import '../youtube/source_resolver.dart';
 import '../youtube/video_link.dart';
 
-/// Состояние экрана пробы: ссылка, поиск источника, итог.
-class FindVideoModel extends ChangeNotifier {
-  FindVideoModel(this._resolve);
+typedef Resolve = Future<PlayableSource> Function(String videoId, {bool audioOnly});
 
-  final Future<PlayableSource> Function(String videoId, {bool audioOnly}) _resolve;
+/// Состояние экрана пробы: ссылка, поиск источника, что играет.
+class FindVideoModel extends ChangeNotifier {
+  FindVideoModel(this._resolve, this.player) {
+    _watching = player.states.listen((state) {
+      playback = state;
+      if (state.error case final error?) problem = 'Не играет: $error';
+      notifyListeners();
+    });
+  }
+
+  final Resolve _resolve;
+  final Player player;
+  late final StreamSubscription<PlayerState> _watching;
   int _search = 0;
   bool _closed = false;
 
   bool isSearching = false;
   PlayableSource? source;
+  PlayerState playback = const PlayerState();
   String? problem;
 
-  Future<void> find(String input, {bool audioOnly = false}) async {
+  /// Находит звук ролика и сразу включает его.
+  Future<void> play(String input) async {
     final search = ++_search;
     final id = videoIdFrom(input);
-    source = null;
     problem = id == null ? 'Это не похоже на ссылку YouTube' : null;
     isSearching = id != null;
     notifyListeners();
@@ -27,13 +41,15 @@ class FindVideoModel extends ChangeNotifier {
     PlayableSource? found;
     String? failure;
     try {
-      found = await _resolve(id, audioOnly: audioOnly);
+      found = await _resolve(id, audioOnly: true);
+      // Пока искали, человек мог спросить другой ролик или уйти.
+      if (_closed || search != _search) return;
+      await player.open(found);
     } on Exception catch (error) {
       failure = '$error';
     }
-    // Пока искали, человек мог спросить другой ролик или уйти.
     if (_closed || search != _search) return;
-    source = found;
+    source = found ?? source;
     problem = failure;
     isSearching = false;
     notifyListeners();
@@ -42,6 +58,7 @@ class FindVideoModel extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    unawaited(_watching.cancel());
     super.dispose();
   }
 }
