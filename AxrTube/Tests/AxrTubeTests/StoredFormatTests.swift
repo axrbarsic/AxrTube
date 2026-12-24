@@ -24,7 +24,7 @@ struct StoredFormatTests {
      "seekForwardSeconds":45,"controlsHideTimeout":7,"videoGravityMode":"fill","loopEnabled":true,
      "shuffleEnabled":true,"queueShuffleEnabled":true,"compactThumbnails":true,
      "compactSearchCards":true,"compactMediaLibraryCards":true,"oscilloscopeEnabled":true,"scopeStyle":"beam","hideShorts":true,
-     "hideLiveShorts":true,"hideVideoPremieres":true,"showMovies":true,"hideWatched":true,"spokenTranscript":false,"transcriptStyle":"calm",
+     "hideLiveShorts":true,"hideVideoPremieres":true,"showMovies":true,"hideWatched":true,"combatCovers":false,"spokenTranscript":false,"transcriptStyle":"calm",
      "themeName":"SignalMap","appearance":"matrix","prefetchUpNextEnabled":true,"dataSaver":"off",
      "combatMode":true,"watchLaterAutoDownload":false,"deleteSavedAfterWatching":true,
      "newsAutoDownload":false,"newsSkippedChannels":{"UC3":"Три"},

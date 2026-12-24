@@ -6,13 +6,13 @@ extension InnerTubeAPI {
     /// вход по коду с экрана действует только для него.
     func browse(
         _ id: String, after next: String?, as client: ClientProfile = .tv, host: ClientProfile.Host? = nil,
-        params: String? = nil, visitor: String? = nil, for purpose: TrafficPurpose = .catalog
+        params: String? = nil, visitor: String? = nil, for purpose: TrafficPurpose = .catalog, fields: String? = nil
     ) async throws -> JSON {
         var body: [String: Any] = next.map { ["continuation": $0] } ?? ["browseId": id]
         if next == nil { body["params"] = params }
         body["visitorData"] = visitor
         let signature: Signature = client.host == .api && host == nil ? .account(authToken) : .none
-        return try await send(Call(endpoint: "browse", client: client, signature: signature, purpose: purpose, host: host, body: body))
+        return try await send(Call(endpoint: "browse", client: client, signature: signature, purpose: purpose, host: host, body: body, fields: fields))
     }
 
     /// Без входа отвечает сайт, со входом телевизионный клиент.

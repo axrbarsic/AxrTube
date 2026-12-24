@@ -96,6 +96,10 @@ struct YTSettingsView: View {
                 }
                 .tint(YTColor.accent)
                 .accessibilityIdentifier("settings.combat")
+                Toggle(isOn: $store.settings.combatCovers) {
+                    caption("Обложки в боевом режиме", "Мелкая картинка за текстом карточки, около 14 КБ на ролик.")
+                }
+                .accessibilityIdentifier("settings.combatCovers")
                 Text("Только звук на любой сети. Без видеопотока, фоновых загрузок и предзагрузки следующих роликов. Если отдельного звука нет, ролик не запустится. После выключения вернутся обычные настройки.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Picker("Осциллограф боевого режима", selection: $store.settings.scopeStyle) {

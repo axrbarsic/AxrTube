@@ -3,7 +3,7 @@ import Foundation
 /// Где остановился каждый ролик. Запись лежит в файле, который заменяется
 /// целиком, а копия в настройках нужна на случай его потери.
 public actor VideoStateStore {
-    public struct State: Codable, Sendable {
+    public struct State: Codable, Equatable, Sendable {
         public var position: TimeInterval
         public var watchedFraction: Double
         public var duration: TimeInterval
@@ -58,8 +58,8 @@ public actor VideoStateStore {
 
     public func state(for videoId: String) -> State? { states[videoId] }
 
-    /// Все начатые ролики и досмотрен ли каждый до конца.
-    public func completion() -> [String: Bool] { states.mapValues(\.isCompleted) }
+    /// Все начатые ролики разом.
+    public func all() -> [String: State] { states }
 
     public func restoredPosition(for videoId: String, actualDuration: TimeInterval) -> TimeInterval {
         states[videoId].map {
@@ -89,6 +89,7 @@ public actor VideoStateStore {
     public func clear(videoId: String) {
         states[videoId] = nil
         write()
+        NotificationCenter.default.post(name: .videoStateDidChange, object: videoId)
     }
 
     private func forgetOldest() {

@@ -22,7 +22,6 @@ struct YTSubscriptionsView: View {
     @State private var filter: SubscriptionFeedFilter = .all
     @State private var shorts: ShortsLaunch?
     @State private var isAtTop = true
-    @State private var completion: [String: Bool] = [:]
     @Environment(FollowedChannelsModel.self) private var followed
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
@@ -61,7 +60,6 @@ struct YTSubscriptionsView: View {
         }
         .background(YTColor.background)
         .shortsPlayer($shorts)
-        .trackCompletion($completion)
         .toast(message: $notice, duration: 3, bottomPadding: 24)
         .onChange(of: feed.videos) { _, videos in receive(videos) }
         .onChange(of: isSelected, initial: true) { wasSelected, selected in
@@ -169,7 +167,7 @@ struct YTSubscriptionsView: View {
     }
 
     private var filtered: [Video] {
-        FeedVisibility(settings: store.settings, completion: completion)
+        FeedVisibility(settings: store.settings, completion: store.settings.hideWatched ? WatchedLibrary.shared.completion : [:])
             .apply(to: filter.apply(to: feed.videos, showShorts: store.settings.showShorts))
     }
 

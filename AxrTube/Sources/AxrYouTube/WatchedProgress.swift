@@ -5,12 +5,14 @@ public struct WatchedProgress: Equatable, Sendable {
     public let fraction: Double
     public let duration: TimeInterval
 
-    /// Позиция с телефона точнее процента, который присылает YouTube.
-    public init?(local: VideoStateStore.State?, video: Video) {
-        let value = local.map { $0.isCompleted ? 1 : $0.watchedFraction } ?? video.watchProgress ?? 0
+    /// Верим только записи телефона. Процент от YouTube отмечал досмотренными ролики,
+    /// которые здесь не открывали, и на разных страницах приходил разным.
+    public init?(_ state: VideoStateStore.State?, length: TimeInterval?) {
+        guard let state else { return nil }
+        let value = state.isCompleted ? 1 : state.watchedFraction
         guard value.isFinite, value > 0.01 else { return nil }
         fraction = min(value, 1)
-        duration = local.map(\.duration).flatMap { $0 > 0 ? $0 : nil } ?? video.duration ?? 0
+        duration = state.duration > 0 ? state.duration : length ?? 0
     }
 
     public var isFinished: Bool { fraction >= PlaybackPositionPolicy.completionFraction }

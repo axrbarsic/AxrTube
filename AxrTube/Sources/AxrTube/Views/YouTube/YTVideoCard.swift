@@ -15,7 +15,6 @@ struct YTVideoCard: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerStateStore.self) private var player: PlayerStateStore?
-    @State private var saved: VideoStateStore.State?
     @State private var library = PinnedStreamLibrary.shared
     @State private var isSwiping = false
 
@@ -38,8 +37,11 @@ struct YTVideoCard: View {
             if store.settings.combatMode {
                 YTCombatCard(title: displayTitle, channel: video.channelTitle, details: details,
                              length: video.formattedDuration, isLive: video.isLive, watched: watched,
+                             cover: store.settings.combatCovers ? video.combatCoverURLs : [],
                              saved: library.entry(video.id).map(SavedOnPhone.init), isNew: isNew,
                              nowPlaying: nowPlaying, player: player) {
+                    YTCardAvatar(video: video, size: 34)
+                } menu: {
                     YTVideoMenu(video: video, currentPlaylistId: currentPlaylistId)
                 }
             } else {
@@ -50,13 +52,7 @@ struct YTVideoCard: View {
             }
         }
         .buttonStyle(YTPressStyle())
-        .onReceive(NotificationCenter.default.publisher(for: .videoStateDidChange).receive(on: RunLoop.main)) { note in
-            guard note.object as? String == video.id else { return }
-            Task { saved = await VideoStateStore.shared.state(for: video.id) }
-        }
         .task(id: "\(video.id)-\(store.settings.combatMode)") {
-            // Прогресс лежит на телефоне, поэтому нужен и в боевом режиме.
-            saved = await VideoStateStore.shared.state(for: video.id)
             guard !store.settings.combatMode else { return }
             // Warm stream data while the card is on screen so the tap starts instantly.
             await VideoPreloadCache.shared.prefetch(video.id, categories: store.settings.activeSponsorCategories)
@@ -125,7 +121,7 @@ struct YTVideoCard: View {
             .background(YTColor.placeholder)
             .overlay { if let nowPlaying { NowPlayingCover(state: nowPlaying, isCompact: style == .row) } }
             .overlay(alignment: .bottomTrailing) { durationBadge.padding(6) }
-            .overlay(alignment: .bottom) { progressBar }
+            .watchedMark(video.id)
             .clipped()
     }
 
@@ -148,14 +144,7 @@ struct YTVideoCard: View {
             .background(background, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 
-    @ViewBuilder
-    private var progressBar: some View {
-        if nowPlaying != nil, let player {
-            NowPlayingBar(player: player)
-        } else if let watched { YTWatchedBar(fraction: watched.fraction) }
-    }
-
-    private var watched: WatchedProgress? { WatchedProgress(local: saved, video: video) }
+    private var watched: WatchedProgress? { WatchedLibrary.shared.progress(video.id, length: video.duration) }
 
     private var displayTitle: String {
         video.title

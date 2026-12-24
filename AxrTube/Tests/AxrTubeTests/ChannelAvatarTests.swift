@@ -26,6 +26,19 @@ struct ChannelAvatarTests {
         #expect(VideoReader.avatar(JSON(["title": "x"])) == nil)
     }
 
+    @Test func avatarsAreAskedSmall() {
+        func small(_ address: String) -> String { ChannelReader.small(URL(string: address)!).absoluteString }
+        #expect(small("https://yt3.ggpht.com/a=s900-c-k-c0x00ffffff-no-rj") == "https://yt3.ggpht.com/a=s176-c-k-c0x00ffffff-rj")
+        #expect(small("https://yt3.ggpht.com/a") == "https://yt3.ggpht.com/a")
+    }
+
+    /// Обрыв сети не должен оставить букву вместо аватара до перезапуска.
+    @Test func failureIsAskedAgain() async {
+        let cache = ChannelAvatarCache(), url = URL(string: "https://yt3.ggpht.com/c")
+        #expect(await cache.avatar(for: "UC1") { nil } == nil)
+        #expect(await cache.avatar(for: "UC1") { url } == url)
+    }
+
     @Test func cacheFetchesEachChannelOnce() async {
         let cache = ChannelAvatarCache()
         let counter = Counter()

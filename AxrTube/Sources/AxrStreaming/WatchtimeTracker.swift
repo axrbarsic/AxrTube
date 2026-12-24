@@ -35,7 +35,8 @@ public final class WatchtimeTracker {
             if old.from == nil {
                 await api.reportPlaybackStarted(videoId: old.video, cpn: old.session, trackingURLs: old.addresses)
             }
-            await states.save(videoId: old.video, position: position, duration: duration)
+            // Ролик могли закрыть, не дождавшись звука: ноль не должен стереть прежнюю отметку.
+            await states.savePassiveCheckpoint(videoId: old.video, position: position, duration: duration)
             await Self.report(old, from: old.from ?? 0, to: position, api: api)
         }
     }
@@ -56,7 +57,7 @@ public final class WatchtimeTracker {
         if current.from == nil {
             await api.reportPlaybackStarted(videoId: current.video, cpn: current.session, trackingURLs: current.addresses)
         }
-        await states.save(videoId: current.video, position: position, duration: duration)
+        await states.savePassiveCheckpoint(videoId: current.video, position: position, duration: duration)
         await Self.report(current, from: from, to: position, api: api)
     }
 

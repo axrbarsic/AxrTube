@@ -43,6 +43,7 @@ struct EndCardsLayer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.black.opacity(0.65))
             }
+            .watchedMark(card.videoId)
             .clipShape(.rect(cornerRadius: 6))
             .overlay { RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.4)) }
         }

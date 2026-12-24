@@ -13,7 +13,7 @@ import Testing
 struct PlaybackPolicyTests {
     private static let allowed: Set<TrafficPurpose> = [
         .account, .streamAddress, .audio, .segments,
-        .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory, .requestedAudio,
+        .catalog, .recommendations, .comments, .transcript, .summary, .action, .link, .watchHistory, .requestedAudio, .thumbnail,
     ]
 
     private func replay(_ body: String = "{}") -> YouTubeReplay {
@@ -50,14 +50,15 @@ struct PlaybackPolicyTests {
         #expect(replay.requested.isEmpty)
     }
 
-    @Test func dateAndAvatarLookupsStayOffline() async throws {
+    @Test func dateLookupsStayOfflineAndAvatarsAskOneField() async throws {
         let replay = replay()
         let api = InnerTubeAPI(authToken: nil, session: replay.session(policy: .combat))
         _ = try? await api.publicationDate(of: "plain")
-        _ = try? await api.channelAvatar("UC1")
         #expect(replay.requested.isEmpty)
+        _ = try? await api.channelAvatar("UC1")
+        #expect(replay.requested.last?.query()?.contains("fields=metadata/channelMetadataRenderer/avatar") == true)
         _ = try? await api.search("музыка", after: nil, filter: SearchFilter())
-        #expect(replay.requested.count == 1)
+        #expect(replay.requested.count == 2)
     }
 
     /// Настоящий ответ YouTube: от выбора ролика до списка дорожек.

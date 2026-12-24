@@ -25,6 +25,12 @@ final class RemoteImageLoader: @unchecked Sendable {
         session = TrafficSession(configuration: config)
     }
 
+    /// Значки каналов и самые мелкие обложки разрешены и в боевом режиме.
+    private static func purpose(_ url: URL) -> TrafficPurpose {
+        let isAvatar = url.host()?.hasPrefix("yt3.") == true
+        return isAvatar || url.lastPathComponent == "mqdefault.jpg" ? .thumbnail : .artwork
+    }
+
     func cached(_ url: URL) -> UIImage? {
         memory.object(forKey: url as NSURL)
     }
@@ -59,7 +65,7 @@ final class RemoteImageLoader: @unchecked Sendable {
         lock.withLock {
             inFlight[url] = nil
             // Отказ боевого режима не ошибка: после него ссылку надо пробовать сразу.
-            if image == nil, PlaybackPolicy.current.allows(.artwork) { failedAt[url] = Date() } else { failedAt[url] = nil }
+            if image == nil, PlaybackPolicy.current.allows(Self.purpose(url)) { failedAt[url] = Date() } else { failedAt[url] = nil }
         }
         if let image {
             let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
@@ -69,10 +75,12 @@ final class RemoteImageLoader: @unchecked Sendable {
 
     private func download(_ url: URL) async -> UIImage? {
         for attempt in 0..<3 {
-            let cacheOnly = !PlaybackPolicy.current.allows(.artwork)
+            let policy = PlaybackPolicy.current, purpose = Self.purpose(url), cacheOnly = !policy.allows(purpose)
             do {
-                let request = URLRequest(url: url, cachePolicy: cacheOnly ? .returnCacheDataDontLoad : .returnCacheDataElseLoad)
-                let (data, response) = try await session.data(for: request, .artwork)
+                var request = URLRequest(url: url, cachePolicy: cacheOnly ? .returnCacheDataDontLoad : .returnCacheDataElseLoad)
+                // На слабой сети обложка уступает дорогу звуку.
+                if policy.isCombat { request.networkServiceType = .background }
+                let (data, response) = try await session.data(for: request, purpose)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 200
                 // 404/410 are final (missing size variant); retry only transient errors.
                 if status == 404 || status == 410 { return nil }

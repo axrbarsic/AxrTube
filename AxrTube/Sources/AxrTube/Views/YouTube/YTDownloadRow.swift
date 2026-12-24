@@ -50,6 +50,7 @@ struct YTDownloadRow: View {
                 .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
                 .padding(4)
             }
+            .watchedMark(item.videoID)
             .overlay(alignment: .bottom) {
                 if let fraction = progress {
                     GeometryReader { geo in

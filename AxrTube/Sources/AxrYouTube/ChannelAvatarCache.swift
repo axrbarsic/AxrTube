@@ -5,13 +5,11 @@ import Foundation
 public actor ChannelAvatarCache {
     public static let shared = ChannelAvatarCache()
 
-    private var resolved: [String: URL?] = [:]
+    private var resolved: [String: URL] = [:]
     private var inFlight: [String: Task<URL?, Never>] = [:]
     private var running = 0
     private var waiters: [CheckedContinuation<Void, Never>] = []
     private let limit = 4
-
-    public func cached(_ channelID: String) -> URL?? { resolved[channelID] }
 
     public func avatar(for channelID: String, fetch: @escaping @Sendable () async -> URL?) async -> URL? {
         if let known = resolved[channelID] { return known }
@@ -26,7 +24,8 @@ public actor ChannelAvatarCache {
         inFlight[channelID] = task
         let url = await task.value
         inFlight[channelID] = nil
-        resolved[channelID] = url
+        // Неудачу не запоминаем: на слабой сети буква вместо аватара осталась бы до перезапуска.
+        if let url { resolved[channelID] = url }
         return url
     }
 

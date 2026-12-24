@@ -56,6 +56,7 @@ struct YTShortsShelf: View {
                 .shadow(color: .black.opacity(0.7), radius: 3)
                 .padding(8)
             }
+            .watchedMark(video.id)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

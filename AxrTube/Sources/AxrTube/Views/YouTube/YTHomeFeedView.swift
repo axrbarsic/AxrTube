@@ -8,7 +8,6 @@ struct YTHomeFeedView: View {
     @State private var shorts: ShortsLaunch?
     @State private var isAtTop = true
     @State private var isVisible = false
-    @State private var completion: [String: Bool] = [:]
     /// Обновление повторным тапом по вкладке показывает тот же индикатор, что и свайп.
     @State private var isTabRefreshing = false
     @Environment(AuthService.self) private var auth
@@ -59,7 +58,6 @@ struct YTHomeFeedView: View {
         }
         .background(YTColor.background)
         .shortsPlayer($shorts)
-        .trackCompletion($completion)
         .task(id: auth.authSnapshot) {
             await model.applyAuthSnapshot(auth.authSnapshot)
         }
@@ -212,7 +210,7 @@ struct YTHomeFeedView: View {
         return visibility.apply(to: model.shorts)
     }
 
-    private var visibility: FeedVisibility { FeedVisibility(settings: store.settings, completion: completion) }
+    private var visibility: FeedVisibility { FeedVisibility(settings: store.settings, completion: store.settings.hideWatched ? WatchedLibrary.shared.completion : [:]) }
 
     private func open(_ video: Video) {
         if video.playlistId == video.id {

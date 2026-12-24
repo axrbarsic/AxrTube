@@ -2,10 +2,10 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Карточка боевого режима: только текст, без обложки и аватара.
+/// Карточка боевого режима: текст поверх мелкой обложки, которая растворяется в цвете темы.
 /// Полоса просмотра идёт от края до края экрана и заодно отделяет ролики друг от друга.
 /// Высота у всех одинаковая: место под каждую строку занято, даже если YouTube её не прислал.
-struct YTCombatCard<Menu: View>: View {
+struct YTCombatCard<Avatar: View, Menu: View>: View {
     let title: String
     let channel: String
     /// Просмотры и дата.
@@ -14,6 +14,8 @@ struct YTCombatCard<Menu: View>: View {
     let length: String
     let isLive: Bool
     let watched: WatchedProgress?
+    /// Пусто, если обложки выключены.
+    var cover: [URL] = []
     /// Скачан или качается; `nil`, если ролик не скачивали.
     var saved: SavedOnPhone?
     /// Появился в подписках с прошлого захода.
@@ -21,6 +23,7 @@ struct YTCombatCard<Menu: View>: View {
     /// Ролик сейчас в плеере.
     var nowPlaying: NowPlaying?
     var player: PlayerStateStore?
+    @ViewBuilder let avatar: Avatar
     @ViewBuilder let menu: Menu
 
     private var isFinished: Bool { watched?.isFinished == true }
@@ -37,7 +40,8 @@ struct YTCombatCard<Menu: View>: View {
                 // Кнопка выше строки текста: под коротким названием она оставляла бы пустоту.
                 menu.padding(.vertical, -6)
             }
-            HStack(alignment: .lastTextBaseline, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 10) {
+                avatar
                 VStack(alignment: .leading, spacing: 2) {
                     // Нет просмотров и даты — канал опускается на нижнюю строку, высота та же.
                     if details.isEmpty { Text(verbatim: " ") }
@@ -67,6 +71,8 @@ struct YTCombatCard<Menu: View>: View {
             .lineLimit(1)
         }
         .multilineTextAlignment(.leading)
+        // Ореол цвета фона отделяет буквы от пёстрой обложки.
+        .shadow(color: cover.isEmpty ? .clear : YTColor.background, radius: 3)
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .padding(.top, 14)
@@ -85,6 +91,7 @@ struct YTCombatCard<Menu: View>: View {
         }
         .overlay { if isOffline { SavedOnPhoneFrame() } }
         .nowPlayingBackground(nowPlaying)
+        .background { if !cover.isEmpty { YTCombatCover(urls: cover) } }
         .contentShape(Rectangle())
     }
 
@@ -93,24 +100,6 @@ struct YTCombatCard<Menu: View>: View {
             .font(.system(.title2, design: .rounded, weight: .bold))
             .monospacedDigit()
             .foregroundStyle(isFinished && nowPlaying == nil ? YTColor.secondaryText : YTColor.accent)
-    }
-}
-
-/// Полоска просмотренного: на обложках тонкая, в боевом режиме во всю ширину экрана.
-struct YTWatchedBar: View {
-    let fraction: Double
-    var track = Color.white.opacity(0.35)
-    var height: CGFloat = 3
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(track)
-                Rectangle().fill(YTColor.played).frame(width: geo.size.width * min(fraction, 1))
-            }
-        }
-        .frame(height: height)
-        .accessibilityHidden(true)
     }
 }
 #endif

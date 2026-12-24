@@ -21,17 +21,17 @@ struct FeedVisibilityTests {
         let videos = [("new", nil), ("half", 0.5), ("elsewhere", 1.0), ("phone", nil), ("again", 1.0)].map {
             Video(id: $0.0, title: $0.0, channelTitle: "Канал", watchProgress: $0.1)
         }
-        // «again» досмотрен раньше, но на телефоне начат заново.
+        // «elsewhere» отметил просмотренным YouTube, на телефоне его не открывали. «again» начат заново.
         let completion = ["phone": true, "again": false]
         #expect(shown(videos, completion: completion).count == 5)
-        #expect(shown(videos, completion: completion) { $0.hideWatched = true } == ["new", "half", "again"])
+        #expect(shown(videos, completion: completion) { $0.hideWatched = true } == ["new", "half", "elsewhere", "again"])
     }
 
     @Test func storeKnowsWhatIsFinished() async {
         let store = VideoStateStore(suiteName: "completion-tests")
         await store.save(videoId: "done", position: 600, duration: 600)
         await store.save(videoId: "started", position: 60, duration: 600)
-        #expect(await store.completion() == ["done": true, "started": false])
+        #expect(await store.all().mapValues(\.isCompleted) == ["done": true, "started": false])
         await store.clear(videoId: "done")
         await store.clear(videoId: "started")
     }

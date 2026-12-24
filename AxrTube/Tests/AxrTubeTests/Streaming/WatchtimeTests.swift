@@ -55,6 +55,17 @@ import Testing
         #expect(reports.last == "b 0–7")
     }
 
+    /// Ролик открыли и закрыли раньше, чем пошёл звук: прежняя отметка цела.
+    @Test func closingBeforeSoundKeepsTheMark() async {
+        let states = VideoStateStore(suiteName: "watchtime-\(UUID().uuidString)")
+        await states.save(videoId: "a", position: 100, duration: 100)
+        let tracker = WatchtimeTracker(api: api, states: states)
+        await tracker.begin("a", session: "1")()
+        await tracker.checkpoint(position: 0, duration: 100)
+        await tracker.begin("b", session: "2", leavingAt: 0, of: 100)()
+        #expect(await states.state(for: "a")?.isCompleted == true)
+    }
+
     @Test func nothingWithoutVideoOrLength() async {
         let tracker = tracker()
         await tracker.checkpoint(position: 5, duration: 10)

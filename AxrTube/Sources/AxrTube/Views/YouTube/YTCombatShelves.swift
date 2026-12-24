@@ -2,7 +2,7 @@
 import SwiftUI
 import AxrTubeCore
 
-/// Недавняя история боевого режима: те же карточки, что и в лентах, без обложек.
+/// Недавняя история боевого режима: те же карточки, что и в лентах.
 struct YTCombatHistory: View {
     static let shown = 3
 

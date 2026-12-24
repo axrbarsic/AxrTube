@@ -16,10 +16,12 @@ extension InnerTubeAPI {
         return (channel, FeedReader.page(page, title: channel.title))
     }
 
+    /// Просим одно поле: вся страница канала весит около 75 КБ, а оно — 0,2 КБ.
     public func channelAvatar(_ name: String) async throws -> URL? {
         let id = try await channelID(for: name)
-        let page = try await browse(id, after: nil, as: .web, params: Tab.about.rawValue, for: .artwork)
-        return ChannelReader.header(page, id: id).thumbnailURL
+        let page = try await browse(id, after: nil, as: .web, params: Tab.about.rawValue, for: .thumbnail,
+                                    fields: "metadata/channelMetadataRenderer/avatar")
+        return ChannelReader.header(page, id: id).thumbnailURL.map(ChannelReader.small)
     }
 
     public func channelVideos(_ id: String, after next: String? = nil) async throws -> VideoGroup {

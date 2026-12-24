@@ -27,6 +27,13 @@ enum ChannelReader {
         })
     }
 
+    /// Аватар 900×900 весит десятки килобайт, а кружок на экране не больше 60 точек.
+    static func small(_ picture: URL) -> URL {
+        let address = picture.absoluteString
+        guard let size = address.range(of: "=s[0-9]+", options: .regularExpression) else { return picture }
+        return URL(string: address.replacingCharacters(in: size, with: "=s176").replacingOccurrences(of: "-no-rj", with: "-rj")) ?? picture
+    }
+
     /// Шапка страницы канала. `id` нужен, если сама страница его не назвала.
     static func header(_ page: JSON, id: String) -> Channel {
         let old = page["header", "c4TabbedHeaderRenderer"], new = page["header", "pageHeaderRenderer"]

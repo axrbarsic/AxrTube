@@ -64,9 +64,10 @@ public final class SettingsStore {
     /// Правила трафика задаёт только настоящее хранилище приложения, а не временное из тестов.
     private func applyTrafficPolicy() {
         guard defaults === UserDefaults.standard else { return }
+        let isEntering = settings.policy.isCombat && !PlaybackPolicy.current.isCombat
         PlaybackPolicy.apply(settings.policy)
         #if canImport(UIKit)
-        if settings.combatMode { RemoteImageLoader.shared.cancelTransfers() }
+        if isEntering { RemoteImageLoader.shared.cancelTransfers() }
         #endif
     }
 }

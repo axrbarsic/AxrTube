@@ -67,6 +67,7 @@ struct ChannelView: View {
                                 .shadow(radius: 2)
                                 .padding(6)
                         }
+                        .watchedMark(video.id)
                 }
                 .buttonStyle(YTPressStyle())
                 .onAppear { loadMore(after: video) }

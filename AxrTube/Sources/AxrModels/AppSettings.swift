@@ -59,6 +59,8 @@ public struct AppSettings: Sendable {
     public var hideVideoPremieres = false
     public var showMovies = false
     public var hideWatched = false
+    /// Мелкие обложки за текстом карточек боевого режима.
+    public var combatCovers = true
     public var historyState = HistoryState.enabled
     /// Канал → его название: оно нужно списку в настройках.
     public var blockedChannels: [String: String] = [:]

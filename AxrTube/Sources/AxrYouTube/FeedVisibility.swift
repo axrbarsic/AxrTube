@@ -17,9 +17,6 @@ public struct FeedVisibility: Equatable, Sendable {
         videos.filter { (showMovies || !$0.isMovie) && !(hideWatched && isWatched($0)) }
     }
 
-    /// Как и на карточке, запись телефона важнее процента от YouTube: ролик,
-    /// который начали смотреть заново, снова виден.
-    private func isWatched(_ video: Video) -> Bool {
-        completion[video.id] ?? ((video.watchProgress ?? 0) >= PlaybackPositionPolicy.completionFraction)
-    }
+    /// Как и полоска на карточке, решает запись телефона: ролик, который начали смотреть заново, снова виден.
+    private func isWatched(_ video: Video) -> Bool { completion[video.id] == true }
 }

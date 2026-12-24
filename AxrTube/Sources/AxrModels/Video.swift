@@ -90,6 +90,9 @@ public extension Video {
     var highQualityThumbnailURL: URL? { still("hqdefault") }
     var mqThumbnailURL: URL? { still("mqdefault") }
 
+    /// Обложка карточки боевого режима: около 14 КБ. Большая сгодится, если уже лежит на телефоне.
+    var combatCoverURLs: [URL] { [mqThumbnailURL, thumbnailURL].compactMap(\.self) }
+
     /// Чем заменить превью из ответа, если оно не загрузилось: от большего к меньшему.
     var thumbnailFallbackURLs: [URL] {
         [sdThumbnailURL, highQualityThumbnailURL, mqThumbnailURL].compactMap(\.self)

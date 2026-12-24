@@ -35,19 +35,13 @@ struct CombatDisplayTests {
         #expect(result.views == 1_200_000 && result.published == "3 days ago")
     }
 
-    @Test("Полоска: позиция с телефона важнее процента YouTube")
+    @Test("Подпись просмотренного")
     func watched() {
-        var video = Video(id: "v", title: "t", channelTitle: "c", duration: 3_600)
-        #expect(WatchedProgress(local: nil, video: video) == nil)
-        video.watchProgress = 0.5
-        #expect(WatchedProgress(local: nil, video: video)?.label == "Просмотрено 30 из 60 мин")
-        #expect(WatchedProgress(local: nil, video: video)?.shortLabel == "30 из 60 мин")
-        let local = VideoStateStore.State(position: 900, watchedFraction: 0.25, duration: 3_600)
-        #expect(WatchedProgress(local: local, video: video)?.fraction == 0.25)
-        let done = VideoStateStore.State(position: 3_600, watchedFraction: 1, duration: 3_600, isCompleted: true)
-        #expect(WatchedProgress(local: done, video: video)?.label == "Просмотрено")
-        #expect(WatchedProgress(local: done, video: video)?.isFinished == true)
-        #expect(WatchedProgress(local: local, video: video)?.isFinished == false)
+        #expect(WatchedProgress(nil, length: 3_600) == nil)
+        let half = WatchedProgress(VideoStateStore.State(position: 1_800, watchedFraction: 0.5), length: 3_600)
+        #expect(half?.label == "Просмотрено 30 из 60 мин" && half?.shortLabel == "30 из 60 мин" && half?.isFinished == false)
+        let done = VideoStateStore.State(position: 3_500, watchedFraction: 0.97, duration: 3_600, isCompleted: true)
+        #expect(WatchedProgress(done, length: nil)?.label == "Просмотрено" && WatchedProgress(done, length: nil)?.fraction == 1)
     }
 
     @Test("Нет даты в ответе — карточка молчит")

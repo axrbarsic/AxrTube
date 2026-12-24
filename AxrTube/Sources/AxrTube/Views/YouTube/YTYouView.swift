@@ -161,6 +161,7 @@ struct YTYouView: View {
             ThumbnailFillView(primaryURL: video.thumbnailURL, fallbackURLs: video.thumbnailFallbackURLs)
                 .frame(width: 160, height: 90)
                 .background(YTColor.placeholder)
+                .watchedMark(video.id)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(video.title)
                 .font(.system(size: 13, weight: .medium))

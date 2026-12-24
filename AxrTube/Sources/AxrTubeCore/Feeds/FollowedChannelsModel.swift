@@ -66,7 +66,7 @@ public final class FollowedChannelsModel {
     /// Список подписок приходит без картинок, за каждой нужен отдельный запрос.
     private func findAvatars() {
         let missing = channels.filter { $0.thumbnailURL == nil }.map(\.id)
-        guard !missing.isEmpty, PlaybackPolicy.current.allows(.artwork) else { return }
+        guard !missing.isEmpty, PlaybackPolicy.current.allows(.thumbnail) else { return }
         avatars = Task { [weak self, catalog] in
             await withTaskGroup(of: (String, URL?).self) { group in
                 var waiting = missing.makeIterator()
