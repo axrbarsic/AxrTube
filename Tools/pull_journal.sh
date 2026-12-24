@@ -7,13 +7,14 @@ set -e
 cd ${0:a:h}/..
 app=$(sed -n 's/^APP_ID *= *//p' AxrTubeApp/Config/Secrets.xcconfig)
 [ -n "$app" ] || { echo "Нет APP_ID в Secrets.xcconfig"; exit 2; }
-cloud=~/Library/Mobile\ Documents/com~apple~CloudDocs/AxrTube\ Journal
-copies=($cloud/*/*.jsonl.z(N))
+drive=~/Library/Mobile\ Documents/com~apple~CloudDocs
+# Папку для копии выбирают на iPhone. Берём ту, где журнал свежее.
+copies=($drive/{AxrTube\ Journal,Downloads}/{iPhone,iPad}/*.jsonl.z(Nom))
 if (( $#copies )); then
-  last=$(stat -f %m $copies | sort -n | tail -1)
-  echo "Журнал из iCloud, последняя запись: $(date -r $last '+%d.%m %H:%M')"
+  last=$(stat -f %m $copies[1])
+  echo "Журнал из iCloud Drive, последняя запись: $(date -r $last '+%d.%m %H:%M')"
   # Если копия устарела на день, пробуем ещё и сам iPhone.
-  if [ $(( $(date +%s) - $last )) -lt 86400 ]; then exec python3 Tools/journal_report.py $cloud ${1:-1}; fi
+  if (( $(date +%s) - last < 86400 )); then exec python3 Tools/journal_report.py $copies[1]:h ${1:-1}; fi
 fi
 to=Tools/.phone/journal; mkdir -p $to
 list=$(mktemp); trap 'rm -f $list' EXIT
