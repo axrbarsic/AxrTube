@@ -1,11 +1,20 @@
 #!/bin/zsh
-# Забирает журнал приложения с iPhone (кабель или общий Wi-Fi) и показывает сводку.
+# Забирает журнал приложения из iCloud, а если его там нет, с iPhone (кабель или общий Wi-Fi),
+# и показывает сводку.
 # Только читает: на iPhone ничего не меняется. Приложение не запускается.
 #   Tools/pull_journal.sh [дней]        AXR_DEVICE=<id из devicectl> — если телефонов несколько
 set -e
 cd ${0:a:h}/..
 app=$(sed -n 's/^APP_ID *= *//p' AxrTubeApp/Config/Secrets.xcconfig)
 [ -n "$app" ] || { echo "Нет APP_ID в Secrets.xcconfig"; exit 2; }
+cloud=~/Library/Mobile\ Documents/iCloud~${app//./\~}/Documents/Journal
+copies=($cloud/*/*.jsonl.z(N))
+if (( $#copies )); then
+  last=$(stat -f %m $copies | sort -n | tail -1)
+  echo "Журнал из iCloud, последняя запись: $(date -r $last '+%d.%m %H:%M')"
+  # Если копия устарела на день, пробуем ещё и сам iPhone.
+  if [ $(( $(date +%s) - $last )) -lt 86400 ]; then exec python3 Tools/journal_report.py $cloud ${1:-1}; fi
+fi
 to=Tools/.phone/journal; mkdir -p $to
 list=$(mktemp); trap 'rm -f $list' EXIT
 if [ -z "$AXR_DEVICE" ]; then
@@ -20,4 +29,5 @@ fi
 xcrun devicectl device copy from --device "$AXR_DEVICE" --timeout 60 --domain-type appDataContainer --domain-identifier "$app" \
   --source "Library/Application Support/AxrTube/Journal" --destination $to >/dev/null 2>&1 \
   || { echo "Журнал не скопировался: телефон недоступен или журнала ещё нет"; exit 4; }
+echo "Журнал взят прямо с iPhone"
 python3 Tools/journal_report.py $to ${1:-1}

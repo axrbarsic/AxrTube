@@ -9,6 +9,7 @@ import json
 import pathlib
 import re
 import sys
+import zlib
 
 BEFORE = 6  # сколько записей перед ошибкой показать
 
@@ -16,10 +17,13 @@ BEFORE = 6  # сколько записей перед ошибкой показ
 def read(folder, days):
     since = (datetime.date.today() - datetime.timedelta(days=days - 1)).isoformat()
     records = []
-    for path in sorted(folder.rglob("*.jsonl")):
-        if path.stem < since:
+    for path in sorted([*folder.rglob("*.jsonl"), *folder.rglob("*.jsonl.z")]):
+        if path.name[:10] < since:
             continue
-        for line in path.read_text(errors="replace").splitlines():
+        data = path.read_bytes()
+        if path.suffix == ".z":
+            data = zlib.decompress(data, -15)  # iPhone сжимает без заголовка
+        for line in data.decode(errors="replace").splitlines():
             try:
                 record = json.loads(line)
                 record["at"] = datetime.datetime.fromisoformat(record["at"].replace("Z", "+00:00")).astimezone()
@@ -56,7 +60,7 @@ def main():
             print("  ", show(record))
     if not groups:
         print("Ошибок нет")
-    reports = sorted(p for p in (folder / "reports").glob("*.json") if p.name[:10] >= since)
+    reports = sorted(p for p in [*folder.rglob("*.json"), *folder.rglob("*.json.z")] if p.name[:10] >= since)
     if reports:
         print("\nОтчёты iOS:", *reports, sep="\n  ")
 

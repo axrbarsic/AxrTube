@@ -26,6 +26,8 @@ enum TrafficJournal {
     private static func isMinor(_ purpose: TrafficPurpose) -> Bool { purpose == .artwork || purpose == .thumbnail }
 
     static func verdict(_ server: String, _ purpose: TrafficPurpose, code: Int, spent: Duration) -> String? {
+        // Так SponsorBlock отвечает о роликах без вставок.
+        if purpose == .segments, code == 404 { return nil }
         if code >= 400 { return "\(purpose.rawValue) \(server): ответ \(code)" }
         guard spent >= slow else { return nil }
         return "\(purpose.rawValue) \(server): ответ через \(spent.components.seconds) с"

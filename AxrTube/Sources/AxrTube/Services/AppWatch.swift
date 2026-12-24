@@ -22,6 +22,7 @@ public final class AppWatch {
         if let verdict = mark.load()?.verdict(current: AppVersion.current) { log.error("[launch] \(verdict)") }
         log.notice("[launch] версия \(AppVersion.current), iOS \(UIDevice.current.systemVersion), \(conditions)")
         mark.save(state)
+        JournalCloud.shared.start()
         watch(UIApplication.didReceiveMemoryWarningNotification) { watch in
             watch.state.hadMemoryWarning = true
             watch.mark.save(watch.state)
@@ -38,6 +39,7 @@ public final class AppWatch {
         mark.save(state)
         hangs.set(isActive: isOnScreen)
         log.notice(isOnScreen ? "[phase] на экране, \(conditions)" : "[phase] ушло с экрана")
+        JournalCloud.shared.send(isUrgent: !isOnScreen)
     }
 
     private var conditions: String {

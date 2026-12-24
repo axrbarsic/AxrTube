@@ -9,15 +9,17 @@ struct JournalView: View {
     @State private var note = ""
     @State private var isClearing = false
     @State private var isNoting = false
+    @AppStorage(JournalCloud.settingKey) private var sendsToCloud = true
 
     var body: some View {
         List {
             Section {
                 Button("Отметить проблему", systemImage: "flag") { isNoting = true }
                 ShareLink("Поделиться журналом", items: files).disabled(files.isEmpty)
+                Toggle("Копия в iCloud", isOn: $sendsToCloud)
                 Button("Очистить журнал", systemImage: "trash", role: .destructive) { isClearing = true }
             } footer: {
-                Text("Приложение само записывает сбои, замирания экрана, отказы сети и загрузок. Записи хранятся 14 дней на этом iPhone. В них нет паролей и ключей, но есть номера открытых роликов.")
+                Text("Приложение само записывает сбои, замирания экрана, отказы сети и загрузок. Записи хранятся 14 дней на этом iPhone. В них нет паролей и ключей, но есть номера открытых роликов. Сжатая копия уходит только в ваш личный iCloud.")
             }
             Section("Последние ошибки") {
                 if problems.isEmpty { Text("Ошибок не записано").foregroundStyle(.secondary) }
@@ -33,6 +35,7 @@ struct JournalView: View {
             Button("Записать") {
                 Journal.shared.add(.mark, "User", note.isEmpty ? "отмечено без описания" : note)
                 note = ""
+                JournalCloud.shared.send(isUrgent: true)
                 Task { await reload() }
             }
             Button("Отмена", role: .cancel) { note = "" }
@@ -42,7 +45,10 @@ struct JournalView: View {
         .confirmationDialog("Очистить журнал?", isPresented: $isClearing, titleVisibility: .visible) {
             Button("Очистить", role: .destructive) {
                 Journal.shared.clear()
-                Task { await reload() }
+                Task {
+                    await JournalCloud.shared.clear()
+                    await reload()
+                }
             }
         }
     }

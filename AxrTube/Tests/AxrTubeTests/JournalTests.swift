@@ -71,6 +71,27 @@ struct JournalTests {
         }
     }
 
+    @Test func cloudCopyIsUpdatedOnlyWhenChanged() throws {
+        try withJournal { journal, root in
+            let mirror = JournalMirror(from: root, to: root.appendingPathComponent("cloud"))
+            journal.add(.error, "Player", "сбой")
+            #expect(try mirror.update(journal.files()) == 1)
+            #expect(try mirror.update(journal.files()) == 0)
+            let file = try #require(journal.files().first), copy = mirror.target.appendingPathComponent(file.lastPathComponent + ".z")
+            let old = mirror.target.appendingPathComponent("2020-01-01.jsonl.z")
+            try Data([1]).write(to: old)
+            journal.add(.notice, "Player", "дальше")
+            journal.flush()
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 5)], ofItemAtPath: file.path)
+            #expect(try mirror.update(journal.files()) == 1)
+            let restored = try (Data(contentsOf: copy) as NSData).decompressed(using: .zlib) as Data
+            #expect(JournalRecord.read(restored).map(\.text) == ["сбой", "дальше"])
+            #expect(!FileManager.default.fileExists(atPath: old.path))
+            mirror.clear()
+            #expect(!FileManager.default.fileExists(atPath: copy.path))
+        }
+    }
+
     @Test func secretsAndSignedAddressesAreRemoved() {
         let dirty = """
         https://rr3---sn-a.googlevideo.com/videoplayback/expire/1/sig/AABBCC?ip=1.2.3.4 \
@@ -89,6 +110,7 @@ struct JournalTests {
         #expect(TrafficJournal.server(url) == "googlevideo.com")
         #expect(TrafficJournal.verdict("a.com", .audio, code: 403, spent: .zero) == "audio a.com: ответ 403")
         #expect(TrafficJournal.verdict("a.com", .audio, code: 200, spent: .seconds(1)) == nil)
+        #expect(TrafficJournal.verdict("a.com", .segments, code: 404, spent: .zero) == nil)
         #expect(TrafficJournal.verdict("a.com", .audio, code: 200, spent: .seconds(12)) == "audio a.com: ответ через 12 с")
         #expect(TrafficJournal.verdict("a.com", .audio, error: URLError(.cancelled)) == nil)
         #expect(TrafficJournal.verdict("a.com", .audio, error: URLError(.timedOut)) == "audio a.com: NSURLErrorDomain -1001")

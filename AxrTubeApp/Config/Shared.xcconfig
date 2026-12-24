@@ -7,13 +7,20 @@ CURRENT_PROJECT_VERSION = 67
 // Имя приложения для Apple и команда. Свои значения пишутся в Secrets.xcconfig рядом:
 //   DEVELOPMENT_TEAM = ...
 //   APP_ID = com.example.axrtube
+// Журнал в iCloud доступен только платным командам Apple. Чтобы включить, добавьте туда же:
+//   APP_ENTITLEMENTS = Resources/AppCloud.entitlements
 APP_ID = com.axrtube.app
 DEVELOPMENT_TEAM =
+APP_ENTITLEMENTS = Resources/App.entitlements
 #include? "Secrets.xcconfig"
 APP_GROUP = group.$(APP_ID)
 
 PRODUCT_NAME = $(TARGET_NAME)
 GENERATE_INFOPLIST_FILE = YES
+// Имя хранилища iCloud стоит в Info.plist ключом, а в ключах Xcode переменные не подставляет.
+INFOPLIST_PREPROCESS = YES
+INFOPLIST_OTHER_PREPROCESSOR_FLAGS = -traditional
+INFOPLIST_PREPROCESSOR_DEFINITIONS = AXR_CLOUD_ID=iCloud.$(APP_ID)
 INFOPLIST_KEY_CFBundleDisplayName = AxrTube
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = Apple Development
