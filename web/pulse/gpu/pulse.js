@@ -75,6 +75,8 @@ fn band(x: f32) -> f32 {
 `;
 
 export const camera = /* wgsl */`
+// Во сколько раз частица крупнее обычной.
+fn bulk(m: Mote) -> f32 { return 1.0; }
 fn project(q: vec3f, x: vec4f, y: vec4f, z: vec4f) -> vec4f {
     let p = x.xyz * q.x + y.xyz * q.y + z.xyz * q.z; let away = w.distance - p.z;
     return vec4f(vec2f(-p.y, p.x) * 3.15 * w.size.x * 0.5 / max(away, 0.01), p.z, away);
@@ -91,7 +93,7 @@ struct Dash { @builtin(position) place: vec4f, @location(0) at: vec2f, @location
     let now = project(m.at.xyz, w.turn[0], w.turn[1], w.turn[2]); let was = project(m.was.xyz, w.turnWas[0], w.turnWas[1], w.turnWas[2]);
     if (min(now.w, was.w) < 0.35) { return Dash(vec4f(-9.0, -9.0, 0.0, 1.0), vec2f(0.0), vec3f(0.0, 1.0, 0.0)); }
     var way = now.xy - was.xy; let run = length(way);
-    let size = w.size.x * w.grain * (0.5 + 0.9 * u.y * u.y) * 4.2 / now.w;
+    let size = w.size.x * w.grain * (0.5 + 0.9 * u.y * u.y) * bulk(m) * 4.2 / now.w;
     let r = clamp(size * 0.5, 0.8, w.size.x * 0.010); let half_ = min(run * 0.5, w.size.x * 0.5);
     way = select(vec2f(1.0, 0.0), way / max(run, 0.001), run > 0.01);
     let at = vec2f(select(-half_ - r, half_ + r, (corner & 1u) != 0u), select(-r, r, (corner & 2u) != 0u));
