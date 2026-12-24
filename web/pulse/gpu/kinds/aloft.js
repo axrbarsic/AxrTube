@@ -15,7 +15,7 @@ fn project(q: vec3f, x: vec4f, y: vec4f, z: vec4f) -> vec4f { return vec4f(q.xy 
 export const aloft = { count: COUNT, light: 1, camera, runs: [['mass', ...BOXES], ['lit', ...BOXES], ['sift', MAP[0] / 8, MAP[1] / 8], ['wipe', MAP[0] / 8, MAP[1] / 8], ['rise', COLUMNS / 8, Math.ceil(ROWS / 8)], ['hide', COLUMNS / 16], ['fly', COUNT / 256]],
     grids: [FEED * 4, ROWS * COLUMNS * 16, COUNT * 16, (VOLUME + PIXELS) * 4, (2 * VOLUME + PIXELS) * 4], code: numbers + terrain + volume + figure + /* wgsl */`
 @group(0) @binding(5) var<storage, read_write> pull: array<vec4f>;
-const AIR = 0.6;
+const AIR = 0.56;
 
 // Вольные частицы: звёзды, пыль навстречу и шлейф за существом. Их место известно точно, пружина им не нужна.
 const STARS = 0.02; const DUST = 0.06; const WAKE = 0.13;
@@ -54,6 +54,10 @@ fn isAir(scene: i32, v: vec4f) -> bool { return fract(v.y * 61.7 + w.s[scene * 1
             one = Skin(mix(one.at, two.at, part) * (1.0 + 0.12 * arc) + cross(vec3f(1.0, 0.0, 0.0), one.at) * arc * 0.35, normalize(mix(one.normal, two.normal, part) + 0.0001), mix(one.shine, two.shine, part));
         }
         let loud = band(u.x); let spark = v.w * v.w * v.w; var goal = one.at * (1.0 + 0.10 * min(w.puff, 0.0));
+        // Не камень, а сгусток дымки: частицы чуть парят над поверхностью, каждая седьмая отходит дальше и плывёт.
+        let loose = fract(v.y * 29.3 + v.x * 5.1); let blow = wind(goal * 1.7 + v.xyz * 0.3, feed[7] * 1.4);
+        let mist = select(0.003 + 0.013 * loose * loose, 0.02 + 0.10 * fract(loose * 91.0), loose > 0.86);
+        goal += one.normal * mist + blow * mist * 0.32;
         goal += (one.normal * (0.02 + 0.9 * spark * v.w) + (v.zxy - 0.5) * (0.02 + 0.8 * spark * v.w) + wind(goal, w.time) * 0.03) * out;
         let isNewborn = w.isNew != 0 || (!first && part < 0.05);
         let was = select(m.speed.xyz, goal, isNewborn); let pace = select(pull[id].xyz, vec3f(0.0), isNewborn);
@@ -63,15 +67,18 @@ fn isAir(scene: i32, v: vec4f) -> bool { return fract(v.y * 61.7 + w.s[scene * 1
         pull[id] = vec4f(s, 0.0); motes[id].speed = vec4f(here, 0.0);
         let wide_ = mix(w.s[16 + 8].w, w.s[32 + 8].w, part); let body = face(here); let normal = face(one.normal);
         if (v.w < WAKE) { let free = astray(u, v, body); at = free.xyz; heat = free.w; } else {
-            at = home + body; bulk = mix(0.8, select(1.75, 1.1, one.shine > 0.0) * clamp(sqrt(wide_), 0.6, 1.15), air);
+            at = home + body; bulk = mix(0.8, select(select(1.2, 1.0, one.shine > 0.0), 3.6, loose > 0.86) * clamp(sqrt(wide_), 0.6, 1.15), air);
             let cell = vec3i(floor(cellAt(body)));
-            if (air > 0.5) { leave(at); if (isIn(cell)) { atomicAdd(&tally[cube(cell)], 1u); } }
+            if (air > 0.5 && loose <= 0.86) { leave(at); if (isIn(cell)) { atomicAdd(&tally[cube(cell)], 1u); } }
             // К краю частицы на экране сбиваются в кучу. Без поправки светился бы контур, а не поверхность.
             let facing = -dot(normal, at) / length(at); let seen_ = open(at);
             // Свет считается только там, где поверхность видна.
             if (facing > -0.05 && seen_ > 0.0) {
                 heat = (0.10 + 2.7 * pow(shine(body, normal, at), 1.6) + one.shine * (0.7 + 0.9 * loud)) * 3.4 * wide_ * clamp(facing * 1.5 + 0.12, 0.0, 1.5);
             }
+            // Густота гуляет по телу медленными волнами: где-то плотнее, где-то сквозит.
+            let q = body * 2.6 + vec3f(0.0, feed[7] * 0.22, feed[7] * 0.15); let thin = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 1.3 + q.z)) * sin(q.y * 1.1 + 1.3 * sin(q.z * 1.4 - q.x));
+            heat *= (0.58 + 0.60 * thin) * select(1.0, 0.075, loose > 0.86);
             // Во всплеске поверхность рассыпается, и частицы светят сами.
             heat = mix(heat, 0.7, min(out * 0.6, 0.6)) * mix(seen_, 1.0, min(out, 0.5)) * above(at, false);
         }
