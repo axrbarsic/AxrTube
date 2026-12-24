@@ -165,6 +165,7 @@ struct YTSettingsView: View {
 
             Section("О приложении") {
                 LabeledContent("Версия", value: AppVersion.current)
+                NavigationLink("Журнал") { JournalView().scrollsUnderTabs() }
                 if let reportURL = AudioDiagnostics.shared.exportURL {
                     ShareLink("Экспорт журнала воспроизведения", item: reportURL)
                 }

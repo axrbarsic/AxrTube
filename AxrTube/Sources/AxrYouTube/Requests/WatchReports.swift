@@ -59,9 +59,9 @@ extension InnerTubeAPI {
             do {
                 let (_, response) = try await session.data(for: request, .watchHistory)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                return tubeLog.notice("watch report \(address.lastPathComponent, privacy: .public): \(status, privacy: .public)")
+                return tubeLog.notice("watch report \(address.lastPathComponent): \(status)")
             } catch {
-                tubeLog.notice("watch report failed, attempt \(attempt, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                tubeLog.notice("watch report failed, attempt \(attempt): \(error.localizedDescription)")
                 if Task.isCancelled { return }
             }
         }

@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// Находит рабочий источник ролика до того, как о нём узнает плеер.
 ///
@@ -23,7 +22,7 @@ public struct SourceResolver: Sendable {
 
     public typealias Fetch = @Sendable (StreamClient, String) async throws -> PlayerInfo
 
-    private static let log = Logger(subsystem: appSubsystem, category: "SourceResolver")
+    private static let log = AppLog(category: "SourceResolver")
     private let fetch: Fetch
     private let probe: StreamProbe
 
@@ -75,7 +74,7 @@ public struct SourceResolver: Sendable {
                         if isFirstChoice, stream.kind == .hls, request.trustsFirstHLS { return stream }
                         let verdict = await probe.check(stream)
                         try Task.checkCancellation()
-                        Self.log.notice("[source] \(stream.key.description, privacy: .public): \(String(describing: verdict), privacy: .public)")
+                        Self.log.notice("[source] \(stream.key.description): \(String(describing: verdict))")
                         guard verdict == .playable else {
                             if verdict == .unreachable { unreachable = true }
                             continue
@@ -84,7 +83,7 @@ public struct SourceResolver: Sendable {
                         spare = stream
                     }
                 case .failure(let error):
-                    Self.log.notice("[source] \(client.rawValue, privacy: .public): нет ответа")
+                    Self.log.notice("[source] \(client.rawValue): нет ответа")
                     // Лишние запросы с заблокированного адреса продлевают блокировку. Верим только
                     // основному клиенту: запасные просят «доказать, что вы не бот» и без неё.
                     if isFirstChoice, case APIError.ipBlocked = error { throw error }

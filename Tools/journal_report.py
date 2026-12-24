@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Сводка по журналу AxrTube: что ломалось, как часто и что было перед каждой ошибкой.
+
+    Tools/journal_report.py <папка журнала> [дней]
+"""
+import collections
+import datetime
+import json
+import pathlib
+import re
+import sys
+
+BEFORE = 6  # сколько записей перед ошибкой показать
+
+
+def read(folder, days):
+    since = (datetime.date.today() - datetime.timedelta(days=days - 1)).isoformat()
+    records = []
+    for path in sorted(folder.rglob("*.jsonl")):
+        if path.stem < since:
+            continue
+        for line in path.read_text(errors="replace").splitlines():
+            try:
+                record = json.loads(line)
+                record["at"] = datetime.datetime.fromisoformat(record["at"].replace("Z", "+00:00")).astimezone()
+                records.append(record)
+            except (ValueError, KeyError, TypeError):
+                continue  # строка оборвана сбоем
+    return sorted(records, key=lambda r: r["at"]), since
+
+
+def kind(record):
+    """Одинаковые ошибки с разными числами и роликами считаются вместе."""
+    text = re.sub(r"\b(?=[\w-]*[\dA-Z_-])[\w-]{11}\b", "<ролик>", record["text"])
+    return record["area"], re.sub(r"(?<!ответ )(?<!HTTP )\b\d+([.,]\d+)?", "N", text)
+
+
+def show(record):
+    more = f" (ещё {record['times']})" if record.get("times") else ""
+    return f"{record['at']:%d.%m %H:%M:%S} {record['level']:6} {record['area']}: {record['text']}{more}"
+
+
+def main():
+    folder, days = pathlib.Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    records, since = read(folder, days)
+    print(f"Записей с {since}: {len(records)}")
+    groups = collections.defaultdict(list)
+    for place, record in enumerate(records):
+        if record["level"] != "notice":
+            groups[kind(record)].append(place)
+    counts = {key: sum(records[p].get("times") or 1 for p in places) for key, places in groups.items()}
+    for key in sorted(groups, key=lambda k: -counts[k]):
+        place = groups[key][-1]
+        print(f"\n== {counts[key]} × {key[0]}: {key[1]}")
+        for record in records[max(0, place - BEFORE):place + 1]:
+            print("  ", show(record))
+    if not groups:
+        print("Ошибок нет")
+    reports = sorted(p for p in (folder / "reports").glob("*.json") if p.name[:10] >= since)
+    if reports:
+        print("\nОтчёты iOS:", *reports, sep="\n  ")
+
+
+if __name__ == "__main__":
+    main()

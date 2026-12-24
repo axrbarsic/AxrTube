@@ -71,7 +71,7 @@ extension InnerTubeAPI {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         let problem = JSON(answer)["error", "message"].string ?? ""
-        tubeLog.notice("/\(call.endpoint, privacy: .public) \(client.name, privacy: .public) \(status, privacy: .public) \(problem, privacy: .public)")
+        tubeLog.notice("/\(call.endpoint) \(client.name) \(status) \(problem)")
         guard 200..<300 ~= status else { throw APIError.httpError(status) }
         guard let answer else { throw APIError.decodingError("Root JSON is not a dictionary") }
         return JSON(answer)

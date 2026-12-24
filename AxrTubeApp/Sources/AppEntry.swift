@@ -23,6 +23,7 @@ struct AxrTubeApp: App {
                     parts.router.playbackLiveActivity.settingDidChange()
                 }
                 .onChange(of: scenePhase, initial: true) {
+                    AppWatch.shared.set(isOnScreen: scenePhase == .active)
                     parts.inbox.setActive(scenePhase == .active)
                     if scenePhase == .active {
                         parts.account.handleForeground()
@@ -54,6 +55,7 @@ final class AppParts {
     let inbox: ShareIntentCoordinator
 
     private init() {
+        AppWatch.shared.start()
         PlaybackMetricsMonitor.start()
         (api, account, settings) = (InnerTubeAPI(), AuthService(), SettingsStore())
         player = PlayerStateStore(api: api, settingsStore: settings)

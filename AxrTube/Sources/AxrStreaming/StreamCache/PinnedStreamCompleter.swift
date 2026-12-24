@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// Finishes saved videos after the player moves on, including every required
 /// rendition and init/key file. Uses the saved variant when refreshing its
@@ -21,7 +20,7 @@ public actor PinnedStreamCompleter {
     let http: TrafficSession
     let network: NetworkState
     let hasFreeWiFi: @Sendable () -> Bool
-    let log = Logger(subsystem: appSubsystem, category: "StreamCache")
+    let log = AppLog(category: "StreamCache")
     var loop: Task<Void, Never>?
     var wakeGeneration: UInt = 0
     private var resolver: Resolver?

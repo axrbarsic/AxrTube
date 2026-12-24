@@ -14,7 +14,7 @@ enum PlaylistReader {
             if let playlist { found.append(playlist) }
             return playlist != nil
         }
-        tubeLog.notice("Библиотека: \(found.count, privacy: .public) playlists")
+        tubeLog.notice("Библиотека: \(found.count) playlists")
         return found
     }
 

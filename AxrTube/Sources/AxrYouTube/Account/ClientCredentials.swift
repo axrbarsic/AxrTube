@@ -1,7 +1,6 @@
 import Foundation
-import os
 
-private let log = Logger(subsystem: appSubsystem, category: "Credentials")
+private let log = AppLog(category: "Credentials")
 
 /// Пара «идентификатор + ключ» ТВ-версии YouTube. С ней работает вход по коду
 /// с телевизора. Она общая для всех и открыто лежит в скрипте youtube.com/tv.
@@ -44,7 +43,7 @@ public actor ClientCredentialsSource {
     public func credentials() async -> ClientCredentials {
         if fresh == nil {
             fresh = await read()
-            log.notice("Ключи ТВ-входа: \(self.fresh == nil ? "запасные" : "со страницы", privacy: .public)")
+            log.notice("Ключи ТВ-входа: \(self.fresh == nil ? "запасные" : "со страницы")")
         }
         return fresh ?? .known
     }
@@ -65,7 +64,7 @@ public actor ClientCredentialsSource {
         if url == Self.page { request.setValue(Self.television, forHTTPHeaderField: "User-Agent") }
         guard let (data, response) = try? await session.data(for: request, .account),
               let status = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= status else {
-            log.error("Не открылось: \(url.path, privacy: .public)")
+            log.error("Не открылось: \(url.path)")
             return nil
         }
         return String(data: data, encoding: .utf8)

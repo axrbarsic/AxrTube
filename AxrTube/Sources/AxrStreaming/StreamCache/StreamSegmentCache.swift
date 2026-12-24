@@ -189,6 +189,7 @@ public actor StreamSegmentCache {
         if reserve > 0, let free = freeBytes(isAsked: isAsked), free < reserve + Int64(data.count) {
             if isAsked {
                 isShort = true
+                AppLog(category: "StreamCache").error("[space] не хватает места: свободно \(free >> 20) МБ, нужно \(reserve >> 20) МБ")
                 NotificationCenter.default.post(name: Self.ranOutOfSpace, object: self)
             }
             return false

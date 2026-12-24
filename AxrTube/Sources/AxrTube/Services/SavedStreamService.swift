@@ -16,7 +16,10 @@ final class SavedStreamService {
     var hasMoreWatchLater: Bool { remoteState.hasMore }
 
     /// Итог действия из меню карточки: показывает корневой экран.
-    var notice: String?
+    var notice: String? {
+        didSet { if let notice { Self.log.notice("[сообщение] \(notice)") } }
+    }
+    private static let log = AppLog(category: "Downloads")
 
     private let library: PinnedStreamLibrary
     private let completer: PinnedStreamCompleter

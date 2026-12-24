@@ -1,4 +1,5 @@
 #if os(iOS)
+import AxrTubeCore
 import UIKit
 
 /// Поворачивает экран вместе с плеером: всё приложение вертикальное,

@@ -28,7 +28,7 @@ public final class LoopbackHTTPServer: @unchecked Sendable {
 
     private let handler: Handler
     private let queue = DispatchQueue(label: "axrtube.loopback-http", qos: .userInitiated)
-    private let log = Logger(subsystem: appSubsystem, category: "StreamCache")
+    private let log = AppLog(category: "StreamCache")
     private let lock = OSAllocatedUnfairLock<(listener: NWListener?, port: UInt16?)>(initialState: (nil, nil))
     /// Port of the previous listener: a restart reuses it so URLs already
     /// handed to the player keep working.

@@ -1,8 +1,7 @@
 import Foundation
 import Network
-import os
 
-let preloadLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
+let preloadLog = AppLog(category: "PreloadCache")
 
 /// Помнит ответы YouTube о последних роликах и заранее готовит те, что на экране,
 /// чтобы нажатие на карточку открывало ролик без ожидания.

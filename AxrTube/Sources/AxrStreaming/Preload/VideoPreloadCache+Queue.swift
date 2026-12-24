@@ -81,6 +81,6 @@ extension VideoPreloadCache {
         if let foundCards { save(foundCards, for: id) }
         if let foundSegments { save(foundSegments, for: id) }
         let spent = Date.now.timeIntervalSince(started).formatted(.number.precision(.fractionLength(2)))
-        preloadLog.notice("Подготовлен \(id, privacy: .public) за \(spent, privacy: .public) с, поток: \(player != nil, privacy: .public)")
+        preloadLog.notice("Подготовлен \(id) за \(spent) с, поток: \(player != nil)")
     }
 }

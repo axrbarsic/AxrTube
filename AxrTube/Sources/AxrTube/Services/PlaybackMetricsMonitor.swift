@@ -1,42 +1,42 @@
 #if os(iOS) && canImport(MetricKit)
-import Foundation
+import AxrTubeCore
 import MetricKit
 
-/// Device-only, local MetricKit intake. It records only payload counts in the
-/// sanitized playback journal; no MetricKit payload or user data leaves AxrTube.
+/// Отчёты iOS о сбоях, зависаниях и расходе. Приходят сами, обычно на следующем запуске или раз в сутки,
+/// и ложатся рядом с журналом вместе с местом в коде, где всё случилось.
 public enum PlaybackMetricsMonitor {
-    public static func start() {
-        PlaybackMetricSubscriber.shared.start()
-    }
+    @MainActor private static let subscriber = MetricSubscriber()
+
+    @MainActor public static func start() { MXMetricManager.shared.add(subscriber) }
 }
 
-private final class PlaybackMetricSubscriber: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
-    static let shared = PlaybackMetricSubscriber()
-    private let lock = NSLock()
-    private var started = false
-
-    func start() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !started else { return }
-        started = true
-        MXMetricManager.shared.add(self)
-    }
+private final class MetricSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
+    private let log = AppLog(category: "System")
 
     func didReceive(_ payloads: [MXMetricPayload]) {
-        AudioDiagnostics.shared.record(
-            source: "metrickit",
-            event: "metricPayload.received",
-            decision: "count=\(payloads.count)"
-        )
+        for payload in payloads {
+            Journal.shared.attach(payload.jsonRepresentation(), name: Self.name("metrics", payload.timeStampEnd))
+        }
+        log.notice("[metrickit] сводок расхода: \(payloads.count)")
     }
 
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        AudioDiagnostics.shared.record(
-            source: "metrickit",
-            event: "diagnosticPayload.received",
-            decision: "count=\(payloads.count)"
-        )
+        for payload in payloads {
+            Journal.shared.attach(payload.jsonRepresentation(), name: Self.name("diagnostics", payload.timeStampEnd))
+            for crash in payload.crashDiagnostics ?? [] {
+                log.error("""
+                [metrickit] сбой версии \(crash.applicationVersion): исключение \(crash.exceptionType?.intValue ?? 0), \
+                сигнал \(crash.signal?.intValue ?? 0), \(crash.terminationReason ?? "причина не указана")
+                """)
+            }
+            for hang in payload.hangDiagnostics ?? [] { log.error("[metrickit] экран завис на \(hang.hangDuration.description)") }
+            let heavy = (payload.cpuExceptionDiagnostics?.count ?? 0, payload.diskWriteExceptionDiagnostics?.count ?? 0)
+            if heavy != (0, 0) { log.error("[metrickit] превышения: процессор \(heavy.0), запись на диск \(heavy.1)") }
+        }
+    }
+
+    private static func name(_ kind: String, _ date: Date) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) + "-\(kind)-\(Int(date.timeIntervalSince1970)).json"
     }
 }
 #endif

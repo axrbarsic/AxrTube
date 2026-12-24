@@ -2,9 +2,8 @@
 import Foundation
 import Observation
 import AxrTubeCore
-import os
 
-private let shareInboxLog = Logger(subsystem: appSubsystem, category: "ShareInbox")
+private let shareInboxLog = AppLog(category: "ShareInbox")
 
 /// The containing app is the only consumer. Local work does not wait for
 /// YouTube or a sign-in; Watch Later is FIFO within the current account.

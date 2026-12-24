@@ -2,7 +2,6 @@
 import AxrTubeCore
 import BackgroundTasks
 import Observation
-import os
 
 /// «Докачать всё»: загрузка идёт и при свёрнутом приложении, а iPhone сам показывает её ход на экране блокировки
 /// и в Dynamic Island. Остановить её можно и там, и здесь; недокачанное остаётся в очереди.
@@ -12,7 +11,7 @@ public final class DownloadMarathon {
 
     public private(set) var isActive = false
     @ObservationIgnored private var work: Task<Void, Never>?
-    @ObservationIgnored private let log = Logger(subsystem: appSubsystem, category: "Downloads")
+    @ObservationIgnored private let log = AppLog(category: "Downloads")
 
     private static let id = (Bundle.main.bundleIdentifier ?? "") + ".downloads.all"
 
@@ -36,7 +35,7 @@ public final class DownloadMarathon {
             isActive = true
             log.notice("[marathon] submitted, waiting=\(overview.waiting)")
         } catch {
-            log.error("[marathon] refused: \(String(describing: error), privacy: .public)")
+            log.error("[marathon] refused: \(String(describing: error))")
             SavedStreamService.shared.notice = "iPhone не разрешил загрузку в фоне. Она идёт, пока приложение открыто."
         }
     }
@@ -72,7 +71,7 @@ public final class DownloadMarathon {
                 try? await Task.sleep(for: .seconds(1))
             }
             if verdict == .finished { task.progress.completedUnitCount = 1000 }
-            log.notice("[marathon] ended \(String(describing: verdict), privacy: .public) cancelled=\(Task.isCancelled)")
+            log.notice("[marathon] ended \(String(describing: verdict)) cancelled=\(Task.isCancelled)")
             task.setTaskCompleted(success: verdict == .finished)
             (work, isActive) = (nil, false)
         }

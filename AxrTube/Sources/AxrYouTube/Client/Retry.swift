@@ -1,6 +1,6 @@
 import Foundation
 
-private let log = ViewModelLogger(category: "Retry")
+private let log = AppLog(category: "Retry")
 
 /// Повторяет запрос при временных сбоях сети и перегрузке YouTube, каждый раз
 /// выжидая вдвое дольше. Остальные ошибки и отмена уходят наверх сразу.

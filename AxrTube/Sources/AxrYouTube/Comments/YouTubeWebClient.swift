@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// InnerTube calls on www.youtube.com with the web sign-in: comments,
 /// comment actions and the notification bell.
@@ -21,7 +20,7 @@ public actor YouTubeWebClient {
     /// Persists cookie rotations (Keychain lives in the app target).
     private var persist: (@Sendable (YouTubeWebSession?) -> Void)?
     private let http: TrafficSession
-    private let log = Logger(subsystem: appSubsystem, category: "WebComments")
+    private let log = AppLog(category: "WebComments")
 
     public init(configuration: URLSessionConfiguration = .ephemeral) {
         let config = configuration
@@ -73,7 +72,7 @@ public actor YouTubeWebClient {
         guard let httpResponse = response as? HTTPURLResponse else { throw Failure.decoding }
         absorbCookies(httpResponse)
         guard (200..<300).contains(httpResponse.statusCode) else {
-            log.error("[web] \(endpoint, privacy: .public) HTTP \(httpResponse.statusCode)")
+            log.error("[web] \(endpoint) HTTP \(httpResponse.statusCode)")
             throw Failure.http(httpResponse.statusCode)
         }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.decoding }

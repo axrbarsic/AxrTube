@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// Local caching proxy for HLS playback on weak networks.
 ///
@@ -62,7 +61,7 @@ public actor HLSCachingProxy {
     }
 
     package let cache: StreamSegmentCache
-    package let log = Logger(subsystem: appSubsystem, category: "StreamCache")
+    package let log = AppLog(category: "StreamCache")
     package let http: TrafficSession
     var server: LoopbackHTTPServer?
     private var serverStartTask: Task<UInt16?, Never>?

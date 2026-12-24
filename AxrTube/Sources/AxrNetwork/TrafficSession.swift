@@ -34,7 +34,7 @@ public struct TrafficSession: Sendable {
 
     public func data(for request: URLRequest, _ purpose: TrafficPurpose) async throws -> (Data, URLResponse) {
         try check(request, purpose)
-        return try await raw.data(for: request)
+        return try await TrafficJournal.watch(request.url, purpose) { try await raw.data(for: request) }
     }
 
     public func data(from url: URL, _ purpose: TrafficPurpose) async throws -> (Data, URLResponse) {
@@ -43,12 +43,12 @@ public struct TrafficSession: Sendable {
 
     public func bytes(for request: URLRequest, _ purpose: TrafficPurpose) async throws -> (URLSession.AsyncBytes, URLResponse) {
         try check(request, purpose)
-        return try await raw.bytes(for: request)
+        return try await TrafficJournal.watch(request.url, purpose) { try await raw.bytes(for: request) }
     }
 
     public func download(from url: URL, _ purpose: TrafficPurpose) async throws -> (URL, URLResponse) {
         try check(URLRequest(url: url), purpose)
-        return try await raw.download(from: url)
+        return try await TrafficJournal.watch(url, purpose, isWhole: false) { try await raw.download(from: url) }
     }
 
     /// Режим сменился: то, что уже качается, тоже останавливается.

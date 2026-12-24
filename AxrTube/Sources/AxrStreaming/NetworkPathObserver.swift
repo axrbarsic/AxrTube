@@ -43,8 +43,8 @@ public final class NetworkPathObserver: Sendable {
     private static func note(_ path: NWPath, _ name: String) {
         let kinds = [(NWInterface.InterfaceType.wifi, "wifi"), (.cellular, "cellular"), (.other, "other")]
             .filter { path.usesInterfaceType($0.0) }.map(\.1).joined(separator: ",")
-        Logger(subsystem: appSubsystem, category: "Network").notice("""
-            [\(name, privacy: .public)] ok=\(path.status == .satisfied) \(kinds, privacy: .public) \
+        AppLog(category: "Network").notice("""
+            [\(name)] ok=\(path.status == .satisfied) \(kinds) \
             expensive=\(path.isExpensive) constrained=\(path.isConstrained)
             """)
         NotificationCenter.default.post(name: didChange, object: nil)

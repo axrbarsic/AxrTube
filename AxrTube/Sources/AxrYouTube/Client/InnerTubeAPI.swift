@@ -1,8 +1,7 @@
 import Foundation
 import Network
-import os
 
-let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
+let tubeLog = AppLog(category: "InnerTube")
 
 /// Обращения к YouTube от имени одного зрителя. Здесь хранится только состояние:
 /// кто вошёл и какой код посетителя выдал сервер. Отправка — в `Transport.swift`,
@@ -66,7 +65,7 @@ public actor InnerTubeAPI {
         if let authGeneration, snapshot.generation <= authGeneration { return }
         authGeneration = snapshot.generation
         (authToken, sapisid) = (snapshot.accessToken, snapshot.sapisid)
-        tubeLog.notice("auth generation=\(snapshot.generation, privacy: .public) phase=\(snapshot.phase.rawValue, privacy: .public)")
+        tubeLog.notice("auth generation=\(snapshot.generation) phase=\(snapshot.phase.rawValue)")
     }
 
     /// Ключ именно того входа, при котором пользователь начал действие.

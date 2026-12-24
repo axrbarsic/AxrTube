@@ -99,6 +99,7 @@ extension PinnedStreamCompleter {
             pace.succeeded()
         case .failed, .refused:
             failures[id, default: 0] += 1
+            log.error("[pinned] \(id) не скачался, раз подряд: \(failures[id] ?? 1), отказ сервера: \(outcome == .refused)")
             retryAfter[id] = (pin, Date().addingTimeInterval(Self.pause(afterFailures: failures[id] ?? 1)))
             if outcome == .refused { pace.refused() } else { pace.failed() }
             if let until = pace.pausedUntil, until > Date() { log.notice("[pinned] YouTube отказывает, новинки ждут до \(until)") }

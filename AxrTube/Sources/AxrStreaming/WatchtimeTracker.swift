@@ -1,7 +1,6 @@
 import Foundation
-import os
 
-private let log = Logger(subsystem: appSubsystem, category: "Watchtime")
+private let log = AppLog(category: "Watchtime")
 
 /// Запоминает место остановки и сообщает YouTube, какой отрезок ролика просмотрен.
 /// Благодаря этому ролик попадает в историю аккаунта с полоской прогресса.
@@ -64,7 +63,7 @@ public final class WatchtimeTracker {
     private nonisolated static func report(_ visit: Visit, from: TimeInterval, to: TimeInterval, api: InnerTubeAPI) async {
         // После перемотки назад отрезок вышел бы вывернутым.
         guard to >= from else { return }
-        log.notice("\(visit.video, privacy: .public): просмотрено \(Int(from))–\(Int(to)) с")
+        log.notice("\(visit.video): просмотрено \(Int(from))–\(Int(to)) с")
         await api.reportWatchtime(videoId: visit.video, cpn: visit.session, trackingURLs: visit.addresses,
                                   segmentStart: from, segmentEnd: to)
     }

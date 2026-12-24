@@ -1,13 +1,9 @@
 #if os(iOS)
 import ActivityKit
 import Foundation
-import OSLog
 import AxrTubeCore
 
-private let playbackActivityLog = Logger(
-    subsystem: appSubsystem,
-    category: "PlaybackLiveActivity"
-)
+private let playbackActivityLog = AppLog(category: "PlaybackLiveActivity")
 
 @available(iOS 16.1, *)
 enum LiveActivityDownloadDirective {
@@ -263,7 +259,7 @@ public final class PlaybackLiveActivityController {
             )
         } catch {
             lifecycle.reset()
-            playbackActivityLog.error("Playback Live Activity request failed: \(error.localizedDescription, privacy: .public)")
+            playbackActivityLog.error("Playback Live Activity request failed: \(error.localizedDescription)")
         }
     }
 
@@ -280,7 +276,7 @@ public final class PlaybackLiveActivityController {
         let activityCount = activities.count
         await Self.sendEnds(activities)
         if activityCount > 1 {
-            playbackActivityLog.notice("Removed \(activityCount, privacy: .public) duplicate playback activities")
+            playbackActivityLog.notice("Removed \(activityCount) duplicate playback activities")
         }
     }
 
