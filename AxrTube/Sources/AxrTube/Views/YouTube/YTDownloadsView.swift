@@ -68,7 +68,7 @@ struct YTDownloadsView: View {
         .toolbar {
             Menu {
                 NavigationLink {
-                    YTStorageSettingsView()
+                    YTStorageSettingsView().scrollsUnderTabs()
                 } label: {
                     Label("Хранилище", systemImage: "internaldrive")
                 }

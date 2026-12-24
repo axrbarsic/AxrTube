@@ -35,6 +35,7 @@ struct YTCombatDownloadsView: View {
             .padding(.bottom, 24)
         }
         .background(YTColor.background)
+        .tabHeader()
         .accessibilityIdentifier("combat.downloads")
     }
 

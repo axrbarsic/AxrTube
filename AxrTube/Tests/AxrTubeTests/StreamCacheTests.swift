@@ -83,7 +83,19 @@ struct StreamCachePolicyTests {
         let gb: Int64 = 1024 * 1024 * 1024
         #expect(StreamCachePolicy.limitBytes(availableCapacity: 50 * gb, current: 0) == 2 * gb)
         #expect(StreamCachePolicy.limitBytes(availableCapacity: 4 * gb, current: 0) == gb)
-        #expect(StreamCachePolicy.limitBytes(availableCapacity: gb, current: 0) == 0)
+        // Места мало: играющему ролику хватает на запас, а почти полный телефон не трогаем.
+        #expect(StreamCachePolicy.limitBytes(availableCapacity: 2 * gb, current: 0) == gb / 4)
+        #expect(StreamCachePolicy.limitBytes(availableCapacity: gb / 2, current: 0) == 0)
+    }
+
+    /// На заполненном телефоне запас звука не копился, и стенограмма ждала его минуту.
+    @Test func playingVideoIsCachedOnCrowdedPhone() async {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("axr-crowded-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = StreamSegmentCache(root: root, minimumFreeBytes: .max / 2)
+        await cache.markPlaying("playing")
+        #expect(await cache.storeSegment(Data([1]), video: "playing", rendition: "a", index: 0))
+        #expect(await cache.storeSegment(Data([1]), video: "next", rendition: "a", index: 0) == false)
     }
 
     @Test func byteRangeParsing() {

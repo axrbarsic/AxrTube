@@ -47,6 +47,7 @@ struct YTYouView: View {
             }
         }
         .background(YTColor.background)
+        .tabHeader(showsSettings: true)
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task {
             let count = await CurrentQueueStore.shared.videos.count

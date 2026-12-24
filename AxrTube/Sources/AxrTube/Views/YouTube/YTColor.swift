@@ -8,20 +8,25 @@ import os
 /// without replacing their identity (which would discard their navigation).
 final class YTTheme: Observable, Sendable {
     static let shared = YTTheme()
-    static var isMatrix: Bool { shared.matrixEnabled }
+    static var isMatrix: Bool { shared.look.isMatrix }
+    /// Обложки красим только в «Матрице» и пока это не выключили в настройках.
+    static var hasGreenCovers: Bool { shared.look == Look(isMatrix: true, greenCovers: true) }
+
+    private struct Look: Equatable { var isMatrix = false, greenCovers = true }
 
     private let registrar = ObservationRegistrar()
-    private let state = OSAllocatedUnfairLock(initialState: false)
+    private let state = OSAllocatedUnfairLock(initialState: Look())
 
-    private var matrixEnabled: Bool {
-        registrar.access(self, keyPath: \.matrixEnabled)
+    private var look: Look {
+        registrar.access(self, keyPath: \.look)
         return state.withLock { $0 }
     }
 
     @MainActor
-    func setMatrixEnabled(_ enabled: Bool) {
-        guard matrixEnabled != enabled else { return }
-        registrar.withMutation(of: self, keyPath: \.matrixEnabled) { state.withLock { $0 = enabled } }
+    func set(isMatrix: Bool, greenCovers: Bool) {
+        let fresh = Look(isMatrix: isMatrix, greenCovers: greenCovers)
+        guard look != fresh else { return }
+        registrar.withMutation(of: self, keyPath: \.look) { state.withLock { $0 = fresh } }
     }
 
     /// Original AxrTube «Матрица» thumbnail look: monochrome, a little

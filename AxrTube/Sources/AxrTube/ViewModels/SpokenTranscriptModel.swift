@@ -40,6 +40,8 @@ final class SpokenTranscriptModel {
 }
 
 extension PlaybackViewModel {
+    private static let transcriptPatience = 12
+
     /// Точное время звука. Часы экрана обновляются пять раз в секунду, для слов этого мало.
     var spokenTime: TimeInterval {
         if let target = pendingSeekTarget { return target }
@@ -47,15 +49,26 @@ extension PlaybackViewModel {
         return isScrubbing || usesAirPlayRoute || !exact.isFinite ? currentTime : exact
     }
 
+    /// Сколько секунд доиграет без сети: на диске или уже в памяти плеера.
+    var supplyAhead: Double {
+        let buffered = (player.currentItem?.loadedTimeRanges ?? []).compactMap { value -> ClosedRange<Double>? in
+            let start = value.timeRangeValue.start.seconds, end = value.timeRangeValue.end.seconds
+            return start.isFinite && end.isFinite && end > start ? start...end : nil
+        }
+        return [cachedTimeRanges, buffered].map {
+            CombatSupply(ranges: $0, time: shownTime, duration: duration, isComplete: false).ahead
+        }.max() ?? 0
+    }
+
     /// Стенограмма для боевого режима: сначала с диска, иначе из сети, но только когда
     /// у звука уже есть запас. Первые секунды ролика текст у него сеть не отнимает.
+    /// Дольше `transcriptPatience` секунд не ждём: текст весит меньше одного куска звука.
     func loadSpokenTranscript() async {
         let video = currentVideo?.id
-        for _ in 0..<60 {
+        for _ in 0..<Self.transcriptPatience {
             guard !Task.isCancelled, currentVideo?.id == video, let video else { return }
             if await CaptionShelf.shared.saved(video) != nil || currentVideo?.localFileURL != nil { break }
-            let supply = CombatSupply(ranges: cachedTimeRanges, time: currentTime, duration: duration, isComplete: false)
-            if isPlaying, supply.ahead >= 15 { break }
+            if isPlaying, isFullyCached || supplyAhead >= 15 { break }
             try? await Task.sleep(for: .seconds(1))
         }
         await loadCombatTranscriptIfNeeded()

@@ -29,7 +29,7 @@ extension MobileAppTab {
     var icon: String { icon(selected: false) }
 }
 
-/// Одна вкладка: верхняя панель, содержимое и открытые поверх экраны.
+/// Одна вкладка: содержимое и открытые поверх экраны.
 struct YTTabRoot: View {
     let tab: YTTab
     let isSelected: Bool
@@ -39,16 +39,12 @@ struct YTTabRoot: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 0) {
-                if tab != .shorts {
-                    YTTopBar(onSearch: { open(.search) }, onSettings: tab == .you ? { open(.section(.settings)) } : nil)
-                }
-                content
-            }
-            .background(tab == .shorts ? Color.black : YTColor.background)
-            .overlay(alignment: .topTrailing) { if tab == .shorts { shortsSearch } }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: AppScreen.self) { AppScreenView(screen: $0) }
+            content
+                .scrollsUnderTabs()
+                .background(tab == .shorts ? Color.black : YTColor.background)
+                .overlay(alignment: .topTrailing) { if tab == .shorts { shortsSearch } }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: AppScreen.self) { AppScreenView(screen: $0).scrollsUnderTabs() }
         }
         .environment(\.openScreen, open)
         // Уведомление слышат все вкладки, а отвечает только та, что на экране.

@@ -45,6 +45,18 @@ import Testing
         #expect(server.requests("search").isEmpty == answer.contains("browseEndpoint"))
     }
 
+    /// Лента телевизора знает канал только по имени «@…»; без ответа на него искать ради картинки не идём.
+    @Test func avatarIsFoundByHandle() async throws {
+        let picture = #"{"metadata":{"channelMetadataRenderer":{"avatar":{"thumbnails":[{"url":"https://yt3.ggpht.com/a=s900-c"}]}}}}"#
+        let known = Server(["resolve_url": #"{"endpoint":{"browseEndpoint":{"browseId":"\#(Self.id)"}}}"#, "browse": picture])
+        let found = try await InnerTubeAPI(authToken: nil, session: known.replay.session).channelAvatar("@kanal")
+        #expect(found?.absoluteString == "https://yt3.ggpht.com/a=s176-c")
+
+        let unknown = Server(["resolve_url": "{}", "browse": picture, "search": "{}"])
+        #expect(try await InnerTubeAPI(authToken: nil, session: unknown.replay.session).channelAvatar("@kanal") == nil)
+        #expect(unknown.requests("search").isEmpty)
+    }
+
     @Test func knownChannelIsNotLookedUp() async throws {
         let server = Server(["browse": Self.page])
         _ = try await InnerTubeAPI(authToken: nil, session: server.replay.session).channel(Self.id)

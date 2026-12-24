@@ -58,7 +58,8 @@ struct MiniPlayerView: View {
             .buttonStyle(.plain)
             .padding(.trailing, 4)
         }
-        .background(YTColor.elevated)
+        // Стекло под ним общее с вкладками.
+        .background(YTColor.elevated.opacity(0.35))
         .offset(y: max(0, pull))
         .opacity(1 - min(0.7, max(0, pull) / 120))
         .gesture(drag)

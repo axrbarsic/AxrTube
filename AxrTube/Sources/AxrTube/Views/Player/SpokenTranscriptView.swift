@@ -184,7 +184,7 @@ struct SpokenTranscriptView: View {
         let (message, isBusy): (String, Bool) = switch vm.captionsManager.transcriptState {
         case .unavailable, .translationUnsupported: ("У этого ролика нет текста", false)
         case .failed, .translationRetryable: ("Текст не загрузился", false)
-        case .loading, .ready: ("Текст появится, когда звук наберёт запас", true)
+        case .loading, .ready: ("Загружаю текст", true)
         default: ("Перевожу на русский", true)
         }
         return HStack(spacing: 10) {

@@ -182,4 +182,34 @@ struct CombatProxyTests {
         #expect((status as? HTTPURLResponse)?.statusCode == 200 && bytes == files["\(origin.cdn)/sq/0/a.ts"])
         await proxy.endSession()
     }
+
+    /// Куски некуда записать: плеер получает звук, а качать вперёд впустую прокси не начинает.
+    @Test func fullDiskStopsUselessPrefetch() async throws {
+        let origin = StreamTestOrigin()
+        defer { origin.close() }
+        let playlist = "\(origin.media)/itag/233/ru.m3u8"
+        var media = "#EXTM3U\n#EXT-X-TARGETDURATION:5\n", files: [String: Data] = [:]
+        for i in 0..<9 {
+            media += "#EXTINF:5.0,\n\(origin.cdn)/sq/\(i)/a.ts\n"
+            files["\(origin.cdn)/sq/\(i)/a.ts"] = Data(repeating: UInt8(i), count: 5_000)
+        }
+        files[playlist] = Data((media + "#EXT-X-ENDLIST\n").utf8)
+        origin.serve(files)
+        // Папка внутри обычного файла: любая запись не удаётся.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("axr-full-\(UUID().uuidString)")
+        try Data([1]).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let proxy = HLSCachingProxy(cache: StreamSegmentCache(root: file.appendingPathComponent("a"), pinnedRoot: file.appendingPathComponent("b")),
+                                    configuration: origin.configuration, estimateKey: "test.\(UUID().uuidString)")
+        let track = CombatAudioTrack(url: URL(string: playlist)!, key: "itag233-ru-orig")
+        let entry = try #require(await proxy.startSession(videoID: "full", masterURL: track.url, headers: [:],
+                                                          preferredMaxHeight: nil, audioOnly: true, direct: track))
+        let list = try #require(path(try await text(entry), "/pl/"))
+        let segment = try #require(path(try await text(URL(string: list, relativeTo: entry)!), "/seg/"))
+        let (data, _) = try await URLSession.shared.data(from: URL(string: segment, relativeTo: entry)!)
+        #expect(data == files["\(origin.cdn)/sq/0/a.ts"])
+        let id = try #require(await proxy.session?.id)
+        #expect(await proxy.claimJob(session: id) == nil)
+        await proxy.endSession()
+    }
 }

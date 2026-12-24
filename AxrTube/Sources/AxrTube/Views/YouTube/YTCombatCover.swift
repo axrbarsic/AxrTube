@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Обложка во всю карточку боевого режима. Слева она уходит в фон темы, чтобы текст читался,
-/// справа проступает; в «Матрице» — в тех же зелёных тонах, что и обычные обложки.
+/// справа проступает; в «Матрице» — в тех же зелёных тонах, что и обычные обложки, но темнее.
 struct YTCombatCover: View {
     let urls: [URL]
 
@@ -32,9 +32,8 @@ struct YTCombatCover: View {
                                    .init(color: shade.opacity(0.34), location: 1)], startPoint: .leading, endPoint: .trailing)
             // Под длительностью темнее: она стоит на самой яркой части картинки.
             LinearGradient(colors: [.clear, shade.opacity(0.62)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
-            if YTTheme.isMatrix {
-                LinearGradient(colors: [YTColor.accent.opacity(0.05), YTColor.accent.opacity(0.2)], startPoint: .leading, endPoint: .trailing)
-            }
+            // Зелёное на зелёном: без лишней темноты буквы сливаются с картинкой.
+            if YTTheme.hasGreenCovers { shade.opacity(0.27) }
         }
     }
 }

@@ -6,7 +6,7 @@ extension Image {
     /// An iPhone Matrix style for loaded static video art only. Keeping it on
     /// Image leaves originals, placeholders, avatars and live player layers unfiltered.
     @ViewBuilder func axrVideoPreviewAppearance() -> some View {
-        if YTTheme.isMatrix {
+        if YTTheme.hasGreenCovers {
             saturation(0).contrast(1.06).colorMultiply(YTTheme.matrixThumbnailTint)
         } else {
             self

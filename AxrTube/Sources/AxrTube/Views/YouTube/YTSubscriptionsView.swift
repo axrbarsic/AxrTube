@@ -59,6 +59,7 @@ struct YTSubscriptionsView: View {
             }
         }
         .background(YTColor.background)
+        .tabHeader()
         .shortsPlayer($shorts)
         .toast(message: $notice, duration: 3, bottomPadding: 24)
         .onChange(of: feed.videos) { _, videos in receive(videos) }
@@ -85,28 +86,8 @@ struct YTSubscriptionsView: View {
     }
 
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(SubscriptionFeedFilter.allCases.filter { store.settings.showShorts || $0 != .shorts }) { item in
-                    let selected = item == filter
-                    Button {
-                        AxrHaptics.shared.perform(.segmentSelection)
-                        filter = item
-                    } label: {
-                        Text(item.title)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(selected ? YTColor.chipSelectedText : YTColor.primaryText)
-                            .padding(.horizontal, 12)
-                            .frame(height: 32)
-                            .background(selected ? YTColor.chipSelected : YTColor.chip,
-                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-        }
+        YTChipRow(items: SubscriptionFeedFilter.allCases.filter { store.settings.showShorts || $0 != .shorts },
+                  selected: filter, title: \.title) { filter = $0 }
     }
 
     // MARK: Feed

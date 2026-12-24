@@ -28,7 +28,10 @@ public struct RootView: View {
             store.pinLegacyPhoneAppearance(systemScheme: sceneColorScheme)
         }
         .onChange(of: store.settings.appearance, initial: true) { _, appearance in
-            YTTheme.shared.setMatrixEnabled(appearance == .matrix)
+            YTTheme.shared.set(isMatrix: appearance == .matrix, greenCovers: store.settings.greenCovers)
+        }
+        .onChange(of: store.settings.greenCovers) { _, green in
+            YTTheme.shared.set(isMatrix: store.settings.appearance == .matrix, greenCovers: green)
         }
         .onChange(of: saved.notice) { _, message in
             guard let message else { return }

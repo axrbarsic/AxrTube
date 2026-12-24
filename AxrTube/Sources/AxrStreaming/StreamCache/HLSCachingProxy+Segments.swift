@@ -60,6 +60,7 @@ extension HLSCachingProxy {
         let result = await task.value
         guard session?.id == id else { return nil }
         inFlight[key] = nil
+        if let result, pl.isFinite { session?.isDiskFull = !result.stored }
         if let result, result.stored {
             segmentStored(session: id, playlist: pid, index: index)
             session?.attempts[key] = nil
@@ -79,7 +80,7 @@ extension HLSCachingProxy {
     /// Next missing segment, preferring the rendition that is furthest
     /// behind in time so video and audio stay level.
     func claimJob(session id: String) -> (playlist: Int, index: Int)? {
-        guard let s = session, s.id == id else { return nil }
+        guard let s = session, s.id == id, !s.isDiskFull else { return nil }
         let now = Date()
         var best: (playlist: Int, index: Int, start: Double)?
         // Дорожка, с которой плеер уже ушёл, больше не качается.

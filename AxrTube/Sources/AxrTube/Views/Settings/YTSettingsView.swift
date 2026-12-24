@@ -37,6 +37,12 @@ struct YTSettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.appearance")
+                if YTTheme.isMatrix {
+                    Toggle(isOn: $store.settings.greenCovers) {
+                        caption("Зелёные обложки", "Выключите, чтобы обложки роликов были в своих цветах.")
+                    }
+                    .accessibilityIdentifier("settings.greenCovers")
+                }
                 Toggle("Показывать Shorts", isOn: $store.settings.showShorts)
                 Toggle(isOn: $store.settings.showMovies) {
                     caption("Показывать фильмы YouTube", "Платные, по подписке и бесплатные с рекламой. Обычные ролики видны всегда.")
@@ -130,7 +136,7 @@ struct YTSettingsView: View {
                     }
                 }
                 NavigationLink {
-                    YTStorageSettingsView()
+                    YTStorageSettingsView().scrollsUnderTabs()
                 } label: {
                     LabeledContent("Хранилище", value: YTStorageSettingsView.format(PinnedStreamLibrary.shared.totalBytes + streamCacheBytes))
                 }
@@ -144,7 +150,7 @@ struct YTSettingsView: View {
             Section {
                 Label("Реклама блокируется всегда", systemImage: "checkmark.shield.fill")
                     .foregroundStyle(.green)
-                NavigationLink("SponsorBlock") { YTSponsorBlockSettingsView() }
+                NavigationLink("SponsorBlock") { YTSponsorBlockSettingsView().scrollsUnderTabs() }
                     .accessibilityIdentifier("settings.sponsorBlock")
             } header: {
                 Text("AxrTube")
@@ -265,7 +271,7 @@ struct YTSponsorBlockSettingsView: View {
                         ForEach([1.0, 2.0, 5.0, 10.0], id: \.self) { Text("\(Int($0)) с").tag($0) }
                     }
                     NavigationLink("Исключённые каналы (\(store.settings.sponsorBlockExcludedChannels.count))") {
-                        SponsorBlockExcludedChannelsView()
+                        SponsorBlockExcludedChannelsView().scrollsUnderTabs()
                     }
                 }
             }

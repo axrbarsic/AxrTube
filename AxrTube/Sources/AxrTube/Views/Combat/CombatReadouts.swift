@@ -45,8 +45,8 @@ struct CombatReadouts: View {
     private var supply: String {
         if vm.isFullyCached { return "Ролик скачан целиком, сеть не нужна" }
         guard vm.currentItemIsProxied else { return vm.isLoading ? "Подключаюсь…" : "Поток идёт напрямую, без запаса" }
-        let supply = CombatSupply(ranges: vm.cachedTimeRanges, time: vm.shownTime, duration: vm.duration, isComplete: false)
-        return supply.ahead < 1 ? "Запаса пока нет" : "Без сети доиграет ещё \(formatDuration(supply.ahead))"
+        let ahead = vm.supplyAhead
+        return ahead < 1 ? "Запаса пока нет" : "Без сети доиграет ещё \(formatDuration(ahead))"
     }
 
     private func card(_ title: String, _ value: String, @ViewBuilder detail: () -> some View) -> some View {

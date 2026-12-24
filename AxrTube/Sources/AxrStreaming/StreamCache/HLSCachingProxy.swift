@@ -56,6 +56,8 @@ public actor HLSCachingProxy {
         var playlists: [Int: Playlist] = [:]
         var others: [Int: (url: URL, name: String)] = [:]
         var retryAt: [String: Date] = [:]
+        /// Последний кусок не поместился на телефон: качать вперёд впустую незачем.
+        var isDiskFull = false
         var attempts: [String: Int] = [:]
     }
 

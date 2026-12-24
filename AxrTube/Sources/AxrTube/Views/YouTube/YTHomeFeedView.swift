@@ -28,7 +28,6 @@ struct YTHomeFeedView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
                     Color.clear.frame(height: 0).id(Self.topID)
-                    chips
                     if isTabRefreshing {
                         ProgressView().controlSize(.regular)
                             .frame(maxWidth: .infinity).frame(height: 52)
@@ -57,6 +56,7 @@ struct YTHomeFeedView: View {
             }
         }
         .background(YTColor.background)
+        .tabHeader { chips }
         .shortsPlayer($shorts)
         .task(id: auth.authSnapshot) {
             await model.applyAuthSnapshot(auth.authSnapshot)
@@ -94,32 +94,9 @@ struct YTHomeFeedView: View {
         model.refreshIfStale()
     }
 
-    // MARK: Chips
-
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(YouTubeHomeChip.allCases) { chip in
-                    let selected = chip == model.chip
-                    Button {
-                        AxrHaptics.shared.perform(.segmentSelection)
-                        model.select(chip)
-                    } label: {
-                        Text(chip.title)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(selected ? YTColor.chipSelectedText : YTColor.primaryText)
-                            .padding(.horizontal, 12)
-                            .frame(height: 32)
-                            .background(selected ? YTColor.chipSelected : YTColor.chip,
-                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home.chip.\(chip.rawValue)")
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-        }
+        YTChipRow(items: YouTubeHomeChip.allCases, selected: model.chip, title: \.title, id: { "home.chip.\($0.rawValue)" }) { model.select($0) }
+            .padding(.top, 8)
     }
 
     // MARK: Feed

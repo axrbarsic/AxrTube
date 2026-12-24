@@ -6,8 +6,8 @@ import UIKit
 /// tab only, the settings gear.
 struct YTTopBar: View {
     @Environment(SettingsStore.self) private var store
-    let onSearch: () -> Void
-    var onSettings: (() -> Void)? = nil
+    @Environment(\.openScreen) private var openScreen
+    var showsSettings = false
 
     var body: some View {
         HStack(spacing: 2) {
@@ -25,15 +25,14 @@ struct YTTopBar: View {
             AirPlayButton(tint: UIColor(YTColor.primaryText))
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("Трансляция")
-            iconButton("magnifyingglass", label: "Поиск", id: "topbar.search", action: onSearch)
-            if let onSettings {
-                iconButton("gearshape", label: "Настройки", id: "topbar.settings", action: onSettings)
+            iconButton("magnifyingglass", label: "Поиск", id: "topbar.search", action: { openScreen(.search) })
+            if showsSettings {
+                iconButton("gearshape", label: "Настройки", id: "topbar.settings", action: { openScreen(.section(.settings)) })
             }
         }
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .frame(height: 48)
-        .background(YTColor.background)
     }
 
     private func iconButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {

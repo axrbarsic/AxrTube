@@ -178,8 +178,9 @@ public actor StreamSegmentCache {
             evict(to: target, alsoProtect: video)
             guard totalBytes() + delta <= limitBytes else { return false }
         }
-        if minimumFreeBytes > 0, let free = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?
-            .volumeAvailableCapacity, Int64(free) < minimumFreeBytes + Int64(data.count) { return false }
+        let reserve = video == protectedVideo ? min(minimumFreeBytes, StreamCachePolicy.playingReserve) : minimumFreeBytes
+        if reserve > 0, let free = (try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?
+            .volumeAvailableCapacity, Int64(free) < reserve + Int64(data.count) { return false }
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Atomic: a half-written file must never be served as a segment.
         guard (try? data.write(to: url, options: .atomic)) != nil else { return false }

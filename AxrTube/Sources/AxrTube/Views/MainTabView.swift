@@ -8,6 +8,7 @@ struct MainTabView: View {
     @State private var search: SearchModel
     @State private var followed: FollowedChannelsModel
     @State private var selectedTab: YTTab = .home
+    @State private var barHeight: CGFloat = 0
     @State private var news = SubscriptionNews.shared
     @Environment(SettingsStore.self) private var store
     @Environment(PlayerStateStore.self) private var playerState
@@ -30,7 +31,9 @@ struct MainTabView: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .environment(\.tabBarHeight, barHeight)
+        // Поверх, а не вставкой: вставка обрезала бы ленту, и под стеклом было бы пусто.
+        .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if hasMiniPlayer {
                     MiniPlayerView {
@@ -41,7 +44,10 @@ struct MainTabView: View {
                 }
                 tabBar
             }
-            .background((selectedTab == .shorts ? Color.black : YTColor.background).ignoresSafeArea(edges: .bottom))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            .background {
+                Group { if selectedTab == .shorts { Color.black } else { ChromeGlass() } }.ignoresSafeArea(edges: .bottom)
+            }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hasMiniPlayer)
         .onChange(of: tabs) {
@@ -95,7 +101,6 @@ struct MainTabView: View {
                 }
             }
         }
-        .background(selectedTab == .shorts ? Color.black : YTColor.background)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("navigation.tabs")
     }

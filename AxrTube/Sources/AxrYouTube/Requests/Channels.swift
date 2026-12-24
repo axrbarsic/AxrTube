@@ -18,7 +18,8 @@ extension InnerTubeAPI {
 
     /// Просим одно поле: вся страница канала весит около 75 КБ, а оно — 0,2 КБ.
     public func channelAvatar(_ name: String) async throws -> URL? {
-        let id = try await channelID(for: name)
+        // Телевизионная лента называет канал только именем «@…». Поиск ради картинки не начинаем: он тяжёлый.
+        guard let id = name.hasPrefix("@") ? try await resolve(name) : name else { return nil }
         let page = try await browse(id, after: nil, as: .web, params: Tab.about.rawValue, for: .thumbnail,
                                     fields: "metadata/channelMetadataRenderer/avatar")
         return ChannelReader.header(page, id: id).thumbnailURL.map(ChannelReader.small)
@@ -31,11 +32,16 @@ extension InnerTubeAPI {
     /// Имя «@…» → идентификатор: сначала спрашиваем сам YouTube, затем ищем.
     private func channelID(for name: String) async throws -> String {
         guard name.hasPrefix("@") else { return name }
-        let resolve = Call(endpoint: "navigation/resolve_url", body: ["url": "\(Self.site)/\(name)"])
-        if let id = try? await send(resolve)["endpoint", "browseEndpoint", "browseId"].string, !id.isEmpty { return id }
+        if let id = try? await resolve(name) { return id }
         let onlyChannels = "EgIQAg%3D%3D"
         let results = try await send(Call(endpoint: "search", body: ["query": String(name.dropFirst()), "params": onlyChannels]))
         return ChannelReader.match(handle: name, in: results) ?? name
+    }
+
+    private func resolve(_ name: String) async throws -> String? {
+        let ask = Call(endpoint: "navigation/resolve_url", body: ["url": "\(Self.site)/\(name)"], fields: "endpoint/browseEndpoint/browseId")
+        let id = try await send(ask)["endpoint", "browseEndpoint", "browseId"].string
+        return id?.isEmpty == false ? id : nil
     }
 
     // MARK: Подписка

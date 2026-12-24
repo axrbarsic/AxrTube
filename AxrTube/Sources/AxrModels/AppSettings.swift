@@ -61,6 +61,8 @@ public struct AppSettings: Sendable {
     public var hideWatched = false
     /// Мелкие обложки за текстом карточек боевого режима.
     public var combatCovers = true
+    /// Обложки в «Матрице» зелёные; иначе в своих цветах.
+    public var greenCovers = true
     public var historyState = HistoryState.enabled
     /// Канал → его название: оно нужно списку в настройках.
     public var blockedChannels: [String: String] = [:]
