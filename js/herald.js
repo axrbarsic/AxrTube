@@ -17,7 +17,7 @@ export class Herald {
 
     advance(step, land, low, high) {
         // То уходит вперёд, то подпускает ближе, то ныряет, то поворачивается к нам спиной или боком.
-        if ((this.until -= step) <= 0) [this.until, this.goals] = [between(1.2, 3.5), [between(3.5, 4.9), between(0.35, 0.95), next()]];
+        if ((this.until -= step) <= 0) [this.until, this.goals] = [between(1.2, 3.5), [between(3.9, 5.1), between(0.25, 0.75), next()]];
         [this.ahead, this.lift, this.lean].forEach((glide, n) => glide.to(n < 2 ? this.goals[n] : low + (high - low) * this.goals[2], step));
         const { center, floor, yaw, pitch, roll } = land, away = this.ahead.value, z = land.z + away;
         const slope = line => (line.at(z + BEND) - line.at(z - BEND)) / (2 * BEND), turn = (center.at(z + BEND) - 2 * center.at(z) + center.at(z - BEND)) / BEND ** 2;

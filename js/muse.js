@@ -5,7 +5,7 @@ import { temper } from './scene.js';
 const TRIES = 200, CHOICE = 7, MEMORY = 40;
 
 // Насколько тело не похоже на прежнее: рисунком, породой и строением.
-const gap = (a, b) => a.cells.reduce((sum, c, n) => sum + Math.abs(c - b.cells[n]), 0) / 2 + 0.35 * (a.kind !== b.kind) + 0.15 * (a.plan !== b.plan);
+const alike = (a, b) => a.cells.reduce((sum, c, n) => sum + Math.abs(c - b.cells[n]), 0) / 2 + 0.35 * (a.kind !== b.kind) + 0.15 * (a.plan !== b.plan);
 
 export class Muse {
     count = 0;
@@ -13,11 +13,14 @@ export class Muse {
     ready = [];
 
     // grow(dice) отдаёт 64 числа или null, если сцена вышла пустой. pace: во сколько раз дольше живут сцены, tone: поправки к нраву.
-    // look: отпечаток сцены, если надо отбирать непохожие.
-    constructor({ grow, pace = 1, tone, look }) { Object.assign(this, { grow, pace, tone, look }); }
+    // look: отпечаток сцены, если надо отбирать непохожие; gap — расстояние между отпечатками; diary — имя, под которым память переживает закрытие страницы.
+    constructor({ grow, pace = 1, tone, look, gap = alike, choice = CHOICE, memory = MEMORY, diary }) {
+        Object.assign(this, { grow, pace, tone, look, gap, choice, memory, diary });
+        if (diary) try { this.past = JSON.parse(localStorage.getItem(diary)) ?? []; } catch { /* частный режим или первый запуск */ }
+    }
 
     prepare() {
-        if (!this.look || this.ready.length >= CHOICE) return;
+        if (!this.look || this.ready.length >= this.choice) return;
         const scene = this.build(newCode());
         if (scene) this.ready.push({ ...scene, look: this.look(scene.p) });
     }
@@ -47,11 +50,25 @@ export class Muse {
     // Из готовых берёт ту, что дальше всех от последних; две одной породы подряд почти невозможны.
     choose() {
         while (this.ready.length < 3) this.prepare();
-        const last = this.past.at(-1), score = s => Math.min(2, ...this.past.map(old => gap(s.look, old))) - 0.5 * (s.look.kind === last?.kind);
+        if (this.diary) return this.farthest();
+        const last = this.past.at(-1), score = s => Math.min(2, ...this.past.map(old => this.gap(s.look, old))) - 0.5 * (s.look.kind === last?.kind);
         const best = this.ready.reduce((a, b) => score(b) > score(a) ? b : a);
         this.ready = [];
         this.past = [...this.past, best.look].slice(-MEMORY);
         this.count++;
+        return best;
+    }
+
+    // Самая далёкая от всех, что уже были. Недавних избегает строже, а породу последних смен старается не повторять.
+    farthest() {
+        const count = this.past.length, score = ({ look }) => {
+            const near = this.past.reduce((least, old, n) => Math.min(least, this.gap(look, old) * (1 + 0.5 * (1 - (n + 1) / count) )), 3);
+            return near - 0.12 * this.past.slice(-6).filter(old => old.kind === look.kind).length;
+        };
+        const best = this.ready.map(scene => ({ scene, far: score(scene) })).reduce((a, b) => b.far > a.far ? b : a).scene;
+        this.ready = [];
+        this.past = [...this.past, best.look].slice(-this.memory);
+        if (++this.count % 8 === 0) try { localStorage.setItem(this.diary, JSON.stringify(this.past.slice(-120))); } catch { /* частный режим */ }
         return best;
     }
 

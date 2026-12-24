@@ -54,7 +54,8 @@ fn leave(at: vec3f) { let c = spot(at); if (at.z > 0.3 && onMap(c)) { atomicMax(
 // Видно ли место, или тело его закрыло.
 fn open(at: vec3f) -> f32 {
     let c = spot(at); if (at.z < 0.3 || !onMap(c)) { return 1.0; }
-    return 1.0 - smoothstep(0.05, 0.11, at.z - cubes[2 * VOLUME + c.y * MAP.x + c.x]);
+    // Дальняя сторона чуть просвечивает: тело не сплошное.
+    return 1.0 - 0.92 * smoothstep(0.05, 0.14, at.z - cubes[2 * VOLUME + c.y * MAP.x + c.x]);
 }
 
 // Сколько света проходит сквозь тело по лучу из точки p.
