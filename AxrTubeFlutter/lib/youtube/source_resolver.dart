@@ -1,0 +1,79 @@
+import 'package:http/http.dart' as http;
+
+import 'client_profile.dart';
+import 'errors.dart';
+import 'innertube.dart';
+import 'player_info.dart';
+
+/// Адрес, который можно отдать плееру: YouTube уже подтвердил, что отдаёт его.
+class PlayableSource {
+  const PlayableSource({required this.info, required this.url, required this.agent, required this.isHls});
+
+  final PlayerInfo info;
+  final Uri url;
+
+  /// Адрес подписан для конкретного клиента, чужой User-Agent YouTube отклоняет.
+  final String agent;
+  final bool isHls;
+}
+
+/// Находит рабочий источник ролика до того, как о нём узнает плеер.
+/// Новый способ получить поток добавляется строкой в `ladder`.
+class SourceResolver {
+  SourceResolver(this._tube, this._http);
+
+  static const ladder = [ClientProfile.vision, ClientProfile.quest, ClientProfile.android];
+  static const _patience = Duration(seconds: 8);
+
+  final InnerTube _tube;
+  final http.Client _http;
+
+  Future<PlayableSource> resolve(String videoId, {bool audioOnly = false}) async {
+    Object? reason;
+    for (final client in ladder) {
+      try {
+        final info = await _tube.player(videoId, client);
+        for (final source in candidates(info, client, audioOnly: audioOnly)) {
+          if (await _answers(source)) return source;
+        }
+        reason ??= const Unavailable('YouTube отклонил все адреса ролика');
+      } on Exception catch (error) {
+        // Причину называет первый клиент, у запасных она случайна.
+        reason ??= error;
+      }
+    }
+    throw reason ?? const Unavailable('YouTube не отдал рабочий поток');
+  }
+
+  static List<PlayableSource> candidates(PlayerInfo info, ClientProfile client, {required bool audioOnly}) {
+    PlayableSource source(Uri url, {bool isHls = false}) =>
+        PlayableSource(info: info, url: url, agent: client.agent, isHls: isHls);
+    final hls = info.hls;
+    final audio = info.isLive ? null : info.audio()?.url;
+    final muxed = info.formats.where((format) => format.isMuxed && format.url != null).toList()
+      ..sort((a, b) => b.bitrate - a.bitrate);
+    return [
+      if (audioOnly && audio != null) source(audio),
+      if (hls != null) source(hls, isHls: true),
+      if (muxed.firstOrNull?.url case final url?) source(url),
+    ];
+  }
+
+  /// YouTube часто отдаёт начало файла и отклоняет середину, поэтому просим два байта оттуда.
+  static String probeRange(Uri url) {
+    final middle = (int.tryParse(url.queryParameters['clen'] ?? '') ?? 0) ~/ 2;
+    return 'bytes=$middle-${middle + 1}';
+  }
+
+  Future<bool> _answers(PlayableSource source) async {
+    final request = http.Request('GET', source.url)..headers['User-Agent'] = source.agent;
+    if (!source.isHls) request.headers['Range'] = probeRange(source.url);
+    try {
+      final answer = await _http.send(request).timeout(_patience);
+      await answer.stream.drain<void>().timeout(_patience);
+      return answer.statusCode == 200 || answer.statusCode == 206;
+    } on Exception {
+      return false;
+    }
+  }
+}

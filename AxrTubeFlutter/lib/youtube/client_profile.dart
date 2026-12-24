@@ -1,0 +1,107 @@
+/// Под каким из приложений YouTube мы обращаемся к серверу. От этого зависит,
+/// какие потоки он отдаст. Значения те же, что в версии для iPhone.
+class ClientProfile {
+  const ClientProfile({
+    required this.name,
+    required this.id,
+    required this.version,
+    required this.agent,
+    this.host = site,
+    this.key = _publicKey,
+    this.html5 = false,
+    this.timestamp = false,
+    this.visitor = false,
+    this.secondTry = false,
+    this.fields = const {},
+  });
+
+  static const site = 'https://www.youtube.com/youtubei/v1/';
+  static const api = 'https://youtubei.googleapis.com/youtubei/v1/';
+
+  final String name;
+
+  /// Номер клиента для заголовка `X-YouTube-Client-Name`.
+  final String id;
+  final String version;
+  final String agent;
+  final String host;
+  final String key;
+
+  /// Чего клиент ждёт в запросе; без нужного поля YouTube отвечает отказом.
+  final bool html5, timestamp, visitor;
+
+  /// Первый ответ только выдаёт код посетителя, потоки приходят на повторный запрос.
+  final bool secondTry;
+  final Map<String, Object> fields;
+
+  /// Поле `context` запроса.
+  Map<String, Object> context(String? visitorData) => {
+    'client': {
+      'hl': 'en',
+      'gl': 'US',
+      ...fields,
+      'clientName': name,
+      'clientVersion': version,
+      if (visitor && visitorData != null) 'visitorData': visitorData,
+    },
+  };
+
+  // Оба ключа открытые: первый лежит в коде страницы youtube.com, второй в yt-dlp.
+  static const _publicKey = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8'; // gitleaks:allow
+  static const _deviceKey = 'AIzaSyDCU8mBbAkSfXX4txZFpEpPEBoAOUMCxkU'; // gitleaks:allow
+
+  static const _visionAgent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 '
+      '(KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+  static const _questAgent =
+      'com.google.android.apps.youtube.vr.oculus/1.65.10 '
+      '(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
+
+  /// Vision Pro: первый источник, отдаёт HLS.
+  static const vision = ClientProfile(
+    name: 'VISIONOS',
+    id: '101',
+    version: '1.02',
+    agent: _visionAgent,
+    key: _deviceKey,
+    html5: true,
+    visitor: true,
+    secondTry: true,
+    fields: {
+      'deviceMake': 'Apple',
+      'deviceModel': 'RealityDevice17,1',
+      'userAgent': _visionAgent,
+      'osName': 'visionOS',
+      'osVersion': '26.5.23O471',
+    },
+  );
+
+  /// Шлем Quest: отдельные файлы звука и картинки.
+  static const quest = ClientProfile(
+    name: 'ANDROID_VR',
+    id: '28',
+    version: '1.65.10',
+    agent: _questAgent,
+    key: _deviceKey,
+    html5: true,
+    timestamp: true,
+    visitor: true,
+    fields: {
+      'deviceMake': 'Oculus',
+      'deviceModel': 'Quest 3',
+      'androidSdkVersion': 32,
+      'userAgent': _questAgent,
+      'osName': 'Android',
+      'osVersion': '12L',
+    },
+  );
+
+  static const android = ClientProfile(
+    name: 'ANDROID',
+    id: '3',
+    version: '21.26.364',
+    agent: 'com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip',
+    host: api,
+    fields: {'androidSdkVersion': 30, 'osName': 'Android', 'osVersion': '11'},
+  );
+}

@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../core/json.dart';
+import '../youtube/errors.dart';
+
+/// Пара «идентификатор + ключ» ТВ-версии YouTube: общая для всех, лежит в скрипте youtube.com/tv.
+typedef TvKeys = ({String id, String secret});
+
+typedef DeviceCode = ({String device, String user, Uri page, Duration interval, DateTime expires});
+
+typedef Tokens = ({String access, String? refresh, DateTime expires});
+
+/// Вход «как на телевизоре» (RFC 8628): приложение показывает код, человек вводит его на сайте Google.
+class DeviceSignIn {
+  DeviceSignIn(this._http, {this.pause = Future<void>.delayed});
+
+  static final _tv = Uri.parse('https://www.youtube.com/tv');
+  static const _television =
+      'Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) SamsungBrowser/2.1 Chrome/56.0.2924.0 TV Safari/537.36';
+  static const _scope =
+      'openid http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content '
+      'https://www.googleapis.com/auth/youtube';
+
+  final http.Client _http;
+  final Future<void> Function(Duration) pause;
+  TvKeys? _keys;
+
+  Future<DeviceCode> requestCode() async {
+    final keys = await _tvKeys();
+    final (_, answer) = await _post('device/code', {'client_id': keys.id, 'scope': _scope});
+    final device = answer['device_code'].string, user = answer['user_code'].string;
+    final page = answer['verification_url'].link;
+    if (device == null || user == null || page == null) throw const BadAnswer();
+    return (
+      device: device,
+      user: user,
+      page: page,
+      interval: Duration(seconds: answer['interval'].integer ?? 5),
+      expires: DateTime.now().add(Duration(seconds: answer['expires_in'].integer ?? 900)),
+    );
+  }
+
+  /// Ждёт, пока человек введёт код. `isCancelled` проверяется перед каждым вопросом.
+  Future<Tokens?> waitForApproval(DeviceCode code, {bool Function()? isCancelled}) async {
+    var interval = code.interval;
+    while (DateTime.now().isBefore(code.expires)) {
+      await pause(interval);
+      if (isCancelled?.call() ?? false) return null;
+      final (status, answer) = await _token({
+        'code': code.device,
+        'grant_type': 'http://oauth.net/grant_type/device/1.0',
+      });
+      switch (answer['error'].string) {
+        case 'authorization_pending':
+          continue;
+        case 'slow_down':
+          interval += const Duration(seconds: 5);
+        case 'access_denied':
+          throw const SignInRequired('Вход отклонён');
+        case 'expired_token':
+          throw const SignInRequired('Код устарел, запросите новый');
+        case _:
+          // Сбой сервера не повод просить новый код.
+          if (status >= 500) continue;
+          return _read(status, answer);
+      }
+    }
+    throw const SignInRequired('Код устарел, запросите новый');
+  }
+
+  Future<Tokens> renew(String refresh) async {
+    final (status, answer) = await _token({'refresh_token': refresh, 'grant_type': 'refresh_token'});
+    if (answer['error'].string == 'invalid_grant') throw const SignInRequired('Вход отозван, войдите снова');
+    final fresh = _read(status, answer);
+    return (access: fresh.access, refresh: fresh.refresh ?? refresh, expires: fresh.expires);
+  }
+
+  static TvKeys? keysIn(String script) {
+    final found = RegExp(r'clientId:"([-\w]+\.apps\.googleusercontent\.com)",\s*[$\w]+:"(\w+)"').firstMatch(script);
+    return found == null ? null : (id: found.group(1)!, secret: found.group(2)!);
+  }
+
+  static Tokens _read(int status, Json answer) {
+    if (status ~/ 100 != 2) throw HttpFailure(status);
+    final access = answer['access_token'].string;
+    if (access == null) throw const BadAnswer();
+    // Минута запаса на дорогу запроса.
+    final lifetime = Duration(seconds: (answer['expires_in'].integer ?? 3600) - 60);
+    return (access: access, refresh: answer['refresh_token'].string, expires: DateTime.now().add(lifetime));
+  }
+
+  Future<(int, Json)> _token(Map<String, String> fields) async {
+    final keys = await _tvKeys();
+    return _post('token', {...fields, 'client_id': keys.id, 'client_secret': keys.secret});
+  }
+
+  Future<(int, Json)> _post(String path, Map<String, String> fields) async {
+    final answer = await _http.post(Uri.parse('https://oauth2.googleapis.com/$path'), body: fields);
+    try {
+      return (answer.statusCode, Json(jsonDecode(answer.body)));
+    } on FormatException {
+      return (answer.statusCode, const Json(null));
+    }
+  }
+
+  Future<TvKeys> _tvKeys() async {
+    if (_keys case final known?) return known;
+    final page = await _http.get(_tv, headers: {'User-Agent': _television});
+    final address = RegExp('id="base-js" src="([^"]+)"').firstMatch(page.body)?.group(1);
+    if (address == null) throw const BadAnswer();
+    final script = await _http.get(_tv.resolve(address));
+    return _keys = keysIn(script.body) ?? (throw const BadAnswer());
+  }
+}

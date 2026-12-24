@@ -1,0 +1,97 @@
+import '../core/json.dart';
+import 'errors.dart';
+
+/// Одна дорожка или файл ролика.
+class MediaFormat {
+  const MediaFormat({
+    required this.itag,
+    required this.mimeType,
+    required this.url,
+    required this.bitrate,
+    required this.height,
+    this.isDubbed = false,
+  });
+
+  final int itag;
+  final String mimeType;
+  final Uri? url;
+  final int bitrate;
+  final int height;
+
+  /// Перевод: исходная дорожка помечена как основная, остальные нет.
+  final bool isDubbed;
+
+  bool get isAudio => mimeType.startsWith('audio/');
+
+  /// Файл со звуком и картинкой: в типе названы сразу два кодека.
+  bool get isMuxed => mimeType.startsWith('video/') && mimeType.contains(', ');
+}
+
+/// Всё, что нужно плееру: описание ролика и адреса потоков.
+class PlayerInfo {
+  const PlayerInfo({
+    required this.videoId,
+    required this.title,
+    required this.channel,
+    required this.duration,
+    required this.isLive,
+    required this.hls,
+    required this.formats,
+  });
+
+  final String videoId, title, channel;
+  final Duration duration;
+  final bool isLive;
+  final Uri? hls;
+  final List<MediaFormat> formats;
+
+  /// Лучший звук оригинала. На медленной сети берут самый лёгкий.
+  MediaFormat? audio({bool lightest = false}) {
+    final playable = formats.where((format) => format.isAudio && format.url != null);
+    final original = playable.where((format) => !format.isDubbed);
+    final pool = (original.isEmpty ? playable : original).toList()..sort((a, b) => a.bitrate - b.bitrate);
+    if (pool.isEmpty) return null;
+    return lightest ? pool.first : pool.last;
+  }
+
+  static PlayerInfo read(Json answer, String videoId) {
+    final streams = answer['streamingData'], status = answer['playabilityStatus'];
+    if (!streams.exists && status['status'].string != 'OK') {
+      final reason =
+          status['reason'].string ??
+          status.at(['errorScreen', 'playerErrorMessageRenderer', 'subreason']).text ??
+          'Ролик недоступен';
+      throw status['status'].string == 'LOGIN_REQUIRED' ? SignInRequired(reason) : Unavailable(reason);
+    }
+    final about = answer['videoDetails'];
+    // Ответ про другой ролик (например, заставку) играть нельзя.
+    if (about['videoId'].string case final other? when other != videoId) {
+      throw const Unavailable('Ответ о другом ролике');
+    }
+    final formats = [
+      for (final entry in [...streams['formats'].list, ...streams['adaptiveFormats'].list])
+        if (entry['itag'].integer case final itag?)
+          MediaFormat(
+            itag: itag,
+            mimeType: entry['mimeType'].string ?? '',
+            url: entry['url'].link,
+            bitrate: entry['bitrate'].integer ?? 0,
+            height: entry['height'].integer ?? 0,
+            isDubbed: entry['audioTrack'].exists && !entry['audioTrack']['audioIsDefault'].isTrue,
+          ),
+    ];
+    final hls = streams['hlsManifestUrl'].link;
+    if (hls == null && !formats.any((format) => format.url != null)) {
+      throw const Unavailable('YouTube не прислал открытых адресов');
+    }
+    return PlayerInfo(
+      videoId: videoId,
+      title: about['title'].string ?? '',
+      channel: about['author'].string ?? '',
+      duration: Duration(seconds: about['lengthSeconds'].integer ?? 0),
+      isLive: about['isLive'].isTrue,
+      hls: hls,
+      formats: formats,
+    );
+  }
+}
