@@ -65,7 +65,16 @@ abstract final class VideoReader {
       id: id,
       title: info['title'].text ?? '',
       channel: details.channel,
-      channelId: watch['channelId'].string ?? action('browseEndpoint')['browseId'].string,
+      // Если канала нет в самой ссылке, его имя «@…» есть в подписи к меню.
+      channelId:
+          watch['channelId'].string ??
+          action('browseEndpoint')['browseId'].string ??
+          card
+              .at(['onLongPressCommand', 'showMenuCommand', 'subtitle'])
+              .text
+              ?.split(RegExp(r'\s+'))
+              .where((word) => word.startsWith('@'))
+              .firstOrNull,
       duration: marks.duration,
       views: details.views,
       published: details.published,

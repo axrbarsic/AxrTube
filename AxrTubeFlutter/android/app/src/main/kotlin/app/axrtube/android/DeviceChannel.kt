@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
 /** То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище. */
-class DeviceChannel(private val context: Context) : MethodChannel.MethodCallHandler {
+class DeviceChannel(private val context: Context, private val floating: FloatingWindow) : MethodChannel.MethodCallHandler {
     private val secrets = SecretStore(context)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -24,6 +24,10 @@ class DeviceChannel(private val context: Context) : MethodChannel.MethodCallHand
             "sha256" -> result.success(sha256(call.arguments as String))
             "keepAlive" -> {
                 DownloadService.set(context, call.arguments as Boolean)
+                result.success(null)
+            }
+            "allowFloating" -> {
+                floating.allow(call.arguments as Double?)
                 result.success(null)
             }
             "openPage" -> result.success(open(call.arguments as String))

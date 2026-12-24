@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/look.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
+import '../channel/channel_screen.dart';
 import '../transcript/transcript_screen.dart';
 import 'video.dart';
 import 'wording.dart';
@@ -79,6 +80,7 @@ class VideoCard extends StatelessWidget {
     final library = Scope.of(context).library, progress = library.progress(video.id);
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       builder: (sheet) {
         Widget item(IconData icon, String name, VoidCallback action) => ListTile(
           leading: Icon(icon),
@@ -95,9 +97,13 @@ class VideoCard extends StatelessWidget {
               if (progress == null) item(Icons.download, 'Скачать звук', () => library.download(video)),
               if (progress != null && progress < 1)
                 item(Icons.close, 'Отменить закачку', () => library.cancel(video.id)),
+              if (library[video.id]?.isFresh ?? false)
+                item(Icons.push_pin_outlined, 'Оставить насовсем', () => library.download(video)),
               if (progress == 1)
                 item(Icons.delete_outline, 'Удалить с телефона', onRemove ?? () => library.remove(video.id)),
               item(Icons.notes, 'Стенограмма', () => _openTranscript(context)),
+              if (video.channelId case final id?)
+                item(Icons.person_outline, 'Канал', () => openChannel(context, id, video.channel)),
             ],
           ),
         );

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app/open_video.dart';
@@ -22,10 +23,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _tab = 0;
-
-  /// Вкладку строим при первом заходе: лишние ленты при запуске не грузим.
-  final _opened = {0};
+  final _tab = ValueNotifier(0);
   StreamSubscription<String>? _links;
 
   @override
@@ -41,11 +39,66 @@ class _HomeShellState extends State<HomeShell> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Это не ссылка на ролик YouTube')));
   }
 
+  /// Нажатие на вкладку закрывает открытые над ней страницы.
+  void _select(int tab) {
+    Scope.of(context).pages.currentState?.popUntil((page) => page.isFirst);
+    _tab.value = tab;
+  }
+
   @override
   void dispose() {
     unawaited(_links?.cancel());
+    _tab.dispose();
     super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = Scope.of(context).pages;
+    return Scaffold(
+      // Системная кнопка «назад» сначала закрывает страницы над вкладками.
+      body: NavigatorPopHandler<Object?>(
+        onPopWithResult: (_) => pages.currentState?.maybePop(),
+        child: Navigator(
+          key: pages,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _Tabs(tab: _tab)),
+        ),
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayer(),
+          ValueListenableBuilder(
+            valueListenable: _tab,
+            builder: (_, tab, _) => NavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: _select,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
+                NavigationDestination(icon: Icon(Icons.subscriptions_outlined), label: 'Подписки'),
+                NavigationDestination(icon: Icon(Icons.download_outlined), label: 'Скачанное'),
+                NavigationDestination(icon: Icon(Icons.account_circle_outlined), label: 'Вы'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tabs extends StatefulWidget {
+  const _Tabs({required this.tab});
+
+  final ValueListenable<int> tab;
+
+  @override
+  State<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends State<_Tabs> {
+  /// Вкладку строим при первом заходе: лишние ленты при запуске не грузим.
+  final _opened = <int>{};
 
   @override
   Widget build(BuildContext context) {
@@ -56,30 +109,15 @@ class _HomeShellState extends State<HomeShell> {
       const DownloadsScreen(),
       const YouScreen(),
     ];
-    return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: [for (final (index, tab) in tabs.indexed) _opened.contains(index) ? tab : const SizedBox.shrink()],
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (tab) => setState(() {
-              _tab = tab;
-              _opened.add(tab);
-            }),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
-              NavigationDestination(icon: Icon(Icons.subscriptions_outlined), label: 'Подписки'),
-              NavigationDestination(icon: Icon(Icons.download_outlined), label: 'Скачанное'),
-              NavigationDestination(icon: Icon(Icons.account_circle_outlined), label: 'Вы'),
-            ],
-          ),
-        ],
-      ),
+    return ValueListenableBuilder(
+      valueListenable: widget.tab,
+      builder: (_, current, _) {
+        _opened.add(current);
+        return IndexedStack(
+          index: current,
+          children: [for (final (index, tab) in tabs.indexed) _opened.contains(index) ? tab : const SizedBox.shrink()],
+        );
+      },
     );
   }
 }

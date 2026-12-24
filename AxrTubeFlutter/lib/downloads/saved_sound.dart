@@ -6,17 +6,37 @@ import '../transcript/web_vtt.dart';
 
 /// Скачанный звук: сам файл, сведения о ролике и, если были, субтитры.
 class SavedSound {
-  const SavedSound({required this.video, required this.file, required this.size, required this.savedAt, this.captions});
+  const SavedSound({
+    required this.video,
+    required this.file,
+    required this.size,
+    required this.savedAt,
+    this.captions,
+    this.isFresh = false,
+  });
 
   final Video video;
   final File file;
   final int size;
   final DateTime savedAt;
 
+  /// Новинка, скачанная самим приложением: прослушанная и старая удаляется.
+  final bool isFresh;
+
   /// Текст WebVTT.
   final File? captions;
 
   List<Cue> readCues() => captions == null ? const [] : WebVtt.read(captions!.readAsStringSync());
+
+  /// То же, но уже по просьбе человека: само не удалится.
+  SavedSound kept() {
+    final note = File('${file.parent.path}/${video.id}.json');
+    final map = jsonDecode(note.readAsStringSync()) as Map<String, Object?>;
+    File('${note.path}.new')
+      ..writeAsStringSync(jsonEncode({...map, 'fresh': false}), flush: true)
+      ..renameSync(note.path);
+    return SavedSound(video: video, file: file, size: size, savedAt: savedAt, captions: captions);
+  }
 
   /// Запись появляется последней, поэтому недокачанный файл готовым не считается.
   static SavedSound? read(File note) {
@@ -32,6 +52,7 @@ class SavedSound {
         size: size,
         savedAt: DateTime.fromMillisecondsSinceEpoch(map['savedAt']! as int),
         captions: captions.existsSync() ? captions : null,
+        isFresh: map['fresh'] == true,
       );
     } on Object {
       return null; // чужой или испорченный файл

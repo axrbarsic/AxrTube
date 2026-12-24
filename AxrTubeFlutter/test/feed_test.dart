@@ -63,6 +63,23 @@ void main() {
     expect([11, 1200, 2340000].map(Wording.views), ['11 просм.', '1,2 тыс. просм.', '2,3 млн просм.']);
   });
 
+  test('возраст ролика по надписи', () {
+    const ages = {
+      '5h ago': 5,
+      '2 days ago': 48,
+      'Streamed 3 hours ago': 3,
+      '3 дня назад': 72,
+      '40 минут назад': 0,
+      'вчера': 24,
+      '2 months ago': null,
+      '3 месяца назад': null,
+      '2 недели назад': null,
+      '10 дней назад': null,
+      '12K views': null,
+    };
+    ages.forEach((text, hours) => expect(Wording.age(text)?.inHours, hours, reason: text));
+  });
+
   test('обычная карточка сайта', () {
     final video = card(
       'gridVideoRenderer',

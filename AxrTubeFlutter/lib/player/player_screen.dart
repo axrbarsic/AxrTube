@@ -7,6 +7,7 @@ import '../feed/video_card.dart';
 import '../transcript/transcript_view.dart';
 import 'playback.dart';
 import 'player_controls.dart';
+import 'video_header.dart';
 
 enum _Page { effect, transcript, queue }
 
@@ -69,18 +70,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       if (playback.problem case final problem?) _Problem(text: problem, playback: playback),
                       const SizedBox(height: 8),
-                      Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        video.channel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Look.quiet),
-                      ),
+                      VideoHeader(video: video),
                       PlayerControls(playback: playback),
                       const SizedBox(height: 8),
                     ],

@@ -57,6 +57,13 @@ class _YouScreenState extends State<YouScreen> {
               ),
             const Divider(),
             SwitchListTile(
+              secondary: const Icon(Icons.wifi),
+              title: const Text('Качать новинки подписок'),
+              subtitle: const Text('Только звук и только по безлимитному Wi-Fi, если свободно больше 5 ГБ'),
+              value: services.fresh.isOn,
+              onChanged: (isOn) => setState(() => services.fresh.isOn = isOn),
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.speed),
               title: const Text('Счётчик кадров в плеере'),
               value: services.memory['frames'] == true,

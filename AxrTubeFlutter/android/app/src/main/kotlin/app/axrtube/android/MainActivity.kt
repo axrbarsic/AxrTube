@@ -1,6 +1,7 @@
 package app.axrtube.android
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private val links = LinkChannel()
+    private val floating = FloatingWindow(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,6 +25,16 @@ class MainActivity : FlutterActivity() {
         links.receive(intent)
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        floating.leaving()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        floating.changed(isInPictureInPictureMode)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -33,7 +45,8 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/spectrum").setStreamHandler(SpectrumChannel())
-        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext))
+        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating))
+        EventChannel(messenger, "axrtube/floating").setStreamHandler(floating)
         channel.connect()
     }
 

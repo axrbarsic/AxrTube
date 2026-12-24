@@ -45,6 +45,9 @@ class FakeDevice implements Device {
   final secrets = <String, String>{};
   final awake = <bool>[];
   final sharing = StreamController<String>.broadcast(sync: true);
+  final floats = StreamController<bool>.broadcast(sync: true);
+  final allowed = <double?>[];
+  bool unmetered = true;
   int free = 10 << 30;
 
   @override
@@ -52,7 +55,7 @@ class FakeDevice implements Device {
   @override
   Future<int> freeSpace() async => free;
   @override
-  Future<bool> isUnmetered() async => true;
+  Future<bool> isUnmetered() async => unmetered;
   @override
   Future<String?> readSecret(String name) async => secrets[name];
   @override
@@ -64,6 +67,10 @@ class FakeDevice implements Device {
   Future<void> openPage(Uri page) async {}
   @override
   Future<String> sha256(String text) async => 'abcdef';
+  @override
+  Future<void> allowFloating(double? aspect) async => allowed.add(aspect);
+  @override
+  Stream<bool> get floating => floats.stream;
   @override
   Stream<String> get links => sharing.stream;
 }

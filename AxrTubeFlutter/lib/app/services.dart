@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../account/account.dart';
+import '../channel/channels.dart';
+import '../downloads/fresh_sounds.dart';
 import '../account/device_sign_in.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
@@ -25,6 +27,7 @@ class Services {
     final tube = InnerTube(client, token: account.token);
     final resolver = SourceResolver(tube, client);
     feeds = Feeds(tube);
+    channels = Channels(tube);
     library = SoundLibrary(
       Directory('${folder.path}/sounds'),
       device,
@@ -40,6 +43,14 @@ class Services {
       memory: memory,
     );
     transcripts = Transcripts(tube, saved: (id) => library[id]);
+    fresh = FreshSounds(
+      feed: feeds.subscriptions,
+      library: library,
+      playback: playback,
+      device: device,
+      memory: memory,
+      isSignedIn: () => account.isSignedIn,
+    );
   }
 
   static Future<Services> start() async {
@@ -52,6 +63,7 @@ class Services {
     );
     await services.account.restore();
     services.library.resume();
+    services.fresh.watch();
     return services;
   }
 
@@ -59,12 +71,17 @@ class Services {
   final SavedMap memory;
   final Account account;
   late final Feeds feeds;
+  late final Channels channels;
   late final SoundLibrary library;
+  late final FreshSounds fresh;
   late final Playback playback;
   late final Transcripts transcripts;
 
   /// Раскрыт ли плеер на весь экран.
   bool isPlayerOpen = false;
+
+  /// Страницы над вкладками. Свёрнутый плеер и вкладки остаются под ними на месте.
+  final pages = GlobalKey<NavigatorState>();
 }
 
 /// Раздаёт [Services] экранам.

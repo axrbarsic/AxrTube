@@ -36,8 +36,19 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Продолжает закачки, прерванные закрытием приложения.
   void resume() {
+    final fresh = switch (_plan['fresh']) {
+      final List<Object?> ids => ids.toSet(),
+      _ => const <Object?>{},
+    };
     if (_plan['videos'] case final List<Object?> videos) {
-      videos.whereType<Map<String, Object?>>().map(Video.fromMap).forEach(download);
+      for (final map in videos.whereType<Map<String, Object?>>()) {
+        download(Video.fromMap(map), isFresh: fresh.contains(map['id']));
+      }
+    }
+    // Начатое, к которому уже не вернёмся.
+    final wanted = {for (final video in waiting) video.id};
+    for (final file in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.part'))) {
+      if (!wanted.contains(file.uri.pathSegments.last.split('.').first)) file.deleteSync();
     }
   }
 
@@ -45,6 +56,9 @@ class SoundLibrary extends ChangeNotifier {
   static const reserve = 512 << 20;
   static const chunk = 1 << 20;
   static const _attempts = 4;
+
+  /// После стольких неудач подряд новинки больше не просим: частые запросы кончаются запретом.
+  static const _patience = 3;
 
   final Directory _folder;
   final Device _device;
@@ -55,6 +69,9 @@ class SoundLibrary extends ChangeNotifier {
   final _saved = <String, SavedSound>{};
   final _queue = Queue<Video>();
   final _problems = <String, String>{};
+
+  /// Новинки из очереди: их выбрало приложение, а не человек.
+  final _fresh = <String>{};
   Video? _current;
   double _progress = 0;
   bool _isRunning = false;
@@ -62,7 +79,11 @@ class SoundLibrary extends ChangeNotifier {
   /// Очередь на диске.
   late final _plan = SavedMap(File('${_folder.path}/queue.plan'));
 
-  void _keepQueue() => _plan['videos'] = [for (final video in waiting) video.toMap()];
+  void _keepQueue() {
+    _fresh.retainAll({for (final video in waiting) video.id});
+    _plan['fresh'] = _fresh.toList();
+    _plan['videos'] = [for (final video in waiting) video.toMap()];
+  }
 
   /// Последние скачанные сверху.
   List<SavedSound> get saved => _saved.values.toList()..sort((a, b) => b.savedAt.compareTo(a.savedAt));
@@ -78,14 +99,35 @@ class SoundLibrary extends ChangeNotifier {
     return _queue.any((video) => video.id == videoId) ? 0 : null;
   }
 
-  void download(Video video) {
-    if (video.isLive || video.isUpcoming || progress(video.id) != null) return;
+  /// Просьба человека важнее новинок: она встаёт перед ними, а готовую новинку оставляет навсегда.
+  void download(Video video, {bool isFresh = false}) {
+    if (video.isLive || video.isUpcoming) return;
+    if (progress(video.id) != null) return isFresh ? null : _keep(video.id);
     _problems.remove(video.id);
-    _queue.add(video);
+    if (isFresh) {
+      _fresh.add(video.id);
+      _queue.add(video);
+    } else {
+      final mine = _queue.where((other) => !_fresh.contains(other.id)).toList();
+      final others = _queue.where((other) => _fresh.contains(other.id)).toList();
+      _queue
+        ..clear()
+        ..addAll([...mine, video, ...others]);
+    }
     _keepQueue();
     notifyListeners();
     if (!_isRunning) unawaited(_run());
   }
+
+  void _keep(String videoId) {
+    _fresh.remove(videoId);
+    _keepQueue();
+    if (_saved[videoId] case final sound? when sound.isFresh) _saved[videoId] = sound.kept();
+    notifyListeners();
+  }
+
+  /// Новинки ждут следующего раза: сеть стала платной или YouTube начал отказывать.
+  void _dropFresh() => _queue.removeWhere((video) => _fresh.contains(video.id));
 
   void cancel(String videoId) {
     _queue.removeWhere((video) => video.id == videoId);
@@ -109,6 +151,7 @@ class SoundLibrary extends ChangeNotifier {
   Future<void> _run() async {
     _isRunning = true;
     await _device.keepAlive(isNeeded: true);
+    var refusals = 0;
     while (_queue.isNotEmpty) {
       final video = _current = _queue.removeFirst();
       _progress = 0;
@@ -116,8 +159,12 @@ class SoundLibrary extends ChangeNotifier {
       try {
         final sound = await _save(video);
         if (sound != null) _saved[video.id] = sound;
+        refusals = 0;
+      } on _Metered {
+        _dropFresh();
       } on Object catch (error) {
         _problems[video.id] = '$error';
+        if (++refusals >= _patience) _dropFresh();
       }
       _current = null;
       _keepQueue();
@@ -137,6 +184,7 @@ class SoundLibrary extends ChangeNotifier {
         _dropParts(video.id);
         return null;
       }
+      if (_fresh.contains(video.id) && !await _device.isUnmetered()) throw const _Metered();
       final free = await _device.freeSpace(), need = reserve + ((total ?? have + chunk) - have);
       if (free < need) throw NoSpace(need - free);
       try {
@@ -172,6 +220,7 @@ class SoundLibrary extends ChangeNotifier {
       'seconds': video.duration?.inSeconds ?? source.info.duration.inSeconds,
       'file': name,
       'size': total,
+      'fresh': _fresh.contains(video.id),
       'savedAt': DateTime.now().millisecondsSinceEpoch,
     };
     File('${note.path}.new')
@@ -215,6 +264,11 @@ class SoundLibrary extends ChangeNotifier {
       debugPrint('Субтитры не сохранены: $error');
     }
   }
+}
+
+/// Новинки качаются только по безлимитной сети.
+class _Metered implements Exception {
+  const _Metered();
 }
 
 class _Changed implements Exception {

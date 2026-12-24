@@ -15,6 +15,12 @@ abstract interface class Device {
   Future<void> openPage(Uri page);
   Future<String> sha256(String text);
 
+  /// Какой формы окошко открыть, если человек уйдёт из приложения; `null` — никакого.
+  Future<void> allowFloating(double? aspect);
+
+  /// Приложение свёрнуто в окошко или вернулось на весь экран.
+  Stream<bool> get floating;
+
   /// Ссылки из «Поделиться» других приложений.
   Stream<String> get links;
 }
@@ -22,6 +28,7 @@ abstract interface class Device {
 class SystemDevice implements Device {
   static const _channel = MethodChannel('axrtube/device');
   static const _links = EventChannel('axrtube/links');
+  static const _floating = EventChannel('axrtube/floating');
 
   @override
   Future<String> folder() async => (await _channel.invokeMethod<String>('folder'))!;
@@ -40,6 +47,10 @@ class SystemDevice implements Device {
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
   @override
   Future<String> sha256(String text) async => (await _channel.invokeMethod<String>('sha256', text))!;
+  @override
+  Future<void> allowFloating(double? aspect) => _channel.invokeMethod('allowFloating', aspect);
+  @override
+  late final Stream<bool> floating = _floating.receiveBroadcastStream().map((isFloating) => isFloating == true);
   @override
   late final Stream<String> links = _links.receiveBroadcastStream().map((text) => text as String);
 }

@@ -206,7 +206,7 @@ class Playback extends ChangeNotifier {
     if (now.isEnded) {
       if (_isFinished) return;
       _isFinished = true;
-      _forget(current!.id);
+      _finish(current!.id);
       unawaited(next());
       return;
     }
@@ -237,6 +237,7 @@ class Playback extends ChangeNotifier {
 
   /// Доля прослушанного, 0…1.
   double watched(Video video) {
+    if (place(video.id) == Duration.zero && isFinished(video.id)) return 1;
     final all = video.duration?.inMilliseconds ?? 0;
     return all == 0 ? 0 : (place(video.id).inMilliseconds / all).clamp(0, 1).toDouble();
   }
@@ -245,12 +246,26 @@ class Playback extends ChangeNotifier {
     final video = current, now = state.value;
     if (video == null || isOpening || now.videoId != video.id || now.isEnded) return;
     if (now.position < const Duration(seconds: 5) || source?.info.isLive == true) return;
-    if (length > Duration.zero && now.position > length - _tail) return _forget(video.id);
+    if (length > Duration.zero && now.position > length - _tail) return _finish(video.id);
     _kept = now.position;
     // Последние — в конце, самые давние забываются.
     final places = {..._places}..remove(video.id);
     places[video.id] = now.position.inMilliseconds;
     _memory['places'] = Map.fromEntries(places.entries.skip((places.length - _remembered).clamp(0, places.length)));
+  }
+
+  List<Object?> get _finished => switch (_memory['finished']) {
+    final List<Object?> ids => ids,
+    _ => const [],
+  };
+
+  /// Дослушан до конца.
+  bool isFinished(String videoId) => _finished.contains(videoId);
+
+  void _finish(String videoId) {
+    _forget(videoId);
+    final ids = [..._finished.where((id) => id != videoId), videoId];
+    _memory['finished'] = ids.sublist((ids.length - _remembered).clamp(0, ids.length));
   }
 
   void _forget(String videoId) {

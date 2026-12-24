@@ -31,6 +31,30 @@ abstract final class Wording {
     'сегодня', 'вчера', ' назад', 'трансляция ', 'премьера ', 'началось ',
   ]);
 
+  static final _age = RegExp(r'(\d+)\s*([a-zа-я]+)', caseSensitive: false);
+
+  /// Возраст ролика, если он не больше недели: «5h ago», «2 дня назад», «вчера».
+  static Duration? age(String text) {
+    final low = text.toLowerCase();
+    if (!isAge(low)) return null;
+    if (low.contains('yesterday') || low.contains('вчера')) return const Duration(days: 1);
+    if (low.contains('today') || low.contains('сегодня')) return Duration.zero;
+    final match = _age.firstMatch(low);
+    if (match == null) return null;
+    final count = int.parse(match[1]!), unit = match[2]!;
+    bool starts(List<String> marks) => marks.any(unit.startsWith);
+    // «mo» и «мес» — месяцы, хотя начинаются как минуты.
+    if (starts(const ['mo', 'мес'])) return null;
+    final age = switch (unit) {
+      _ when starts(const ['s', 'сек']) => Duration(seconds: count),
+      _ when starts(const ['m', 'мин']) => Duration(minutes: count),
+      _ when starts(const ['h', 'ч']) => Duration(hours: count),
+      _ when starts(const ['d', 'д']) => Duration(days: count),
+      _ => null,
+    };
+    return age == null || age > const Duration(days: 7) ? null : age;
+  }
+
   static bool isPremiere(String text) => text.startsWith('Scheduled for ');
 
   static bool _mentions(String text, List<String> marks) => marks.any(text.toLowerCase().contains);

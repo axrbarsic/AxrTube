@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app/look.dart';
 import 'app/services.dart';
 import 'home/home_shell.dart';
+import 'player/floating_picture.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +18,12 @@ class AxrTubeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scope(
     services: services,
-    child: MaterialApp(title: 'AxrTube', theme: Look.theme, debugShowCheckedModeBanner: false, home: const HomeShell()),
+    child: MaterialApp(
+      title: 'AxrTube',
+      theme: Look.theme,
+      debugShowCheckedModeBanner: false,
+      builder: (_, child) => FloatingPicture(child: child!),
+      home: const HomeShell(),
+    ),
   );
 }

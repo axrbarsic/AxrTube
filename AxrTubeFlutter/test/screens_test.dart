@@ -31,7 +31,16 @@ final _tube = MockClient((request) async {
     'videoRenderer': {
       'videoId': 'video00000$index',
       'title': {'simpleText': _titles[index]},
-      'ownerText': {'simpleText': 'Канал ${index + 1}'},
+      'ownerText': {
+        'runs': [
+          {
+            'text': 'Канал ${index + 1}',
+            'navigationEndpoint': {
+              'browseEndpoint': {'browseId': 'UC$index'},
+            },
+          },
+        ],
+      },
       'lengthText': {'simpleText': '${index + 9}:0$index'},
       'viewCountText': {'simpleText': '${index + 1}2 345 просмотров'},
       'publishedTimeText': {'simpleText': '${index + 5} дней назад'},
@@ -40,6 +49,12 @@ final _tube = MockClient((request) async {
   switch (request.url.path) {
     case '/youtubei/v1/browse' || '/youtubei/v1/search':
       return json({
+        'header': {
+          'c4TabbedHeaderRenderer': {
+            'title': 'Канал 2',
+            'subscriberCountText': {'simpleText': '1,2 млн подписчиков'},
+          },
+        },
         'contents': [for (var index = 0; index < _titles.length; index++) card(index)],
       });
     case '/youtubei/v1/player':
@@ -212,6 +227,41 @@ void main() {
     expect((player.stops, find.byTooltip('Закрыть').evaluate().length), (1, 0));
   });
 
+  testWidgets('канал открывается из плеера, вкладка его закрывает', (tester) async {
+    await start(tester);
+    await search(tester);
+    await tester.tap(find.text(_titles[1]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Канал 2 ›'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Свернуть'), findsNothing);
+    expect(find.text('1,2 млн подписчиков'), findsOneWidget);
+    expect(find.byTooltip('Закрыть'), findsOneWidget);
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
+    expect(find.text('1,2 млн подписчиков'), findsNothing);
+  });
+
+  testWidgets('окошко с видео разрешено, только пока видео играет', (tester) async {
+    services.memory['picture'] = true;
+    await start(tester);
+    await search(tester);
+    await tester.tap(find.text(_titles[1]));
+    await tester.pumpAndSettle();
+    const picture = (texture: 1, aspect: 1.5);
+    player
+      ..say(const PlayerState(videoId: 'video000001', isPlaying: true, picture: picture))
+      ..say(const PlayerState(videoId: 'video000001', picture: picture));
+    expect(device.allowed, [1.5, null]);
+    device.floats.add(true);
+    await tester.pump();
+    expect(find.byTooltip('Свернуть'), findsNothing);
+    expect(find.byType(Texture), findsOneWidget);
+    device.floats.add(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Свернуть'), findsOneWidget);
+  });
+
   testWidgets('вкладки «Скачанное» и «Вы» открываются', (tester) async {
     await start(tester);
     await tester.tap(find.text('Скачанное'));
@@ -220,7 +270,7 @@ void main() {
     await tester.tap(find.text('Вы'));
     await tester.pumpAndSettle();
     expect(find.text('Войти в аккаунт'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Счётчик кадров в плеере'));
     await tester.pumpAndSettle();
     expect(services.memory['frames'], isTrue);
   });

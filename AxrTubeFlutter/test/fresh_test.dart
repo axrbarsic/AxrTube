@@ -1,0 +1,123 @@
+import 'dart:io';
+
+import 'package:axrtube/core/saved_map.dart';
+import 'package:axrtube/downloads/fresh_sounds.dart';
+import 'package:axrtube/downloads/sound_library.dart';
+import 'package:axrtube/feed/video.dart';
+import 'package:axrtube/player/playback.dart';
+import 'package:axrtube/player/player.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'fakes.dart';
+
+Video aged(String id, String published, {bool isShort = false}) =>
+    Video(id: id, title: id, duration: const Duration(minutes: 10), published: published, isShort: isShort);
+
+void main() {
+  late Directory folder;
+  late FakeDevice device;
+  late FakePlayer player;
+  late SoundLibrary library;
+  late Playback playback;
+  late SavedMap memory;
+  var refuses = false;
+  var asked = <String>[];
+
+  setUp(() {
+    (folder, device, player, refuses, asked) = (temporaryFolder(), FakeDevice(), FakePlayer(), false, []);
+    memory = SavedMap(File('${folder.path}/settings'));
+    final client = MockClient((request) async {
+      if (refuses) return http.Response('', 403);
+      return http.Response.bytes([1, 2, 3], 206, headers: {'content-range': 'bytes 0-2/3'});
+    });
+    library = SoundLibrary(Directory('${folder.path}/sounds'), device, client, (id) async {
+      asked.add(id);
+      return sourceOf(id, size: 3);
+    }, pause: (_) async {});
+    playback = Playback(
+      player: player,
+      resolve: (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
+      saved: (id) => library[id],
+      sponsorsOf: (_) async => const [],
+      memory: memory,
+    );
+  });
+  tearDown(() => folder.deleteSync(recursive: true));
+
+  FreshSounds fresh(List<Video> videos) => FreshSounds(
+    feed: ({after}) async => VideoPage(videos),
+    library: library,
+    playback: playback,
+    device: device,
+    memory: memory,
+  );
+
+  Future<void> settle() async {
+    for (var turn = 0; turn < 200 && library.waiting.isNotEmpty; turn++) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+  }
+
+  Set<String> ids() => {for (final sound in library.saved) sound.video.id};
+
+  test('берёт только свежие ролики, удалённое второй раз не качает', () async {
+    final videos = [aged('new', '5h ago'), aged('old', '5 days ago'), aged('short', '1h ago', isShort: true)];
+    await fresh(videos).run();
+    await settle();
+    expect(ids(), {'new'});
+    expect(library['new']!.isFresh, isTrue);
+    library.remove('new');
+    await fresh(videos).run();
+    await settle();
+    expect(ids(), isEmpty);
+  });
+
+  test('платная сеть, мало места и выключатель останавливают', () async {
+    final videos = [aged('new', '5h ago')];
+    device.unmetered = false;
+    await fresh(videos).run();
+    device.unmetered = true;
+    device.free = 1 << 30;
+    await fresh(videos).run();
+    device.free = 10 << 30;
+    await (fresh(videos)..isOn = false).run();
+    expect(library.waiting, isEmpty);
+    expect(asked, isEmpty);
+    await (fresh(videos)..isOn = true).run();
+    await settle();
+    expect(ids(), {'new'});
+  });
+
+  test('после трёх отказов подряд новинки не просим', () async {
+    refuses = true;
+    await fresh([for (var index = 0; index < 10; index++) aged('v$index', '5h ago')]).run();
+    await settle();
+    expect(asked.toSet(), {'v0', 'v1', 'v2'});
+  });
+
+  test('просьба человека идёт первой и работает на любой сети', () async {
+    device.unmetered = false;
+    library
+      ..download(video('fresh1'), isFresh: true)
+      ..download(video('fresh2'), isFresh: true)
+      ..download(video('mine'));
+    await settle();
+    expect(ids(), {'mine'});
+  });
+
+  test('прослушанное и старое уходит, оставленное насовсем — нет', () async {
+    final sounds = fresh([aged('heard', '1h ago'), aged('kept', '1h ago'), aged('later', '1h ago')]);
+    await sounds.run();
+    await settle();
+    library.download(video('kept'));
+    await playback.open(video('heard'));
+    player.say(const PlayerState(videoId: 'heard', isEnded: true));
+    await playback.close();
+    await sounds.run();
+    expect(ids(), {'kept', 'later'});
+    await sounds.run(at: DateTime.now().add(const Duration(days: 8)));
+    expect(ids(), {'kept'});
+  });
+}

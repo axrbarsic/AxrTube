@@ -10,6 +10,12 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 class SoundTest {
+    @Test fun floatingWindowKeepsWithinSystemLimits() {
+        assertEquals(1777, FloatingWindow.thousandths(16.0 / 9))
+        assertEquals(419, FloatingWindow.thousandths(0.2))
+        assertEquals(2389, FloatingWindow.thousandths(4.0))
+    }
+
     private fun tone(hertz: Double, rate: Int = 48_000) =
         FloatArray(Spectrum.SIZE) { sin(2 * PI * hertz * it / rate).toFloat() }
 
