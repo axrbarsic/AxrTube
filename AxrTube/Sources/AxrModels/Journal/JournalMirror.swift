@@ -9,25 +9,23 @@ package struct JournalMirror: Sendable {
 
     package init(from source: URL, to target: URL) { (self.source, self.target) = (source, target) }
 
-    /// Возвращает, сколько файлов обновлено.
-    @discardableResult
-    package func update(_ files: [URL], now: Date = Date()) throws -> Int {
+    /// `sent` — что и когда уже скопировано; возвращается обновлённый список. Времени самих копий
+    /// верить нельзя: iCloud Drive ставит своё.
+    package func update(_ files: [URL], sent: [String: Date], now: Date = Date()) throws -> [String: Date] {
         let manager = FileManager.default
         try manager.createDirectory(at: target, withIntermediateDirectories: true)
-        var updated = 0
+        var result = sent.filter { name, _ in files.contains { $0.lastPathComponent == name } }
         for file in files {
             let copy = target.appendingPathComponent(file.lastPathComponent + ".z")
             let changed = Self.changed(file) ?? now
-            // Файловая система округляет время.
-            if let written = Self.changed(copy), changed.timeIntervalSince(written) < 0.01 { continue }
+            if sent[file.lastPathComponent] == changed, manager.fileExists(atPath: copy.path) { continue }
             let data = try (Data(contentsOf: file) as NSData).compressed(using: .zlib) as Data
             try data.write(to: copy, options: .atomic)
-            // Записи, добавленные во время копирования, попадут в следующий раз.
-            try manager.setAttributes([.modificationDate: changed], ofItemAtPath: copy.path)
-            updated += 1
+            // Время взято до чтения: записи, добавленные во время копирования, попадут в следующий раз.
+            result[file.lastPathComponent] = changed
         }
         removeOld(now: now)
-        return updated
+        return result
     }
 
     package func clear() {

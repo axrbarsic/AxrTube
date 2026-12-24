@@ -1,20 +1,26 @@
 #if os(iOS)
 import AxrTubeCore
+import Observation
 import UIKit
 
-/// Отправляет журнал в личный iCloud пользователя, чтобы его можно было разобрать, не беря iPhone в руки.
-/// Без iCloud в подписи или на iPhone просто ничего не делает.
-@MainActor
+/// Складывает копию журнала в папку, которую выбрал пользователь, обычно в iCloud Drive:
+/// оттуда её видно на Mac, даже когда iPhone далеко. Особая подпись для этого не нужна.
+@MainActor @Observable
 final class JournalCloud {
     static let shared = JournalCloud()
-    static let settingKey = "axr.journal.cloud.enabled"
 
-    private let log = AppLog(category: "Journal")
-    private var sentAt: Date?
-    private var work: Task<Void, Never>?
-    private var timer: Task<Void, Never>?
+    /// Имя выбранной папки. `nil`, если копии выключены.
+    private(set) var folderName: String?
+    private(set) var isFailing = false
 
-    private var isEnabled: Bool { UserDefaults.standard.object(forKey: Self.settingKey) as? Bool ?? true }
+    @ObservationIgnored private let log = AppLog(category: "Journal")
+    @ObservationIgnored private let bookmark = SavedValue<Data>("axr.journal.folder.v1")
+    @ObservationIgnored private let sent = SavedValue<[String: Date]>("axr.journal.sent.v1")
+    @ObservationIgnored private var sentAt: Date?
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+
+    init() { folderName = bookmark.load().flatMap(Self.resolve)?.lastPathComponent }
 
     /// Пока приложение живо, в том числе когда играет в фоне.
     func start() {
@@ -27,43 +33,80 @@ final class JournalCloud {
         }
     }
 
+    func choose(_ folder: URL) {
+        let isOpen = folder.startAccessingSecurityScopedResource()
+        defer { if isOpen { folder.stopAccessingSecurityScopedResource() } }
+        guard let data = try? folder.bookmarkData() else {
+            isFailing = true
+            return log.error("[journal] папка для копии не запомнилась")
+        }
+        bookmark.save(data)
+        sent.save([:])
+        (folderName, isFailing, sentAt) = (folder.lastPathComponent, false, nil)
+        send(isUrgent: true)
+    }
+
+    /// Прежние копии в папке остаются: стереть их может «Очистить журнал».
+    func turnOff() {
+        bookmark.defaults.removeObject(forKey: bookmark.key)
+        (folderName, isFailing) = (nil, false)
+    }
+
     /// `isUrgent` — приложение уходит с экрана или пользователь отметил проблему.
     func send(isUrgent: Bool = false) {
-        guard isEnabled, work == nil else { return }
+        guard folderName != nil, work == nil, let data = bookmark.load() else { return }
         // На мобильной сети не чаще раза в час, даже если просят срочно.
         let gap: TimeInterval = NetworkPathObserver.shared.isMobile ? 3600 : isUrgent ? 60 : 15 * 60
         if let sentAt, Date().timeIntervalSince(sentAt) < gap { return }
         sentAt = Date()
-        let model = UIDevice.current.model
+        let model = UIDevice.current.model, known = sent.load() ?? [:]
         // Свёрнутому приложению нужно несколько секунд, чтобы дописать копию.
         let background = UIApplication.shared.beginBackgroundTask(withName: "AxrTube journal")
-        work = Task { [log] in
+        work = Task {
             do {
-                try await Self.copy(model)
-            } catch { log.error("[journal] копия в iCloud не записана: \((error as NSError).code)") }
+                sent.save(try await Self.copy(to: data, model: model, sent: known))
+                isFailing = false
+            } catch {
+                isFailing = true
+                log.error("[journal] копия не записана: \((error as NSError).domain) \((error as NSError).code)")
+            }
             UIApplication.shared.endBackgroundTask(background)
             work = nil
         }
     }
 
-    /// Убирает копии из iCloud вместе с журналом.
+    /// Убирает копии вместе с журналом.
     func clear() async {
         await work?.value
-        await Self.erase(UIDevice.current.model)
+        if let data = bookmark.load() { await Self.erase(in: data, model: UIDevice.current.model) }
+        sent.save([:])
         sentAt = nil
     }
 
-    // Система просит искать папку iCloud не на главном потоке.
-    @concurrent private static func copy(_ model: String) async throws {
-        try mirror(model)?.update(Journal.shared.files())
+    // Папка может быть в iCloud: на главном потоке к ней не обращаемся.
+    @concurrent private static func copy(to bookmark: Data, model: String, sent: [String: Date]) async throws -> [String: Date] {
+        try open(bookmark, model: model) { try $0.update(Journal.shared.files(), sent: sent) }
     }
 
-    @concurrent private static func erase(_ model: String) async { mirror(model)?.clear() }
+    @concurrent private static func erase(in bookmark: Data, model: String) async {
+        try? open(bookmark, model: model) { $0.clear() }
+    }
 
-    private nonisolated static func mirror(_ model: String) -> JournalMirror? {
-        guard let source = Journal.shared.directory,
-              let cloud = FileManager.default.url(forUbiquityContainerIdentifier: nil) else { return nil }
-        return JournalMirror(from: source, to: cloud.appendingPathComponent("Documents/Journal/\(model)", isDirectory: true))
+    private nonisolated static func resolve(_ bookmark: Data) -> URL? {
+        var isStale = false
+        return try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
+    }
+
+    private nonisolated static func open<Answer>(_ bookmark: Data, model: String, _ work: (JournalMirror) throws -> Answer) throws -> Answer {
+        guard let source = Journal.shared.directory, let folder = resolve(bookmark) else { throw CocoaError(.fileNoSuchFile) }
+        let isOpen = folder.startAccessingSecurityScopedResource()
+        defer { if isOpen { folder.stopAccessingSecurityScopedResource() } }
+        var refusal: NSError?, result: Result<Answer, Error>?
+        NSFileCoordinator().coordinate(writingItemAt: folder, options: .forMerging, error: &refusal) { place in
+            result = Result { try work(JournalMirror(from: source, to: place.appendingPathComponent(model, isDirectory: true))) }
+        }
+        guard let result else { throw refusal ?? CocoaError(.fileWriteUnknown) }
+        return try result.get()
     }
 }
 #endif

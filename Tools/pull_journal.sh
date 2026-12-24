@@ -7,7 +7,7 @@ set -e
 cd ${0:a:h}/..
 app=$(sed -n 's/^APP_ID *= *//p' AxrTubeApp/Config/Secrets.xcconfig)
 [ -n "$app" ] || { echo "Нет APP_ID в Secrets.xcconfig"; exit 2; }
-cloud=~/Library/Mobile\ Documents/iCloud~${app//./\~}/Documents/Journal
+cloud=~/Library/Mobile\ Documents/com~apple~CloudDocs/AxrTube\ Journal
 copies=($cloud/*/*.jsonl.z(N))
 if (( $#copies )); then
   last=$(stat -f %m $copies | sort -n | tail -1)

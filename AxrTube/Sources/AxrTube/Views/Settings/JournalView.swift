@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UniformTypeIdentifiers
 import AxrTubeCore
 
 /// «Журнал»: что пошло не так за последние дни.
@@ -9,17 +10,28 @@ struct JournalView: View {
     @State private var note = ""
     @State private var isClearing = false
     @State private var isNoting = false
-    @AppStorage(JournalCloud.settingKey) private var sendsToCloud = true
+    @State private var isChoosing = false
+    @State private var cloud = JournalCloud.shared
 
     var body: some View {
         List {
             Section {
                 Button("Отметить проблему", systemImage: "flag") { isNoting = true }
                 ShareLink("Поделиться журналом", items: files).disabled(files.isEmpty)
-                Toggle("Копия в iCloud", isOn: $sendsToCloud)
                 Button("Очистить журнал", systemImage: "trash", role: .destructive) { isClearing = true }
             } footer: {
-                Text("Приложение само записывает сбои, замирания экрана, отказы сети и загрузок. Записи хранятся 14 дней на этом iPhone. В них нет паролей и ключей, но есть номера открытых роликов. Сжатая копия уходит только в ваш личный iCloud.")
+                Text("Приложение само записывает сбои, замирания экрана, отказы сети и загрузок. Записи хранятся 14 дней на этом iPhone. В них нет паролей и ключей, но есть номера открытых роликов.")
+            }
+            Section {
+                if let name = cloud.folderName {
+                    LabeledContent("Копия", value: name)
+                    if cloud.isFailing { Text("Последняя копия не записалась").foregroundStyle(.red) }
+                    Button("Не сохранять копию", role: .destructive) { cloud.turnOff() }
+                } else {
+                    Button("Выбрать папку для копии", systemImage: "folder.badge.plus") { isChoosing = true }
+                }
+            } footer: {
+                Text("Выберите папку в iCloud Drive, и сжатая копия журнала будет появляться в ней сама.")
             }
             Section("Последние ошибки") {
                 if problems.isEmpty { Text("Ошибок не записано").foregroundStyle(.secondary) }
@@ -30,6 +42,9 @@ struct JournalView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { answer in
+            if case .success(let folder) = answer { cloud.choose(folder) }
+        }
         .alert("Что случилось?", isPresented: $isNoting) {
             TextField("Несколько слов", text: $note)
             Button("Записать") {
