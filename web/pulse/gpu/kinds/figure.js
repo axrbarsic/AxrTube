@@ -74,10 +74,10 @@ fn skin(scene: i32, u: vec4f, v: vec4f) -> Skin {
         if (pick < top) { lid = 1.0; h = 2.0 - sqrt(u.z); } else if (pick < top + bottom) { lid = -1.0; h = sqrt(u.z) - 1.0; }
         else { let d = C.y - C.x; if (abs(d) > 0.001) { h = (sqrt(C.x * C.x + (C.y * C.y - C.x * C.x) * u.z) - C.x) / d; } }
     }
-    // Часть частиц собирается на рёбра и пояса: они прочерчивают строение.
+    // Немногие частицы собираются на рёбра и пояса. Больше нельзя: тело превращается в плоский чертёж.
     let line = fract(v.z * 7.7 + v.y * 3.1); var isEdge = 0.0;
-    if (F.y > 0.5 && line < 0.06) { s = floor(s * F.y) / F.y; isEdge = 1.0; }
-    else if (F.x > 0.5 && line < 0.13 && lid == 0.0) { h = clamp(round(h * F.x) / F.x, 0.004, 0.996); isEdge = 1.0; }
+    if (F.y > 0.5 && line < 0.015) { s = floor(s * F.y) / F.y; isEdge = 1.0; }
+    else if (F.x > 0.5 && line < 0.035 && lid == 0.0) { h = clamp(round(h * F.x) / F.x, 0.004, 0.996); isEdge = 1.0; }
     let e = 0.004; let back = select(e, -e, h > 0.99 && lid == 0.0);
     let p = shell(A, B, C, D, E.w, s, h);
     let ds = shell(A, B, C, D, E.w, s + e, h) - shell(A, B, C, D, E.w, s - e, h); let dh = (shell(A, B, C, D, E.w, s, h + back) - p) * sign(back);

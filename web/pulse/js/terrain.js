@@ -4,8 +4,8 @@ import { between, word } from './random.js';
 import { PARTS, WORDS } from './figures/kit.js';
 
 const MARKS = 200, MARK_STEP = 0.25, MARK_START = -8, LAP = 32;
-// Где что лежит в буфере; те же числа в gpu/kinds/terrain.js. За дорогой идут детали двух фигур: нынешней и следующей.
-const PATH = 16, FIGURES = PATH + MARKS * 2, SIZE = FIGURES + 2 * PARTS * WORDS;
+// Где что лежит в буфере; те же числа в gpu/kinds/terrain.js. За дорогой идут детали двух фигур, нынешней и следующей, и числа превращения.
+const PATH = 16, FIGURES = PATH + MARKS * 2, DANCE = FIGURES + 2 * PARTS * WORDS, SIZE = DANCE + 20;
 const ease = (step, settle) => 1 - Math.exp(-step / settle);
 
 // Плавная кривая через случайные отметки. Впереди они ещё не придуманы, позади забыты: дорога не повторяется.
@@ -56,9 +56,12 @@ export class Terrain {
 
     // Детали уходят видеокарте, только когда фигура сменилась.
     carry(figures) {
-        figures.forEach((parts, n) => { if (this.held?.[n] !== parts) this.feed.set(parts, FIGURES + n * PARTS * WORDS); });
+        const fresh = figures.filter((parts, n) => this.held?.[n] !== parts && (this.feed.set(parts, FIGURES + n * PARTS * WORDS), true));
         this.held = figures;
+        return fresh.length > 0;
     }
+
+    dance(numbers) { this.feed.set(numbers, DANCE); }
 
     // Пружины вместо жёсткого следования: у полёта есть вес, в поворот он кренится. Смотрит вперёд на то, что пролетит за полсекунды.
     fly(step) {

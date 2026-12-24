@@ -18,8 +18,10 @@ import { web, fluid, life } from './kinds/flat.js';
 
 // Lead: кто ведёт сцены; без него — ровный Director.
 const swarm = (key, kind, gpu, Lead) => ({ key, Lead, name: kind.name, scenes: () => new Muse(kind), open: shared => Swarm.open(shared, { ...gpu, live: kind.live }) });
+// Подбор пар для превращения считает видеокарта, а когда — решает ведущий.
+class Flight extends Aloft { constructor(scenes, held) { super(scenes, held, aloftGpu.jobs); } }
 export const MODES = [
-    swarm('aloft', figure, aloftGpu, Aloft),
+    swarm('aloft', figure, aloftGpu, Flight),
     swarm('creature', creature, creatureGpu, Breath), swarm('silk', silk, silkGpu), swarm('web', web, webGpu), swarm('fluid', fluid, fluidGpu), swarm('life', life, lifeGpu),
     { key: 'pulse', name: 'Импульс', scenes: () => new Scenes(), open: Renderer.open },
 ];
