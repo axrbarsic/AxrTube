@@ -41,7 +41,7 @@ export class Swarm extends Stage {
     static open(shared, kind) {
         const swarm = new Swarm(shared, kind.count, WORLD);
         swarm.kind = kind;
-        return swarm.build(world + chance, { flight: flight + kind.code, dashes: (kind.camera ?? (kind.isFlat ? flat : camera)) + dashes, screen }, [...new Set(kind.runs.map(r => r[0]))], kind.grids);
+        return swarm.build(world + chance, { flight: flight + kind.code, dashes: (kind.camera ?? (kind.isFlat ? flat : camera)) + dashes, screen }, [...new Set([...kind.runs, ...(kind.jobs ?? []).flat()].map(r => r[0]))], kind.grids);
     }
 
     draw(state) {
@@ -60,6 +60,6 @@ export class Swarm extends Stage {
         i.set([this.isNew ? 1 : 0, 0, word(), word(), word(), word()], AT.rest + 18);
         f[AT.rest + 19] = s.puff ?? 0;
         if (s.feed) this.device.queue.writeBuffer(this.grids[0], 0, s.feed);
-        this.show(this.kind.runs);
+        this.show(s.extra?.length ? [...this.kind.runs, ...s.extra] : this.kind.runs);
     }
 }

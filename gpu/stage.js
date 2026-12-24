@@ -103,9 +103,9 @@ export class Stage {
         const now = this.scenes[this.side], old = this.scenes[1 - this.side], encoder = device.createCommandEncoder();
         const flying = encoder.beginComputePass();
         flying.setBindGroup(0, this.flyGroup);
-        for (const [name, x, y = 1] of jobs) {
+        for (const [name, x, y = 1, z = 1] of jobs) {
             flying.setPipeline(this.runs[name]);
-            flying.dispatchWorkgroups(x, y);
+            flying.dispatchWorkgroups(x, y, z);
         }
         flying.end();
         const paint = (view, list) => {
