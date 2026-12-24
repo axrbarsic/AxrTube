@@ -1,5 +1,6 @@
 package app.axrtube.android
 
+import android.content.Intent
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -8,23 +9,36 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
+    private val links = LinkChannel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         askForFastestScreen()
+        // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
+        if (savedInstanceState == null) links.receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        links.receive(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        val channel = PlayerChannel(this).also { player = it }
-        MethodChannel(messenger, "axrtube/player").setMethodCallHandler(channel)
+        val channel = PlayerChannel(this, flutterEngine.renderer).also { player = it }
+        val commands = MethodChannel(messenger, "axrtube/player")
+        commands.setMethodCallHandler(channel)
+        QueuePlayer.turn = { commands.invokeMethod("turn", it) }
+        EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/spectrum").setStreamHandler(SpectrumChannel())
+        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext))
         channel.connect()
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        QueuePlayer.turn = null
         player?.disconnect()
         player = null
         super.cleanUpFlutterEngine(flutterEngine)

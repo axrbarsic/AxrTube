@@ -11,21 +11,24 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
 
 /** Команды экрана плееру и обратно: что играет и на каком месте. */
-class PlayerChannel(private val context: Context) :
+class PlayerChannel(private val context: Context, textures: TextureRegistry) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler, Player.Listener {
     private val clock = Handler(Looper.getMainLooper())
     private var connection: ListenableFuture<MediaController>? = null
     private var player: MediaController? = null
     private var sink: EventChannel.EventSink? = null
     private var tick: Runnable? = null
+    private val picture = VideoTexture(textures)
 
     fun connect() {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -34,13 +37,17 @@ class PlayerChannel(private val context: Context) :
         connection.addListener({
             // Экран мог закрыться раньше, чем ответила служба.
             if (this.connection !== connection || connection.isCancelled) return@addListener
-            player = runCatching { connection.get() }.getOrNull()?.also { it.addListener(this) }
+            player = runCatching { connection.get() }.getOrNull()?.also {
+                it.addListener(this)
+                picture.attach(it)
+            }
             report()
         }, ContextCompat.getMainExecutor(context))
     }
 
     fun disconnect() {
         stopClock()
+        picture.release()
         player = null
         connection?.let(MediaController::releaseFuture)
         connection = null
@@ -51,7 +58,7 @@ class PlayerChannel(private val context: Context) :
         when (call.method) {
             "open" -> {
                 val address = call.argument<String>("url") ?: return result.error("no_url", "Нет адреса ролика", null)
-                player.setMediaItem(item(call, address))
+                player.setMediaItem(item(call, address), (call.argument<Number>("start") ?: 0).toLong())
                 player.prepare()
                 player.play()
             }
@@ -60,6 +67,11 @@ class PlayerChannel(private val context: Context) :
                 if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                 if (player.playbackState == Player.STATE_IDLE) player.prepare()
                 player.play()
+            }
+            "speed" -> player.setPlaybackSpeed((call.arguments as Number).toFloat())
+            "stop" -> {
+                player.stop()
+                player.clearMediaItems()
             }
             "seek" -> player.seekTo((call.arguments as Number).toLong())
             else -> return result.notImplemented()
@@ -73,6 +85,7 @@ class PlayerChannel(private val context: Context) :
             putString(YouTubeData.MIME, call.argument("mime"))
         }
         return MediaItem.Builder()
+            .setMediaId(call.argument<String>("id").orEmpty())
             .setRequestMetadata(
                 MediaItem.RequestMetadata.Builder().setMediaUri(android.net.Uri.parse(address)).setExtras(extras).build(),
             )
@@ -93,6 +106,8 @@ class PlayerChannel(private val context: Context) :
         stopClock()
     }
 
+    override fun onVideoSizeChanged(size: VideoSize) = picture.resize(size.width, size.height)
+
     override fun onEvents(player: Player, events: Player.Events) = report()
 
     private fun report() {
@@ -102,6 +117,12 @@ class PlayerChannel(private val context: Context) :
             mapOf(
                 "playing" to player.isPlaying,
                 "loading" to (player.playbackState == Player.STATE_BUFFERING),
+                "ended" to (player.playbackState == Player.STATE_ENDED),
+                "video" to player.currentMediaItem?.mediaId,
+                "texture" to picture.id,
+                "width" to player.videoSize.width,
+                "height" to player.videoSize.height,
+                "buffered" to player.bufferedPosition,
                 "position" to player.currentPosition,
                 "duration" to player.duration.takeIf { it != C.TIME_UNSET },
                 "error" to player.playerError?.let(PlaybackException::getErrorCodeName),

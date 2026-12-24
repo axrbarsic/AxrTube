@@ -1,0 +1,49 @@
+package app.axrtube.android
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.security.MessageDigest
+
+/** То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище. */
+class DeviceChannel(private val context: Context) : MethodChannel.MethodCallHandler {
+    private val secrets = SecretStore(context)
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "folder" -> result.success(context.filesDir.path)
+            "freeSpace" -> result.success(context.filesDir.usableSpace)
+            "isUnmetered" -> result.success(isUnmetered())
+            "readSecret" -> result.success(secrets.read(call.arguments as String))
+            "writeSecret" -> result.success(secrets.write(call.argument<String>("name")!!, call.argument("value")))
+            "sha256" -> result.success(sha256(call.arguments as String))
+            "keepAlive" -> {
+                DownloadService.set(context, call.arguments as Boolean)
+                result.success(null)
+            }
+            "openPage" -> result.success(open(call.arguments as String))
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun isUnmetered(): Boolean {
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        val now = network.getNetworkCapabilities(network.activeNetwork) ?: return false
+        return now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun open(address: String): Boolean = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+}

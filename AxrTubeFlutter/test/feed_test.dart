@@ -60,13 +60,7 @@ void main() {
     expect(Wording.duration('1:03:33'), const Duration(seconds: 3813));
     expect(Wording.duration('LIVE'), isNull);
     expect(Wording.clock(const Duration(seconds: 3813)), '1:03:33');
-    expect([1, 3, 11, 1200, 2340000].map(Wording.views), [
-      '1 просмотр',
-      '3 просмотра',
-      '11 просмотров',
-      '1,2 тыс. просмотров',
-      '2,3 млн просмотров',
-    ]);
+    expect([11, 1200, 2340000].map(Wording.views), ['11 просм.', '1,2 тыс. просм.', '2,3 млн просм.']);
   });
 
   test('обычная карточка сайта', () {

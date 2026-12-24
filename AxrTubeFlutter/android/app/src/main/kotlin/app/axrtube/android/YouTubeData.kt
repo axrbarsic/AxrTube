@@ -1,9 +1,11 @@
 package app.axrtube.android
 
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 
@@ -16,8 +18,11 @@ object YouTubeData {
     /** Адрес подписан для конкретного клиента, чужой User-Agent YouTube отклоняет. */
     @Volatile var agent = ""
 
-    fun factory(): DataSource.Factory =
-        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { it.withAdditionalHeaders(headers(it.position, it.length)) }
+    /** Скачанные файлы читаются с диска, остальное из сети. */
+    fun factory(context: Context): DataSource.Factory = DefaultDataSource.Factory(
+        context,
+        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { it.withAdditionalHeaders(headers(it.position, it.length)) },
+    )
 
     /**
      * Целый файл без `Range` YouTube отдаёт в сто раз медленнее. Для остальных кусков

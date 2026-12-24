@@ -1,0 +1,101 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/device.dart';
+import '../youtube/errors.dart';
+import 'device_sign_in.dart';
+
+/// Вход в аккаунт: показывает код, хранит ключ и вовремя его продлевает.
+class Account extends ChangeNotifier {
+  Account(this._google, this._device);
+
+  static const _secret = 'refresh';
+
+  final DeviceSignIn _google;
+  final Device _device;
+  String? _refresh;
+  Tokens? _tokens;
+  Future<Tokens>? _renewal;
+
+  /// Меняется при каждом входе и выходе: опоздавший ответ прошлого входа отбрасывается.
+  int _session = 0;
+
+  bool get isSignedIn => _refresh != null;
+
+  /// Код, который надо ввести на сайте Google.
+  DeviceCode? code;
+  bool isStarting = false;
+  String? problem;
+
+  Future<void> restore() async {
+    final session = _session;
+    final saved = await _device.readSecret(_secret);
+    if (session != _session || saved == null) return;
+    _refresh = saved;
+    notifyListeners();
+  }
+
+  /// Действующий ключ. Одновременные просьбы ждут одного продления.
+  Future<String?> token() async {
+    final refresh = _refresh, now = _tokens;
+    if (refresh == null) return null;
+    if (now != null && now.expires.isAfter(DateTime.now())) return now.access;
+    final session = _session;
+    try {
+      final fresh = await (_renewal ??= _google.renew(refresh).whenComplete(() => _renewal = null));
+      if (session != _session) return null;
+      _tokens = fresh;
+      return fresh.access;
+    } on SignInRequired {
+      if (session == _session) await signOut();
+      rethrow;
+    }
+  }
+
+  Future<void> signIn() async {
+    final session = ++_session;
+    isStarting = true;
+    code = null;
+    problem = null;
+    notifyListeners();
+    try {
+      final fresh = await _google.requestCode();
+      if (session != _session) return;
+      code = fresh;
+      isStarting = false;
+      notifyListeners();
+      final tokens = await _google.waitForApproval(fresh, isCancelled: () => session != _session);
+      if (tokens == null || session != _session) return;
+      _tokens = tokens;
+      _refresh = tokens.refresh;
+      code = null;
+      notifyListeners();
+      await _device.writeSecret(_secret, tokens.refresh);
+    } on Exception catch (error) {
+      if (session != _session) return;
+      code = null;
+      isStarting = false;
+      problem = '$error';
+      notifyListeners();
+    }
+  }
+
+  /// Закрыт экран с кодом. Прежний вход, если он был, остаётся.
+  void cancelSignIn() {
+    if (code == null && !isStarting) return;
+    _session++;
+    code = null;
+    isStarting = false;
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    _session++;
+    _refresh = null;
+    _tokens = null;
+    code = null;
+    notifyListeners();
+    await _device.writeSecret(_secret, null);
+  }
+}

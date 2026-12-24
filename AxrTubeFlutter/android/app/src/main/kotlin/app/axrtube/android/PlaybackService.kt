@@ -29,7 +29,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this, SoundTapRenderers(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(YouTubeData.factory()))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(YouTubeData.factory(this)))
             // Второй аргумент: уступать звонкам и навигатору.
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true,
@@ -44,7 +44,7 @@ class PlaybackService : MediaSessionService() {
         val screen = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player).setCallback(Opening).setSessionActivity(screen).build()
+        session = MediaSession.Builder(this, QueuePlayer(player)).setCallback(Opening).setSessionActivity(screen).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

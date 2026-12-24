@@ -35,16 +35,17 @@ abstract final class Wording {
 
   static bool _mentions(String text, List<String> marks) => marks.any(text.toLowerCase().contains);
 
-  /// «1,2 млн просмотров».
+  /// «1,2 млн просм.»: полное слово вытеснило бы из карточки дату.
   static String views(int count) {
     String short(double value) =>
         value.toStringAsFixed(value < 10 ? 1 : 0).replaceFirst('.0', '').replaceFirst('.', ',');
-    if (count >= 1e9) return '${short(count / 1e9)} млрд просмотров';
-    if (count >= 1e6) return '${short(count / 1e6)} млн просмотров';
-    if (count >= 1e3) return '${short(count / 1e3)} тыс. просмотров';
-    final tail = count % 100, last = count % 10;
-    final word = tail ~/ 10 == 1 || last == 0 || last > 4 ? 'просмотров' : (last == 1 ? 'просмотр' : 'просмотра');
-    return '$count $word';
+    final number = switch (count) {
+      >= 1000000000 => '${short(count / 1e9)} млрд',
+      >= 1000000 => '${short(count / 1e6)} млн',
+      >= 1000 => '${short(count / 1e3)} тыс.',
+      _ => '$count',
+    };
+    return '$number просм.';
   }
 
   /// «3:07» или «1:02:03».

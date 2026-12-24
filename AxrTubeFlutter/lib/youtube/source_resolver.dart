@@ -28,12 +28,19 @@ class SourceResolver {
   final InnerTube _tube;
   final http.Client _http;
 
-  Future<PlayableSource> resolve(String videoId, {bool audioOnly = false}) async {
+  /// `fileOnly` — для закачки: поток HLS одним файлом не сохранить.
+  Future<PlayableSource> resolve(
+    String videoId, {
+    bool audioOnly = false,
+    bool lightest = false,
+    bool fileOnly = false,
+  }) async {
     Object? reason;
     for (final client in ladder) {
       try {
         final info = await _tube.player(videoId, client);
-        for (final source in candidates(info, client, audioOnly: audioOnly)) {
+        for (final source in candidates(info, client, audioOnly: audioOnly, lightest: lightest)) {
+          if (fileOnly && source.isHls) continue;
           if (await _answers(source)) return source;
         }
         reason ??= const Unavailable('YouTube отклонил все адреса ролика');
@@ -45,11 +52,16 @@ class SourceResolver {
     throw reason ?? const Unavailable('YouTube не отдал рабочий поток');
   }
 
-  static List<PlayableSource> candidates(PlayerInfo info, ClientProfile client, {required bool audioOnly}) {
+  static List<PlayableSource> candidates(
+    PlayerInfo info,
+    ClientProfile client, {
+    required bool audioOnly,
+    bool lightest = false,
+  }) {
     PlayableSource source(Uri url, {bool isHls = false}) =>
         PlayableSource(info: info, url: url, agent: client.agent, isHls: isHls);
     final hls = info.hls;
-    final audio = info.isLive ? null : info.audio()?.url;
+    final audio = info.isLive ? null : info.audio(lightest: lightest)?.url;
     final muxed = info.formats.where((format) => format.isMuxed && format.url != null).toList()
       ..sort((a, b) => b.bitrate - a.bitrate);
     return [

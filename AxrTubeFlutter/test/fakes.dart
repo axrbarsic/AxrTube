@@ -1,0 +1,95 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:axrtube/core/device.dart';
+import 'package:axrtube/feed/video.dart';
+import 'package:axrtube/player/player.dart';
+import 'package:axrtube/youtube/player_info.dart';
+import 'package:axrtube/youtube/source_resolver.dart';
+
+class FakePlayer implements Player {
+  final opened = <String>[], starts = <Duration>[], seeks = <Duration>[], urls = <Uri>[];
+  int stops = 0;
+  final _states = StreamController<PlayerState>.broadcast(sync: true);
+  final turning = StreamController<bool>.broadcast(sync: true);
+
+  void say(PlayerState state) => _states.add(state);
+
+  @override
+  Stream<PlayerState> get states => _states.stream;
+  @override
+  Stream<bool> get turns => turning.stream;
+  @override
+  Stream<List<double>> get spectrum => const Stream.empty();
+  @override
+  Future<void> open(PlayableSource source, {Duration start = Duration.zero}) async {
+    opened.add(source.info.videoId);
+    urls.add(source.url);
+    starts.add(start);
+  }
+
+  @override
+  Future<void> toggle() async {}
+  @override
+  Future<void> stop() async => stops++;
+  @override
+  Future<void> seek(Duration position) async => seeks.add(position);
+  @override
+  Future<void> setSpeed(double speed) async {}
+}
+
+class FakeDevice implements Device {
+  FakeDevice([this._folder]);
+
+  final Directory? _folder;
+  final secrets = <String, String>{};
+  final awake = <bool>[];
+  final sharing = StreamController<String>.broadcast(sync: true);
+  int free = 10 << 30;
+
+  @override
+  Future<String> folder() async => _folder!.path;
+  @override
+  Future<int> freeSpace() async => free;
+  @override
+  Future<bool> isUnmetered() async => true;
+  @override
+  Future<String?> readSecret(String name) async => secrets[name];
+  @override
+  Future<void> writeSecret(String name, String? value) async =>
+      value == null ? secrets.remove(name) : secrets[name] = value;
+  @override
+  Future<void> keepAlive({required bool isNeeded}) async => awake.add(isNeeded);
+  @override
+  Future<void> openPage(Uri page) async {}
+  @override
+  Future<String> sha256(String text) async => 'abcdef';
+  @override
+  Stream<String> get links => sharing.stream;
+}
+
+Directory temporaryFolder() => Directory.systemTemp.createTempSync('axrtube');
+
+Video video(String id, {int seconds = 600, String? title}) => Video(
+  id: id,
+  title: title ?? 'Ролик $id',
+  channel: 'Канал',
+  duration: Duration(seconds: seconds),
+);
+
+PlayableSource sourceOf(String id, {int size = 100, int itag = 140, List<CaptionTrack> captions = const []}) =>
+    PlayableSource(
+      info: PlayerInfo(
+        videoId: id,
+        title: 'Название $id',
+        channel: 'Автор',
+        duration: const Duration(minutes: 10),
+        isLive: false,
+        hls: null,
+        formats: const [],
+        captions: captions,
+      ),
+      url: Uri.parse('https://media.test/$id?mime=audio/mp4&itag=$itag&clen=$size'),
+      agent: 'agent',
+      isHls: false,
+    );

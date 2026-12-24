@@ -78,6 +78,12 @@ class PlayerInfo {
     return lightest ? pool.first : pool.last;
   }
 
+  /// Русские субтитры, затем авторские на языке ролика, затем распознанные.
+  CaptionTrack? get bestCaptions {
+    int rank(CaptionTrack track) => (track.language.startsWith('ru') ? 0 : 2) + (track.isRecognized ? 1 : 0);
+    return captions.fold(null, (best, track) => best == null || rank(track) < rank(best) ? track : best);
+  }
+
   static PlayerInfo read(Json answer, String videoId) {
     final streams = answer['streamingData'], status = answer['playabilityStatus'];
     if (!streams.exists && status['status'].string != 'OK') {

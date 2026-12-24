@@ -40,6 +40,9 @@ class Video {
   /// Сколько просмотрено, 0…1.
   final double? progress;
 
+  /// По ссылке ролик открывают, не зная названия; его сообщает уже плеер.
+  Video named(String title, String channel) => Video.fromMap({...toMap(), 'title': title, 'channel': channel});
+
   Uri get cover => Uri.parse('https://i.ytimg.com/vi/$id/hqdefault.jpg');
 
   Map<String, Object?> toMap() => {

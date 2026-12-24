@@ -1,0 +1,45 @@
+import 'package:flutter/services.dart';
+
+/// То, что знает только система телефона.
+abstract interface class Device {
+  Future<String> folder();
+  Future<int> freeSpace();
+
+  /// Безлимитная сеть: обычно домашний Wi-Fi.
+  Future<bool> isUnmetered();
+  Future<String?> readSecret(String name);
+  Future<void> writeSecret(String name, String? value);
+
+  /// Идёт закачка: свёрнутое приложение усыплять нельзя.
+  Future<void> keepAlive({required bool isNeeded});
+  Future<void> openPage(Uri page);
+  Future<String> sha256(String text);
+
+  /// Ссылки из «Поделиться» других приложений.
+  Stream<String> get links;
+}
+
+class SystemDevice implements Device {
+  static const _channel = MethodChannel('axrtube/device');
+  static const _links = EventChannel('axrtube/links');
+
+  @override
+  Future<String> folder() async => (await _channel.invokeMethod<String>('folder'))!;
+  @override
+  Future<int> freeSpace() async => await _channel.invokeMethod<int>('freeSpace') ?? 0;
+  @override
+  Future<bool> isUnmetered() async => await _channel.invokeMethod<bool>('isUnmetered') ?? false;
+  @override
+  Future<String?> readSecret(String name) => _channel.invokeMethod('readSecret', name);
+  @override
+  Future<void> writeSecret(String name, String? value) =>
+      _channel.invokeMethod('writeSecret', {'name': name, 'value': value});
+  @override
+  Future<void> keepAlive({required bool isNeeded}) => _channel.invokeMethod('keepAlive', isNeeded);
+  @override
+  Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
+  @override
+  Future<String> sha256(String text) async => (await _channel.invokeMethod<String>('sha256', text))!;
+  @override
+  late final Stream<String> links = _links.receiveBroadcastStream().map((text) => text as String);
+}
