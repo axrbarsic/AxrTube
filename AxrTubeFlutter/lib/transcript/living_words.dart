@@ -22,6 +22,7 @@ class LivingWords extends StatefulWidget {
     required this.isCovered,
     required this.onToggle,
     required this.onFailed,
+    this.onMeasured,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class LivingWords extends StatefulWidget {
   /// Поверх раскрыта сцена: рисовать под ней незачем.
   final bool isCovered;
   final VoidCallback onToggle, onFailed;
+  final ValueChanged<EffectPace>? onMeasured;
 
   @override
   State<LivingWords> createState() => _LivingWordsState();
@@ -168,6 +170,8 @@ class _LivingWordsState extends State<LivingWords> {
         isPlaying: _isPlaying,
         isCovered: widget.isCovered,
         takesTouches: true,
+        isDirect: widget.isStage,
+        onMeasured: widget.onMeasured,
         onFailed: widget.onFailed,
         onReady: _ready,
       ),

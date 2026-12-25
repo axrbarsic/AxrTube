@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import '../effects/beam_view.dart';
+import '../effects/effect_channel.dart';
 import '../effects/effect_view.dart';
 import '../effects/scope_style.dart';
 import '../look/look.dart';
@@ -66,8 +67,7 @@ class _CombatScopeState extends State<CombatScope> {
                       kind: style.name,
                       isPlaying: isPlaying,
                       onFailed: () => setState(() => _failed = style),
-                      onMeasured: (pace) => _frames.value =
-                          '${pace.rate} к/с из ${pace.granted}, чёткость ${pace.scale.toStringAsFixed(1)}',
+                      onMeasured: (pace) => _frames.value = pace.text,
                     ),
             if (isWaiting) Center(child: _waiting(look)),
             if (showsFrames && !isBeam)

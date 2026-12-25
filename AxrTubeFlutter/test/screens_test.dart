@@ -9,6 +9,7 @@ import 'package:axrtube/sense/screen_sense.dart';
 import 'package:axrtube/settings/settings_screen.dart';
 import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/watch/watch_details.dart';
+import 'package:axrtube/transcript/spoken_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,6 +176,34 @@ void main() {
     await settle(tester);
     expect(button('Стенограмма на весь экран'), findsOneWidget);
   });
+
+  for (final (name, size, edges) in const [
+    ('Pixel 8', Size(412, 915), (52.0, 24.0)),
+    ('iPhone 17 Pro Max', Size(440, 956), (62.0, 34.0)),
+    ('невысокий Android', Size(384, 832), (32.0, 24.0)),
+    ('с тремя кнопками внизу', Size(411, 891), (40.0, 48.0)),
+  ]) {
+    testWidgets('стенограмма помещается целиком: $name', (tester) async {
+      services.settings.combatMode = true;
+      await start(tester);
+      tester.view
+        ..devicePixelRatio = 3
+        ..physicalSize = size * 3
+        ..padding = FakeViewPadding(top: edges.$1 * 3, bottom: edges.$2 * 3)
+        ..viewPadding = FakeViewPadding(top: edges.$1 * 3, bottom: edges.$2 * 3);
+      await search(tester);
+      await tester.tap(find.text(titles[1]));
+      await settle(tester);
+      player.say(at(5));
+      await settle(tester);
+      final strip = tester.getRect(find.byType(SpokenView));
+      expect(strip.bottom, lessThanOrEqualTo(size.height - edges.$2));
+      expect(strip.height, greaterThanOrEqualTo(150));
+      await _shoot(tester, 'fit_${size.width.round()}');
+      // Надпись внизу уходит сама, её часы надо дождаться.
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   testWidgets('полный текст ролика открывается и копируется', (tester) async {
     await start(tester);

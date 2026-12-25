@@ -19,6 +19,7 @@ class EffectView extends StatefulWidget {
     this.onReady,
     this.isCovered = false,
     this.takesTouches = false,
+    this.isDirect = false,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class EffectView extends StatefulWidget {
 
   /// Отзывается на пальцы.
   final bool takesTouches;
+
+  /// Занимает весь экран: кадрам незачем идти через Flutter, так быстрее.
+  final bool isDirect;
   final VoidCallback onFailed;
   final ValueChanged<EffectPace>? onMeasured;
 
@@ -62,7 +66,11 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
     if (!mounted) return;
     final Effect effect;
     try {
-      effect = await Effect.create(widget.kind, density: MediaQuery.devicePixelRatioOf(context));
+      effect = await Effect.create(
+        widget.kind,
+        density: MediaQuery.devicePixelRatioOf(context),
+        isDirect: widget.isDirect,
+      );
     } on PlatformException catch (error) {
       return _fail('$error');
     } on MissingPluginException {
@@ -148,7 +156,7 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
       final effect = _effect;
       return effect == null
           ? const SizedBox.expand()
-          : NativeView.effect(effect.texture, takesTouches: widget.takesTouches);
+          : NativeView.effect(effect.texture, takesTouches: widget.takesTouches, isDirect: effect.isDirect);
     },
   );
 }

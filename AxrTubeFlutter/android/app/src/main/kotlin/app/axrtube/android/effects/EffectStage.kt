@@ -9,7 +9,7 @@ import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import app.axrtube.android.effects.code.CodeShelf
-import io.flutter.view.TextureRegistry
+import android.view.SurfaceView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -24,7 +24,6 @@ import kotlin.math.roundToInt
  */
 class EffectStage(
     context: Context,
-    textures: TextureRegistry,
     private val kind: EffectKind,
     files: ShaderFiles,
     code: CodeShelf,
@@ -33,7 +32,8 @@ class EffectStage(
     /** Что слышно сейчас, в миллисекундах от начала ролика. */
     private val heardMs: () -> Long?,
     private val events: Events,
-) : Choreographer.FrameCallback, TextureRegistry.SurfaceProducer.Callback {
+    screen: (EffectScreen.Owner) -> EffectScreen,
+) : Choreographer.FrameCallback, EffectScreen.Owner {
     interface Events {
         fun failed(stage: EffectStage)
         fun measured(stage: EffectStage, rate: Int, granted: Int, scale: Float)
@@ -49,7 +49,7 @@ class EffectStage(
     data class Wish(val isPlaying: Boolean = false, val isVisible: Boolean = true, val isCalm: Boolean = false, val palette: Palette = Palette.named(null))
 
     private val main = Handler(Looper.getMainLooper())
-    private val producer = textures.createSurfaceProducer().also { it.setCallback(this) }
+    private val screen = screen(this)
     private val thread = HandlerThread("axrtube-effect", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val drawer = Handler(thread.looper)
 
@@ -81,7 +81,7 @@ class EffectStage(
     private var silence = 0.0
     private var isDeafTold = false
 
-    val id: Long get() = producer.id()
+    val id: Long get() = screen.id
 
     init {
         onDrawer {
@@ -95,6 +95,9 @@ class EffectStage(
             }
         }
     }
+
+    /** Окно на экране телефона; `null`, если кадры забирает Flutter. */
+    fun show(context: Context): SurfaceView? = (screen as? WindowScreen)?.show(context)
 
     fun resize(width: Float, height: Float) {
         this.width = width
@@ -115,7 +118,7 @@ class EffectStage(
     fun release() {
         isGone = true
         rest()
-        finish { main.post { producer.release() } }
+        finish { main.post { screen.release() } }
     }
 
     /** Движок сейчас исчезнет, а с ним и поверхность: ждём поток видеочипа и отдаём её сразу. */
@@ -125,7 +128,7 @@ class EffectStage(
         val done = CountDownLatch(1)
         finish { done.countDown() }
         if (!done.await(1, TimeUnit.SECONDS)) Log.w(TAG, "видеочип не успел остановиться")
-        producer.release()
+        screen.release()
     }
 
     private fun finish(then: () -> Unit) {
@@ -142,10 +145,10 @@ class EffectStage(
         if (!isPosted) then()
     }
 
-    override fun onSurfaceAvailable() = fit(sharpness.scale)
+    override fun surfaceReady() = fit(sharpness.scale)
 
     /** Поверхность сейчас исчезнет: дожидаемся, пока поток перестанет в неё рисовать. */
-    override fun onSurfaceCleanup() {
+    override fun surfaceLeaves() {
         rest()
         val closing = FutureTask { window?.close() }
         if (!drawer.post(closing)) return
@@ -181,8 +184,7 @@ class EffectStage(
         val wide = (width * scale).roundToInt()
         val high = (height * scale).roundToInt()
         if (isGone || wide < 16 || high < 16) return
-        producer.setSize(wide, high)
-        val surface = producer.surface
+        val surface = screen.fit(wide, high) ?: return
         val area = width to height
         onDrawer {
             window?.open(surface)

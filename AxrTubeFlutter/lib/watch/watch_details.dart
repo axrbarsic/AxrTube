@@ -23,6 +23,7 @@ class WatchDetails extends StatelessWidget {
     required this.onComments,
     required this.onSpoken,
     this.isCovered = false,
+    this.isTight = false,
     super.key,
   });
 
@@ -31,6 +32,12 @@ class WatchDetails extends StatelessWidget {
 
   /// Стенограмма раскрыта на весь экран поверх страницы.
   final bool isCovered;
+
+  /// Экран невысокий: всё немного поджимается, чтобы стенограмма поместилась целиком.
+  final bool isTight;
+
+  /// Ниже этого в стенограмме не видно и трёх строк: тогда пусть страница прокручивается.
+  static const _lowest = 160.0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -48,7 +55,7 @@ class WatchDetails extends StatelessWidget {
               children: [
                 _title(context),
                 _channel(context),
-                WatchActions(model: model),
+                WatchActions(model: model, isTight: isTight),
                 _comments(context),
               ],
             ),
@@ -57,10 +64,11 @@ class WatchDetails extends StatelessWidget {
           if (settings.combatMode && settings.spokenTranscript)
             SliverLayoutBuilder(
               builder: (_, place) {
-                final free = place.viewportMainAxisExtent - place.precedingScrollExtent - 8;
+                final edge = MediaQuery.viewPaddingOf(context).bottom;
+                final free = place.viewportMainAxisExtent - place.precedingScrollExtent - edge;
                 return SliverToBoxAdapter(
                   child: Container(
-                    height: free < 200 ? 200 : free,
+                    height: free < _lowest ? _lowest : free,
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                     child: SpokenView(onToggle: onSpoken, isCovered: isCovered),
                   ),
@@ -88,14 +96,14 @@ class WatchDetails extends StatelessWidget {
       onTap: onDescription,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        padding: EdgeInsets.fromLTRB(12, isTight ? 8 : 12, 12, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
           children: [
             Text(
               video.title,
-              maxLines: 2,
+              maxLines: isTight ? 1 : 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.bold, color: look.primary),
             ),
@@ -122,7 +130,7 @@ class WatchDetails extends StatelessWidget {
   Widget _channel(BuildContext context) {
     final services = Scope.of(context), look = Look.of(context), page = services.playback.page, id = model.channelId;
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: isTight ? 8 : 12),
       child: Row(
         spacing: 10,
         children: [
@@ -163,8 +171,8 @@ class WatchDetails extends StatelessWidget {
     return Press(
       onTap: onComments,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-        padding: const EdgeInsets.all(12),
+        margin: EdgeInsets.fromLTRB(12, 0, 12, isTight ? 8 : 16),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: isTight ? 8 : 12),
         decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(12)),
         child: Row(
           children: [

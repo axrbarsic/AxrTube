@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.lifecycle.Lifecycle
 import app.axrtube.android.effects.EffectChannel
+import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.streams.StreamChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
@@ -80,7 +81,8 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
-        effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer)
+        val effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer, fastScreen).also { effects = it }
+        flutterEngine.platformViewsController.registry.registerViewFactory("axrtube/effect", EffectWindows(effects::stage))
         MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating, files))
         EventChannel(messenger, "axrtube/floating").setStreamHandler(floating)
         channel.connect()

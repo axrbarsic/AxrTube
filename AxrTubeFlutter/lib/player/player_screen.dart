@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  static const _slideTime = Duration(milliseconds: 220);
   static const _upright = [DeviceOrientation.portraitUp];
   static const _wide = [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight];
 
@@ -46,6 +48,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   final _hands = StageHands();
   _Panel? _panel;
   String? _videoId;
+
+  /// Столько нужно под боевым экраном, чтобы стенограмма поместилась без сжатия.
+  static const _roomBelow = 520.0;
+
+  /// Стенограмма уже закрыла страницу целиком: рисовать под ней незачем.
+  bool _isPageHidden = false;
+  Timer? _hiding;
 
   /// Страница тянется за пальцем вниз, к свёрнутому ролику.
   final _drag = ValueNotifier<double>(0);
@@ -68,7 +77,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _show(_Panel? panel) {
     _hands.hide();
-    setState(() => _panel = panel);
+    _hiding?.cancel();
+    if (panel == _Panel.spoken) _hiding = Timer(_slideTime * 1.5, () => setState(() => _isPageHidden = true));
+    setState(() {
+      _panel = panel;
+      _isPageHidden = false;
+    });
   }
 
   void _setFullScreen(bool isOn) {
@@ -107,6 +121,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    _hiding?.cancel();
     _playback.removeListener(_changed);
     unawaited(SystemChrome.setPreferredOrientations(_upright));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -140,17 +155,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ValueListenableBuilder(
-                    valueListenable: _drag,
-                    builder: (_, drag, child) => Transform.translate(
-                      offset: Offset(0, drag),
-                      child: Transform.scale(
-                        scale: 1 - (drag / 1600).clamp(0, 0.15),
-                        alignment: Alignment.topCenter,
-                        child: Opacity(opacity: 1 - (drag / 900).clamp(0, 0.35), child: child),
+                  Offstage(
+                    offstage: _isPageHidden && isCombat && !isWide,
+                    child: ValueListenableBuilder(
+                      valueListenable: _drag,
+                      builder: (_, drag, child) => Transform.translate(
+                        offset: Offset(0, drag),
+                        child: Transform.scale(
+                          scale: 1 - (drag / 1600).clamp(0, 0.15),
+                          alignment: Alignment.topCenter,
+                          child: Opacity(opacity: 1 - (drag / 900).clamp(0, 0.35), child: child),
+                        ),
                       ),
+                      child: isWide ? _stage() : SafeArea(bottom: false, child: _page(size.width, isCombat: isCombat)),
                     ),
-                    child: isWide ? _stage() : SafeArea(bottom: false, child: _page(size.width, isCombat: isCombat)),
                   ),
                   if (isWide) _side(),
                   _slide(
@@ -181,7 +199,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   );
 
   Widget _page(double width, {required bool isCombat}) {
-    final height = (width * (isCombat ? CombatDeck.portraitRatio : 9 / 16)).roundToDouble();
+    final full = (width * (isCombat ? CombatDeck.portraitRatio : 9 / 16)).roundToDouble();
+    final screen = MediaQuery.of(context), usable = screen.size.height - screen.viewPadding.vertical;
+    final isTight = isCombat && _services.settings.spokenTranscript && usable - full < _roomBelow;
+    final height = isTight ? min(full, CombatDeck.tightHeight) : full;
     return Stack(
       children: [
         Positioned(
@@ -200,6 +221,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onComments: () => _show(_Panel.comments),
                   onSpoken: () => _show(_Panel.spoken),
                   isCovered: _panel == _Panel.spoken,
+                  isTight: isTight,
                 ),
                 _slide(isShown: _panel == _Panel.description, child: _description),
                 _slide(isShown: _panel == _Panel.comments, child: _comments),
@@ -261,7 +283,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Widget _slide({required bool isShown, required Widget Function() child, Offset from = const Offset(0, 1)}) =>
       AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
+        duration: _slideTime,
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),

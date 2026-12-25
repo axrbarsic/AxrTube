@@ -17,6 +17,9 @@ class CombatDeck extends StatelessWidget {
   /// Высота к ширине. Картинки нет, поэтому экран выше обычных 9:16.
   static const portraitRatio = 1.02;
 
+  /// Высота, если экран невысокий: осциллограф чуть ниже, цифры и кнопки те же.
+  static const tightHeight = 385.0;
+
   final Playback playback;
   final StageHands hands;
 

@@ -7,6 +7,10 @@ import '../journal/journal.dart';
 /// Замер одного эффекта: сколько кадров вышло, сколько даёт экран и какая сейчас чёткость.
 typedef EffectPace = ({int rate, int granted, double scale});
 
+extension EffectPaceText on EffectPace {
+  String get text => '$rate к/с из $granted, чёткость ${scale.toStringAsFixed(2)}';
+}
+
 /// Один живой эффект. Рисует его видеочип в Android, Flutter показывает готовую картинку.
 class Effect {
   Effect._(this.texture);
@@ -25,9 +29,13 @@ class Effect {
   /// Коснулись слова: туда и перемотать.
   ValueChanged<Duration>? onJump;
 
-  static Future<Effect> create(String kind, {required double density}) async {
+  /// Рисует прямо на экран телефона, а не картинкой для Flutter.
+  bool get isDirect => texture < 0;
+
+  /// [isDirect] — просьба: старый Android ответит обычной картинкой.
+  static Future<Effect> create(String kind, {required double density, bool isDirect = false}) async {
     _channel.setMethodCallHandler(_receive);
-    final id = await _channel.invokeMethod<int>('create', {'kind': kind, 'density': density});
+    final id = await _channel.invokeMethod<int>('create', {'kind': kind, 'density': density, 'isDirect': isDirect});
     if (id == null) throw PlatformException(code: 'effect');
     return _live[id] = Effect._(id);
   }

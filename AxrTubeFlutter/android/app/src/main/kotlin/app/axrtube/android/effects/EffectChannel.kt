@@ -1,6 +1,7 @@
 package app.axrtube.android.effects
 
 import android.content.Context
+import app.axrtube.android.FastScreen
 import app.axrtube.android.SoundTap
 import app.axrtube.android.effects.code.CodeShelf
 import io.flutter.plugin.common.BinaryMessenger
@@ -10,21 +11,29 @@ import io.flutter.view.TextureRegistry
 import java.io.File
 
 /** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
-class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry) :
+class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry, private val fast: FastScreen) :
     MethodChannel.MethodCallHandler, EffectStage.Events {
     private val channel = MethodChannel(messenger, "axrtube/effects").also { it.setMethodCallHandler(this) }
     private val stages = HashMap<Long, EffectStage>()
+
+    /** Номера окон отрицательные: с номерами картинок Flutter они не совпадут. */
+    private var windows = 0L
     private val files = context.assets.let { assets ->
         ShaderFiles { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
     }
 
     private val code = CodeShelf({ context.assets.open("AxrCode.z") }, File(context.filesDir, "code_read"))
 
+    fun stage(id: Long) = stages[id]
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (call.method == "create") {
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
-            val stage = EffectStage(context, textures, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this)
+            val isDirect = call.argument("isDirect") ?: false && WindowScreen.isPossible
+            val stage = EffectStage(context, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this) { owner ->
+                if (isDirect) WindowScreen(--windows, fast, owner) else TextureScreen(textures, owner)
+            }
             stages[stage.id] = stage
             return result.success(stage.id)
         }

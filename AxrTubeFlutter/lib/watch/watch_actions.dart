@@ -14,16 +14,17 @@ import 'watch_model.dart';
 
 /// Действия под роликом: пять равных кнопок во всю ширину, всё видно без прокрутки.
 class WatchActions extends StatelessWidget {
-  const WatchActions({required this.model, super.key});
+  const WatchActions({required this.model, this.isTight = false, super.key});
 
   final WatchModel model;
+  final bool isTight;
 
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), video = model.video!, rating = model.rating;
     final isBright = services.settings.brightEffects;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: EdgeInsets.fromLTRB(12, 0, 12, isTight ? 8 : 12),
       child: Row(
         spacing: 6,
         children: [

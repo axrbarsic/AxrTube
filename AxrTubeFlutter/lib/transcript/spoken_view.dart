@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../effects/effect_channel.dart';
 import '../journal/journal.dart';
 import '../journal/journal_record.dart';
 import '../look/look.dart';
@@ -46,6 +47,7 @@ class _SpokenViewState extends State<SpokenView> {
   /// Видеочип отказался: дальше только спокойный список.
   bool _isRefused = false;
   bool? _wasLiving;
+  final _frames = ValueNotifier('');
 
   @override
   void didChangeDependencies() {
@@ -67,6 +69,7 @@ class _SpokenViewState extends State<SpokenView> {
     _services.settings.removeListener(_changed);
     unawaited(_renewed.cancel());
     _phases.dispose();
+    _frames.dispose();
     super.dispose();
   }
 
@@ -172,11 +175,21 @@ class _SpokenViewState extends State<SpokenView> {
                         isCovered: widget.isCovered,
                         onToggle: widget.onToggle,
                         onFailed: () => _failed(style),
+                        onMeasured: (pace) => _frames.value = pace.text,
                       )
                     : SpokenList(lines: lines, playback: _playback),
               ),
               if (isCode && _picked != TranscriptStyle.code)
                 Positioned(left: 8, right: 8, bottom: 8, child: _badge(look)),
+              if (isLiving && _services.settings.showsFrames)
+                Positioned(
+                  left: 10,
+                  top: 8,
+                  child: ValueListenableBuilder(
+                    valueListenable: _frames,
+                    builder: (_, text, _) => Text(text, style: TextStyle(fontSize: 12, color: look.primary)),
+                  ),
+                ),
               Positioned(top: 4, right: 4, child: _buttons(look, isLiving ? _picked : null)),
             ],
           ),
