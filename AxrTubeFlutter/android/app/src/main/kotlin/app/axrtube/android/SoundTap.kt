@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import app.axrtube.android.effects.Place
 import app.axrtube.android.effects.SoundSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -43,6 +44,11 @@ object SoundTap : TeeAudioProcessor.AudioBufferSink, SoundSource {
 
     /** Что слышно сейчас, в миллисекундах от начала ролика. Спрашивать из главного потока. */
     var heard: (() -> Long)? = null
+
+    /** Скорость, с которой ролик идёт сейчас; 0 — стоит. Тоже только из главного потока. */
+    var pace: (() -> Float)? = null
+
+    fun place(): Place? = heard?.invoke()?.let { Place(it, pace?.invoke() ?: 0f) }
 
     /** Вывод сейчас передаст кусок звука, который прозвучит в `timeMs` по его часам. */
     @Synchronized

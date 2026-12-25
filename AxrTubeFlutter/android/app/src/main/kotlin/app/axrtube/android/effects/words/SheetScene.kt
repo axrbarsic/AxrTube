@@ -17,8 +17,9 @@ import android.opengl.GLES30 as GL
 class SheetScene(private val tools: SceneTools, private val style: SheetStyle) : WordsScene(tools.jump) {
     private val script: SheetScript = if (style.isCode) CodeScript(tools.code) else SpeechScript { speech }
     private val smoke = Program(tools.files, "screen.vert", "sheet_smoke.frag")
+    private val puffs = Program(tools.files, "screen.vert", "sheet_haze.frag")
     private val paint = Program(tools.files, "sheet_point.vert", "sheet_color.frag")
-    private val under = if (style.under > 0) WavesScene(tools.files, style.under, WavesScene.SPARKS / 2) else null
+    private val under = if (style.under > 0) WavesScene(tools.files, style.under, WavesScene.SPARKS / 2, dim = 0.68f) else null
     private val nodes = Target(Target.Format.PLACES, SheetStyle.COLUMNS, style.rows)
     private val rubber = Rubber(style)
     private val sheet = SheetState()
@@ -26,6 +27,7 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
     private var page: SheetPage? = null
     private var ink: Target? = null
     private var air: TargetPair? = null
+    private var haze: Target? = null
     private var needsPage = false
 
     override fun renewed() {
@@ -95,12 +97,17 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
             drawWhole()
             air.swap()
         }
+        val haze = haze ?: Target(Target.Format.COLOR, air.now.width, air.now.height).also { haze = it }
+        haze.draw()
+        puffs.use("before" to air.now)
+        puffs.set(values)
+        drawWhole()
         ground(frame)
         if (under != null) {
             GL.glEnable(GL.GL_BLEND)
             GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA)
         }
-        paint.use("nodes" to nodes, "page" to ink, "air" to air.now)
+        paint.use("nodes" to nodes, "page" to ink, "air" to air.now, "haze" to haze)
         paint.set(values)
         GL.glDrawArrays(GL.GL_TRIANGLES, 0, (SheetStyle.COLUMNS - 1) * (style.rows - 1) * 6)
         GL.glDisable(GL.GL_BLEND)
@@ -126,6 +133,8 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
         val width = max((frame.wide * style.air).toInt(), 1)
         val height = max((frame.high * style.air).toInt(), 1)
         air?.let { if (it.now.width == width && it.now.height == height) return it else it.release() }
+        haze?.release()
+        haze = null
         return TargetPair(Target.Format.FLOW, width, height).also { air = it }
     }
 }

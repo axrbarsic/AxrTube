@@ -59,6 +59,11 @@ class Sharpness(top: Float, private val lowest: Float = LOWEST) {
 
     fun pause() = meter.pause()
 
+    /** Эффект занял большую площадь: чёткость ограничена числом точек. */
+    fun limit(most: Float) {
+        if (scale > most) scale = max(lowest, most)
+    }
+
     /** Возвращает частоту, когда замер готов. */
     fun watch(now: Double, granted: Int): Int? {
         val rate = meter.tick(now, granted) ?: return null

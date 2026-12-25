@@ -9,6 +9,7 @@ class WavesScene(
     /** Доля чёткости экрана: под текстом хватает меньшей. */
     private val part: Float = 1f,
     private val sparks: Int = SPARKS,
+    private val dim: Float = 1f,
 ) : EffectScene {
     private val rise = Program(files, "screen.vert", "waves_rise.frag")
     private val sky = Program(files, "waves_sky.vert", "light.frag")
@@ -62,6 +63,7 @@ class WavesScene(
         tone.use("scene" to scene)
         tone.set(values)
         tone["w.size"] = frame.size
+        tone["dim"] = dim
         drawWhole()
     }
 

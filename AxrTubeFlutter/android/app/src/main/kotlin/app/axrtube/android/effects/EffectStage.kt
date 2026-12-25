@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import app.axrtube.android.effects.code.CodeShelf
@@ -14,13 +15,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
- * Место одного эффекта на экране. Кадры просит сам экран, рисует отдельный поток,
- * поэтому интерфейс не ждёт видеочип. Все открытые методы вызывать из главного потока.
+ * Место одного эффекта на экране. Кадры просит сам экран прямо у потока видеочипа:
+ * ни интерфейс не ждёт эффект, ни эффект — интерфейс. Все открытые методы вызывать из главного потока.
  */
 class EffectStage(
     context: Context,
@@ -29,8 +31,10 @@ class EffectStage(
     code: CodeShelf,
     source: SoundSource,
     private val density: Float,
-    /** Что слышно сейчас, в миллисекундах от начала ролика. */
-    private val heardMs: () -> Long?,
+    /** Что слышно сейчас. Спрашивать из главного потока. */
+    private val heard: () -> Place?,
+    /** Частота экрана сейчас. */
+    private val refresh: () -> Float,
     private val events: Events,
     screen: (EffectScreen.Owner) -> EffectScreen,
 ) : Choreographer.FrameCallback, EffectScreen.Owner {
@@ -52,15 +56,12 @@ class EffectStage(
     private val screen = screen(this)
     private val thread = HandlerThread("axrtube-effect", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val drawer = Handler(thread.looper)
-
-    /** Сколько кадров ждут видеочип. Второй в запасе: одна заминка не съедает следующий кадр. */
-    private val waiting = AtomicInteger(0)
-    private var isRunning = false
+    @Volatile private var isRunning = false
     private var isReady = false
     private var isGone = false
-    private var lastTick = 0L
-    private var granted = 120
-    private var period = 1 / 120.0
+    @Volatile private var granted = 120
+    private val place = PlaceClock()
+    private val asking = Runnable(::ask)
     private var width = 0f
     private var height = 0f
 
@@ -102,6 +103,7 @@ class EffectStage(
     fun resize(width: Float, height: Float) {
         this.width = width
         this.height = height
+        sharpness.limit(sqrt(MOST_PIXELS / max(width * height, 1f)))
         fit(sharpness.scale)
     }
 
@@ -162,22 +164,14 @@ class EffectStage(
     override fun doFrame(frameTimeNanos: Long) {
         if (!isRunning) return
         Choreographer.getInstance().postFrameCallback(this)
-        // Один долгий промежуток ещё не значит, что экран замедлился: сглаживаем.
-        if (lastTick > 0 && frameTimeNanos > lastTick) period += (min((frameTimeNanos - lastTick) / 1e9, 0.1) - period) * 0.05
-        granted = (1 / period).roundToInt()
-        lastTick = frameTimeNanos
-        // Очередь длиннее только отстала бы от звука.
-        if (waiting.get() >= QUEUE) return
-        waiting.incrementAndGet()
-        val at = heardMs()
-        val rate = granted
-        onDrawer {
-            try {
-                draw(frameTimeNanos, at, rate)
-            } finally {
-                waiting.decrementAndGet()
-            }
-        }
+        guard { draw(frameTimeNanos, place.at(SystemClock.elapsedRealtime()), granted) }
+    }
+
+    /** Сверяет место ролика и частоту экрана, пока эффект движется. */
+    private fun ask() {
+        place.set(heard(), SystemClock.elapsedRealtime())
+        granted = refresh().roundToInt().coerceAtLeast(30)
+        main.postDelayed(asking, PlaceClock.EVERY)
     }
 
     private fun fit(scale: Float) {
@@ -199,17 +193,18 @@ class EffectStage(
         if (isGone || !isReady || !wish.isVisible) return rest()
         if (isRunning) return
         isRunning = true
-        lastTick = 0
+        ask()
         onDrawer {
             lastFrame = 0
             sharpness.pause()
+            Choreographer.getInstance().removeFrameCallback(this)
+            Choreographer.getInstance().postFrameCallback(this)
         }
-        Choreographer.getInstance().postFrameCallback(this)
     }
 
     private fun rest() {
         isRunning = false
-        Choreographer.getInstance().removeFrameCallback(this)
+        main.removeCallbacks(asking)
     }
 
     private fun draw(now: Long, atMs: Long?, granted: Int) {
@@ -252,16 +247,18 @@ class EffectStage(
         if (!wish.isPlaying && scene.isSettled(state)) main.post { if (!this.wish.isPlaying) rest() }
     }
 
-    /** Любой отказ видеочипа — повод показать запасной вид, а не уронить приложение. */
     private fun onDrawer(work: () -> Unit) {
-        drawer.post {
-            try {
-                work()
-            } catch (problem: RuntimeException) {
-                refuse(problem)
-            } catch (problem: GraphicsRefused) {
-                refuse(problem)
-            }
+        drawer.post { guard(work) }
+    }
+
+    /** Любой отказ видеочипа — повод показать запасной вид, а не уронить приложение. */
+    private inline fun guard(work: () -> Unit) {
+        try {
+            work()
+        } catch (problem: RuntimeException) {
+            refuse(problem)
+        } catch (problem: GraphicsRefused) {
+            refuse(problem)
         }
     }
 
@@ -277,7 +274,9 @@ class EffectStage(
 
     private companion object {
         const val TAG = "AxrTubeEffects"
-        const val QUEUE = 2
+
+        /** На весь экран это две точки экрана на точку интерфейса: движущемуся тексту больше незачем. */
+        const val MOST_PIXELS = 1_600_000f
 
         /** Посильная чёткость каждого эффекта: в следующий раз начинаем с неё, а не с рывков. Только главный поток. */
         val learned = HashMap<EffectKind, Float>()

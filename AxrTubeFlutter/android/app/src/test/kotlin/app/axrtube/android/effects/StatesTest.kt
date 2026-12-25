@@ -88,6 +88,28 @@ class StatesTest {
         assertEquals("чёткость ни при чём", 3f, run { 80 }, 0f)
     }
 
+    @Test fun placeMovesWithoutAskingThePlayer() {
+        val clock = PlaceClock()
+        assertEquals(null, clock.at(0))
+        clock.set(Place(5_000, 1.5f), 100)
+        assertEquals(5_150L, clock.at(200))
+        assertEquals("плеер молчит слишком долго", 6_500L, clock.at(9_000))
+        clock.set(Place(7_000, 0f), 9_000)
+        assertEquals("пауза", 7_000L, clock.at(9_500))
+        clock.set(null, 9_600)
+        assertEquals(null, clock.at(9_700))
+    }
+
+    @Test fun largeAreaLimitsSharpness() {
+        val sharpness = Sharpness(3f)
+        sharpness.limit(4f)
+        assertEquals(3f, sharpness.scale, 0f)
+        sharpness.limit(2f)
+        assertEquals(2f, sharpness.scale, 0f)
+        sharpness.limit(0.5f)
+        assertEquals(Sharpness.LOWEST, sharpness.scale, 0f)
+    }
+
     @Test fun noiseHasNoCuts() {
         val side = NoiseGrid.SIDE
         fun corner(x: Int, y: Int, at: Int) = NoiseGrid.cells[((y % side) * side + x % side) * 4 + at]

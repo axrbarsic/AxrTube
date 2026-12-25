@@ -1,6 +1,7 @@
 #include tools.glsl
 #include sheet_state.glsl
 uniform sampler2D air;
+uniform sampler2D haze;
 // По полотну бежит код: слова разного цвета, за курсором черта.
 uniform int isCode;
 // Полотно прозрачное, под ним другая картина. Краски тогда умножены на плотность.
@@ -20,6 +21,9 @@ vec4 dye(vec2 at) {
     return dyes[clamp(int(texelFetch(page, spot, 0).y * 8.0 + 0.5), 0, 8)];
 }
 
+// Пробы вокруг буквы: по кругу, всё дальше от середины.
+const vec2 around[6] = vec2[6](vec2(-0.30, 0.28), vec2(0.05, -0.57), vec2(0.43, 0.56), vec2(-0.80, -0.14), vec2(0.76, -0.49), vec2(-0.26, 0.96));
+
 void main() {
     vec2 at = base_at;
     // Свет сверху слева. Складки и сжатие ловят его, как на настоящей резине.
@@ -35,14 +39,15 @@ void main() {
     float t = melting(at.y);
     float clear = ink(at), letters = clear;
     if (t > 0.01) {
-        vec2 bend = (vec2(puffs(at / (42.0 * s.plume) + vec2(s.time * 0.10, s.time * 0.35), 3),
-                              puffs(at / (42.0 * s.plume) + vec2(17.0 - s.time * 0.1, s.time * 0.3), 3)) - 0.5) * 58.0 * s.plume * t * t;
-        letters = 0.0;
-        for (int i = 0; i < 10; i++) {
-            float turn = float(i) * 2.4, reach = sqrt(float(i) / 10.0) * t * t * 9.0;
-            letters += ink(at + bend + vec2(cos(turn), sin(turn)) * reach) * 0.1;
+        vec4 puff = texture(haze, at / s.size);
+        vec2 bend = (puff.xy - 0.5) * 58.0 * s.plume * t * t;
+        letters = ink(at + bend);
+        // Пока размытие меньше точки, хватает одной пробы.
+        if (t > 0.3) {
+            for (int i = 0; i < 6; i++) { letters += ink(at + bend + around[i] * t * t * 9.0); }
+            letters /= 7.0;
         }
-        letters *= mix(1.0, ramp(t * 0.8 - 0.12, t * 0.8 + 0.30, puffs(at / (24.0 * s.plume) + s.time * 0.25, 3) + 0.12), t);
+        letters *= mix(1.0, ramp(t * 0.8 - 0.12, t * 0.8 + 0.30, puff.z + 0.12), t);
     }
 
     // Плашка слова: край мягкий, раздувается вместе с голосом.
@@ -78,11 +83,12 @@ void main() {
     }
 
     // Дым от сказанных слов: плотные клубы светлее, края прозрачны.
-    vec2 drift = (vec2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;
-    vec2 cloud = texture(air, (at + drift) / s.size).xy * ramp(0.0, 22.0, at.y);
+    vec2 cloud = texture(air, at / s.size).xy;
     // На большей части полотна дыма нет: там и считать нечего.
     if (max(cloud.x, cloud.y) > 0.002) {
-        float threads = puffs(at / (17.0 * s.plume) + vec2(0, s.time * 0.5), 4);
+        vec2 drift = (vec2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;
+        cloud = texture(air, (at + drift) / s.size).xy * ramp(0.0, 22.0, at.y);
+        float threads = texture(haze, at / s.size).w;
         float dense = 1.0 - exp(-(cloud.x * (0.45 + 1.2 * threads) + cloud.y * 0.25) * 1.5);
         paint = mix(paint, shade(s.colors, 0.30 + 0.62 * dense), dense * 0.88);
         cover = mix(cover, 1.0, dense * 0.88);

@@ -48,6 +48,7 @@ class PlaybackService : MediaSessionService() {
         SoundTap.heard = {
             player.currentPosition.also { SoundTap.align(it, SystemClock.elapsedRealtime(), player.playbackParameters.speed) }
         }
+        SoundTap.pace = { if (player.isPlaying) player.playbackParameters.speed else 0f }
         fill = StreamFill(this, player).apply { start() }
         // Нажатие на плеер в шторке возвращает в приложение.
         val screen = PendingIntent.getActivity(
@@ -66,6 +67,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         SoundTap.heard = null
+        SoundTap.pace = null
         fill?.stop()
         fill = null
         session?.run {

@@ -1,6 +1,8 @@
 package app.axrtube.android.effects
 
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.view.Display
 import app.axrtube.android.FastScreen
 import app.axrtube.android.SoundTap
 import app.axrtube.android.effects.code.CodeShelf
@@ -22,6 +24,7 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
         ShaderFiles { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
     }
 
+    private val screen = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
     private val code = CodeShelf({ context.assets.open("AxrCode.z") }, File(context.filesDir, "code_read"))
 
     fun stage(id: Long) = stages[id]
@@ -31,7 +34,7 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
             val isDirect = call.argument("isDirect") ?: false && WindowScreen.isPossible
-            val stage = EffectStage(context, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this) { owner ->
+            val stage = EffectStage(context, kind, files, code, SoundTap, density, SoundTap::place, { screen.refreshRate }, this) { owner ->
                 if (isDirect) WindowScreen(--windows, fast, owner) else TextureScreen(textures, owner)
             }
             stages[stage.id] = stage
