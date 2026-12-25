@@ -24,6 +24,9 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Качает само приложение: без него служба только висела бы в шторке. */
+    override fun onTaskRemoved(rootIntent: Intent?) = stopSelf()
+
     /** Android 15 даёт таким службам 6 часов в сутки. Дальше закачка идёт, только пока приложение открыто. */
     override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
 

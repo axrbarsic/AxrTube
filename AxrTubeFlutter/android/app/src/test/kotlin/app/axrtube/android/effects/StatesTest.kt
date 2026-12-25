@@ -83,8 +83,20 @@ class StatesTest {
             return sharpness.scale
         }
         assertEquals(3f, run { 120 }, 0f)
-        assertEquals(2f, run { if (it > 2.2f) (90 + (3 - it) * 20).toInt() else 120 }, 0f)
+        assertEquals("сразу посильная", 2.25f, run { if (it > 2.3f) 80 else 120 }, 0f)
+        assertEquals("помогает понемногу", Sharpness.LOWEST, run { (120 / it).toInt() + 5 }, 0f)
         assertEquals("чёткость ни при чём", 3f, run { 80 }, 0f)
+    }
+
+    @Test fun noiseHasNoCuts() {
+        val side = NoiseGrid.SIDE
+        fun corner(x: Int, y: Int, at: Int) = NoiseGrid.cells[((y % side) * side + x % side) * 4 + at]
+        for (y in 0 until side) for (x in 0 until side) {
+            assertEquals("правый край клетки и левый край соседней", corner(x, y, 1), corner(x + 1, y, 0))
+            assertEquals("нижний край клетки и верхний край соседней", corner(x, y, 2), corner(x, y + 1, 0))
+            assertEquals(corner(x, y, 3), corner(x + 1, y + 1, 0))
+        }
+        assertTrue("числа разные", NoiseGrid.cells.toSet().size > 200)
     }
 
     @Test fun earHearsBarsWaveAndBands() {

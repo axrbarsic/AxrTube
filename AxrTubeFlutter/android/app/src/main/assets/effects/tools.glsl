@@ -13,11 +13,14 @@ float hash(vec2 p) {
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
 }
+// Четыре угла каждой клетки посчитаны заранее, см. `NoiseGrid`.
+uniform sampler2D noise_grid;
 float noise(vec2 p) {
-    vec2 cell = floor(p), f = fract(p);
+    vec2 cell = floor(p), f = p - cell;
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    return mix(mix(hash(cell), hash(cell + vec2(1, 0)), f.x),
-               mix(hash(cell + vec2(0, 1)), hash(cell + 1.0), f.x), f.y);
+    vec4 corners = texelFetch(noise_grid, ivec2(cell) & 255, 0);
+    vec2 sides = mix(corners.xz, corners.yw, f.x);
+    return mix(sides.x, sides.y, f.y);
 }
 // Клубы: крупный шум, поверх которого лежит всё более мелкий.
 float puffs(vec2 p, int depth) {

@@ -3,9 +3,11 @@ package app.axrtube.android
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.lifecycle.Lifecycle
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.streams.StreamChannel
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -13,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private var effects: EffectChannel? = null
+    private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
     private val floating = FloatingWindow(this)
     private val files = FileSaver(this)
@@ -20,10 +23,23 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        askForFastestScreen()
         // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
         if (savedInstanceState == null) links.receive(intent)
     }
+
+    override fun onResume() {
+        super.onResume()
+        // Каждый раз заново: пока нас не было, человек мог сменить разрешение или режим экрана.
+        fastScreen.ask(window)
+    }
+
+    override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
+        super.onFlutterSurfaceViewCreated(flutterSurfaceView)
+        fastScreen.follow(flutterSurfaceView.holder)
+    }
+
+    /** Кнопка «назад» на первой странице сворачивает, а не закрывает: иначе звук остался бы без хозяина. */
+    override fun popSystemNavigator(): Boolean = moveTaskToBack(true)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -48,6 +64,8 @@ class MainActivity : FlutterActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         floating.changed(isInPictureInPictureMode)
+        // Окошко закрыли крестиком: на экран приложение уже не вернётся, значит, и звук не нужен.
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) player?.pause()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -75,16 +93,5 @@ class MainActivity : FlutterActivity() {
         player?.disconnect()
         player = null
         super.cleanUpFlutterEngine(flutterEngine)
-    }
-
-    /** Многие телефоны держат приложения на 60 Гц, пока те прямо не попросят больше. */
-    private fun askForFastestScreen() {
-        @Suppress("DEPRECATION")
-        val screen = windowManager.defaultDisplay
-        val now = screen.mode
-        val fastest = screen.supportedModes
-            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
-            .maxByOrNull { it.refreshRate } ?: return
-        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 }

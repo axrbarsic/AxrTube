@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../core/saved_map.dart';
 import '../player/playback.dart';
 import 'facts.dart';
+import 'frame_sense.dart';
 import 'playback_sense.dart';
 import 'screen_sense.dart';
 import 'touch_sense.dart';
@@ -16,6 +17,7 @@ class Sense {
   Sense(Playback playback, SavedMap memory) : _playback = PlaybackSense(playback) {
     Facts.shared = Facts(memory);
     _touch.start();
+    _frames.start();
     _phases = AppLifecycleListener(onStateChange: _phase);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
@@ -23,7 +25,7 @@ class Sense {
   static const _screenEvery = 3;
 
   final PlaybackSense _playback;
-  final _screen = ScreenSense(), _touch = TouchSense();
+  final _screen = ScreenSense(), _touch = TouchSense(), _frames = FrameSense();
   late final AppLifecycleListener _phases;
   late final Timer _timer;
   bool _isOnScreen = true;
@@ -47,6 +49,7 @@ class Sense {
     _timer.cancel();
     _phases.dispose();
     _touch.stop();
+    _frames.stop();
     _playback.dispose();
     Facts.shared = null;
   }

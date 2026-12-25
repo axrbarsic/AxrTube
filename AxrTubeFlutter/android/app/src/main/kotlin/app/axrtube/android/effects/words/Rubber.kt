@@ -19,6 +19,9 @@ class Rubber(private val style: SheetStyle) {
     private var fresh = FloatArray(count * 4)
     private var speeds = FloatArray(count * 3)
 
+    /** На каждый узел три постоянных толчка и три разовых. */
+    private val forces = FloatArray(count * FORCES)
+
     /** Самый большой сдвиг: для проверок. */
     val bend get() = (0 until count).maxOf { sqrt(shifts[it * 4] * shifts[it * 4] + shifts[it * 4 + 1] * shifts[it * 4 + 1] + shifts[it * 4 + 2] * shifts[it * 4 + 2]) }
 
@@ -26,21 +29,22 @@ class Rubber(private val style: SheetStyle) {
     fun pull(sheet: SheetState, width: Float, height: Float) {
         if (sheet.step <= 0) return
         val passes = max(1, ceil(sheet.step / LONGEST_STEP).toInt())
-        repeat(passes) { pass(sheet, width, height, (sheet.step / passes).toFloat(), sheet.knock / passes) }
+        prepare(sheet, width, height, sheet.knock / passes)
+        repeat(passes) { pass(sheet, width, height, (sheet.step / passes).toFloat()) }
     }
 
-    private fun pass(sheet: SheetState, width: Float, height: Float, dt: Float, knock: Float) {
+    /** Голос и удары за кадр не меняются, а корни и экспоненты дороги: считаем их один раз на все шаги. */
+    private fun prepare(sheet: SheetState, width: Float, height: Float, knock: Float) {
         val plate = sheet.plate
         val middleX = plate.middleX
         val middleY = plate.middleY - sheet.scroll
         val time = (sheet.time % 3600).toFloat()
         val loudness = sqrt(style.plume)
         for (row in 0 until rows) for (column in 0 until columns) {
-            val node = row * columns + column
-            val x = column / (columns - 1f) * (width + OVERSCAN * 2) - OVERSCAN
-            val y = row / (rows - 1f) * (height + OVERSCAN * 2) - OVERSCAN
+            val at = (row * columns + column) * FORCES
+            val x = placeX(column, width)
             val awayX = x - middleX
-            val awayY = y - middleY
+            val awayY = placeY(row, height) - middleY
             val far = sqrt(awayX * awayX + awayY * awayY) + 6
 
             // Голос: громкость расходится кругами от звучащего слова.
@@ -50,13 +54,29 @@ class Rubber(private val style: SheetStyle) {
             // Прокрутка увлекает полотно неровно: середина и края догоняют по-разному.
             val drag = sheet.drag * 0.55f * (0.7f + 0.3f * sin(x * 0.021f + time))
 
-            move(node, row, column, 0, 52f, 2.7f, awayX / far * sound * 3400, awayX / far * blow * 0.55f, dt)
-            move(node, row, column, 1, 52f, 2.7f, awayY / far * sound * 3400 + drag, awayY / far * blow * 0.55f, dt)
-            move(node, row, column, 2, 150f, 4.2f, sound * 9000, blow, dt)
-            sheet.pull?.let { hold(node, x, y, it, dt) }
+            forces[at] = awayX / far * sound * 3400
+            forces[at + 1] = awayY / far * sound * 3400 + drag
+            forces[at + 2] = sound * 9000
+            forces[at + 3] = awayX / far * blow * 0.55f
+            forces[at + 4] = awayY / far * blow * 0.55f
+            forces[at + 5] = blow
+        }
+    }
+
+    private fun pass(sheet: SheetState, width: Float, height: Float, dt: Float) {
+        for (row in 0 until rows) for (column in 0 until columns) {
+            val node = row * columns + column
+            val at = node * FORCES
+            move(node, row, column, 0, 52f, 2.7f, forces[at], forces[at + 3], dt)
+            move(node, row, column, 1, 52f, 2.7f, forces[at + 1], forces[at + 4], dt)
+            move(node, row, column, 2, 150f, 4.2f, forces[at + 2], forces[at + 5], dt)
+            sheet.pull?.let { hold(node, placeX(column, width), placeY(row, height), it, dt) }
         }
         shifts = fresh.also { fresh = shifts }
     }
+
+    private fun placeX(column: Int, width: Float) = column / (columns - 1f) * (width + OVERSCAN * 2) - OVERSCAN
+    private fun placeY(row: Int, height: Float) = row / (rows - 1f) * (height + OVERSCAN * 2) - OVERSCAN
 
     private fun move(node: Int, row: Int, column: Int, axis: Int, home: Float, brake: Float, push: Float, blow: Float, dt: Float) {
         val at = node * 4 + axis
@@ -95,6 +115,7 @@ class Rubber(private val style: SheetStyle) {
     companion object {
         /** Полотно шире окна: когда его тянут, голых краёв не видно. */
         const val OVERSCAN = 28f
+        private const val FORCES = 6
         private const val LONGEST_STEP = 1.0 / 230
 
         private fun value(list: FloatArray, x: Float): Float {

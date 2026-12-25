@@ -1,7 +1,10 @@
 package app.axrtube.android.effects
 
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Считает, сколько кадров вышло на самом деле. */
 class FrameMeter {
@@ -20,7 +23,7 @@ class FrameMeter {
     }
 
     /**
-     * Раз в три секунды отдаёт число кадров в секунду.
+     * Раз в секунду отдаёт число кадров в секунду.
      * @param granted сколько кадров даёт сам экран. Если он замедлился, эффект не виноват.
      */
     fun tick(now: Double, granted: Int): Int? {
@@ -36,16 +39,16 @@ class FrameMeter {
     }
 
     private companion object {
-        const val WINDOW = 3.0
+        const val WINDOW = 1.0
         const val ENOUGH = 0.95
     }
 }
 
 /**
  * Убавляет чёткость, если телефон не успевает: частота важнее.
- * Не прибавилось кадров — значит, дело не в картинке, и чёткость возвращается.
+ * Дошли до самой низкой, а кадров не прибавилось — значит, дело не в картинке, и чёткость возвращается.
  */
-class Sharpness(top: Float, private val lowest: Float = 1.5f) {
+class Sharpness(top: Float, private val lowest: Float = LOWEST) {
     @Volatile var scale = top
         private set
     private val meter = FrameMeter()
@@ -59,19 +62,22 @@ class Sharpness(top: Float, private val lowest: Float = 1.5f) {
     /** Возвращает частоту, когда замер готов. */
     fun watch(now: Double, granted: Int): Int? {
         val rate = meter.tick(now, granted) ?: return null
-        if (!meter.isSlow) return rate
-        before?.let { (sharp, slow) ->
-            if (rate <= slow + 5) {
-                scale = sharp
-                before = null
-                isUseless = true
-            }
-        }
-        if (!isUseless && scale > lowest) {
+        if (!meter.isSlow || isUseless) return rate
+        if (scale > lowest) {
             if (before == null) before = scale to rate
-            scale = max(lowest, scale - 0.5f)
+            // Точек вдвое больше — вдвое дольше: сразу берём столько, сколько телефон успеет, а не по шажку.
+            val fits = scale * sqrt(rate / granted.toFloat())
+            scale = max(lowest, floor(min(fits, scale - STEP) / STEP + 0.01f) * STEP)
             meter.pause()
+        } else before?.let { (sharp, slow) ->
+            if (rate <= slow + 5) scale = sharp
+            isUseless = true
         }
         return rate
+    }
+
+    companion object {
+        const val LOWEST = 1.25f
+        private const val STEP = 0.25f
     }
 }

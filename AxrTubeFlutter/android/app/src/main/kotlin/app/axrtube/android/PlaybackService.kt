@@ -40,6 +40,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             // Без этого при погашенном экране телефон усыпляет сеть, и звук обрывается.
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Иначе ролик в 30 кадров просит экран замедлиться, и вместе с ним замедляется всё приложение.
+            .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .build()
         player.addAnalyticsListener(StreamStats)
         SoundTap.forget()
@@ -55,6 +57,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    /**
+     * Приложение смахнули из списка запущенных: звук замолкает вместе с ним, как на iPhone.
+     * Без этого служба играла бы дальше, а остановить её было бы нечем.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
 
     override fun onDestroy() {
         SoundTap.heard = null

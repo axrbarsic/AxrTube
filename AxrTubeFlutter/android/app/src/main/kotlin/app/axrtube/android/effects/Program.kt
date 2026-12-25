@@ -11,6 +11,7 @@ class Program(files: ShaderFiles, vertex: String, fragment: String, outputs: Lis
 
     private val id = GL.glCreateProgram()
     private val places = HashMap<String, Place>()
+    private var noise = 0
 
     init {
         val shaders = listOf(compile(files, vertex, GL.GL_VERTEX_SHADER), compile(files, fragment, GL.GL_FRAGMENT_SHADER))
@@ -22,6 +23,7 @@ class Program(files: ShaderFiles, vertex: String, fragment: String, outputs: Lis
         GL.glGetProgramiv(id, GL.GL_LINK_STATUS, answer, 0)
         if (answer[0] == 0) throw GraphicsRefused("$vertex + $fragment: ${GL.glGetProgramInfoLog(id)}")
         findPlaces()
+        if (NoiseGrid.NAME in places) noise = NoiseGrid.upload()
     }
 
     private fun compile(files: ShaderFiles, name: String, type: Int): Int {
@@ -48,6 +50,11 @@ class Program(files: ShaderFiles, vertex: String, fragment: String, outputs: Lis
     /** Делает программу текущей и раздаёт ей картинки по порядку. */
     fun use(vararg textures: Pair<String, Target>) {
         GL.glUseProgram(id)
+        if (noise != 0) {
+            GL.glActiveTexture(GL.GL_TEXTURE0 + NoiseGrid.UNIT)
+            GL.glBindTexture(GL.GL_TEXTURE_2D, noise)
+            this[NoiseGrid.NAME] = NoiseGrid.UNIT
+        }
         textures.forEachIndexed { unit, (name, texture) ->
             GL.glActiveTexture(GL.GL_TEXTURE0 + unit)
             GL.glBindTexture(GL.GL_TEXTURE_2D, texture.id)

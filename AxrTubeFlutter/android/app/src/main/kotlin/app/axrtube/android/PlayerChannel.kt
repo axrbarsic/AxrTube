@@ -46,6 +46,10 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         }, ContextCompat.getMainExecutor(context))
     }
 
+    fun pause() {
+        player?.pause()
+    }
+
     fun disconnect() {
         stopClock()
         picture.release()

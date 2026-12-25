@@ -10,7 +10,7 @@ import io.flutter.view.TextureRegistry
 import java.io.File
 
 /** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
-class EffectChannel(context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry) :
+class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry) :
     MethodChannel.MethodCallHandler, EffectStage.Events {
     private val channel = MethodChannel(messenger, "axrtube/effects").also { it.setMethodCallHandler(this) }
     private val stages = HashMap<Long, EffectStage>()
@@ -24,7 +24,7 @@ class EffectChannel(context: Context, messenger: BinaryMessenger, private val te
         if (call.method == "create") {
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
-            val stage = EffectStage(textures, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this)
+            val stage = EffectStage(context, textures, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this)
             stages[stage.id] = stage
             return result.success(stage.id)
         }

@@ -1,9 +1,11 @@
 package app.axrtube.android.effects
 
+import android.content.Context
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import app.axrtube.android.effects.code.CodeShelf
@@ -12,7 +14,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -21,6 +23,7 @@ import kotlin.math.roundToInt
  * поэтому интерфейс не ждёт видеочип. Все открытые методы вызывать из главного потока.
  */
 class EffectStage(
+    context: Context,
     textures: TextureRegistry,
     private val kind: EffectKind,
     files: ShaderFiles,
@@ -47,9 +50,11 @@ class EffectStage(
 
     private val main = Handler(Looper.getMainLooper())
     private val producer = textures.createSurfaceProducer().also { it.setCallback(this) }
-    private val thread = HandlerThread("axrtube-effect").apply { start() }
+    private val thread = HandlerThread("axrtube-effect", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val drawer = Handler(thread.looper)
-    private val isBusy = AtomicBoolean(false)
+
+    /** Сколько кадров ждут видеочип. Второй в запасе: одна заминка не съедает следующий кадр. */
+    private val waiting = AtomicInteger(0)
     private var isRunning = false
     private var isReady = false
     private var isGone = false
@@ -66,7 +71,8 @@ class EffectStage(
     private var scene: EffectScene? = null
     private val ear = SoundEar(source)
     private val state = SoundState()
-    private val sharpness = Sharpness(min(density, kind.sharpest))
+    private val sharpness = Sharpness(min(min(density, kind.sharpest), learned[kind] ?: Float.MAX_VALUE))
+    private var effort: Effort? = null
     private var lastFrame = 0L
     private var pixels = 0 to 0
     private var points = 0f to 0f
@@ -80,6 +86,7 @@ class EffectStage(
     init {
         onDrawer {
             window = EglWindow()
+            effort = Effort.of(context)
             val largest = IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
             scene = kind.scene(SceneTools(files, code, density, min(largest, 8192)) { seconds -> main.post { if (!isGone) events.jump(this, seconds) } })
             main.post {
@@ -124,6 +131,7 @@ class EffectStage(
     private fun finish(then: () -> Unit) {
         val isPosted = drawer.post {
             try {
+                effort?.release()
                 window?.release()
             } finally {
                 window = null
@@ -155,15 +163,16 @@ class EffectStage(
         if (lastTick > 0 && frameTimeNanos > lastTick) period += (min((frameTimeNanos - lastTick) / 1e9, 0.1) - period) * 0.05
         granted = (1 / period).roundToInt()
         lastTick = frameTimeNanos
-        // Прошлый кадр ещё рисуется: лишняя очередь только отстала бы от звука.
-        if (!isBusy.compareAndSet(false, true)) return
+        // Очередь длиннее только отстала бы от звука.
+        if (waiting.get() >= QUEUE) return
+        waiting.incrementAndGet()
         val at = heardMs()
         val rate = granted
         onDrawer {
             try {
                 draw(frameTimeNanos, at, rate)
             } finally {
-                isBusy.set(false)
+                waiting.decrementAndGet()
             }
         }
     }
@@ -202,6 +211,7 @@ class EffectStage(
     }
 
     private fun draw(now: Long, atMs: Long?, granted: Int) {
+        val began = System.nanoTime()
         val scene = scene ?: return
         val window = window?.takeIf { it.isOpen } ?: return
         val wish = wish
@@ -223,6 +233,7 @@ class EffectStage(
             if (error != GLES30.GL_NO_ERROR) throw GraphicsRefused("первый кадр: $error")
         }
         window.show()
+        effort?.spent(System.nanoTime() - began, granted)
 
         val was = sharpness.scale
         sharpness.watch(now / 1e9, granted)?.let { rate ->
@@ -230,7 +241,9 @@ class EffectStage(
             main.post {
                 if (isGone) return@post
                 events.measured(this, rate, granted, scale)
-                if (scale != was) fit(scale)
+                if (scale == was) return@post
+                learned[kind] = scale
+                fit(scale)
             }
         }
         // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
@@ -262,6 +275,10 @@ class EffectStage(
 
     private companion object {
         const val TAG = "AxrTubeEffects"
+        const val QUEUE = 2
+
+        /** Посильная чёткость каждого эффекта: в следующий раз начинаем с неё, а не с рывков. Только главный поток. */
+        val learned = HashMap<EffectKind, Float>()
 
         /** Столько секунд без звука — уже поломка, а не задержка на старте. */
         const val DEAF = 4.0

@@ -4,6 +4,7 @@ import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/journal/journal.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
+import 'package:axrtube/sense/frame_sense.dart';
 import 'package:axrtube/sense/facts.dart';
 import 'package:axrtube/sense/playback_sense.dart';
 import 'package:axrtube/sense/promise.dart';
@@ -315,5 +316,35 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  group('плавность интерфейса', () {
+    var at = 0;
+    String? run(FrameSense sense, List<int> gaps, DateTime now) {
+      String? news;
+      for (var i = 0; i < 180; i++) {
+        at += gaps[i % gaps.length];
+        news = sense.add(at: at, build: 2000, raster: 5000, now: now) ?? news;
+      }
+      return news;
+    }
+
+    test('частота экрана пишется один раз, рывки — не чаще раза в минуту', () {
+      final sense = FrameSense(), now = DateTime(2026);
+      sense.add(at: at, build: 0, raster: 0, now: now);
+      expect(run(sense, [8333], now), 'экран 120 Гц, интерфейс 120 к/с: сборка 2.0 мс, отрисовка 5.0 мс');
+      expect(run(sense, [8333], now), isNull);
+      expect(run(sense, [8333, 16667], now), isNull);
+      expect(
+        run(sense, [8333, 16667], now.add(const Duration(minutes: 2))),
+        startsWith('экран 120 Гц, интерфейс 80 к/с'),
+      );
+      expect(run(sense, [16667], now), startsWith('экран 60 Гц, интерфейс 60 к/с'));
+    });
+
+    test('покой между движениями рывком не считается', () {
+      final sense = FrameSense(), now = DateTime(2026);
+      expect(run(sense, [200000], now), isNull);
+    });
   });
 }

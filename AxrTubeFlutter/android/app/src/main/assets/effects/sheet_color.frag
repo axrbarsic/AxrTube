@@ -67,9 +67,12 @@ void main() {
     // Дым от сказанных слов: плотные клубы светлее, края прозрачны.
     vec2 drift = (vec2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;
     vec2 cloud = texture(air, (at + drift) / s.size).xy * ramp(0.0, 22.0, at.y);
-    float threads = puffs(at / (17.0 * s.plume) + vec2(0, s.time * 0.5), 4);
-    float dense = 1.0 - exp(-(cloud.x * (0.45 + 1.2 * threads) + cloud.y * 0.25) * 1.5);
-    paint = mix(paint, shade(s.colors, 0.30 + 0.62 * dense), dense * 0.88);
+    // На большей части полотна дыма нет: там и считать нечего.
+    if (max(cloud.x, cloud.y) > 0.002) {
+        float threads = puffs(at / (17.0 * s.plume) + vec2(0, s.time * 0.5), 4);
+        float dense = 1.0 - exp(-(cloud.x * (0.45 + 1.2 * threads) + cloud.y * 0.25) * 1.5);
+        paint = mix(paint, shade(s.colors, 0.30 + 0.62 * dense), dense * 0.88);
+    }
 
     // Края окна тонут в фоне, зерно убирает полосы на плавных переходах.
     vec2 rim = ramp(0.0, 16.0, seen_at) * ramp(0.0, 16.0, s.size - seen_at);
