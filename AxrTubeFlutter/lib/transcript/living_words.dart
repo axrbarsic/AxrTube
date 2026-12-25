@@ -51,7 +51,10 @@ class _LivingWordsState extends State<LivingWords> {
   double? _spread;
 
   /// Полотно в полосе и на весь экран набрано по-разному, остальные виды смотрят на размер сами.
-  String get _kind => widget.style == TranscriptStyle.sheet && widget.isStage ? 'sheetStage' : widget.style.name;
+  String get _kind => switch (widget.style) {
+    TranscriptStyle.sheet || TranscriptStyle.code when widget.isStage => '${widget.style.name}Stage',
+    final style => style.name,
+  };
 
   @override
   void initState() {

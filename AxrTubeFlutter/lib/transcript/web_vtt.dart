@@ -28,6 +28,21 @@ abstract final class WebVtt {
   static final _bounds = RegExp(r'([\d:.]+)\s+-->\s+([\d:.]+)');
   static const _snapshot = Duration(milliseconds: 50);
 
+  /// Реплики обратно в WebVTT, чтобы хранить их на телефоне.
+  static String text(List<Cue> cues) {
+    String time(Duration at) {
+      String two(int value) => '$value'.padLeft(2, '0');
+      return '${two(at.inHours)}:${two(at.inMinutes % 60)}:${two(at.inSeconds % 60)}'
+          '.${'${at.inMilliseconds % 1000}'.padLeft(3, '0')}';
+    }
+
+    String safe(String text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return [
+      'WEBVTT',
+      for (final cue in cues) '${time(cue.start)} --> ${time(cue.end)}\n${safe(cue.text)}',
+    ].join('\n\n');
+  }
+
   static List<Cue> read(String text) {
     final blocks = _blocks(text).where((block) => block.end > block.start).toList();
     final isRolling = blocks.any((block) => block.hasWordTimes);

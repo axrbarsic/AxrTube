@@ -30,7 +30,13 @@ class Video {
     views: map['views'] as int?,
     published: map['published'] as String?,
     isShort: map['short'] == true,
+    isPlaylist: map['playlist'] == true,
+    picture: _link(map['picture']),
+    channelPicture: _link(map['channelPicture']),
+    progress: map['progress'] as double?,
   );
+
+  static Uri? _link(Object? text) => text is String ? Uri.tryParse(text) : null;
 
   final String id, title, channel;
   final String? channelId;
@@ -82,6 +88,15 @@ class Video {
     'views': views,
     'published': published,
     if (isShort) 'short': true,
+  };
+
+  /// Вместе с видом карточки: по этой записи лента показывается без сети.
+  Map<String, Object?> toCard() => {
+    ...toMap(),
+    if (isPlaylist) 'playlist': true,
+    'picture': ?picture?.toString(),
+    'channelPicture': ?channelPicture?.toString(),
+    'progress': ?progress,
   };
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,93 +9,78 @@ import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
+import 'caption_source.dart';
 import 'web_vtt.dart';
+
+/// Переводит реплики на самом телефоне; `null` — не умеет или отказался.
+typedef TranslateCues = Future<List<String>?> Function(String videoId, List<String> texts);
 
 /// Стенограмма ролика: с телефона, если звук скачан, иначе с YouTube. Чужой язык переводится на русский.
 class Transcripts {
-  Transcripts(this._tube, {required this._saved, this._folder, this._now = DateTime.now});
+  Transcripts(this._tube, {required this._saved, this._folder, this._translate, DateTime Function() now = DateTime.now})
+    : _source = CaptionSource(_tube, now: now);
 
   static const _remembered = 10, _keptTranslations = 100;
   static const _log = AppLog('Captions');
 
   final InnerTube _tube;
+  final CaptionSource _source;
   final SavedSound? Function(String videoId) _saved;
 
-  final DateTime Function() _now;
-
-  /// До каких пор не просить тексты и переводы и сколько ждать в следующий раз.
-  DateTime? _closed, _closedTranslation;
-  var _pause = _firstPause;
-  static const _firstPause = Duration(minutes: 15), _longestPause = Duration(hours: 2);
+  /// Перевод на телефоне. Без него переводит YouTube, а он отказывает чаще.
+  final TranslateCues? _translate;
 
   /// Готовые русские тексты: каждый лишний запрос приближает отказ YouTube.
   final Directory? _folder;
   final _recent = <String, List<Cue>>{};
+  final _translating = <String>{};
 
-  /// Язык дорожек, полученных с YouTube.
+  /// Языки полученных дорожек.
   final _languages = <String, String>{};
   String? languageOf(String videoId) => _languages[videoId];
+
+  /// Ролики, чей текст за это время стал русским.
+  final _renewed = StreamController<String>.broadcast();
+  Stream<String> get renewed => _renewed.stream;
 
   Future<List<Cue>> of(String videoId) async {
     if (_recent[videoId] case final known?) return known;
     final offline = _saved(videoId)?.readCues() ?? const [];
-    final cues = offline.isNotEmpty ? offline : _translated(videoId) ?? await _load(videoId);
-    if (_recent.length >= _remembered) _recent.remove(_recent.keys.first);
-    return _recent[videoId] = cues;
+    final cues = _translated(videoId) ?? (offline.isNotEmpty ? offline : await _load(videoId));
+    _remember(videoId, cues);
+    if (!_isRussian(cues)) unawaited(_translateHere(videoId, cues));
+    return cues;
+  }
+
+  void _remember(String videoId, List<Cue> cues) {
+    if (_recent.length >= _remembered && !_recent.containsKey(videoId)) _recent.remove(_recent.keys.first);
+    _recent[videoId] = cues;
   }
 
   /// Одна выбранная дорожка.
-  Future<List<Cue>> track(CaptionTrack track) async => WebVtt.read(await _text(track.url));
+  Future<List<Cue>> track(CaptionTrack track) async => WebVtt.read(await _source.text(track.url));
 
-  Future<String> _text(Uri link) async {
-    if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
-    try {
-      final text = await _tube.page(link, minds: true) ?? '';
-      _pause = _firstPause;
-      return text;
-    } on HttpFailure {
-      // Отказ действует на всю сеть: другой ролик и другой клиент получат то же самое.
-      final until = _closed = _now().add(_pause);
-      _log.error('YouTube не отдаёт тексты, пауза ${_pause.inMinutes} мин');
-      _pause = _pause * 2 > _longestPause ? _longestPause : _pause * 2;
-      throw TooMany(until);
+  /// Дорожка для скачанного звука, по возможности сразу русская.
+  Future<String> textOf(CaptionTrack track) async {
+    if (!track.isRussian && _translate == null) {
+      final text = await _source.russian(track);
+      if (WebVtt.read(text).isNotEmpty) return text;
     }
-  }
-
-  /// Перевод YouTube ограничивает строже самого текста, поэтому его отказ считается отдельно.
-  Future<String> _russian(CaptionTrack track) async {
-    if (_closedTranslation case final until? when _now().isBefore(until)) return '';
-    try {
-      return await _tube.page(track.inRussian, minds: true) ?? '';
-    } on HttpFailure {
-      _closedTranslation = _now().add(_firstPause);
-      return '';
-    }
+    return _source.text(track.url);
   }
 
   Future<List<Cue>> _load(String videoId) async {
-    if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
     Object? reason;
-    (String, List<Cue>)? original;
     for (final ClientProfile client in SourceResolver.ladder) {
       try {
         final track = (await _tube.player(videoId, client)).bestCaptions;
         if (track == null) continue;
-        if (!track.isRussian) {
-          // Перевод YouTube часто отклоняет, а адрес другого клиента может сработать.
-          final text = await _russian(track), cues = WebVtt.read(text);
-          if (cues.isNotEmpty) {
-            _keep(videoId, text);
-            return cues;
-          }
-          _log.notice('$videoId: перевод ${track.language} через ${client.name} не дали');
-          if (original != null) continue;
-        }
-        final text = await _text(track.url), cues = WebVtt.read(text);
+        final text = await textOf(track), cues = WebVtt.read(text);
         if (cues.isEmpty) continue;
-        if (track.isRussian) _keep(videoId, text);
-        original = (track.language, cues);
-        if (track.isRussian) break;
+        _languages[videoId] = track.language;
+        // Перевод на месте русским ещё не стал; перевод YouTube и русскую дорожку храним.
+        if (track.isRussian || _isRussian(cues)) _keep(videoId, text);
+        return cues;
       } on TooMany catch (error) {
         reason = error;
         break;
@@ -102,12 +88,34 @@ class Transcripts {
         reason ??= error;
       }
     }
-    // Лучше текст на языке ролика, чем никакого.
-    if (original case (final language, final cues)?) {
-      _languages[videoId] = language;
-      return cues;
-    }
     throw reason ?? const Unavailable('У ролика нет субтитров');
+  }
+
+  /// Русский ли текст: больше половины букв — кириллица.
+  static bool _isRussian(List<Cue> cues) {
+    final text = cues.take(100).map((cue) => cue.text).join();
+    final russian = RegExp('[а-яё]', caseSensitive: false).allMatches(text).length;
+    return russian * 2 > russian + RegExp('[a-z]', caseSensitive: false).allMatches(text).length;
+  }
+
+  /// Пока телефон переводит, на экране остаётся язык ролика.
+  Future<void> _translateHere(String videoId, List<Cue> cues) async {
+    final translate = _translate;
+    if (translate == null || !_translating.add(videoId)) return;
+    try {
+      final texts = await translate(videoId, [for (final cue in cues) cue.text]);
+      if (texts == null || texts.length != cues.length) return;
+      final russian = [
+        for (final (index, cue) in cues.indexed) Cue(start: cue.start, end: cue.end, text: texts[index]),
+      ];
+      _remember(videoId, russian);
+      _keep(videoId, WebVtt.text(russian));
+      _renewed.add(videoId);
+    } on Exception catch (error) {
+      _log.notice('$videoId: телефон не перевёл: $error');
+    } finally {
+      _translating.remove(videoId);
+    }
   }
 
   // MARK: Русские тексты на диске

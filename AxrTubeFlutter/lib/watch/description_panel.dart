@@ -44,7 +44,7 @@ class DescriptionPanel extends StatelessWidget {
                     children: [
                       _stat(look, page?.likes ?? '—', 'Отметки «Нравится»'),
                       _stat(look, views == null ? '—' : Wording.compact(views), 'Просмотры'),
-                      _stat(look, video.published ?? page?.published ?? '—', 'Дата'),
+                      _stat(look, Wording.published(video.published ?? page?.published ?? '—'), 'Дата'),
                     ],
                   ),
                   const SizedBox(height: 18),

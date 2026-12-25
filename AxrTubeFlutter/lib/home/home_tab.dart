@@ -25,7 +25,11 @@ class _HomeTabState extends State<HomeTab> with TabScroll, WidgetsBindingObserve
   static const _stale = Duration(minutes: 30);
 
   HomeTopic _topic = HomeTopic.all;
-  late final PagedFeed _feed = PagedFeed(({after}) => _services.feeds.topic(_topic, after: after));
+  late final PagedFeed _feed = PagedFeed(
+    ({after}) => _services.feeds.topic(_topic, after: after),
+    shelf: _services.shelf,
+    name: () => 'home-${_topic.name}',
+  );
   late final Services _services = Scope.of(context);
   late bool _wasSignedIn = _services.account.isSignedIn;
   int _replaced = 0;
@@ -40,6 +44,7 @@ class _HomeTabState extends State<HomeTab> with TabScroll, WidgetsBindingObserve
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    scroll.addListener(() => _feed.isBrowsing = !isAtTop);
   }
 
   @override

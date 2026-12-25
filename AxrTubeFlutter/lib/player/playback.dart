@@ -89,6 +89,7 @@ class Playback extends ChangeNotifier {
   /// Сколько байт потратил ролик и как быстро он качается.
   final traffic = Traffic();
 
+  static const _quick = Duration(seconds: 4);
   int _opening = 0;
   bool _isFinished = false, _wasSoundOnly = false;
   Duration _kept = Duration.zero;
@@ -219,7 +220,10 @@ class Playback extends ChangeNotifier {
     if (saved != null && isSoundOnly) return saved.source;
     if (saved?.filmSource case final film?) return film;
     try {
-      final found = await _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode);
+      final asked = _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode)..ignore();
+      // Ролик лежит на телефоне целиком: если YouTube не ответил быстро, играем с диска.
+      final whole = await _streams?.whole(video.id, audioOnly: isSoundOnly);
+      final found = whole == null ? await asked : await asked.timeout(_quick, onTimeout: () => whole);
       _streams?.note(found, audioOnly: isSoundOnly);
       return found;
     } on Exception catch (error) {

@@ -118,7 +118,7 @@ class SettingsScreen extends StatelessWidget {
           ChoiceRow(
             title: 'Вид стенограммы',
             value: settings.transcriptStyle,
-            options: {for (final style in TranscriptStyle.values) style: style.title},
+            options: {for (final style in TranscriptStyle.offered) style: style.title},
             onChanged: (style) => settings.transcriptStyle = style,
           ),
         SwitchRow(

@@ -36,7 +36,9 @@ class _SpokenViewState extends State<SpokenView> {
   String? _videoId, _problem;
   bool _canRetry = false;
   List<SpokenLine>? _lines;
-  bool _isListening = false;
+  bool _isListening = false, _isAsked = false;
+  late final StreamSubscription<String> _renewed;
+  late final AppLifecycleListener _phases;
 
   /// YouTube назвал срок: спросим сами, когда он выйдет.
   Timer? _again;
@@ -51,6 +53,10 @@ class _SpokenViewState extends State<SpokenView> {
     if (_isListening) return;
     _isListening = true;
     _playback.addListener(_changed);
+    _services.settings.addListener(_changed);
+    // Телефон перевёл текст: берём его уже готовым.
+    _renewed = _services.transcripts.renewed.listen((id) => id == _videoId ? unawaited(_load()) : null);
+    _phases = AppLifecycleListener(onResume: _changed);
     _changed();
   }
 
@@ -58,19 +64,43 @@ class _SpokenViewState extends State<SpokenView> {
   void dispose() {
     _again?.cancel();
     _playback.removeListener(_changed);
+    _services.settings.removeListener(_changed);
+    unawaited(_renewed.cancel());
+    _phases.dispose();
     super.dispose();
   }
 
   void _changed() {
     final id = _playback.current?.id;
-    if (id == null || id == _videoId) return;
-    _videoId = id;
+    if (id == null || !mounted) return;
+    if (id != _videoId) {
+      _again?.cancel();
+      _videoId = id;
+      _isAsked = false;
+      _lines = null;
+      _problem = null;
+      setState(() {});
+    }
+    // Пока внизу бежит код, текст ролика никому не нужен: YouTube о нём не спрашиваем.
+    if (_isAsked || _picked == TranscriptStyle.code && _moves(context)) return;
+    _isAsked = true;
     unawaited(_load());
+  }
+
+  /// Выбранный вид. Код бежит не на всяком телефоне, вместо него полотно.
+  TranscriptStyle get _picked {
+    final style = _services.settings.transcriptStyle;
+    return style == TranscriptStyle.code && !TranscriptStyle.hasCode ? TranscriptStyle.sheet : style;
+  }
+
+  /// YouTube назвал срок. В свёрнутом приложении не спрашиваем: ждём, пока его откроют.
+  void _askAgain() {
+    _isAsked = false;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _changed();
   }
 
   Future<void> _load() async {
     final id = _videoId!;
-    _lines = null;
     _problem = null;
     _again?.cancel();
     if (mounted) setState(() {});
@@ -83,7 +113,7 @@ class _SpokenViewState extends State<SpokenView> {
     } on Exception catch (error) {
       if (!mounted || id != _videoId) return;
       _canRetry = error is! Unavailable && error is! TooMany;
-      if (error is TooMany) _again = Timer(error.wait, () => unawaited(_load()));
+      if (error is TooMany) _again = Timer(error.wait, _askAgain);
       _problem = switch (error) {
         TooMany() => error.message,
         Unavailable() => 'У этого ролика нет текста',
@@ -93,9 +123,17 @@ class _SpokenViewState extends State<SpokenView> {
     setState(() {});
   }
 
+  /// Код занимает место текста, которого у ролика нет.
+  bool _showsCode(BuildContext context) =>
+      TranscriptStyle.hasCode &&
+      _moves(context) &&
+      (_picked == TranscriptStyle.code || _problem != null && (_lines ?? const []).isEmpty);
+
   /// Живой вид не прочитать вслух, а при «Уменьшении движения» ему нечем быть.
-  bool _isLiving(BuildContext context, TranscriptStyle style) {
-    final isStill = MediaQuery.disableAnimationsOf(context), isRead = MediaQuery.accessibleNavigationOf(context);
+  bool _moves(BuildContext context) {
+    final style = _picked,
+        isStill = MediaQuery.disableAnimationsOf(context),
+        isRead = MediaQuery.accessibleNavigationOf(context);
     final isLiving = style != TranscriptStyle.calm && !_isRefused && !isStill && !isRead;
     if (_wasLiving != isLiving && !isLiving) {
       Journal.shared?.add(
@@ -112,8 +150,9 @@ class _SpokenViewState extends State<SpokenView> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _services.settings,
     builder: (context, _) {
-      final look = Look.of(context), lines = _lines ?? const [], style = _services.settings.transcriptStyle;
-      final isLiving = _isLiving(context, style) && lines.isNotEmpty;
+      final look = Look.of(context), isCode = _showsCode(context), style = isCode ? TranscriptStyle.code : _picked;
+      final lines = isCode ? const <SpokenLine>[] : _lines ?? const <SpokenLine>[];
+      final isLiving = isCode || _moves(context) && lines.isNotEmpty;
       return ClipRRect(
         borderRadius: BorderRadius.circular(widget.isStage ? 0 : 12),
         child: ColoredBox(
@@ -121,7 +160,7 @@ class _SpokenViewState extends State<SpokenView> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: lines.isEmpty
+                child: lines.isEmpty && !isCode
                     ? Center(child: _note(look))
                     : isLiving
                     ? LivingWords(
@@ -132,11 +171,13 @@ class _SpokenViewState extends State<SpokenView> {
                         isStage: widget.isStage,
                         isCovered: widget.isCovered,
                         onToggle: widget.onToggle,
-                        onFailed: () => setState(() => _isRefused = true),
+                        onFailed: () => _failed(style),
                       )
                     : SpokenList(lines: lines, playback: _playback),
               ),
-              Positioned(top: 4, right: 4, child: _buttons(look, isLiving ? style : null)),
+              if (isCode && _picked != TranscriptStyle.code)
+                Positioned(left: 8, right: 8, bottom: 8, child: _badge(look)),
+              Positioned(top: 4, right: 4, child: _buttons(look, isLiving ? _picked : null)),
             ],
           ),
         ),
@@ -153,6 +194,7 @@ class _SpokenViewState extends State<SpokenView> {
           switch (style.next) {
             TranscriptStyle.sea => Icons.auto_awesome,
             TranscriptStyle.wall => Icons.format_align_justify,
+            TranscriptStyle.code => Icons.code,
             _ => Icons.waves,
           },
           'Вид стенограммы: ${style.title}',
@@ -184,15 +226,35 @@ class _SpokenViewState extends State<SpokenView> {
     );
   }
 
-  Widget _note(Look look) => Padding(
-    padding: const EdgeInsets.all(16),
+  void _failed(TranscriptStyle style) {
+    style == TranscriptStyle.code ? TranscriptStyle.hasCode = false : _isRefused = true;
+    setState(() {});
+    _changed();
+  }
+
+  /// Почему вместо текста бежит код.
+  Widget _badge(Look look) => Center(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: look.background.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: _note(look, size: 12),
+    ),
+  );
+
+  Widget _note(Look look, {double size = 15}) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: 16, vertical: size < 15 ? 8 : 16),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 10,
       children: [
         if (_problem == null) SizedBox.square(dimension: 20, child: CircularProgressIndicator(color: look.accent)),
         Flexible(
-          child: Text(_problem ?? 'Загружаю текст', style: TextStyle(fontSize: 15, color: look.secondary)),
+          child: Text(
+            _problem ?? 'Загружаю текст',
+            style: TextStyle(fontSize: size, color: look.secondary),
+          ),
         ),
         if (_problem != null && _canRetry)
           Press(
@@ -200,7 +262,7 @@ class _SpokenViewState extends State<SpokenView> {
             onTap: _load,
             child: Text(
               'Повторить',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.accent),
+              style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: look.accent),
             ),
           ),
       ],

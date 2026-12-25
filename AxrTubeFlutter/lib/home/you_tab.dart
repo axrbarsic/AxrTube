@@ -27,7 +27,8 @@ class YouTab extends StatefulWidget {
 
 class _YouTabState extends State<YouTab> with TabScroll {
   late final Services _services = Scope.of(context);
-  late final _history = PagedFeed(_services.feeds.history), _playlists = PagedFeed(_services.feeds.playlists);
+  late final _history = PagedFeed(_services.feeds.history, shelf: _services.shelf, name: () => 'history');
+  late final _playlists = PagedFeed(_services.feeds.playlists, shelf: _services.shelf, name: () => 'playlists');
   late bool _wasSignedIn = _services.account.isSignedIn;
   bool _isLoaded = false;
 
@@ -37,6 +38,7 @@ class _YouTabState extends State<YouTab> with TabScroll {
   @override
   Future<void> reload() async {
     if (!_services.account.isSignedIn) return;
+    if (!_services.settings.keepsHistory) _services.shelf.forget('history');
     await Future.wait([if (_services.settings.keepsHistory) _history.refresh(), _playlists.refresh()]);
   }
 

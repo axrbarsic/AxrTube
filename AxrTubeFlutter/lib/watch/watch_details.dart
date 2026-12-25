@@ -83,7 +83,7 @@ class WatchDetails extends StatelessWidget {
 
   Widget _title(BuildContext context) {
     final look = Look.of(context), video = model.video!, page = Scope.of(context).playback.page;
-    final views = page?.views ?? video.views, date = video.published ?? page?.published;
+    final views = page?.views ?? video.views, date = Wording.published(video.published ?? page?.published ?? '');
     return Press(
       label: 'Описание: ${video.title}',
       onTap: onDescription,
@@ -102,7 +102,7 @@ class WatchDetails extends StatelessWidget {
             ),
             Text.rich(
               TextSpan(
-                text: [if (views != null) Wording.views(views), ?date].join('  '),
+                text: [if (views != null) Wording.views(views), if (date.isNotEmpty) date].join('  '),
                 children: [
                   TextSpan(
                     text: '  ...ещё',

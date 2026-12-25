@@ -13,6 +13,7 @@ import UIKit
         bridges = [
             PlayerBridge(registrar, player), EffectBridge(registrar, player), ScopeBridge(registrar, player),
             StreamBridge(registrar), DeviceBridge(registrar, player), VoiceBridge(registrar),
+            TranslationBridge(registrar),
         ]
     }
 }

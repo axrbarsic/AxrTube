@@ -35,6 +35,8 @@ public final class EmbeddedPlayer {
     var progress: Task<Void, Never>?
     /// С какого времени плеер ждёт данных.
     var waitingSince: Date?
+    /// Когда плеер последний раз сам подключался заново.
+    var revived = Date.distantPast
     /// Место, с которого откроется ещё не готовый ролик.
     var opening: TimeInterval?
 
@@ -50,6 +52,7 @@ public final class EmbeddedPlayer {
         player.allowsExternalPlayback = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         observePlayer()
+        watchReturn()
         remote.install { [weak self] in self?.obey($0) }
     }
 

@@ -86,6 +86,48 @@ final class SheetArtist: EmbeddedArtist {
     func stop() { painter.stop() }
 }
 
+/// Собственный код приложения на том же полотне. Перематывать по нему нечего.
+final class CodeArtist: EmbeddedArtist {
+    var onJump: ((TimeInterval) -> Void)?
+    /// Код прочитан с диска: пора показать первую строку, даже если ролик на паузе.
+    var onReady: () -> Void = {}
+    private let painter: SheetPainter
+    private let reader = CodeReader.shared
+    private var reading: Task<Void, Never>?
+
+    init(_ style: SheetStyle) { painter = SheetPainter(style: style) }
+
+    func start(_ view: MTKView, failed: @escaping () -> Void) {
+        listen(view, painter, finger: #selector(SheetPainter.finger(_:)), pinch: #selector(SheetPainter.pinched(_:)))
+        painter.start(view, failed: failed)
+        Task { [weak self, reader] in
+            await reader.prepare()
+            if reader.isMissing { failed() } else { self?.onReady() }
+        }
+    }
+
+    func follow(_ scene: inout EmbeddedScene) {
+        if reader.tape != nil { (scene.line, scene.word) = (reader.line, reader.word) }
+    }
+
+    func show(_ scene: EmbeddedScene, on view: MTKView) {
+        read(scene.isPlaying && scene.isVisible)
+        guard let tape = reader.tape else { return }
+        painter.show(view, script: tape, line: scene.line, word: scene.word, voice: scene.voice, palette: scene.palette)
+    }
+
+    private func read(_ isNeeded: Bool) {
+        guard isNeeded != (reading != nil) else { return }
+        reading?.cancel()
+        reading = isNeeded ? Task { [reader] in await reader.read() } : nil
+    }
+
+    func stop() {
+        read(false)
+        painter.stop()
+    }
+}
+
 final class SeaArtist: EmbeddedArtist {
     var onJump: ((TimeInterval) -> Void)?
     private let painter = SeaPainter()

@@ -1,13 +1,20 @@
 import 'package:flutter/foundation.dart';
 
 import '../youtube/errors.dart';
+import 'feed_shelf.dart';
 import 'video.dart';
 
 typedef LoadPage = Future<VideoPage> Function({String? after});
 
 /// Лента, которая подгружается по мере прокрутки.
 class PagedFeed extends ChangeNotifier {
-  PagedFeed(this._load);
+  /// Со [shelf] лента сначала показывает то, что было в прошлый раз под этим именем. С [onlyOffline]
+  /// прошлая лента появляется, лишь когда новая не пришла: ролик Shorts под пальцем меняться не должен.
+  PagedFeed(this._load, {this._shelf, this._name, this._onlyOffline = false});
+
+  final FeedShelf? _shelf;
+  final String Function()? _name;
+  final bool _onlyOffline;
 
   /// Сколько страниц подряд листать, если показать на них нечего.
   static const _pagesInRow = 5;
@@ -26,7 +33,41 @@ class PagedFeed extends ChangeNotifier {
   /// Растёт, когда лента заменена целиком: экран возвращается к началу.
   int replaced = 0;
 
+  /// На экране лента прошлого раза, свежая ещё не пришла.
+  bool showsSaved = false;
+  VideoPage? _waiting;
+  bool _isBrowsing = false;
+
+  /// Пока листают сохранённую ленту, свежая ждёт возврата наверх: ролики не должны меняться под пальцем.
+  set isBrowsing(bool value) {
+    _isBrowsing = value;
+    final page = _waiting;
+    if (value || page == null) return;
+    _show(page);
+    notifyListeners();
+  }
+
   bool get hasMore => _next != null;
+
+  void _showSaved() {
+    final shelf = _shelf, name = _name;
+    if (shelf == null || name == null || videos.isNotEmpty) return;
+    videos = shelf.videos(name());
+    showsSaved = videos.isNotEmpty;
+  }
+
+  void _save(List<Video> videos, int epoch) {
+    if (_name case final name?) _shelf?.save(name(), videos, epoch: epoch);
+  }
+
+  void _show(VideoPage page) {
+    final ids = <String>{};
+    videos = [...page.videos.where((video) => ids.add(video.id))];
+    _next = page.next;
+    _waiting = null;
+    showsSaved = false;
+    replaced++;
+  }
 
   /// Другая лента на том же экране: прежние ролики исчезают сразу.
   Future<void> open(LoadPage load) {
@@ -39,6 +80,8 @@ class PagedFeed extends ChangeNotifier {
     _round++;
     videos = const [];
     _next = null;
+    _waiting = null;
+    showsSaved = false;
     loadedAt = null;
     problem = null;
     isLoading = false;
@@ -49,7 +92,8 @@ class PagedFeed extends ChangeNotifier {
 
   /// Прежние ролики остаются на экране, пока не придут новые.
   Future<void> refresh() async {
-    final round = ++_round;
+    final round = ++_round, epoch = _shelf?.epoch ?? 0;
+    if (!_onlyOffline) _showSaved();
     isLoading = true;
     isLoadingMore = false;
     didFailMore = false;
@@ -58,12 +102,14 @@ class PagedFeed extends ChangeNotifier {
     try {
       final page = await _load();
       if (_isClosed || round != _round) return;
-      final ids = <String>{};
-      videos = [...page.videos.where((video) => ids.add(video.id))];
-      _next = page.next;
+      _save(page.videos, epoch);
+      if (showsSaved && _isBrowsing) {
+        _waiting = page;
+      } else {
+        _show(page);
+      }
       loadedAt = DateTime.now();
       needsSignIn = false;
-      replaced++;
     } on Exception catch (error) {
       if (_isClosed || round != _round) return;
       needsSignIn = error is SignInRequired;
@@ -71,6 +117,9 @@ class PagedFeed extends ChangeNotifier {
       if (needsSignIn) {
         videos = const [];
         _next = null;
+        showsSaved = false;
+      } else {
+        _showSaved();
       }
     }
     isLoading = false;
@@ -104,6 +153,7 @@ class PagedFeed extends ChangeNotifier {
 
   void remove(String videoId) {
     videos = [...videos.where((video) => video.id != videoId)];
+    _save(videos, _shelf?.epoch ?? 0);
     notifyListeners();
   }
 

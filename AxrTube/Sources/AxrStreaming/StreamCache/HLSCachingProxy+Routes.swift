@@ -206,7 +206,7 @@ extension HLSCachingProxy {
         return .init(status: 200, contentType: Self.playlistMime, body: Data(rewritten.utf8))
     }
 
-    private func hasWholeRendition(_ rendition: String, video: String) async -> Bool {
+    package func hasWholeRendition(_ rendition: String, video: String) async -> Bool {
         guard let stored = await cache.named(video: video, name: "pl-" + rendition) else { return false }
         let info = HLSPlaylistText.mediaPlaylist(String(decoding: stored, as: UTF8.self), base: URL(fileURLWithPath: "/"))
         guard info.isComplete, !info.segments.isEmpty else { return false }

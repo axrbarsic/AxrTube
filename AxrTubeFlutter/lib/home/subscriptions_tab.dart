@@ -28,7 +28,7 @@ class SubscriptionsTab extends StatefulWidget {
 
 class _SubscriptionsTabState extends State<SubscriptionsTab> with TabScroll {
   late final Services _services = Scope.of(context);
-  late final PagedFeed _feed = PagedFeed(_load);
+  late final PagedFeed _feed = PagedFeed(_load, shelf: _services.shelf, name: () => 'subscriptions');
   late bool _wasSignedIn = _services.account.isSignedIn;
   SubscriptionFilter _filter = SubscriptionFilter.all;
   bool _isSelected = false, _isReady = false;
@@ -65,7 +65,8 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> with TabScroll {
   }
 
   void _received() {
-    if (!_feed.isLoading) _services.news.receive(_feed.videos, isAccount: _services.account.isSignedIn);
+    if (_feed.isLoading || _feed.showsSaved) return;
+    _services.news.receive(_feed.videos, isAccount: _services.account.isSignedIn);
   }
 
   void _tabChanged() {

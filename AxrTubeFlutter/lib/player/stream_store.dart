@@ -8,6 +8,9 @@ abstract interface class StreamStore {
 
   /// Скачано ли от ролика хоть что-нибудь.
   Future<bool> has(String videoId);
+
+  /// Лежит ли ролик на телефоне целиком.
+  Future<bool> isWhole(String videoId);
   Future<void> setLimit(int megabytes);
   Future<void> clear();
 
@@ -24,6 +27,15 @@ class SystemStreams implements StreamStore {
   Future<int> size() async => await _channel.invokeMethod<int>('size') ?? 0;
   @override
   Future<bool> has(String videoId) async => await _channel.invokeMethod<bool>('has', videoId) ?? false;
+  @override
+  Future<bool> isWhole(String videoId) async {
+    try {
+      return await _channel.invokeMethod<bool>('isWhole', videoId) ?? false;
+    } on MissingPluginException {
+      return false; // на Android кэш этого не считает
+    }
+  }
+
   @override
   Future<void> setLimit(int megabytes) => _channel.invokeMethod('limit', megabytes);
   @override

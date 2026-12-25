@@ -14,6 +14,7 @@ import '../core/saved_map.dart';
 import '../downloads/fresh_sounds.dart';
 import '../downloads/saves.dart';
 import '../downloads/sound_library.dart';
+import '../feed/feed_shelf.dart';
 import '../feed/feeds.dart';
 import '../feed/news.dart';
 import '../feed/news_check.dart';
@@ -33,6 +34,7 @@ import '../player/sponsors.dart';
 import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../settings/settings.dart';
+import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../watch/watch_reports.dart';
 import '../watch/watch_time.dart';
@@ -61,6 +63,13 @@ class Services {
     settings = Settings(memory);
     pictures = PictureStore(Directory('${folder.path}/pictures'), client);
     feeds = Feeds(tube);
+    shelf = FeedShelf(Directory('${folder.path}/feeds'), isSignedIn: () => account.isSignedIn);
+    transcripts = Transcripts(
+      tube,
+      saved: (id) => library[id],
+      folder: Directory('${folder.path}/transcripts'),
+      translate: Platform.isIOS ? PhoneTranslator.translate : null,
+    );
     channels = Channels(tube);
     profile = Profile(account, tube, memory);
     rss = RssFeeds(client, file('rss'));
@@ -75,6 +84,7 @@ class Services {
       client,
       // Для офлайна берём самый лёгкий звук: он быстрее качается и меньше занимает.
       (id) => resolver.resolve(id, audioOnly: true, lightest: true, fileOnly: true),
+      textOf: transcripts.textOf,
     );
     library
       ..filmSide = (() => settings.filmSide)
@@ -97,7 +107,6 @@ class Services {
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);
     visibility = FeedVisibility(settings, playback);
-    transcripts = Transcripts(tube, saved: (id) => library[id], folder: Directory('${folder.path}/transcripts'));
     newsCheck = NewsCheck(feeds, news, account);
     fresh = FreshSounds(
       feed: feeds.subscriptions,
@@ -117,6 +126,7 @@ class Services {
     final services = Services(device: device, player: SystemPlayer(), client: http.Client(), folder: folder);
     unawaited(AppWatch(device, services.memory).start());
     await services.account.restore();
+    services._watchAccount();
     services.library.resume();
     unawaited(services.streams.setLimit(services.settings.streamLimit));
     services.background = BackgroundPause(services.playback, services.settings);
@@ -137,6 +147,7 @@ class Services {
   late final Settings settings;
   late final PictureStore pictures;
   late final Feeds feeds;
+  late final FeedShelf shelf;
   late final Channels channels;
   late final Profile profile;
   late final RssFeeds rss;
@@ -159,6 +170,16 @@ class Services {
 
   /// Раскрыт ли плеер на весь экран.
   bool isPlayerOpen = false;
+
+  /// Вошли или вышли: ленты прежнего владельца больше не нужны.
+  void _watchAccount() {
+    var wasSignedIn = account.isSignedIn;
+    account.addListener(() {
+      if (account.isSignedIn == wasSignedIn) return;
+      wasSignedIn = account.isSignedIn;
+      shelf.forgetEverything();
+    });
+  }
 
   void _finished(String id) {
     if (settings.deletesWatched && library[id] != null) saves.removeLocal(id);

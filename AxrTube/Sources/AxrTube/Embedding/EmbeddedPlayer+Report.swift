@@ -72,7 +72,11 @@ extension EmbeddedPlayer {
     /// Вернулись данные — играем дальше; элемент сломался или молчит слишком долго — говорим экрану.
     private func watch() {
         guard problem == nil, opening == nil, let item = player.currentItem else { return }
-        if item.status == .failed { return fail(item.error ?? URLError(.unknown)) }
+        if item.status == .failed {
+            let reason = item.error ?? URLError(.unknown)
+            if !revive(after: reason, at: time, plays: route.allowsPlayback) { fail(reason) }
+            return
+        }
         if isStalled, player.timeControlStatus == .paused, item.isPlaybackLikelyToKeepUp { route.startAudible(reason: "stall") }
         let waits = isStalled || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         guard waits, NetworkPathObserver.shared.isAvailable else { return waitingSince = nil }

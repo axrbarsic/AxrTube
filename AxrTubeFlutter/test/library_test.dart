@@ -45,8 +45,14 @@ void main() {
   setUp(() => (folder, device) = (temporaryFolder(), FakeDevice()));
   tearDown(() => folder.deleteSync(recursive: true));
 
-  SoundLibrary library(SoundServer server, {FindSound? find}) =>
-      SoundLibrary(folder, device, server.client, find ?? (id) async => sourceOf(id, size: size), pause: (_) async {});
+  SoundLibrary library(SoundServer server, {FindSound? find}) => SoundLibrary(
+    folder,
+    device,
+    server.client,
+    find ?? (id) async => sourceOf(id, size: size),
+    pause: (_) async {},
+    textOf: (track) async => (await server.client.get(track.url)).body,
+  );
 
   test('обрыв не теряет начатого, файл целый, после перезапуска он на месте', () async {
     final server = SoundServer(size)..failures = {2};

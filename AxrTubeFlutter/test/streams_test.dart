@@ -20,10 +20,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fakes.dart';
 
 class _Store implements StreamStore {
-  final kept = <String>{}, prepared = <String>[];
+  final kept = <String>{}, whole = <String>{}, prepared = <String>[];
 
   @override
   Future<bool> has(String videoId) async => kept.contains(videoId);
+  @override
+  Future<bool> isWhole(String videoId) async => whole.contains(videoId);
   @override
   Future<void> prepare(PlayableSource source) async => prepared.add(source.info.videoId);
   @override
@@ -56,19 +58,21 @@ void main() {
   late Settings settings;
   late Playback playback;
   var isOffline = false;
+  Completer<PlayableSource>? slow;
 
   setUp(() {
     folder = temporaryFolder();
     player = FakePlayer();
     store = _Store();
     isOffline = false;
+    slow = null;
     final memory = SavedMap(File('${folder.path}/settings.json'));
     settings = Settings(memory);
     playback = Playback(
       player: player,
       settings: settings,
       resolve: (id, {audioOnly = false, lightest = false}) async =>
-          isOffline ? throw const Unavailable('нет сети') : _source(id),
+          isOffline ? throw const Unavailable('нет сети') : slow?.future ?? _source(id),
       saved: (_) => null,
       sponsorsOf: (_, _) async => const [],
       memory: memory,
@@ -106,6 +110,19 @@ void main() {
     await playback.open(video('a'));
     expect((playback.problem, playback.source!.isKept), (null, true));
     expect(player.urls.last, Uri.parse('https://example.com/a'));
+  });
+
+  testWidgets('ролик, который лежит целиком, ждёт YouTube четыре секунды и играет с диска', (tester) async {
+    await playback.open(video('a'));
+    store
+      ..kept.add('a')
+      ..whole.add('a');
+    slow = Completer();
+    unawaited(playback.open(video('a')));
+    await tester.pump(const Duration(seconds: 3));
+    expect(playback.isOpening, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    expect((playback.isOpening, playback.source!.isKept), (false, true));
   });
 
   test('адреса помнятся только для записей и не копятся без конца', () {

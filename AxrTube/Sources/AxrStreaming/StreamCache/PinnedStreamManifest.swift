@@ -3,8 +3,8 @@ import Foundation
 /// A complete set of renditions derivable from the actual master, not whichever
 /// child manifests happened to reach disk. Individual segments and init/key
 /// files are checked separately, so a partial save cannot be marked playable.
-struct PinnedStreamManifest: Sendable {
-    struct Track: Sendable {
+package struct PinnedStreamManifest: Sendable {
+    package struct Track: Sendable {
         let key: String
         let segments: [URL]
         let resources: [URL]

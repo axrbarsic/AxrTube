@@ -110,6 +110,35 @@ class InnerTube {
     }
   }
 
+  /// Боковая панель сайта: отвечает без входа, без ключа и без кода посетителя. [language] — язык интерфейса.
+  Future<Json> panel(Map<String, Object?> body, {required String language, required String fields}) async {
+    const client = ClientProfile.safari;
+    final answer = await _http
+        .post(
+          Uri.parse('${client.host}get_panel').replace(queryParameters: {'prettyPrint': 'false', r'$fields': fields}),
+          headers: {
+            'Content-Type': 'application/json',
+            'Origin': 'https://www.youtube.com',
+            'User-Agent': client.agent,
+            'X-YouTube-Client-Name': client.id,
+            'X-YouTube-Client-Version': client.version,
+          },
+          body: jsonEncode({
+            ...body,
+            'context': {
+              'client': {'clientName': client.name, 'clientVersion': client.version, 'hl': language},
+            },
+          }),
+        )
+        .timeout(patience);
+    if (answer.statusCode ~/ 100 != 2) throw HttpFailure(answer.statusCode);
+    try {
+      return Json(jsonDecode(utf8.decode(answer.bodyBytes)));
+    } on FormatException {
+      throw const BadAnswer();
+    }
+  }
+
   /// Обычная страница; [minds] — сообщить ошибкой, если YouTube просит не частить.
   Future<String?> page(Uri url, {bool minds = false}) async {
     final answer = await _http.get(url).timeout(patience);

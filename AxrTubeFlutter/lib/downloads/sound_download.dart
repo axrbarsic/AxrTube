@@ -13,6 +13,9 @@ import 'saved_sound.dart';
 
 typedef FindSound = Future<PlayableSource> Function(String videoId);
 
+/// Текст дорожки субтитров в виде WebVTT, по возможности русский.
+typedef TextOf = Future<String> Function(CaptionTrack track);
+
 /// Не хватает места на телефоне.
 class NoSpace implements Exception {
   const NoSpace(this.missing);
@@ -62,7 +65,7 @@ class DownloadOrder {
 
 /// Закачка звука, а по просьбе и картинки, кусками: обрыв сети начатого не теряет.
 class SoundDownload {
-  const SoundDownload(this._folder, this._device, this._http, this._find, this._pause);
+  const SoundDownload(this._folder, this._device, this._http, this._find, this._pause, this._textOf);
 
   /// Столько всегда оставляем телефону.
   static const reserve = 512 << 20;
@@ -73,6 +76,7 @@ class SoundDownload {
   final Device _device;
   final http.Client _http;
   final FindSound _find;
+  final TextOf _textOf;
   final Future<void> Function(Duration) _pause;
 
   /// `null` — закачку отменили.
@@ -205,15 +209,11 @@ class SoundDownload {
   Future<void> _saveCaptions(PlayerInfo info, String videoId) async {
     final track = info.bestCaptions;
     if (track == null) return;
-    for (final link in [if (!track.isRussian) track.inRussian, track.url]) {
-      try {
-        final answer = await _http.get(link).timeout(const Duration(seconds: 20));
-        if (answer.statusCode != 200) continue;
-        await File('${_folder.path}/$videoId.vtt').writeAsBytes(answer.bodyBytes);
-        return;
-      } on Exception catch (error) {
-        const AppLog('Downloads').notice('Субтитры не сохранены: $error');
-      }
+    try {
+      final text = await _textOf(track);
+      if (text.isNotEmpty) File('${_folder.path}/$videoId.vtt').writeAsStringSync(text);
+    } on Exception catch (error) {
+      const AppLog('Downloads').notice('Субтитры не сохранены: $error');
     }
   }
 }

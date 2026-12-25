@@ -27,7 +27,7 @@ extension EmbeddedPlayer {
             } catch is CancellationError {
                 return
             } catch {
-                fail(error)
+                if !revive(after: error, at: opening ?? place, plays: plays) { fail(error) }
             }
         }
         startClock()

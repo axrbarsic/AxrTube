@@ -11,6 +11,8 @@ import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'fake_tube.dart';
 import 'fakes.dart';
@@ -104,6 +106,45 @@ void main() {
     }
     expect(kinds, ['sheetStage', 'sea', 'wall']);
     expect(services.settings.transcriptStyle, TranscriptStyle.sheet);
+  });
+
+  group('код вместо текста', () {
+    setUp(() => TranscriptStyle.hasCode = true);
+    tearDown(() => TranscriptStyle.hasCode = false);
+
+    testWidgets('бежит по выбору и текста у YouTube не просит', (tester) async {
+      services.settings.transcriptStyle = TranscriptStyle.code;
+      await show(tester);
+      await play(tester);
+      expect((calls.first.arguments as Map)['kind'], 'code');
+      expect(services.transcripts.languageOf('video000001'), isNull);
+      // Вернули стенограмму: тогда текст и понадобился.
+      await tester.tap(find.bySemanticsLabel(RegExp('^Вид стенограммы')));
+      await settle(tester);
+      expect(services.settings.transcriptStyle, TranscriptStyle.sheet);
+      expect(told('phrases')['phrases'], isNotEmpty);
+    });
+
+    testWidgets('занимает место текста, которого нет, и говорит почему', (tester) async {
+      final silent = MockClient((request) async {
+        if (request.url.path == '/captions') return http.Response('', 429);
+        final copy = http.Request(request.method, request.url)
+          ..headers.addAll(request.headers)
+          ..bodyBytes = request.bodyBytes;
+        return http.Response.fromStream(await fakeTube.send(copy));
+      });
+      services = Services(device: FakeDevice(folder), player: player, client: silent, folder: folder);
+      await show(tester);
+      await play(tester);
+      expect((calls.lastWhere((call) => call.method == 'create').arguments as Map)['kind'], 'code');
+      expect(find.textContaining('YouTube временно не отдаёт текст'), findsOneWidget);
+      // Код не пошёл: остаётся сообщение, а не пустое место.
+      await news(tester, 'failed', {});
+      await settle(tester);
+      expect(find.byType(LivingWords), findsNothing);
+      expect(find.textContaining('YouTube временно не отдаёт текст'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   testWidgets('короткое касание перематывает, долгое только тянет', (tester) async {

@@ -55,6 +55,16 @@ class KeptStreams {
     return null;
   }
 
+  /// То же, но только если ролик лежит целиком и в нужном виде: его можно играть, не дожидаясь YouTube.
+  Future<PlayableSource?> whole(String videoId, {required bool audioOnly}) async {
+    if (_notes[_key(videoId, audioOnly: audioOnly)] == null) return null;
+    try {
+      return await _store.isWhole(videoId) ? await restore(videoId, audioOnly: audioOnly) : null;
+    } on Exception {
+      return null;
+    }
+  }
+
   Future<bool> _has(String videoId) async {
     try {
       return await _store.has(videoId);

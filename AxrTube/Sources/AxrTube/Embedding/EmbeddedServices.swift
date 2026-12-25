@@ -14,6 +14,16 @@ public enum EmbeddedStreams {
         return false
     }
 
+    /// Лежит ли на телефоне весь ролик: одна лёгкая дорожка или видео со звуком.
+    public static func isWhole(_ video: String) async -> Bool {
+        let cache = StreamSegmentCache.shared
+        if let data = await cache.named(video: video, name: CombatAudioTrack.fileName),
+           let track = try? JSONDecoder().decode(CombatAudioTrack.self, from: data),
+           await HLSCachingProxy.shared.hasWholeRendition(track.key, video: video) { return true }
+        guard let manifest = await PinnedStreamManifest.read(video, cache: cache) else { return false }
+        return await manifest.state(video, cache: cache).1
+    }
+
     public static func setLimit(megabytes: Int) async { await HLSCachingProxy.shared.setCacheCeiling(megabytes: megabytes) }
     public static func clear() async { await HLSCachingProxy.shared.clearCache() }
 

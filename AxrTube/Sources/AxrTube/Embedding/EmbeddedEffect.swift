@@ -33,6 +33,8 @@ public final class EmbeddedEffect {
         switch kind {
         case "sheet": (artist, meterName, sharpness) = (SheetArtist(.strip, player), "sheet", screen)
         case "sheetStage": (artist, meterName, sharpness) = (SheetArtist(.stage, player), "sheet", screen)
+        case "code": (artist, meterName, sharpness) = (CodeArtist(.codeStrip), "sheet", screen)
+        case "codeStage": (artist, meterName, sharpness) = (CodeArtist(.codeStage), "sheet", screen)
         case "sea": (artist, meterName, sharpness) = (SeaArtist(player), "sea", screen)
         case "wall": (artist, meterName, sharpness) = (WallArtist(player), "wall", screen)
         default:
@@ -46,6 +48,7 @@ public final class EmbeddedEffect {
         place.addSubview(picture)
         place.onChange = { [weak self] in self?.settle() }
         player.add(self)
+        (artist as? CodeArtist)?.onReady = { [weak self] in self?.wake() }
     }
 
     public func show(isPlaying: Bool, isVisible: Bool, isCalm: Bool, theme: String) {

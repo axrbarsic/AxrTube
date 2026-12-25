@@ -57,6 +57,7 @@ final class StreamBridge {
         switch call.method {
         case "size": return await EmbeddedStreams.size()
         case "has": return await EmbeddedStreams.has(call.arguments as? String ?? "")
+        case "isWhole": return await EmbeddedStreams.isWhole(call.arguments as? String ?? "")
         case "limit": await EmbeddedStreams.setLimit(megabytes: (call.arguments as? NSNumber)?.intValue ?? 4096)
         case "clear": await EmbeddedStreams.clear()
         case "prepare":
@@ -68,5 +69,19 @@ final class StreamBridge {
         default: return FlutterMethodNotImplemented
         }
         return nil
+    }
+}
+
+/// Перевод стенограммы средствами iOS.
+@MainActor
+final class TranslationBridge {
+    private let translator = EmbeddedTranslator()
+
+    init(_ registrar: any FlutterPluginRegistrar) {
+        let channel = FlutterMethodChannel(name: "axrtube/translate", binaryMessenger: registrar.messenger())
+        channel.setMethodCallHandler { [translator] call, result in
+            let texts = call.arguments as? [String] ?? []
+            Task { @MainActor in result(await translator.translate(texts)) }
+        }
     }
 }

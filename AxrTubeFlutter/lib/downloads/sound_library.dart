@@ -9,10 +9,11 @@ import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
+import '../youtube/player_info.dart';
 import 'saved_sound.dart';
 import 'sound_download.dart';
 
-export 'sound_download.dart' show FindSound, NoSpace;
+export 'sound_download.dart' show FindSound, NoSpace, TextOf;
 
 /// Звук и видео на телефоне: очередь закачки и готовые файлы. Качает по одному ролику,
 /// кусками с докачкой, поэтому обрыв сети начатого не теряет.
@@ -23,13 +24,16 @@ class SoundLibrary extends ChangeNotifier {
     http.Client client,
     FindSound find, {
     Future<void> Function(Duration) pause = Future<void>.delayed,
-  }) : _loader = SoundDownload(_folder, _device, client, find, pause) {
+    TextOf textOf = _noText,
+  }) : _loader = SoundDownload(_folder, _device, client, find, pause, textOf) {
     _folder.createSync(recursive: true);
     for (final note in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.json'))) {
       final sound = SavedSound.read(note);
       if (sound != null) _saved[sound.video.id] = sound;
     }
   }
+
+  static Future<String> _noText(CaptionTrack _) async => '';
 
   /// Продолжает закачки, прерванные закрытием приложения.
   void resume() {

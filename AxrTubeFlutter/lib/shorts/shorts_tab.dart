@@ -20,7 +20,7 @@ class ShortsTab extends StatefulWidget {
 
 class _ShortsTabState extends State<ShortsTab> {
   late final Services _services = Scope.of(context);
-  late final _feed = PagedFeed(_services.feeds.shorts);
+  late final _feed = PagedFeed(_services.feeds.shorts, shelf: _services.shelf, name: () => 'shorts', onlyOffline: true);
 
   @override
   void didChangeDependencies() {
