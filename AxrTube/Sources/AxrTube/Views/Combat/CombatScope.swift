@@ -17,6 +17,8 @@ struct CombatScope: View {
     @Environment(SettingsStore.self) private var store
     @State private var driver = WaveformFrameDriver()
     @State private var failedStyle: AppSettings.ScopeStyle?
+    /// Сколько раз окно эффекта создано заново.
+    @State private var attempt = 0
 
     private struct Moment: Equatable {
         let videoID: String, time: TimeInterval, isRunning: Bool, reduceMotion: Bool
@@ -46,8 +48,10 @@ struct CombatScope: View {
         ZStack {
             if let kind {
                 LiveScope(kind: kind, driver: driver, isPlaying: moment.isRunning && hasSignal, isVisible: isOnScreen,
-                         calm: reduceMotion) { failedStyle = store.settings.scopeStyle }
-                    .id(kind)
+                         calm: reduceMotion) {
+                    if attempt < 2 { attempt += 1 } else { failedStyle = store.settings.scopeStyle }
+                }
+                .id("\(kind.rawValue) \(attempt)")
             } else {
                 ScopeGrid()
             }

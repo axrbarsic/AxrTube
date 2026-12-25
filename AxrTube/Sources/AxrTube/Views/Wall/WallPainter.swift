@@ -24,11 +24,17 @@ final class WallPainter: NSObject, EffectPainter {
     private var composing: Task<Void, Never>?, inking: Task<Void, Never>?
     private var lastFrame: CFTimeInterval = 0
     private let clock = EffectClock()
+    private let watch = EffectWatch("wall")
+    private var failed: () -> Void = {}
     private var sharpness = EffectSharpness("wall", lowest: 1.5)
     private var pressed: (point: CGPoint, time: TimeInterval)?
 
     func start(_ view: MTKView, failed: @escaping () -> Void) {
+        self.failed = failed
+        (view as? EffectView)?.onPlaced = { [weak self, weak view] in if let self, let view { wake(view) } }
         Task { [weak self, weak view] in
+            // Окно уже убрали: это не отказ видеочипа.
+            guard view != nil else { return }
             guard let device = view?.device else { return failed() }
             do {
                 let ready = try await WallRenderer(device: device)
@@ -45,6 +51,7 @@ final class WallPainter: NSObject, EffectPainter {
     func stop() {
         driver.stop()
         clock.stop()
+        watch.stop()
         composing?.cancel()
         inking?.cancel()
     }
@@ -59,6 +66,9 @@ final class WallPainter: NSObject, EffectPainter {
     }
 
     private func wake(_ view: MTKView) {
+        watch.expect(voice?.isVisible == true, isPlaced: { [weak view] in view.map(EffectClock.isPlaced) ?? false }, state: { [weak self] in
+            "художник \(self?.renderer == nil ? "не готов" : "готов"), часы \(self?.clock.isRunning == true ? "идут" : "стоят")"
+        }, stuck: { [weak self] in self?.failed() })
         // В фоне рисовать нельзя.
         guard renderer != nil, voice?.isVisible == true else { return clock.stop() }
         if !clock.isRunning { lastFrame = 0; sharpness.pause() }
@@ -164,7 +174,7 @@ final class WallPainter: NSObject, EffectPainter {
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
         wall.advance(by: elapsed, swing: fog.swing)
         renderer.draw(wall, plan: plan, voice: fog, palette: palette,
-                      into: EffectClock.pass(drawable, palette.backdrop)) { sharpness.cost.present(drawable, with: $0) }
+                      into: EffectClock.pass(drawable, palette.backdrop)) { watch.painted(); sharpness.cost.present(drawable, with: $0) }
         sharpness.cost.prepared(since: began)
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
         if !voice.isPlaying, fog.isSettled, wall.isSettled, composing == nil, inking == nil { clock.stop() }

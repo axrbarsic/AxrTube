@@ -25,13 +25,19 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     private var typesetting: Task<Void, Never>?
     private var lastFrame: CFTimeInterval = 0
     private let clock = EffectClock()
+    private let watch = EffectWatch("sheet")
+    private var failed: () -> Void = {}
     private var sharpness = EffectSharpness("sheet", lowest: 1.5)
     private var pressed: (point: CGPoint, time: TimeInterval)?
 
     init(style: SheetStyle) { self.style = style }
 
     func start(_ view: MTKView, failed: @escaping () -> Void) {
+        self.failed = failed
+        (view as? EffectView)?.onPlaced = { [weak self, weak view] in if let self, let view { wake(view) } }
         Task { [weak self, weak view, sheetStyle = style] in
+            // Окно уже убрали: это не отказ видеочипа.
+            guard view != nil else { return }
             guard let device = view?.device else { return failed() }
             do {
                 let ready = try await SheetRenderer(device: device, style: sheetStyle)
@@ -48,6 +54,7 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     func stop() {
         driver.stop()
         clock.stop()
+        watch.stop()
         typesetting?.cancel()
     }
 
@@ -61,6 +68,9 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     }
 
     private func wake(_ view: MTKView) {
+        watch.expect(voice?.isVisible == true, isPlaced: { [weak view] in view.map(EffectClock.isPlaced) ?? false }, state: { [weak self] in
+            "художник \(self?.renderer == nil ? "не готов" : "готов"), часы \(self?.clock.isRunning == true ? "идут" : "стоят")"
+        }, stuck: { [weak self] in self?.failed() })
         // В фоне рисовать нельзя.
         let shouldRun = renderer != nil && voice?.isVisible == true
         guard shouldRun else { return clock.stop() }
@@ -154,7 +164,7 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, isPlaying: voice.isPlaying, calm: false)
         sheet.advance(by: elapsed, swing: fog.swing, height: size.height)
         renderer.draw(sheet, voice: fog, palette: palette, size: SIMD2(Float(size.width), Float(size.height)),
-                      into: EffectClock.pass(drawable, palette.backdrop)) { sharpness.cost.present(drawable, with: $0) }
+                      into: EffectClock.pass(drawable, palette.backdrop)) { watch.painted(); sharpness.cost.present(drawable, with: $0) }
         sharpness.cost.prepared(since: began)
         sheet.spendKnock()
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.

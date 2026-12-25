@@ -57,16 +57,22 @@ struct LiveScope: UIViewRepresentable {
         private var isPlaying = false, isVisible = true, calm = false
         private var lastFrame: CFTimeInterval = 0
         private let clock = EffectClock()
+        private let watch: EffectWatch
+        private var failed: () -> Void = {}
         private var sharpness: EffectSharpness
 
         init(_ kind: Kind, driver: WaveformFrameDriver) {
             (self.kind, self.driver) = (kind, driver)
             sharpness = EffectSharpness(kind.rawValue, lowest: 1.5)
+            watch = EffectWatch(kind.rawValue)
         }
 
         func start(_ view: MTKView, failed: @escaping () -> Void) {
+            self.failed = failed
+            (view as? EffectView)?.onPlaced = { [weak self, weak view] in if let self, let view { wake(view) } }
             Task { [weak self, weak view] in
-                guard let kind = self?.kind, let device = view?.device, let ready = try? await kind.renderer(on: device) else { return failed() }
+                guard let kind = self?.kind, view != nil else { return }
+                guard let device = view?.device, let ready = try? await kind.renderer(on: device) else { return failed() }
                 guard let self, let view else { return }
                 renderer = ready
                 wake(view)
@@ -78,9 +84,12 @@ struct LiveScope: UIViewRepresentable {
             wake(view)
         }
 
-        func stop() { clock.stop() }
+        func stop() { clock.stop(); watch.stop() }
 
         private func wake(_ view: MTKView) {
+            watch.expect(isVisible, isPlaced: { [weak view] in view.map(EffectClock.isPlaced) ?? false }, state: { [weak self] in
+                "художник \(self?.renderer == nil ? "не готов" : "готов"), часы \(self?.clock.isRunning == true ? "идут" : "стоят")"
+            }, stuck: { [weak self] in self?.failed() })
             // В фоне рисовать нельзя, без движения — незачем.
             let shouldRun = renderer != nil && isVisible
             guard shouldRun else { return clock.stop() }
@@ -96,7 +105,7 @@ struct LiveScope: UIViewRepresentable {
             lastFrame = now
             sharpness.watch(view, at: now, granted: clock.granted, itemID: "")
             renderer.draw(state, palette: palette, sparks: !calm, size: SIMD2(Float(texture.width), Float(texture.height)),
-                          into: EffectClock.pass(drawable, palette.backdrop)) { sharpness.cost.present(drawable, with: $0) }
+                          into: EffectClock.pass(drawable, palette.backdrop)) { watch.painted(); sharpness.cost.present(drawable, with: $0) }
             sharpness.cost.prepared(since: began)
             // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
             if !isPlaying, state.isSettled { clock.stop() }

@@ -33,7 +33,7 @@ final class EffectClock: NSObject {
 
     /// Окно для эффекта: кадрами управляют часы, а не оно само.
     static func view(scale: CGFloat) -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+        let view = EffectView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.colorPixelFormat = FogRenderer.pixelFormat
         view.contentScaleFactor = scale
         view.autoResizeDrawable = false
@@ -52,6 +52,8 @@ final class EffectClock: NSObject {
     }
 
     func start(_ view: MTKView, painter: any EffectPainter) {
+        // Часы, заведённые до появления окна на экране, могут не пойти совсем.
+        guard Self.isPlaced(view) else { return stop() }
         guard link == nil, let layer = view.layer as? CAMetalLayer else { return }
         (self.view, self.painter, lastShown) = (view, painter, 0)
         // Без размера экран не выдаст ни одного кадра и часы не пойдут.
@@ -69,6 +71,8 @@ final class EffectClock: NSObject {
         link?.invalidate()
         link = nil
     }
+
+    static func isPlaced(_ view: MTKView) -> Bool { view.window != nil && view.bounds.width >= 1 && view.bounds.height >= 1 }
 
     private static func pixels(_ view: MTKView) -> CGSize {
         let scale = view.contentScaleFactor
@@ -88,6 +92,29 @@ final class EffectClock: NSObject {
             Self.newcomers.removeObject(forKey: view)
             first.act()
         }
+    }
+}
+
+/// Сообщает, когда попало на экран, ушло с него или получило размер.
+final class EffectView: MTKView {
+    var onPlaced: (() -> Void)?
+    private var wasPlaced = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        tell()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        tell()
+    }
+
+    private func tell() {
+        let isPlaced = EffectClock.isPlaced(self)
+        guard isPlaced != wasPlaced else { return }
+        wasPlaced = isPlaced
+        onPlaced?()
     }
 }
 

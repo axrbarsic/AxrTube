@@ -24,11 +24,17 @@ final class SeaPainter: NSObject, EffectPainter {
     private var preparing: Task<Void, Never>?
     private var lastFrame: CFTimeInterval = 0
     private let clock = EffectClock()
+    private let watch = EffectWatch("sea")
+    private var failed: () -> Void = {}
     private var sharpness = EffectSharpness("sea", lowest: 1.5)
     private var pressed: (point: CGPoint, time: TimeInterval)?
 
     func start(_ view: MTKView, failed: @escaping () -> Void) {
+        self.failed = failed
+        (view as? EffectView)?.onPlaced = { [weak self, weak view] in if let self, let view { wake(view) } }
         Task { [weak self, weak view] in
+            // Окно уже убрали: это не отказ видеочипа.
+            guard view != nil else { return }
             guard let device = view?.device else { return failed() }
             do {
                 let ready = try await SeaRenderer(device: device)
@@ -45,6 +51,7 @@ final class SeaPainter: NSObject, EffectPainter {
     func stop() {
         driver.stop()
         clock.stop()
+        watch.stop()
         preparing?.cancel()
     }
 
@@ -58,6 +65,9 @@ final class SeaPainter: NSObject, EffectPainter {
     }
 
     private func wake(_ view: MTKView) {
+        watch.expect(voice?.isVisible == true, isPlaced: { [weak view] in view.map(EffectClock.isPlaced) ?? false }, state: { [weak self] in
+            "художник \(self?.renderer == nil ? "не готов" : "готов"), часы \(self?.clock.isRunning == true ? "идут" : "стоят")"
+        }, stuck: { [weak self] in self?.failed() })
         // В фоне рисовать нельзя.
         guard renderer != nil, voice?.isVisible == true else { return clock.stop() }
         if !clock.isRunning { lastFrame = 0; sharpness.pause() }
@@ -146,7 +156,7 @@ final class SeaPainter: NSObject, EffectPainter {
         fog.advance(by: elapsed, bars: driver.displayedSamples, wave: driver.waveform, bands: driver.bands, isPlaying: voice.isPlaying, calm: false)
         sea.advance(by: elapsed)
         renderer.draw(sea, voice: fog, palette: palette, scene: scene, pixels: SIMD2(drawable.texture.width, drawable.texture.height),
-                      into: EffectClock.pass(drawable, palette.backdrop)) { sharpness.cost.present(drawable, with: $0) }
+                      into: EffectClock.pass(drawable, palette.backdrop)) { watch.painted(); sharpness.cost.present(drawable, with: $0) }
         sharpness.cost.prepared(since: began)
         // Успокоилось: последний кадр остаётся на экране, заряд больше не тратится.
         if !voice.isPlaying, fog.isSettled, sea.isSettled, preparing == nil { clock.stop() }

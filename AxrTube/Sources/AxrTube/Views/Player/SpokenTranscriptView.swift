@@ -19,6 +19,8 @@ struct SpokenTranscriptView: View {
     @State private var isHeld = false
     @State private var release: Task<Void, Never>?
     @State private var sheetFailed = false
+    /// Сколько раз окно эффекта создано заново.
+    @State private var attempt = 0
     @Environment(SettingsStore.self) private var store
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,7 +28,7 @@ struct SpokenTranscriptView: View {
 
     var body: some View {
         Group {
-            if model.transcript.lines.isEmpty { note } else if isSheet { sheet } else { text }
+            if model.transcript.lines.isEmpty { note } else if isSheet { sheet.id(attempt) } else { text }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(place == .strip ? YTColor.chip : YTColor.background)
@@ -112,14 +114,19 @@ struct SpokenTranscriptView: View {
         let pinch: (Bool) -> Void = { opens in if opens == (place == .strip) { toggle() } }
         if store.settings.transcriptStyle == .wall {
             WallScope(transcript: model.transcript, voice: voice, corner: place == .strip ? CGSize(width: 74, height: 38) : CGSize(width: 94, height: 48),
-                      time: { [vm] in vm.spokenTime }, jump: jump, pinch: pinch, failed: { sheetFailed = true })
+                      time: { [vm] in vm.spokenTime }, jump: jump, pinch: pinch, failed: retry)
         } else if store.settings.transcriptStyle == .sea {
             SeaScope(transcript: model.transcript, voice: voice, time: { [vm] in vm.spokenTime },
-                     jump: jump, pinch: pinch, failed: { sheetFailed = true })
+                     jump: jump, pinch: pinch, failed: retry)
         } else {
             SheetScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,
-                       style: place == .strip ? .strip : .stage, jump: jump, pinch: pinch, failed: { sheetFailed = true })
+                       style: place == .strip ? .strip : .stage, jump: jump, pinch: pinch, failed: retry)
         }
+    }
+
+    /// Эффект не нарисовал ни кадра. Две попытки начать заново, потом спокойный список: пустым место не остаётся.
+    private func retry() {
+        if attempt < 2 { attempt += 1 } else { sheetFailed = true }
     }
 
     private var text: some View {
