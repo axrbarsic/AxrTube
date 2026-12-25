@@ -61,7 +61,7 @@ void main() {
       if (request.url.path.contains('stats')) sent.add(request);
       return http.Response('', 204);
     });
-    WatchTime(playback, settings, WatchReports(client, InnerTube(client, token: () async => token)));
+    WatchTime(playback, settings, WatchReports(client, InnerTube(client, token: () async => token), memory));
   });
   tearDown(() => folder.deleteSync(recursive: true));
 

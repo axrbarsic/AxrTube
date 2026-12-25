@@ -48,6 +48,8 @@ class MeteredClient extends http.BaseClient {
   static String? verdict(String server, {required int code, required Duration spent}) {
     // Так SponsorBlock отвечает о роликах без вставок.
     if (code == 404 && server == 'ajay.app') return null;
+    // Так Google отвечает, пока человек ещё не ввёл код входа.
+    if (code == 428) return null;
     if (code >= 400) return '$server: ответ $code';
     return spent >= _slow ? '$server: ответ через ${spent.inSeconds} с' : null;
   }

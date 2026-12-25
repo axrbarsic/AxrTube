@@ -9,6 +9,7 @@ import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
+import 'hls_download.dart';
 import 'saved_sound.dart';
 
 typedef FindSound = Future<PlayableSource> Function(String videoId);
@@ -81,7 +82,54 @@ class SoundDownload {
 
   /// `null` — закачку отменили.
   Future<SavedSound?> save(DownloadOrder order) async {
-    final video = order.video, first = await _find(video.id), side = order.pictureSide;
+    final first = await _find(order.video.id);
+    return first.isHls ? _saveStream(order, first) : _saveFiles(order, first);
+  }
+
+  Future<SavedSound?> _saveStream(DownloadOrder order, PlayableSource first) async {
+    final stream = HlsDownload(_folder, _http, _find, _pause), master = await stream.master(first);
+    final id = order.video.id, side = order.pictureSide, picture = side == null ? null : master.picture(side: side);
+    if (side != null && picture == null) throw const HttpException('YouTube не отдал картинку');
+    final voice = master.sound(lightest: side == null);
+    final share = picture == null || voice == null || picture.bandwidth == 0
+        ? 1.0
+        : (voice.bandwidth / picture.bandwidth).clamp(0.02, 0.5);
+    final sound = await stream.save(
+      id,
+      first,
+      master,
+      pick: (master) => master.sound(lightest: side == null),
+      mayGoOn: (left) => _mayGoOn(order, left),
+      onProgress: (part, speed) => order.onProgress(part * share, speed),
+    );
+    if (sound == null || side == null) return sound == null ? null : _finish(order, first, sound, null);
+    final film = await stream.save(
+      id,
+      first,
+      master,
+      pick: (master) => master.picture(side: side),
+      mayGoOn: (left) => _mayGoOn(order, left),
+      onProgress: (part, speed) => order.onProgress(share + part * (1 - share), speed),
+    );
+    return film == null ? null : _finish(order, first, sound, film);
+  }
+
+  /// Можно ли качать дальше: `false` — отменили, а нехватка места и неподходящая сеть останавливают исключением.
+  Future<bool> _mayGoOn(DownloadOrder order, int left) async {
+    if (order.isCancelled()) {
+      dropParts(order.video.id);
+      return false;
+    }
+    if ((order.isFresh() || order.isWifiOnly()) && !await _device.isUnmetered()) {
+      throw order.isFresh() ? const Metered() : const WaitsForWifi();
+    }
+    final free = await _device.freeSpace(), need = reserve + left;
+    if (free < need) throw NoSpace(need - free);
+    return true;
+  }
+
+  Future<SavedSound?> _saveFiles(DownloadOrder order, PlayableSource first) async {
+    final side = order.pictureSide;
     final picture = side == null ? null : first.info.picture(side: side);
     // Доли считаем по размерам, которые YouTube пишет в самих адресах.
     int weight(Uri? link) => int.tryParse(link?.queryParameters['clen'] ?? '') ?? 0;
@@ -115,15 +163,7 @@ class SoundDownload {
     var have = part.existsSync() ? part.lengthSync() : 0, failures = 0;
     int? total;
     while (total == null || have < total) {
-      if (order.isCancelled()) {
-        dropParts(id);
-        return null;
-      }
-      if ((order.isFresh() || order.isWifiOnly()) && !await _device.isUnmetered()) {
-        throw order.isFresh() ? const Metered() : const WaitsForWifi();
-      }
-      final free = await _device.freeSpace(), need = reserve + ((total ?? have + chunk) - have);
-      if (free < need) throw NoSpace(need - free);
+      if (!await _mayGoOn(order, (total ?? have + chunk) - have)) return null;
       try {
         clock
           ..reset()
@@ -155,7 +195,7 @@ class SoundDownload {
   Future<SavedSound> _finish(DownloadOrder order, PlayableSource source, File sound, File? film) async {
     final video = order.video, base = '${_folder.path}/${video.id}';
     // Дорожку видно по имени начатого файла: после обрыва она могла смениться.
-    final isMp4 = (File(sound.path).uri.pathSegments.last).contains('.mp4-');
+    final isMp4 = !sound.uri.pathSegments.last.contains('.webm-');
     final size = sound.lengthSync(), filmSize = film?.lengthSync();
     final name = '${video.id}.${isMp4 ? 'm4a' : 'webm'}', filmName = film == null ? null : '${video.id}.film';
     sound.renameSync('${_folder.path}/$name');
@@ -189,7 +229,7 @@ class SoundDownload {
 
   void dropParts(String videoId) {
     for (final file in _folder.listSync().whereType<File>()) {
-      if (file.path.startsWith('${_folder.path}/$videoId.') && file.path.endsWith('.part')) file.deleteSync();
+      if (file.path.startsWith('${_folder.path}/$videoId.') && file.path.contains('.part')) file.deleteSync();
     }
   }
 

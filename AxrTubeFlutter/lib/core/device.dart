@@ -20,7 +20,7 @@ abstract interface class Device {
   Future<void> openPage(Uri page);
 
   /// Сбой, которым кончился прошлый запуск; `null` — всё было хорошо.
-  Future<({int at, String reason})?> lastExit();
+  Future<List<({int at, String reason})>> exits({required int after});
   Future<void> shareFiles(List<String> paths);
 
   /// Системное окно «Поделиться».
@@ -68,10 +68,10 @@ class SystemDevice implements Device {
   @override
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
   @override
-  Future<({int at, String reason})?> lastExit() async => switch (await _channel.invokeMethod<Object?>('lastExit')) {
-    {'at': final int at, 'reason': final String reason} => (at: at, reason: reason),
-    _ => null,
-  };
+  Future<List<({int at, String reason})>> exits({required int after}) async => [
+    for (final exit in await _channel.invokeListMethod<Object?>('exits', after) ?? const [])
+      if (exit case {'at': final int at, 'reason': final String reason}) (at: at, reason: reason),
+  ];
   @override
   Future<void> shareFiles(List<String> paths) => _channel.invokeMethod('shareFiles', paths);
   @override

@@ -37,7 +37,7 @@ class FrameMeter {
 
     private companion object {
         const val WINDOW = 3.0
-        const val ENOUGH = 0.88
+        const val ENOUGH = 0.95
     }
 }
 

@@ -49,18 +49,32 @@ class CombatCard extends StatelessWidget {
                 children: [
                   // Нет просмотров и даты — канал опускается на нижнюю строку, высота та же.
                   if (details.isEmpty) const Text(' '),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          video.channel.isEmpty ? ' ' : video.channel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  LayoutBuilder(
+                    builder: (context, area) => Row(
+                      spacing: 8,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            video.channel.isEmpty ? ' ' : video.channel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                      if (part != null) SavedBadge(library: library, videoId: video.id),
-                    ],
+                        if (part != null)
+                          SavedBadge(
+                            library: library,
+                            videoId: video.id,
+                            isShort:
+                                part == 1 &&
+                                SavedBadge.isTight(
+                                  context,
+                                  video.channel,
+                                  size: library[video.id]?.size ?? 0,
+                                  width: area.maxWidth,
+                                ),
+                          ),
+                      ],
+                    ),
                   ),
                   if (details.isNotEmpty) Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],

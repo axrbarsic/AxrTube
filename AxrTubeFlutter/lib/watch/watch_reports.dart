@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import '../core/saved_map.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
@@ -13,13 +14,19 @@ typedef ReportLinks = ({Uri start, Uri watched});
 
 /// Отметки о просмотре: благодаря им ролик попадает в историю аккаунта с полоской прогресса.
 class WatchReports {
-  WatchReports(this._http, this._tube);
+  WatchReports(this._http, this._tube, this._memory);
 
   final http.Client _http;
   final InnerTube _tube;
 
-  /// Сайт не принимает вход по коду: до перезапуска его больше не спрашиваем.
-  bool _isRefused = false;
+  final SavedMap _memory;
+
+  /// Сайт не принимает вход по коду: спрашивать его при каждом запуске незачем, хватит раза в месяц.
+  static const _restMs = 30 * 24 * 3600 * 1000;
+  bool get _isRefused => switch (_memory['reportsRefusedAt']) {
+    final int at => DateTime.now().millisecondsSinceEpoch - at < _restMs,
+    _ => false,
+  };
 
   static const _letters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-';
 
@@ -37,7 +44,9 @@ class WatchReports {
       final answer = await _tube.playerAnswer(videoId, ClientProfile.safari, account: account);
       return _filled(PlayerInfo.readReports(answer), videoId);
     } on Exception catch (error) {
-      _isRefused = error is HttpFailure && error.status ~/ 100 == 4 && error.status != 429;
+      if (error is HttpFailure && error.status ~/ 100 == 4 && error.status != 429) {
+        _memory['reportsRefusedAt'] = DateTime.now().millisecondsSinceEpoch;
+      }
       const AppLog('Watchtime').notice('Адресов для истории нет: $error');
       return null;
     }

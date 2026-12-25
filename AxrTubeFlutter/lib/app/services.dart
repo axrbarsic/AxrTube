@@ -84,7 +84,7 @@ class Services {
       device,
       client,
       // Для офлайна берём самый лёгкий звук: он быстрее качается и меньше занимает.
-      (id) => resolver.resolve(id, audioOnly: true, lightest: true, fileOnly: true),
+      (id) => resolver.resolve(id, audioOnly: true, lightest: true, forSaving: true),
       textOf: transcripts.textOf,
     );
     library
@@ -104,7 +104,7 @@ class Services {
       isMetered: () async => !await device.isUnmetered(),
     )..onFinished = _finished;
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
-    watchTime = WatchTime(playback, settings, WatchReports(client, tube));
+    watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);
     visibility = FeedVisibility(settings, playback);

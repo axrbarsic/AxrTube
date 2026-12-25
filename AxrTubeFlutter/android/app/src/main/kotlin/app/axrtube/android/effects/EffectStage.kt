@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
 import io.flutter.view.TextureRegistry
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -52,6 +53,7 @@ class EffectStage(
     private var isGone = false
     private var lastTick = 0L
     private var granted = 120
+    private var period = 1 / 120.0
     private var width = 0f
     private var height = 0f
 
@@ -104,12 +106,30 @@ class EffectStage(
     fun release() {
         isGone = true
         rest()
-        drawer.post {
-            window?.release()
-            window = null
-            thread.quitSafely()
-            main.post { producer.release() }
+        finish { main.post { producer.release() } }
+    }
+
+    /** Движок сейчас исчезнет, а с ним и поверхность: ждём поток видеочипа и отдаём её сразу. */
+    fun releaseNow() {
+        isGone = true
+        rest()
+        val done = CountDownLatch(1)
+        finish { done.countDown() }
+        if (!done.await(1, TimeUnit.SECONDS)) Log.w(TAG, "видеочип не успел остановиться")
+        producer.release()
+    }
+
+    private fun finish(then: () -> Unit) {
+        val isPosted = drawer.post {
+            try {
+                window?.release()
+            } finally {
+                window = null
+                then()
+                thread.quitSafely()
+            }
         }
+        if (!isPosted) then()
     }
 
     override fun onSurfaceAvailable() = fit(sharpness.scale)
@@ -129,7 +149,9 @@ class EffectStage(
     override fun doFrame(frameTimeNanos: Long) {
         if (!isRunning) return
         Choreographer.getInstance().postFrameCallback(this)
-        if (lastTick > 0 && frameTimeNanos > lastTick) granted = (1e9 / (frameTimeNanos - lastTick)).roundToInt()
+        // Один долгий промежуток ещё не значит, что экран замедлился: сглаживаем.
+        if (lastTick > 0 && frameTimeNanos > lastTick) period += (min((frameTimeNanos - lastTick) / 1e9, 0.1) - period) * 0.05
+        granted = (1 / period).roundToInt()
         lastTick = frameTimeNanos
         // Прошлый кадр ещё рисуется: лишняя очередь только отстала бы от звука.
         if (!isBusy.compareAndSet(false, true)) return

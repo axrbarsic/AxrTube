@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/downloads/fresh_sounds.dart';
+import 'package:axrtube/downloads/pace.dart';
 import 'package:axrtube/downloads/sound_library.dart';
+import 'package:axrtube/youtube/errors.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
@@ -99,6 +101,28 @@ void main() {
     await fresh([for (var index = 0; index < 10; index++) aged('v$index', '5h ago')]).run();
     await settle();
     expect(asked.toSet(), {'v0', 'v1', 'v2'});
+  });
+
+  test('подозрение в роботе даёт долгую паузу, и каждый раз она длиннее', () {
+    var now = DateTime(2026);
+    final pace = DownloadPace(now: () => now);
+    expect((pace.quiet, pace.retryIn, pace.turn()), (null, const Duration(minutes: 5), Duration.zero));
+    expect(pace.turn(), const Duration(milliseconds: 1500));
+    for (final minutes in [10, 20, 40, 80, 120, 120]) {
+      pace.failed(const Suspected());
+      expect(pace.retryIn, Duration(minutes: minutes));
+      now = now.add(Duration(minutes: minutes));
+      expect(pace.quiet, null);
+    }
+    for (var time = 0; time < 5; time++) {
+      pace.succeeded();
+    }
+    for (var time = 0; time < 3; time++) {
+      pace.failed(const HttpFailure(403));
+    }
+    expect(pace.quiet, null);
+    pace.failed(const HttpFailure(403));
+    expect(pace.quiet, const Duration(minutes: 10));
   });
 
   test('просьба человека идёт первой и работает на любой сети', () async {

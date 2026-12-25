@@ -56,19 +56,22 @@ class SourceResolver {
   final InnerTube _tube;
   final http.Client _http;
 
-  /// `fileOnly` — для закачки: поток HLS одним файлом не сохранить.
+  /// `forSaving` — для закачки: у прямого файла YouTube часто не отдаёт середину, поэтому поток идёт первым.
   Future<PlayableSource> resolve(
     String videoId, {
     bool audioOnly = false,
     bool lightest = false,
-    bool fileOnly = false,
+    bool forSaving = false,
   }) async {
     Object? reason;
     for (final client in ladder) {
       try {
         final info = await _tube.player(videoId, client);
-        for (final source in candidates(info, client, audioOnly: audioOnly, lightest: lightest)) {
-          if (fileOnly && source.isHls) continue;
+        final sources = candidates(info, client, audioOnly: audioOnly, lightest: lightest);
+        for (final source in [
+          if (forSaving) ...sources.where((one) => one.isHls),
+          ...sources.where((one) => !forSaving || !one.isHls),
+        ]) {
           if (await _answers(source)) return source;
         }
         reason ??= const Unavailable('YouTube отклонил все адреса ролика');

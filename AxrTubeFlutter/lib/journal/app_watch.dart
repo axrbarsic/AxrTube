@@ -31,16 +31,21 @@ class AppWatch with WidgetsBindingObserver {
     };
     WidgetsBinding.instance.addObserver(this);
     _setPulse(isOn: true);
-    await _reportLastExit();
+    await _reportExits();
     _log.notice('[launch] версия $appVersion, ${await _space()}');
   }
 
-  /// Чем кончился прошлый запуск, знает только система.
-  Future<void> _reportLastExit() async {
-    final exit = await _device.lastExit();
-    if (exit == null || exit.at == _memory['lastExit']) return;
-    _memory['lastExit'] = exit.at;
-    _log.error('[launch] Прошлый запуск оборвался: ${exit.reason}');
+  /// Чем кончились прошлые запуски, знает только система: она же хранит след сбоя.
+  Future<void> _reportExits() async {
+    final seen = switch (_memory['exitsSeen']) {
+      final int at => at,
+      _ => 0,
+    };
+    for (final exit in await _device.exits(after: seen)) {
+      _memory['exitsSeen'] = exit.at;
+      final at = DateTime.fromMillisecondsSinceEpoch(exit.at).toUtc().toIso8601String();
+      _log.error('[launch] Прошлый запуск оборвался в $at: ${exit.reason}');
+    }
   }
 
   @override

@@ -10,6 +10,7 @@ import '../core/saved_map.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../youtube/player_info.dart';
+import 'pace.dart';
 import 'saved_sound.dart';
 import 'sound_download.dart';
 
@@ -25,7 +26,8 @@ class SoundLibrary extends ChangeNotifier {
     FindSound find, {
     Future<void> Function(Duration) pause = Future<void>.delayed,
     TextOf textOf = _noText,
-  }) : _loader = SoundDownload(_folder, _device, client, find, pause, textOf) {
+  }) : _pause = pause,
+       _loader = SoundDownload(_folder, _device, client, find, pause, textOf) {
     _folder.createSync(recursive: true);
     for (final note in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.json'))) {
       final sound = SavedSound.read(note);
@@ -49,7 +51,7 @@ class SoundLibrary extends ChangeNotifier {
     }
     // Начатое, к которому уже не вернёмся.
     final wanted = {for (final video in waiting) video.id};
-    for (final file in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.part'))) {
+    for (final file in _folder.listSync().whereType<File>().where((file) => file.path.contains('.part'))) {
       if (!wanted.contains(file.uri.pathSegments.last.split('.').first)) file.deleteSync();
     }
   }
@@ -59,12 +61,11 @@ class SoundLibrary extends ChangeNotifier {
   /// После стольких неудач подряд новинки больше не просим: частые запросы кончаются запретом.
   static const _patience = 3;
 
-  /// Через сколько пробуем неудавшееся ещё раз.
-  static const _wait = Duration(minutes: 5);
-
   final Directory _folder;
   final Device _device;
   final SoundDownload _loader;
+  final Future<void> Function(Duration) _pause;
+  final _pace = DownloadPace();
 
   final _saved = <String, SavedSound>{};
   final _queue = Queue<Video>();
@@ -223,6 +224,7 @@ class SoundLibrary extends ChangeNotifier {
       _progress = 0;
       notifyListeners();
       try {
+        await _pause(_pace.turn());
         final sound = await _loader.save(
           DownloadOrder(
             video: video,
@@ -239,6 +241,7 @@ class SoundLibrary extends ChangeNotifier {
         );
         if (sound != null) _saved[video.id] = sound;
         refusals = 0;
+        _pace.succeeded();
       } on Metered {
         _dropFresh();
       } on WaitsForWifi catch (error) {
@@ -248,6 +251,7 @@ class SoundLibrary extends ChangeNotifier {
         _problems[video.id] = '$error';
         const AppLog('Downloads').error('${video.id}: $error');
         _failed[video.id] = video;
+        _pace.failed(error);
         if (++refusals >= _patience) _dropFresh();
       }
       _current = null;
@@ -259,7 +263,7 @@ class SoundLibrary extends ChangeNotifier {
     if (_isGone) return;
     notifyListeners();
     _again?.cancel();
-    if (_failed.isNotEmpty) _again = Timer(_wait, retry);
+    if (_failed.isNotEmpty) _again = Timer(_pace.retryIn, retry);
     await _device.keepAlive(isNeeded: false);
   }
 }

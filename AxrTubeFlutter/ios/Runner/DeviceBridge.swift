@@ -48,7 +48,7 @@ final class DeviceBridge {
         case "openPage":
             if let page = text.flatMap(URL.init(string:)) { UIApplication.shared.open(page) }
             result(nil)
-        case "lastExit": result(nil)
+        case "exits": result([Any]())
         case "share":
             sheets.share([text ?? ""])
             result(nil)

@@ -74,7 +74,11 @@ class FakeDevice implements Device {
   @override
   Future<void> openPage(Uri page) async {}
   @override
-  Future<({int at, String reason})?> lastExit() async => null;
+  Future<List<({int at, String reason})>> exits({required int after}) async => [
+    for (final exit in fallen)
+      if (exit.at > after) exit,
+  ];
+  List<({int at, String reason})> fallen = [];
   @override
   Future<void> shareFiles(List<String> paths) async {}
   @override

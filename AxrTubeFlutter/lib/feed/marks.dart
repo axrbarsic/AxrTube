@@ -78,10 +78,34 @@ TextSpan newMark(Look look) => TextSpan(
 
 /// Сколько скачано, а у готового слово «Офлайн» и размер.
 class SavedBadge extends StatelessWidget {
-  const SavedBadge({required this.library, required this.videoId, super.key});
+  const SavedBadge({required this.library, required this.videoId, this.isShort = false, super.key});
 
   final SoundLibrary library;
   final String videoId;
+
+  /// Без слова «Офлайн»: зелёная галочка говорит то же самое.
+  final bool isShort;
+
+  /// Имя канала важнее: пометка сжимается, если вместе они не помещаются в [width].
+  static bool isTight(BuildContext context, String channel, {required int size, required double width}) {
+    final style = DefaultTextStyle.of(context).style, scaler = MediaQuery.textScalerOf(context);
+    double wide(String text, FontWeight? weight) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(fontWeight: weight),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // Между именем и пометкой 8 точек, значок с отступом занимает 17.
+    return wide(channel, null) + wide('Офлайн · ${Wording.bytes(size)}', FontWeight.bold) + 25 > width;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +113,7 @@ class SavedBadge extends StatelessWidget {
     if (part == null) return const SizedBox.shrink();
     final percent = (part * 100).floor(), isWaiting = percent == 0;
     final (icon, text) = switch (part) {
-      1 => (Icons.check_circle, 'Офлайн · ${Wording.bytes(library[videoId]?.size ?? 0)}'),
+      1 => (Icons.check_circle, '${isShort ? '' : 'Офлайн · '}${Wording.bytes(library[videoId]?.size ?? 0)}'),
       _ when isWaiting => (Icons.schedule, 'В очереди'),
       _ => (Icons.arrow_circle_down_outlined, 'Скачано $percent%'),
     };

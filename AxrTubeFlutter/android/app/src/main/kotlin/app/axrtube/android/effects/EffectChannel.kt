@@ -58,7 +58,7 @@ class EffectChannel(context: Context, messenger: BinaryMessenger, private val te
 
     fun release() {
         channel.setMethodCallHandler(null)
-        stages.values.forEach { it.release() }
+        stages.values.forEach { it.releaseNow() }
         stages.clear()
     }
 
