@@ -16,6 +16,7 @@ import 'play_queue.dart';
 import 'player.dart';
 import 'sleep_timer.dart';
 import 'sponsor_skipper.dart';
+import 'track_choice.dart';
 import 'traffic.dart';
 
 typedef Resolve = Future<PlayableSource> Function(String videoId, {bool audioOnly, bool lightest});
@@ -128,14 +129,9 @@ class Playback extends ChangeNotifier {
   void _settingsChanged() {
     if (current == null) return;
     unawaited(player.setSpeed(settings.speed));
-    _applyTracks();
+    unawaited(player.applyChoice(settings));
     if (isSoundOnly != _wasSoundOnly && !isShort) unawaited(_reopen());
     notifyListeners();
-  }
-
-  void _applyTracks() {
-    unawaited(player.setQuality(settings.quality));
-    unawaited(player.setSound(settings.soundLanguage));
   }
 
   Future<void> _reopen() async {
@@ -210,7 +206,7 @@ class Playback extends ChangeNotifier {
       if (video.title.isEmpty) current = video.named(found.info.title, found.info.channel);
       _keepCurrent();
       _kept = asShort ? Duration.zero : places[video.id];
-      _applyTracks();
+      unawaited(player.applyChoice(settings));
       await player.open(found, start: _kept);
       if (speed != 1) await player.setSpeed(speed);
     } on Exception catch (error) {
