@@ -1,18 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../app/look.dart';
 import '../app/services.dart';
 import '../feed/feed_view.dart';
+import '../feed/paged_feed.dart';
 import '../feed/video.dart';
+import '../home/chrome.dart';
+import '../look/look.dart';
+import '../shorts/shorts_pager.dart';
+import '../shorts/shorts_shelf.dart';
 import 'channel.dart';
+import 'channel_header.dart';
 
-void openChannel(BuildContext context, String id, String title) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => ChannelScreen(id: id, title: title),
-  ),
-);
-
-/// Страница канала: шапка и ролики от новых к старым.
+/// Страница канала: шапка и ролики, новые сверху.
 class ChannelScreen extends StatefulWidget {
   const ChannelScreen({required this.id, required this.title, super.key});
 
@@ -23,56 +24,106 @@ class ChannelScreen extends StatefulWidget {
 }
 
 class _ChannelScreenState extends State<ChannelScreen> {
+  late final Services _services = Scope.of(context);
+  late final _videos = PagedFeed(_load), _shorts = PagedFeed(_loadShorts);
   Channel? _channel;
+  bool _isShorts = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_videos.loadedAt == null && !_videos.isLoading) unawaited(_videos.refresh());
+  }
 
   Future<VideoPage> _load({String? after}) async {
-    final channels = Scope.of(context).channels;
-    if (after != null) return channels.more(after);
-    final (channel, page) = await channels.open(widget.id);
+    if (after != null) return _named(await _services.channels.more(after));
+    final (channel, page) = await _services.channels.open(widget.id);
     if (mounted) setState(() => _channel = channel);
-    // На странице канала его названия в карточках нет, а очереди и закачкам оно нужно.
-    return VideoPage([
-      for (final video in page.videos) video.channel.isEmpty ? video.named(video.title, channel.title) : video,
-    ], next: page.next);
+    return _named(page);
+  }
+
+  Future<VideoPage> _loadShorts({String? after}) async {
+    if (after == null) return _named(await _services.channels.shorts(widget.id));
+    final page = await _services.channels.more(after);
+    return _named(VideoPage([for (final video in page.videos) video.asShort], next: page.next));
+  }
+
+  /// На странице канала его названия в карточках нет, а очереди и закачкам оно нужно.
+  VideoPage _named(VideoPage page) => VideoPage([
+    for (final video in page.videos)
+      video.channel.isEmpty ? video.of(_channel?.id ?? widget.id, _channel?.title ?? widget.title) : video,
+  ], next: page.next);
+
+  void _select(bool isShorts) {
+    setState(() => _isShorts = isShorts);
+    if (isShorts && _shorts.loadedAt == null) unawaited(_shorts.refresh());
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_channel?.title ?? widget.title)),
-    body: FeedView(
-      load: _load,
-      header: _channel == null ? null : _Header(channel: _channel!),
-    ),
-  );
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.channel});
-
-  final Channel channel;
+  void dispose() {
+    _videos.dispose();
+    _shorts.dispose();
+    super.dispose();
+  }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-    child: Row(
-      spacing: 16,
-      children: [
-        CircleAvatar(
-          radius: 32,
-          backgroundColor: Look.surface,
-          foregroundImage: channel.picture == null ? null : NetworkImage('${channel.picture}'),
-          onForegroundImageError: channel.picture == null ? null : (_, _) {},
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(channel.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-              if (channel.about case final about?) Text(about, style: const TextStyle(color: Look.quiet)),
-            ],
-          ),
-        ),
-      ],
+  Widget build(BuildContext context) => SubPage(
+    title: _channel?.title ?? (widget.title.isEmpty ? 'Канал' : widget.title),
+    actions: [if (_channel case final channel?) _menu(channel)],
+    builder: (context, insets) => ListenableBuilder(
+      listenable: Listenable.merge([_videos, _shorts, _services.settings]),
+      builder: (_, _) {
+        final showsShorts = _services.settings.showShorts, isShorts = _isShorts && showsShorts;
+        final header = [
+          if (_channel case final channel?) ...[
+            ChannelHeader(channel: channel),
+            if (showsShorts) ChannelTabs(isShorts: isShorts, onSelect: _select),
+          ],
+        ];
+        final videos = [..._videos.videos.where((video) => showsShorts || !video.isShort)];
+        return FeedList(
+          feed: isShorts ? _shorts : _videos,
+          insets: insets,
+          header: header,
+          videos: isShorts ? const [] : videos,
+          shelf: isShorts && _shorts.videos.isNotEmpty ? _grid() : null,
+          emptyText: 'На канале пока нет видео',
+        );
+      },
     ),
   );
+
+  Widget _grid() => LayoutBuilder(
+    builder: (context, size) {
+      final videos = _shorts.videos, width = (size.maxWidth - 4) / 3;
+      return Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        children: [
+          for (final video in videos)
+            SizedBox(
+              width: width,
+              height: width * 16 / 9,
+              child: ShortTile(video: video, isSmall: true, onTap: () => openShorts(context, videos, video)),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _menu(Channel channel) {
+    final settings = _services.settings, isOff = settings.sponsorExceptions.containsKey(channel.id);
+    return PopupMenuButton<void>(
+      tooltip: 'Ещё',
+      icon: const Icon(Icons.more_horiz),
+      color: Look.of(context).elevated,
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(
+          checked: !isOff,
+          onTap: () => settings.setSponsorException(channel.id, isOff ? null : channel.title),
+          child: const Text('Пропускать рекламные вставки'),
+        ),
+      ],
+    );
+  }
 }

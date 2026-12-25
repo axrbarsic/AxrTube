@@ -5,7 +5,6 @@ import 'package:axrtube/feed/feed_reader.dart';
 import 'package:axrtube/feed/feeds.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/feed/wording.dart';
-import 'package:axrtube/youtube/errors.dart';
 import 'package:axrtube/youtube/innertube.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -60,7 +59,7 @@ void main() {
     expect(Wording.duration('1:03:33'), const Duration(seconds: 3813));
     expect(Wording.duration('LIVE'), isNull);
     expect(Wording.clock(const Duration(seconds: 3813)), '1:03:33');
-    expect([11, 1200, 2340000].map(Wording.views), ['11 просм.', '1,2 тыс. просм.', '2,3 млн просм.']);
+    expect([11, 1200, 2340000].map(Wording.views), ['11 просмотров', '1,2 тыс. просмотров', '2,3 млн просмотров']);
   });
 
   test('возраст ролика по надписи', () {
@@ -71,10 +70,10 @@ void main() {
       '3 дня назад': 72,
       '40 минут назад': 0,
       'вчера': 24,
-      '2 months ago': null,
-      '3 месяца назад': null,
-      '2 недели назад': null,
-      '10 дней назад': null,
+      '2 months ago': 60 * 24,
+      '3 месяца назад': 90 * 24,
+      '2 недели назад': 14 * 24,
+      '10 дней назад': 240,
       '12K views': null,
     };
     ages.forEach((text, hours) => expect(Wording.age(text)?.inHours, hours, reason: text));
@@ -117,7 +116,7 @@ void main() {
     expect((short.id, short.isShort), ('s', true));
   });
 
-  test('ролики для спонсоров, фильмы и реклама в ленту не попадают', () {
+  test('ролики для спонсоров и реклама в ленту не попадают, фильмы помечены', () {
     expect(
       card(
         'tileRenderer',
@@ -131,7 +130,7 @@ void main() {
       isNull,
     );
     final movie = tile(extra: ',"badge":{"metadataBadgeRenderer":{"style":"BADGE_STYLE_TYPE_YPC"}}');
-    expect(card('tileRenderer', movie), isNull);
+    expect(card('tileRenderer', movie)!.isMovie, isTrue);
     expect(card('adSlotRenderer', '{"videoRenderer":{"videoId":"ad"}}'), isNull);
   });
 
@@ -161,7 +160,8 @@ void main() {
     expect(seen.headers['Authorization'], 'Bearer мой');
     expect(seen.url.queryParameters.containsKey('key'), isFalse);
     expect(Json(jsonDecode(seen.body)).at(['context', 'client', 'clientName']).string, 'TVHTML5');
-    await expectLater(Feeds(InnerTube(client)).home(), throwsA(isA<SignInRequired>()));
+    await Feeds(InnerTube(client)).home();
+    expect(seen.headers.containsKey('Authorization'), isFalse);
   });
 
   test('подсказки поиска', () {

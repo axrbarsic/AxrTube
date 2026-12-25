@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+
+import '../look/look.dart';
+import '../transcript/captions_model.dart';
+import 'combat_deck.dart';
+import 'playback.dart';
+import 'player_controls.dart';
+import 'stage_gestures.dart';
+import 'stage_notes.dart';
+import 'touch.dart';
+
+/// Видео и всё, что поверх него.
+class Stage extends StatefulWidget {
+  const Stage({
+    required this.playback,
+    required this.hands,
+    required this.actions,
+    required this.captions,
+    required this.isCovered,
+    required this.onDrag,
+    super.key,
+  });
+
+  final Playback playback;
+  final StageHands hands;
+  final StageActions actions;
+  final CaptionsModel captions;
+
+  /// Поверх раскрыта стенограмма на весь экран.
+  final bool isCovered;
+  final ValueChanged<double> onDrag;
+
+  @override
+  State<Stage> createState() => _StageState();
+}
+
+class _StageState extends State<Stage> {
+  int? _hint;
+  int _hints = 0;
+
+  Future<void> _showHint(int seconds) async {
+    final round = ++_hints;
+    setState(() => _hint = seconds);
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (mounted && round == _hints) setState(() => _hint = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playback = widget.playback, hands = widget.hands, captions = widget.captions;
+    return ListenableBuilder(
+      listenable: Listenable.merge([playback, playback.state, hands, captions]),
+      builder: (context, _) {
+        final state = playback.state.value, isCombat = playback.settings.combatMode;
+        final isBusy = playback.isOpening || state.isLoading;
+        final caption = captions.at(state.position);
+        return ColoredBox(
+          color: isCombat ? Look.of(context).background : Colors.black,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (playback.isSoundOnly) ...[
+                if (!isCombat) SoundCover(playback: playback),
+              ] else if (state.picture case final picture?)
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: picture.aspect,
+                    child: Texture(textureId: picture.texture),
+                  ),
+                ),
+              StageGestures(
+                playback: playback,
+                hands: hands,
+                onSeek: _showHint,
+                onDrag: widget.onDrag,
+                onSwipe: ({required isDown}) => isDown ? widget.actions.minimize() : widget.actions.expand(),
+              ),
+              if (isCombat) CombatDeck(playback: playback, hands: hands, isCovered: widget.isCovered),
+              if (isBusy && !isCombat && playback.problem == null) const LoadingNote(),
+              if (hands.isHurrying) const HurryBadge(),
+              if (caption != null) CaptionLine(caption, isRaised: hands.areControlsVisible),
+              IgnorePointer(
+                ignoring: !hands.areControlsVisible,
+                child: AnimatedOpacity(
+                  opacity: hands.areControlsVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: PlayerControls(
+                    playback: playback,
+                    hands: hands,
+                    actions: widget.actions,
+                    captionsOn: captions.tracks.isEmpty ? null : captions.selected != null,
+                    dimming: isCombat ? 0.82 : 0.45,
+                  ),
+                ),
+              ),
+              if (playback.problem != null) ProblemNote(playback: playback),
+              SponsorOffer(playback: playback),
+              if (_hint case final seconds?) SeekHint(seconds),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

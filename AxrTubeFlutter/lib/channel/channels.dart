@@ -12,12 +12,33 @@ class Channels {
   /// Вкладка «Видео».
   static const _videos = 'EgZ2aWRlb3PyBgQKAjoA';
 
+  static const _shorts = 'EgZzaG9ydHPyBgUKA5oBAA==';
+
+  /// Вкладка «О канале».
+  static const _about = 'EgVhYm91dA==';
+
   final InnerTube _tube;
 
   Future<(Channel, VideoPage)> open(String name) async {
     final id = await _idOf(name);
     final page = await _tube.send('browse', ClientProfile.search, {'browseId': id, 'params': _videos});
     return (Channel.read(page, id), FeedReader.page(page));
+  }
+
+  /// Подписки аккаунта вместе с картинками: боковое меню телевизора.
+  Future<List<Channel>> followed() async {
+    final account = await _account();
+    return Channel.guide(await _tube.send('guide', ClientProfile.tv, const {}, account: account));
+  }
+
+  /// Только картинка: ответ в сотню раз легче целой страницы.
+  Future<Uri?> picture(String name) async {
+    final page = await _tube.send('browse', ClientProfile.search, {
+      'browseId': await _idOf(name),
+      'params': _about,
+    }, fields: 'metadata/channelMetadataRenderer/avatar');
+    final found = page.at(['metadata', 'channelMetadataRenderer', 'avatar']).picture;
+    return found == null ? null : Channel.small(found);
   }
 
   Future<VideoPage> more(String after) async =>
@@ -41,9 +62,27 @@ class Channels {
         'channelIds': [channelId],
       });
 
-  Future<void> like(String videoId, {required bool isOn}) => _act(isOn ? 'like/like' : 'like/removelike', {
-    'target': {'videoId': videoId},
-  });
+  Future<void> rate(String videoId, Rating rating) => _act(
+    switch (rating) {
+      Rating.like => 'like/like',
+      Rating.dislike => 'like/dislike',
+      Rating.none => 'like/removelike',
+    },
+    {
+      'target': {'videoId': videoId},
+    },
+  );
+
+  /// Каналы, найденные поиском: их показываем над роликами.
+  Future<List<Channel>> search(String query) async =>
+      Channel.found(await _tube.send('search', ClientProfile.search, {'query': query})).take(3).toList();
+
+  /// Вкладка Shorts канала.
+  Future<VideoPage> shorts(String name) async {
+    final body = {'browseId': await _idOf(name), 'params': _shorts};
+    final page = FeedReader.page(await _tube.send('browse', ClientProfile.search, body));
+    return VideoPage([for (final video in page.videos) video.asShort], next: page.next);
+  }
 
   Future<void> _act(String endpoint, Map<String, Object?> body) async =>
       _tube.send(endpoint, ClientProfile.tv, body, account: await _account());

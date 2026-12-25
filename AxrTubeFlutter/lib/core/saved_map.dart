@@ -19,10 +19,14 @@ class SavedMap {
     }
   }
 
+  Iterable<String> get keys => _values.keys;
   Object? operator [](String key) => _values[key];
 
-  void operator []=(String key, Object? value) {
-    value == null ? _values.remove(key) : _values[key] = value;
+  void operator []=(String key, Object? value) => addAll({key: value});
+
+  /// Несколько полей одной записью.
+  void addAll(Map<String, Object?> changes) {
+    changes.forEach((key, value) => value == null ? _values.remove(key) : _values[key] = value);
     final fresh = File('${_file.path}.new')..writeAsStringSync(jsonEncode(_values), flush: true);
     fresh.renameSync(_file.path);
   }

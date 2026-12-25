@@ -42,6 +42,9 @@ abstract final class VideoReader {
       isShort:
           card.at(['navigationEndpoint', 'reelWatchEndpoint']).exists ||
           marks.styles.contains('SHORTS') && (duration ?? Duration.zero) <= _longestShort,
+      channelPicture:
+          card.at(['channelThumbnailSupportedRenderers', 'channelThumbnailWithLinkRenderer', 'thumbnail']).picture ??
+          card['channelThumbnail'].picture,
       progress: marks.progress,
     );
   }
@@ -141,6 +144,7 @@ abstract final class VideoReader {
       duration: badges.map((badge) => Wording.duration(badge['text'].string ?? '')).nonNulls.firstOrNull,
       views: details.views,
       published: details.published ?? card.first('publishedDateText').text,
+      channelPicture: info['image'].first('avatarViewModel')['image'].picture,
       isLive: badges.any((badge) => (badge['badgeStyle'].string ?? '').contains('LIVE')),
       isShort: reel.exists,
       isMovie: card['contentType'].string == 'LOCKUP_CONTENT_TYPE_MOVIE',

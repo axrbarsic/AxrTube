@@ -21,7 +21,7 @@ object YouTubeData {
     /** Скачанные файлы читаются с диска, остальное из сети. */
     fun factory(context: Context): DataSource.Factory = DefaultDataSource.Factory(
         context,
-        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { it.withAdditionalHeaders(headers(it.position, it.length)) },
+        ResolvingDataSource.Factory(DefaultHttpDataSource.Factory().setTransferListener(Traffic)) { it.withAdditionalHeaders(headers(it.position, it.length)) },
     )
 
     /**

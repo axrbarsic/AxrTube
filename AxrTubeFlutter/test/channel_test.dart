@@ -10,8 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const _relation =
-    '{"a":{"subscribeButtonRenderer":{"channelId":"UC1","subscribed":true}},'
-    '"b":{"segmentedLikeDislikeButtonRenderer":{"likeButton":{"toggleButtonRenderer":{"isToggled":true}}}}}';
+    '{"b":{"segmentedLikeDislikeButtonRenderer":{"likeButton":{"toggleButtonRenderer":{"isToggled":true}}}}}';
 
 void main() {
   test('шапка канала: прежняя и новая', () {
@@ -33,7 +32,7 @@ void main() {
     expect((fresh.id, fresh.title, fresh.about), ('UC2', 'Б', '7 млн • 90 видео'));
   });
 
-  test('подписка и лайк: запрос с ключом, при отказе кнопка возвращается', () async {
+  test('оценка: запрос с ключом, при отказе кнопка возвращается', () async {
     final sent = <String>[];
     var status = 200;
     final client = MockClient((request) async {
@@ -45,12 +44,12 @@ void main() {
     });
     final model = RelationModel(Channels(InnerTube(client, token: () async => 'мой')));
     await model.show('v');
-    expect((model.relation!.isSubscribed, model.relation!.isLiked, model.relation!.channelId), (true, true, 'UC1'));
-    await model.toggleSubscription();
-    expect(model.relation!.isSubscribed, isFalse);
+    expect(model.relation!.rating, Rating.like);
+    await model.rate(Rating.dislike);
+    expect(model.relation!.rating, Rating.dislike);
     status = 403;
-    await model.toggleLike();
-    expect((model.relation!.isLiked, model.problem != null), (true, true));
-    expect(sent, ['subscription/unsubscribe', 'like/removelike']);
+    await model.rate(Rating.dislike);
+    expect((model.relation!.rating, model.problem != null), (Rating.dislike, true));
+    expect(sent, ['like/dislike', 'like/removelike']);
   });
 }

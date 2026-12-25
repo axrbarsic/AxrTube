@@ -3,6 +3,9 @@ import 'dart:io';
 
 import '../feed/video.dart';
 import '../transcript/web_vtt.dart';
+import '../youtube/client_profile.dart';
+import '../youtube/player_info.dart';
+import '../youtube/source_resolver.dart';
 
 /// Скачанный звук: сам файл, сведения о ролике и, если были, субтитры.
 class SavedSound {
@@ -27,6 +30,22 @@ class SavedSound {
   final File? captions;
 
   List<Cue> readCues() => captions == null ? const [] : WebVtt.read(captions!.readAsStringSync());
+
+  /// Источник для плеера: файл с диска вместо адреса YouTube.
+  PlayableSource get source => PlayableSource(
+    info: PlayerInfo(
+      videoId: video.id,
+      title: video.title,
+      channel: video.channel,
+      duration: video.duration ?? Duration.zero,
+      isLive: false,
+      hls: null,
+      formats: const [],
+    ),
+    url: file.uri,
+    agent: ClientProfile.web.agent,
+    isHls: false,
+  );
 
   /// То же, но уже по просьбе человека: само не удалится.
   SavedSound kept() {

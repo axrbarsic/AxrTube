@@ -1,20 +1,24 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/open_video.dart';
+import '../app/pages.dart';
 import '../app/services.dart';
-import '../downloads/downloads_screen.dart';
-import '../feed/feed_view.dart';
-import '../feed/paged_feed.dart';
+import '../downloads/downloads_tab.dart';
+import '../downloads/overview.dart';
 import '../feed/video.dart';
+import '../look/glass.dart';
 import '../player/mini_player.dart';
-import '../settings/you_screen.dart';
+import '../shorts/shorts_tab.dart';
 import '../youtube/video_link.dart';
-import 'search_screen.dart';
+import 'home_tab.dart';
+import 'subscriptions_tab.dart';
+import 'tab_bar.dart';
+import 'you_tab.dart';
 
-/// Вкладки, над ними свёрнутый плеер.
+/// Вкладки, над ними свёрнутый ролик. У каждой вкладки своя стопка страниц.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -22,124 +26,107 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
-  final _tab = ValueNotifier(0);
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  late final Services _services = Scope.of(context);
   StreamSubscription<String>? _links;
+
+  /// Вкладку строим при первом заходе: лишние ленты при запуске не грузим.
+  final _opened = <AppTab>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _links ??= Scope.of(context).device.links.listen(_receive);
+    _links ??= _services.device.links.listen(_receive);
   }
 
   /// «Поделиться» присылает ссылку вместе с названием.
   void _receive(String text) {
     final id = text.split(RegExp(r'\s+')).where((part) => part.contains('/')).map(videoIdFrom).nonNulls.firstOrNull;
     if (id != null) return openVideo(context, Video(id: id, title: ''));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Это не ссылка на ролик YouTube')));
+    _services.toasts.show('Это не ссылка на ролик YouTube');
   }
 
-  /// Нажатие на вкладку закрывает открытые над ней страницы.
-  void _select(int tab) {
-    Scope.of(context).pages.currentState?.popUntil((page) => page.isFirst);
-    _tab.value = tab;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_services.newsCheck.run());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_links?.cancel());
-    _tab.dispose();
     super.dispose();
   }
 
+  static Widget _root(AppTab tab) => switch (tab) {
+    AppTab.home => const HomeTab(),
+    AppTab.shorts => const ShortsTab(),
+    AppTab.subscriptions => const SubscriptionsTab(),
+    AppTab.downloads => const DownloadsTab(),
+    AppTab.you => const YouTab(),
+  };
+
   @override
-  Widget build(BuildContext context) {
-    final pages = Scope.of(context).pages;
-    return Scaffold(
-      // Системная кнопка «назад» сначала закрывает страницы над вкладками.
-      body: NavigatorPopHandler<Object?>(
-        onPopWithResult: (_) => pages.currentState?.maybePop(),
-        child: Navigator(
-          key: pages,
-          onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _Tabs(tab: _tab)),
-        ),
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          ValueListenableBuilder(
-            valueListenable: _tab,
-            builder: (_, tab, _) => NavigationBar(
-              selectedIndex: tab,
-              onDestinationSelected: _select,
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Главная'),
-                NavigationDestination(icon: Icon(Icons.subscriptions_outlined), label: 'Подписки'),
-                NavigationDestination(icon: Icon(Icons.download_outlined), label: 'Скачанное'),
-                NavigationDestination(icon: Icon(Icons.account_circle_outlined), label: 'Вы'),
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && !_services.pages.back()) unawaited(SystemNavigator.pop());
+    },
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_services.pages, _services.settings, _services.playback, _services.library]),
+      builder: (context, _) {
+        final tabs = AppTab.visible(_services.settings), pages = _services.pages;
+        // Боевой режим или настройка убрали открытую вкладку.
+        if (!tabs.contains(pages.tab)) pages.tab = AppTab.home;
+        final tab = pages.tab;
+        _opened
+          ..add(tab)
+          ..retainAll(tabs);
+        final bottom = MediaQuery.paddingOf(context).bottom;
+        final hasLine = DownloadOverview.of(_services.library) != null;
+        final playback = _services.playback, hasVideo = playback.current != null && !playback.isShort;
+        final height =
+            bottom + BottomTabs.height + (hasLine ? DownloadLine.height : 0) + (hasVideo ? MiniPlayer.height : 0);
+        return TabBarHeight(
+          height: height,
+          child: Material(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Stack(
+              children: [
+                for (final item in _opened)
+                  Positioned.fill(
+                    key: ValueKey(item),
+                    child: Offstage(
+                      offstage: item != tab,
+                      child: TickerMode(
+                        enabled: item == tab,
+                        child: HeroControllerScope.none(
+                          child: Navigator(
+                            key: pages.navigators[item],
+                            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _root(item)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: height,
+                  child: BottomTabs(tabs: tabs, hasVideo: hasVideo, hasLine: hasLine),
+                ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Tabs extends StatefulWidget {
-  const _Tabs({required this.tab});
-
-  final ValueListenable<int> tab;
-
-  @override
-  State<_Tabs> createState() => _TabsState();
-}
-
-class _TabsState extends State<_Tabs> {
-  /// Вкладку строим при первом заходе: лишние ленты при запуске не грузим.
-  final _opened = <int>{};
-
-  @override
-  Widget build(BuildContext context) {
-    final feeds = Scope.of(context).feeds;
-    final tabs = [
-      _FeedTab(title: 'AxrTube', load: feeds.home),
-      _FeedTab(title: 'Подписки', load: feeds.subscriptions),
-      const DownloadsScreen(),
-      const YouScreen(),
-    ];
-    return ValueListenableBuilder(
-      valueListenable: widget.tab,
-      builder: (_, current, _) {
-        _opened.add(current);
-        return IndexedStack(
-          index: current,
-          children: [for (final (index, tab) in tabs.indexed) _opened.contains(index) ? tab : const SizedBox.shrink()],
         );
       },
-    );
-  }
-}
-
-class _FeedTab extends StatelessWidget {
-  const _FeedTab({required this.title, required this.load});
-
-  final String title;
-  final LoadPage load;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.search),
-          tooltip: 'Поиск',
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SearchScreen())),
-        ),
-      ],
     ),
-    body: FeedView(load: load),
   );
 }

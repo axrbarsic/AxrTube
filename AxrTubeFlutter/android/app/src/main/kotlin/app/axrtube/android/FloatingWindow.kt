@@ -25,6 +25,12 @@ class FloatingWindow(private val activity: Activity) : EventChannel.StreamHandle
         if (Build.VERSION.SDK_INT in 26..30) runCatching { activity.enterPictureInPictureMode(params(aspect)) }
     }
 
+    /** Кнопка в плеере. `false`, если окошко сейчас невозможно. */
+    fun enter(): Boolean {
+        if (Build.VERSION.SDK_INT < 26 || aspect == null) return false
+        return runCatching { activity.enterPictureInPictureMode(params(aspect)) }.getOrDefault(false)
+    }
+
     fun changed(isFloating: Boolean) {
         sink?.success(isFloating)
     }

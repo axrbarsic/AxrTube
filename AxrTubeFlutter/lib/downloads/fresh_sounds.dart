@@ -40,6 +40,23 @@ class FreshSounds {
   bool get isOn => _memory['freshOff'] != true;
   set isOn(bool value) => _memory['freshOff'] = value ? null : true;
 
+  /// Канал и его название: новинки этих каналов сами не качаются.
+  Map<String, Object?> get skipped => switch (_memory['freshSkipped']) {
+    final Map<String, Object?> map => map,
+    _ => const {},
+  };
+
+  bool isSkipped(String channelId) => skipped.containsKey(channelId);
+
+  /// Без названия канал снова качается.
+  void skip(String channelId, String? title) => _memory['freshSkipped'] = {
+    for (final MapEntry(:key, :value) in skipped.entries)
+      if (key != channelId) key: value,
+    channelId: ?title,
+  };
+
+  void skipNone() => _memory['freshSkipped'] = null;
+
   /// Работает, пока приложение живо, в том числе когда оно играет в фоне.
   void watch() {
     _timer ??= Timer.periodic(_minute, (_) => unawaited(run()));
@@ -104,13 +121,14 @@ class FreshSounds {
       !video.isShort &&
       !video.isLive &&
       !video.isUpcoming &&
+      !isSkipped(video.channelId ?? '') &&
       (video.progress ?? 0) == 0 &&
       _playback.place(video.id) == Duration.zero &&
       _library.progress(video.id) == null;
 
   /// Прослушанное и старое уходит само. То, что играет или стоит в очереди, не трогаем.
   void _dropStale(DateTime now) {
-    final busy = {_playback.current?.id, for (final video in _playback.queue) video.id};
+    final busy = {_playback.current?.id, for (final video in _playback.queue.videos) video.id};
     for (final sound in _library.saved.where((sound) => sound.isFresh && !busy.contains(sound.video.id))) {
       if (_playback.isFinished(sound.video.id) || now.difference(sound.savedAt) > _oldest) {
         _library.remove(sound.video.id);

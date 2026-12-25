@@ -1,132 +1,207 @@
 import 'package:flutter/material.dart';
 
-import '../account/sign_in_screen.dart';
-import '../app/look.dart';
+import '../app/open_video.dart';
 import '../app/services.dart';
+import '../look/look.dart';
+import 'card_skeleton.dart';
 import 'paged_feed.dart';
+import 'playlist_screen.dart';
+import 'video.dart';
 import 'video_card.dart';
 
-/// Лента с подгрузкой, обновлением жестом и понятными пустыми состояниями.
-class FeedView extends StatefulWidget {
-  const FeedView({required this.load, this.header, super.key});
+/// Нажатие на карточку: плейлист открывается списком, ролик — в плеере.
+void openCard(BuildContext context, Video video) => video.isPlaylist
+    ? Scope.of(context).pages.open(PlaylistScreen(id: video.id, title: video.title))
+    : openVideo(context, video);
 
-  final LoadPage load;
-  final Widget? header;
+/// Лента карточек: подгрузка у конца, обновление жестом, заготовки и сообщения.
+class FeedList extends StatelessWidget {
+  const FeedList({
+    required this.feed,
+    required this.insets,
+    required this.videos,
+    this.controller,
+    this.header = const [],
+    this.shelf,
+    this.isRow = false,
+    this.playlistId,
+    this.onRefresh,
+    this.emptyText = 'Здесь пока ничего нет',
+    this.empty,
+    this.wrap,
+    this.onSelect,
+    super.key,
+  });
+
+  /// После стольких карточек стоит полка Shorts.
+  static const _shelfPlace = 2;
+
+  final PagedFeed feed;
+  final EdgeInsets insets;
+
+  /// Что из ленты показывать: часть роликов может быть скрыта настройками.
+  final List<Video> videos;
+  final ScrollController? controller;
+  final List<Widget> header;
+  final Widget? shelf;
+  final bool isRow;
+  final String? playlistId;
+  final Future<void> Function()? onRefresh;
+  final String emptyText;
+
+  /// Своё сообщение вместо пустой ленты.
+  final Widget? empty;
+  final Widget Function(Video video, Widget card)? wrap;
+
+  /// Что делает касание, если не просто открывает ролик.
+  final ValueChanged<Video>? onSelect;
 
   @override
-  State<FeedView> createState() => _FeedViewState();
-}
-
-class _FeedViewState extends State<FeedView> with AutomaticKeepAliveClientMixin {
-  late final _feed = PagedFeed(widget.load);
-  late final _account = Scope.of(context).account;
-  bool? _wasSignedIn;
-
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_wasSignedIn != null) return;
-    _wasSignedIn = _account.isSignedIn;
-    _account.addListener(_accountChanged);
-    _feed.refresh();
-  }
-
-  /// После входа или выхода лента другая.
-  void _accountChanged() {
-    if (_wasSignedIn == _account.isSignedIn) return;
-    _wasSignedIn = _account.isSignedIn;
-    _feed.refresh();
-  }
-
-  @override
-  void dispose() {
-    _account.removeListener(_accountChanged);
-    _feed.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return ListenableBuilder(
-      listenable: _feed,
-      builder: (context, _) => RefreshIndicator(
-        onRefresh: _feed.refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            if (widget.header case final header?) SliverToBoxAdapter(child: header),
-            SliverFixedExtentList.builder(
-              itemExtent: VideoCard.height,
-              itemCount: _feed.videos.length,
-              itemBuilder: (context, index) {
-                if (index >= _feed.videos.length - 6 && _feed.problem == null) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _feed.more();
-                  });
-                }
-                return VideoCard(video: _feed.videos[index], from: _feed.videos);
-              },
-            ),
-            if (_feed.videos.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _empty(context))
-            else
-              SliverToBoxAdapter(child: _tail()),
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: onRefresh ?? feed.refresh,
+    color: Look.of(context).primary,
+    backgroundColor: Look.of(context).elevated,
+    edgeOffset: insets.top,
+    child: CustomScrollView(
+      controller: controller,
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+      slivers: [
+        SliverPadding(padding: EdgeInsets.only(top: insets.top)),
+        for (final item in header) SliverToBoxAdapter(child: item),
+        if (videos.isEmpty && shelf == null)
+          SliverToBoxAdapter(child: _empty(context))
+        else ...[
+          if (feed.problem case final problem?) SliverToBoxAdapter(child: _Problem(problem)),
+          if (shelf == null)
+            _cards(0, videos.length)
+          else ...[
+            _cards(0, videos.length.clamp(0, _shelfPlace)),
+            SliverToBoxAdapter(child: shelf),
+            _cards(videos.length.clamp(0, _shelfPlace), videos.length),
           ],
+          SliverToBoxAdapter(child: _tail(context)),
+        ],
+        SliverPadding(padding: EdgeInsets.only(bottom: insets.bottom)),
+      ],
+    ),
+  );
+
+  Widget _cards(int from, int to) => SliverList.builder(
+    itemCount: to - from,
+    itemBuilder: (context, index) {
+      final place = from + index, video = videos[place];
+      if (place >= videos.length - 5 && feed.hasMore && !feed.didFailMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => feed.more());
+      }
+      final card = VideoCard(
+        key: ValueKey(video.id),
+        video: video,
+        isRow: isRow,
+        playlistId: playlistId,
+        onSelect: () => onSelect == null ? openCard(context, video) : onSelect!(video),
+        onHide: () => feed.remove(video.id),
+      );
+      return wrap?.call(video, card) ?? card;
+    },
+  );
+
+  Widget _empty(BuildContext context) {
+    if (feed.isLoading || feed.loadedAt == null && feed.problem == null) {
+      return const Column(children: [CardSkeleton(), CardSkeleton(), CardSkeleton()]);
+    }
+    if (feed.problem case final problem?) {
+      return FeedMessage(text: problem, button: 'Повторить', onPressed: feed.refresh);
+    }
+    if (feed.isLoadingMore) return const Spinner();
+    if (feed.hasMore) {
+      return FeedMessage(
+        text: feed.didFailMore ? 'Не удалось загрузить ещё' : 'На этой странице нет подходящих роликов',
+        button: feed.didFailMore ? 'Повторить' : 'Загрузить ещё',
+        onPressed: feed.more,
+      );
+    }
+    return empty ?? FeedMessage(text: emptyText, button: 'Обновить', onPressed: feed.refresh);
+  }
+
+  Widget _tail(BuildContext context) {
+    if (feed.isLoadingMore) return const Spinner();
+    if (!feed.hasMore || feed.isLoading) return const SizedBox.shrink();
+    return SizedBox(
+      height: 44,
+      child: TextButton(
+        onPressed: feed.more,
+        child: Text(
+          feed.didFailMore ? 'Не удалось загрузить ещё. Повторить' : 'Загрузить ещё',
+          style: TextStyle(fontSize: 17, color: Look.of(context).accent, fontWeight: FontWeight.w400),
         ),
       ),
     );
   }
+}
 
-  Widget _empty(BuildContext context) {
-    if (_feed.isLoading) return const Center(child: CircularProgressIndicator());
-    return Notice(
-      text: _feed.problem ?? 'Здесь пока пусто',
-      button: _feed.needsSignIn ? 'Войти' : 'Обновить',
-      onPressed: _feed.needsSignIn ? () => openSignIn(context) : _feed.refresh,
-    );
-  }
+class _Problem extends StatelessWidget {
+  const _Problem(this.text);
 
-  Widget _tail() => SizedBox(
-    height: 72,
-    child: Center(
-      child: _feed.problem != null
-          ? TextButton(
-              onPressed: _feed.hasMore ? _feed.more : _feed.refresh,
-              child: Text('${_feed.problem}. Повторить'),
-            )
-          : (_feed.isLoading ? const CircularProgressIndicator() : null),
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
     ),
   );
 }
 
-/// Сообщение вместо списка и, если нужно, одна кнопка.
-class Notice extends StatelessWidget {
-  const Notice({required this.text, this.button, this.onPressed, super.key});
+class Spinner extends StatelessWidget {
+  const Spinner({super.key});
 
-  final String text;
-  final String? button;
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(16),
+    child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator())),
+  );
+}
+
+/// Сообщение по центру и одно действие: для пустых лент и ошибок.
+class FeedMessage extends StatelessWidget {
+  const FeedMessage({required this.text, required this.button, required this.onPressed, super.key});
+
+  final String text, button;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
+        spacing: 14,
         children: [
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Look.quiet),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: look.primary),
           ),
-          if (button case final button?) FilledButton(onPressed: onPressed, child: Text(button)),
+          GestureDetector(
+            onTap: onPressed,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(18)),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  button,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: look.primary),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

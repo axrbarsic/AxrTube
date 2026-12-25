@@ -1,0 +1,133 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app/services.dart';
+import '../channel/channel.dart';
+import '../look/dialogs.dart';
+import '../look/look.dart';
+import '../look/press.dart';
+import '../transcript/transcript_screen.dart';
+import 'watch_model.dart';
+
+/// Действия под роликом: пять равных кнопок во всю ширину, всё видно без прокрутки.
+class WatchActions extends StatelessWidget {
+  const WatchActions({required this.model, super.key});
+
+  final WatchModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Scope.of(context), video = model.video!, rating = model.rating;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Row(
+        spacing: 6,
+        children: [
+          _button(
+            rating == Rating.like ? Icons.thumb_up : Icons.thumb_up_outlined,
+            services.playback.page?.likes ?? 'Нравится',
+            () => unawaited(model.rate(Rating.like)),
+            label: 'Нравится',
+            isOn: rating == Rating.like,
+          ),
+          _button(
+            rating == Rating.dislike ? Icons.thumb_down : Icons.thumb_down_outlined,
+            'Не нравится',
+            () => unawaited(model.rate(Rating.dislike)),
+            isOn: rating == Rating.dislike,
+          ),
+          _button(Icons.ios_share, 'Поделиться', () => unawaited(services.device.share('${video.link}'))),
+          _save(context, services),
+          _button(Icons.format_quote, 'Текст', () => openTranscript(context, video), label: 'Текст видео'),
+        ],
+      ),
+    );
+  }
+
+  Widget _save(BuildContext context, Services services) {
+    final video = model.video!;
+    return switch (model.saved) {
+      null => _button(Icons.bookmark_outline, 'Сохранить', () => unawaited(services.saves.save(video))),
+      1 => _button(Icons.bookmark, 'Сохранено', () => unawaited(_askToRemove(context, isReady: true)), isOn: true),
+      final part => Expanded(
+        child: Press(
+          label: part >= 0.01 ? 'Сохранено ${(part * 100).floor()} процентов, ещё не готово' : 'Сохранение в очереди',
+          onTap: () => unawaited(_askToRemove(context, isReady: false)),
+          child: _Label(
+            title: part >= 0.01 ? '${(part * 100).floor()}%' : 'В очереди',
+            icon: SizedBox.square(
+              dimension: 17,
+              child: CircularProgressIndicator(
+                value: part.clamp(0, 0.99),
+                strokeWidth: 2.5,
+                strokeCap: StrokeCap.round,
+                color: Look.cached,
+                backgroundColor: Look.of(context).divider,
+              ),
+            ),
+          ),
+        ),
+      ),
+    };
+  }
+
+  Future<void> _askToRemove(BuildContext context, {required bool isReady}) async {
+    final services = Scope.of(context), id = model.video!.id;
+    final isSure = await askBelow<bool>(
+      context,
+      title: isReady ? 'Удалить из сохранённого?' : 'Отменить сохранение?',
+      choices: [(isReady ? 'Удалить' : 'Отменить сохранение', true)],
+      cancel: 'Оставить',
+    );
+    if (!(isSure ?? false)) return;
+    services.toasts.show('Удалено из сохранённого');
+    await services.saves.remove(id);
+  }
+
+  Widget _button(IconData icon, String title, VoidCallback action, {String? label, bool isOn = false}) => Expanded(
+    child: Press(
+      label: label,
+      onTap: action,
+      child: _Label(title: title, isOn: isOn, iconData: icon),
+    ),
+  );
+}
+
+/// Значок над подписью. Подпись сжимается, а не обрезается, если экран узкий.
+class _Label extends StatelessWidget {
+  const _Label({required this.title, this.icon, this.iconData, this.isOn = false});
+
+  final String title;
+  final Widget? icon;
+  final IconData? iconData;
+  final bool isOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context), color = isOn ? look.accent : look.primary;
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 3,
+        children: [
+          SizedBox(
+            height: 21,
+            child: Center(child: icon ?? Icon(iconData, size: 21, color: color)),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w500, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

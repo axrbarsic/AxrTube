@@ -1,12 +1,18 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import 'app/look.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import 'app/services.dart';
 import 'home/home_shell.dart';
+import 'look/look.dart';
+import 'look/toast.dart';
 import 'player/floating_picture.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Поворачивается только плеер.
+  unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
   runApp(AxrTubeApp(services: await Services.start()));
 }
 
@@ -18,12 +24,18 @@ class AxrTubeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scope(
     services: services,
-    child: MaterialApp(
-      title: 'AxrTube',
-      theme: Look.theme,
-      debugShowCheckedModeBanner: false,
-      builder: (_, child) => FloatingPicture(child: child!),
-      home: const HomeShell(),
+    child: ListenableBuilder(
+      listenable: services.settings,
+      builder: (context, _) => MaterialApp(
+        title: 'AxrTube',
+        theme: Look.choose(services.settings, MediaQuery.platformBrightnessOf(context)).theme,
+        themeAnimationDuration: Duration.zero,
+        debugShowCheckedModeBanner: false,
+        builder: (_, child) => FloatingPicture(
+          child: ToastLayer(toasts: services.toasts, child: child!),
+        ),
+        home: const HomeShell(),
+      ),
     ),
   );
 }

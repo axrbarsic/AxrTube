@@ -15,6 +15,7 @@ class PlayerState {
     this.picture,
     this.position = Duration.zero,
     this.duration,
+    this.traffic = 0,
     this.error,
   });
 
@@ -36,6 +37,7 @@ class PlayerState {
       final int value => Duration(milliseconds: value),
       _ => null,
     },
+    traffic: data['traffic'] as int? ?? 0,
     error: data['error'] as String?,
   );
 
@@ -48,6 +50,9 @@ class PlayerState {
   /// Картинка, если она есть у источника.
   final ({int texture, double aspect})? picture;
   final Duration? duration;
+
+  /// Сколько байт пришло из сети на этот ролик.
+  final int traffic;
   final String? error;
 }
 

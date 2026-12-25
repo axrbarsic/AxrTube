@@ -6,6 +6,8 @@ import 'package:axrtube/downloads/sound_library.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
+import 'package:axrtube/settings/settings.dart';
+import 'package:axrtube/watch/watch_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -40,8 +42,10 @@ void main() {
       player: player,
       resolve: (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
       saved: (id) => library[id],
-      sponsorsOf: (_) async => const [],
+      sponsorsOf: (_, _) async => const [],
       memory: memory,
+      settings: Settings(memory),
+      pageOf: (_) async => const WatchPage(),
     );
   });
   tearDown(() => folder.deleteSync(recursive: true));
@@ -55,7 +59,7 @@ void main() {
   );
 
   Future<void> settle() async {
-    for (var turn = 0; turn < 200 && library.waiting.isNotEmpty; turn++) {
+    for (var turn = 0; turn < 200 && library.isMoving; turn++) {
       await Future<void>.delayed(const Duration(milliseconds: 2));
     }
   }

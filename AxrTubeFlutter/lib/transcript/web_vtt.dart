@@ -9,6 +9,16 @@ class Cue {
   final List<Duration>? wordStarts;
 }
 
+/// Последняя реплика, которая уже началась; -1 — ещё ни одна.
+int cueAt(List<Cue> cues, Duration position) {
+  var low = 0, high = cues.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    cues[middle].start <= position ? low = middle + 1 : high = middle;
+  }
+  return low - 1;
+}
+
 /// Разбор субтитров WebVTT, включая «бегущие» распознанные субтитры YouTube.
 ///
 /// Распознанная реплика приходит блоком из двух строк: прежний текст и новые слова

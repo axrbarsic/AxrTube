@@ -12,6 +12,9 @@ class Video {
     this.isUpcoming = false,
     this.isShort = false,
     this.isMovie = false,
+    this.isPlaylist = false,
+    this.channelPicture,
+    this.picture,
     this.progress,
   });
 
@@ -26,6 +29,7 @@ class Video {
     },
     views: map['views'] as int?,
     published: map['published'] as String?,
+    isShort: map['short'] == true,
   );
 
   final String id, title, channel;
@@ -37,13 +41,37 @@ class Video {
   final String? published;
   final bool isLive, isUpcoming, isShort, isMovie;
 
+  /// Карточка плейлиста: [id] — номер самого плейлиста.
+  final bool isPlaylist;
+
+  final Uri? channelPicture;
+
+  /// Обложка, если её адрес нельзя составить по номеру ролика.
+  final Uri? picture;
+
   /// Сколько просмотрено, 0…1.
   final double? progress;
 
   /// По ссылке ролик открывают, не зная названия; его сообщает уже плеер.
   Video named(String title, String channel) => Video.fromMap({...toMap(), 'title': title, 'channel': channel});
 
-  Uri get cover => Uri.parse('https://i.ytimg.com/vi/$id/hqdefault.jpg');
+  /// На странице канала его названия в карточках нет, а очереди и закачкам оно нужно.
+  Video of(String channelId, String channel) => Video.fromMap({...toMap(), 'channelId': channelId, 'channel': channel});
+
+  Uri _cover(String name) => Uri.parse('https://i.ytimg.com/vi/$id/$name.jpg');
+
+  /// От большей к меньшей: крупная есть не у каждого ролика.
+  List<Uri> get covers => isPlaylist
+      ? [?picture]
+      : [?picture, _cover('hq720'), _cover('sddefault'), _cover('hqdefault'), _cover('mqdefault')];
+
+  /// Обложка карточки боевого режима: около 14 КБ.
+  List<Uri> get lightCovers => isPlaylist ? [?picture] : [_cover('mqdefault'), _cover('hqdefault')];
+
+  Uri get link => Uri.parse('https://www.youtube.com/watch?v=$id');
+
+  /// Для Shorts, найденных поиском: сам он их почти не помечает.
+  Video get asShort => Video.fromMap({...toMap(), 'short': true});
 
   Map<String, Object?> toMap() => {
     'id': id,
@@ -53,6 +81,7 @@ class Video {
     'seconds': duration?.inSeconds,
     'views': views,
     'published': published,
+    if (isShort) 'short': true,
   };
 }
 

@@ -13,10 +13,16 @@ abstract interface class Device {
   /// Идёт закачка: свёрнутое приложение усыплять нельзя.
   Future<void> keepAlive({required bool isNeeded});
   Future<void> openPage(Uri page);
+
+  /// Системное окно «Поделиться».
+  Future<void> share(String text);
   Future<String> sha256(String text);
 
   /// Какой формы окошко открыть, если человек уйдёт из приложения; `null` — никакого.
   Future<void> allowFloating(double? aspect);
+
+  /// Сворачивает видео в окошко; `false`, если сейчас нельзя.
+  Future<bool> float();
 
   /// Приложение свёрнуто в окошко или вернулось на весь экран.
   Stream<bool> get floating;
@@ -46,9 +52,13 @@ class SystemDevice implements Device {
   @override
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
   @override
+  Future<void> share(String text) => _channel.invokeMethod('share', text);
+  @override
   Future<String> sha256(String text) async => (await _channel.invokeMethod<String>('sha256', text))!;
   @override
   Future<void> allowFloating(double? aspect) => _channel.invokeMethod('allowFloating', aspect);
+  @override
+  Future<bool> float() async => await _channel.invokeMethod<bool>('float') ?? false;
   @override
   late final Stream<bool> floating = _floating.receiveBroadcastStream().map((isFloating) => isFloating == true);
   @override

@@ -38,7 +38,7 @@ class _WavesViewState extends State<WavesView> with SingleTickerProviderStateMix
   double _time = 0;
   bool _isVisible = true;
 
-  double get _refreshRate => View.of(context).display.refreshRate;
+  double _refreshRate = 120;
 
   @override
   void initState() {
@@ -47,6 +47,12 @@ class _WavesViewState extends State<WavesView> with SingleTickerProviderStateMix
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(_measure);
     unawaited(_load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refreshRate = View.of(context).display.refreshRate;
   }
 
   Future<void> _load() async {
@@ -105,7 +111,6 @@ class _WavesViewState extends State<WavesView> with SingleTickerProviderStateMix
   }
 
   void _measure(List<FrameTiming> frames) {
-    if (!mounted) return;
     for (final frame in frames) {
       _meter.add(frame, refreshRate: _refreshRate);
     }

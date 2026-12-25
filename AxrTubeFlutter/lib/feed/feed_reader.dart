@@ -20,7 +20,7 @@ abstract final class FeedReader {
       if (_skipped.contains(name)) return true;
       if (VideoReader.readers[name] case final read?) {
         final video = read(value);
-        if (video != null && !video.isMovie) videos.putIfAbsent(video.id, () => video);
+        if (video != null) videos.putIfAbsent(video.id, () => video);
         return true;
       }
       final found = switch (name) {

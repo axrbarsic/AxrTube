@@ -5,29 +5,52 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../account/account.dart';
-import '../channel/channels.dart';
-import '../downloads/fresh_sounds.dart';
 import '../account/device_sign_in.dart';
+import '../account/profile.dart';
+import '../channel/channels.dart';
+import '../channel/followed.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
+import '../downloads/fresh_sounds.dart';
+import '../downloads/saves.dart';
 import '../downloads/sound_library.dart';
 import '../feed/feeds.dart';
+import '../feed/news.dart';
+import '../feed/news_check.dart';
+import '../feed/visibility.dart';
+import '../look/picture_store.dart';
+import '../look/toast.dart';
 import '../player/playback.dart';
 import '../player/player.dart';
 import '../player/sponsors.dart';
+import '../rss/rss_feeds.dart';
+import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
+import '../watch/comments.dart';
+import '../watch/watch_page.dart';
 import '../youtube/innertube.dart';
 import '../youtube/source_resolver.dart';
+import 'pages.dart';
 
 /// Всё, из чего собрано приложение. Экраны берут отсюда готовые части.
 class Services {
   Services({required this.device, required Player player, required http.Client client, required Directory folder})
     : memory = SavedMap(File('${folder.path}/settings.json')),
       account = Account(DeviceSignIn(client), device) {
+    SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
     final tube = InnerTube(client, token: account.token);
     final resolver = SourceResolver(tube, client);
+    settings = Settings(memory);
+    pictures = PictureStore(Directory('${folder.path}/pictures'), client);
     feeds = Feeds(tube);
     channels = Channels(tube);
+    profile = Profile(account, tube, memory);
+    rss = RssFeeds(client, file('rss'));
+    watchPages = WatchPages(tube);
+    comments = Comments(tube);
+    avatars = Avatars(channels, file('avatars'));
+    followed = Followed(channels, account, file('channels'));
+    news = SubscriptionNews(file('news'));
     library = SoundLibrary(
       Directory('${folder.path}/sounds'),
       device,
@@ -35,14 +58,20 @@ class Services {
       // Для офлайна берём самый лёгкий звук: он быстрее качается и меньше занимает.
       (id) => resolver.resolve(id, audioOnly: true, lightest: true, fileOnly: true),
     );
+    saves = Saves(feeds, library, account, memory, toasts);
     playback = Playback(
       player: player,
       resolve: resolver.resolve,
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
       memory: memory,
-    );
+      settings: settings,
+      pageOf: watchPages.of,
+      isMetered: () async => !await device.isUnmetered(),
+    )..onFinished = _finished;
+    visibility = FeedVisibility(settings, playback);
     transcripts = Transcripts(tube, saved: (id) => library[id]);
+    newsCheck = NewsCheck(feeds, news, account);
     fresh = FreshSounds(
       feed: feeds.subscriptions,
       library: library,
@@ -51,6 +80,7 @@ class Services {
       memory: memory,
       isSignedIn: () => account.isSignedIn,
     );
+    playback.addListener(_played);
   }
 
   static Future<Services> start() async {
@@ -64,24 +94,47 @@ class Services {
     await services.account.restore();
     services.library.resume();
     services.fresh.watch();
+    unawaited(services.saves.sync());
+    unawaited(services.profile.load());
+    unawaited(services.newsCheck.run());
     return services;
   }
 
   final Device device;
   final SavedMap memory;
   final Account account;
+  final toasts = Toasts();
+  final pages = Pages();
+  late final Settings settings;
+  late final PictureStore pictures;
   late final Feeds feeds;
   late final Channels channels;
+  late final Profile profile;
+  late final RssFeeds rss;
+  late final WatchPages watchPages;
+  late final Comments comments;
+  late final Avatars avatars;
+  late final Followed followed;
+  late final SubscriptionNews news;
+  late final NewsCheck newsCheck;
   late final SoundLibrary library;
+  late final Saves saves;
   late final FreshSounds fresh;
   late final Playback playback;
+  late final FeedVisibility visibility;
   late final Transcripts transcripts;
 
   /// Раскрыт ли плеер на весь экран.
   bool isPlayerOpen = false;
 
-  /// Страницы над вкладками. Свёрнутый плеер и вкладки остаются под ними на месте.
-  final pages = GlobalKey<NavigatorState>();
+  void _finished(String id) {
+    if (settings.deletesWatched && library[id] != null) saves.removeLocal(id);
+  }
+
+  /// Открытый ролик новым больше не считается, где бы он ни встретился.
+  void _played() {
+    if (playback.current?.id case final id?) news.markOpened(id);
+  }
 }
 
 /// Раздаёт [Services] экранам.

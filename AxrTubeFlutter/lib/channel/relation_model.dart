@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'channel.dart';
 import 'channels.dart';
 
-/// Подписка и лайк играющего ролика. Кнопка меняется сразу, а при отказе YouTube возвращается.
+/// Оценка играющего ролика. Кнопка меняется сразу, а при отказе YouTube возвращается.
 class RelationModel extends ChangeNotifier {
   RelationModel(this._channels);
 
@@ -25,23 +25,17 @@ class RelationModel extends ChangeNotifier {
       relation = found;
       notifyListeners();
     } on Exception catch (error) {
-      // Без этих кнопок ролик всё равно играет.
-      debugPrint('Подписка и лайк неизвестны: $error');
+      // Без этой кнопки ролик всё равно играет.
+      debugPrint('Оценка неизвестна: $error');
     }
   }
 
-  Future<void> toggleSubscription() async {
-    final now = relation, channel = now?.channelId;
-    if (now == null || channel == null) return;
-    final wanted = Relation(channelId: channel, isSubscribed: !now.isSubscribed, isLiked: now.isLiked);
-    await _change(now, wanted, () => _channels.subscribe(channel, isOn: wanted.isSubscribed));
-  }
-
-  Future<void> toggleLike() async {
+  /// Повторное нажатие на ту же оценку её снимает.
+  Future<void> rate(Rating pressed) async {
     final now = relation, video = _videoId;
     if (now == null || video == null) return;
-    final wanted = Relation(channelId: now.channelId, isSubscribed: now.isSubscribed, isLiked: !now.isLiked);
-    await _change(now, wanted, () => _channels.like(video, isOn: wanted.isLiked));
+    final wanted = Relation(rating: now.rating == pressed ? Rating.none : pressed);
+    await _change(now, wanted, () => _channels.rate(video, wanted.rating));
   }
 
   Future<void> _change(Relation before, Relation wanted, Future<void> Function() ask) async {

@@ -58,6 +58,7 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         when (call.method) {
             "open" -> {
                 val address = call.argument<String>("url") ?: return result.error("no_url", "Нет адреса ролика", null)
+                if (call.argument<String>("id") != player.currentMediaItem?.mediaId) Traffic.restart()
                 player.setMediaItem(item(call, address), (call.argument<Number>("start") ?: 0).toLong())
                 player.prepare()
                 player.play()
@@ -125,11 +126,13 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 "buffered" to player.bufferedPosition,
                 "position" to player.currentPosition,
                 "duration" to player.duration.takeIf { it != C.TIME_UNSET },
+                "traffic" to Traffic.bytes,
                 "error" to player.playerError?.let(PlaybackException::getErrorCodeName),
             ),
         )
         stopClock()
-        if (player.isPlaying) tick = Runnable(::report).also { clock.postDelayed(it, 500) }
+        // Пока ролик качается, счётчик трафика идёт и на паузе.
+        if (player.isPlaying || player.isLoading) tick = Runnable(::report).also { clock.postDelayed(it, 250) }
     }
 
     private fun stopClock() {

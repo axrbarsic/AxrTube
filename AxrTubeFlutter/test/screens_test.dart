@@ -1,93 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:axrtube/app/services.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
+import 'package:axrtube/player/player_screen.dart';
+import 'package:axrtube/settings/settings_screen.dart';
+import 'package:axrtube/watch/watch_details.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
+import 'fake_tube.dart';
 import 'fakes.dart';
-
-const _titles = [
-  'Как устроен синтезатор: от генератора до фильтра',
-  'Ночной джаз для работы',
-  'Большой разговор о космосе с астрофизиком',
-  'Почему море солёное',
-  'История одного моста',
-  'Как варят сыр в горах',
-];
-
-/// YouTube на столе: отвечает карточками, плеером и субтитрами.
-final _tube = MockClient((request) async {
-  http.Response json(Object body) =>
-      http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
-  Object card(int index) => {
-    'videoRenderer': {
-      'videoId': 'video00000$index',
-      'title': {'simpleText': _titles[index]},
-      'ownerText': {
-        'runs': [
-          {
-            'text': 'Канал ${index + 1}',
-            'navigationEndpoint': {
-              'browseEndpoint': {'browseId': 'UC$index'},
-            },
-          },
-        ],
-      },
-      'lengthText': {'simpleText': '${index + 9}:0$index'},
-      'viewCountText': {'simpleText': '${index + 1}2 345 просмотров'},
-      'publishedTimeText': {'simpleText': '${index + 5} дней назад'},
-    },
-  };
-  switch (request.url.path) {
-    case '/youtubei/v1/browse' || '/youtubei/v1/search':
-      return json({
-        'header': {
-          'c4TabbedHeaderRenderer': {
-            'title': 'Канал 2',
-            'subscriberCountText': {'simpleText': '1,2 млн подписчиков'},
-          },
-        },
-        'contents': [for (var index = 0; index < _titles.length; index++) card(index)],
-      });
-    case '/youtubei/v1/player':
-      final id = jsonDecode(request.body)['videoId'];
-      return json({
-        'playabilityStatus': {'status': 'OK'},
-        'videoDetails': {'videoId': id, 'title': _titles[1], 'author': 'Канал 2', 'lengthSeconds': '600'},
-        'streamingData': {
-          'adaptiveFormats': [
-            {'itag': 140, 'mimeType': 'audio/mp4', 'bitrate': 1, 'url': 'https://media.test/a?mime=audio/mp4&clen=9'},
-          ],
-        },
-        'captions': {
-          'playerCaptionsTracklistRenderer': {
-            'captionTracks': [
-              {'baseUrl': 'https://www.youtube.com/captions', 'languageCode': 'ru'},
-            ],
-          },
-        },
-      });
-    case '/captions':
-      String time(int second) => '00:${'${second ~/ 60}'.padLeft(2, '0')}:${'${second % 60}'.padLeft(2, '0')}.000';
-      return http.Response.bytes(
-        utf8.encode(
-          'WEBVTT\n\n${[for (var line = 0; line < 60; line++) '${time(line * 4)} --> ${time(line * 4 + 4)}\nРеплика номер $line о том, как звучит ночь'].join('\n\n')}',
-        ),
-        200,
-      );
-    case '/complete/search':
-      return http.Response.bytes(utf8.encode('f(["дж",[["джаз"],["джазовая гитара"]]])'), 200);
-  }
-  return http.Response('', 206);
-});
 
 /// С `SCREEN_SHOTS=папка` сохраняет вид экранов, шрифты берёт из самого Flutter.
 Future<void> _shoot(WidgetTester tester, String name) async {
@@ -126,7 +52,7 @@ void main() {
   setUp(() {
     folder = temporaryFolder();
     (player, device) = (FakePlayer(), FakeDevice(folder));
-    services = Services(device: device, player: player, client: _tube, folder: folder);
+    services = Services(device: device, player: player, client: fakeTube, folder: folder);
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
@@ -138,77 +64,195 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> search(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Поиск'));
+  Finder button(String label) => find.bySemanticsLabel(RegExp('^${RegExp.escape(label)}(\n|\$)'));
+
+  /// Нажимает кнопку по её имени для экранного диктора.
+  Future<void> press(WidgetTester tester, String label) async {
+    await tester.tap(button(label).last);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> search(WidgetTester tester) async {
+    await press(tester, 'Поиск');
     await tester.enterText(find.byType(TextField), 'дж');
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('джаз'));
     await tester.pumpAndSettle();
   }
 
-  PlayerState at(int second) => PlayerState(
+  Future<void> openSecond(WidgetTester tester) async {
+    await search(tester);
+    await tester.tap(find.text(titles[1]));
+    await tester.pumpAndSettle();
+  }
+
+  PlayerState at(int second, {bool isPlaying = false}) => PlayerState(
     videoId: 'video000001',
-    isPlaying: false,
+    isPlaying: isPlaying,
     position: Duration(seconds: second),
     buffered: Duration(seconds: second + 200),
     duration: const Duration(minutes: 10),
+    traffic: 1234567,
   );
 
-  testWidgets('без входа Главная предлагает войти', (tester) async {
+  /// Счётчик трафика тикает по настоящим часам, поэтому полного покоя не ждём.
+  Future<void> settle(WidgetTester tester) async {
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Одно касание видео: плеер ждёт, не станет ли оно двойным.
+  Future<void> showControls(WidgetTester tester) async {
+    await tester.tapAt(const Offset(60, 120));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  /// Плеер на весь экран: видно подробности под видео.
+  final page = find.byType(PlayerScreen);
+
+  testWidgets('без входа Главная показывает ленту', (tester) async {
     await start(tester);
-    expect(find.text('Войти'), findsOneWidget);
+    expect(find.text(titles[0]), findsOneWidget);
     await _shoot(tester, 'home');
   });
 
-  testWidgets('поиск: подсказка, карточки одной высоты, плеер, очередь из списка', (tester) async {
+  testWidgets('поиск, плеер с кнопками, свернуть и закрыть', (tester) async {
     await start(tester);
     await search(tester);
-    expect(find.text(_titles[1]), findsOneWidget);
     await _shoot(tester, 'search');
-    await tester.tap(find.text(_titles[1]));
+    await tester.tap(find.text(titles[1]));
     await tester.pumpAndSettle();
     expect(player.opened, ['video000001']);
-    expect(services.playback.queue.length, _titles.length);
+    expect(page, findsOneWidget);
     player.say(at(130));
     await tester.pumpAndSettle();
-    expect(find.text('2:10'), findsOneWidget);
     await _shoot(tester, 'player');
-    await tester.tap(find.byTooltip('Очередь'));
-    await tester.pumpAndSettle();
-    await _shoot(tester, 'queue');
-    await tester.tap(find.byTooltip('Свернуть'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Свернуть'), findsNothing);
+    await showControls(tester);
+    expect(find.textContaining('2:10', findRichText: true), findsOneWidget);
+    await _shoot(tester, 'player_controls');
+    await press(tester, 'Свернуть');
+    expect((page.evaluate().length, services.playback.current?.id), (0, 'video000001'));
+    await _shoot(tester, 'mini_player');
+    await press(tester, 'Закрыть');
+    expect((player.stops, services.playback.current), (1, null));
   });
 
-  testWidgets('стенограмма идёт за голосом, прыгает при перемотке и сама перематывает', (tester) async {
+  testWidgets('описание, похожие и канал из плеера', (tester) async {
     await start(tester);
-    await search(tester);
-    await tester.tap(find.text(_titles[1]));
+    await openSecond(tester);
+    await press(tester, 'Описание: ${titles[1]}');
+    expect(find.text('Показать текст видео'), findsOneWidget);
+    await _shoot(tester, 'description');
+    await tester.tap(find.byTooltip('Закрыть'));
     await tester.pumpAndSettle();
+    expect(find.text('Показать текст видео'), findsNothing);
+    await tester.tap(find.descendant(of: page, matching: find.text('Канал 2')).first);
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(find.text('1,2 млн подписчиков'), findsOneWidget);
+    await _shoot(tester, 'channel');
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
+    expect(find.text('1,2 млн подписчиков'), findsNothing);
+  });
+
+  testWidgets('боевой режим: стенограмма идёт за голосом и перематывает', (tester) async {
+    services.settings.combatMode = true;
+    await start(tester);
+    await _shoot(tester, 'combat_home');
+    await openSecond(tester);
     player.say(at(5));
-    await tester.tap(find.byTooltip('Стенограмма'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('номер 1 о'), findsOneWidget);
+    await settle(tester);
+    expect(find.text('Боевой режим'), findsOneWidget);
+    expect(find.textContaining('номер 1 о', findRichText: true), findsOneWidget);
     player.say(at(130));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('номер 32 о'), findsOneWidget);
-    await _shoot(tester, 'transcript');
-    await tester.tap(find.textContaining('номер 33 о'));
-    expect(player.seeks, [const Duration(seconds: 132)]);
+    await settle(tester);
+    expect(find.textContaining('номер 32 о', findRichText: true), findsOneWidget);
+    await _shoot(tester, 'combat_player');
+    await tester.tap(find.textContaining('номер 33 о', findRichText: true));
+    expect(player.seeks, [const Duration(seconds: 128)]);
+    await tester.tap(button('Стенограмма на весь экран'));
+    await settle(tester);
+    await _shoot(tester, 'combat_transcript');
+    await tester.tap(button('Свернуть стенограмму'));
+    await settle(tester);
+    expect(button('Стенограмма на весь экран'), findsOneWidget);
   });
 
-  testWidgets('свайп влево ставит в закачку, «Скачанное» показывает очередь', (tester) async {
+  testWidgets('полный текст ролика открывается и копируется', (tester) async {
     await start(tester);
-    await search(tester);
-    device.free = 0;
-    await tester.fling(find.text(_titles[2]), const Offset(-500, 0), 1500);
+    await openSecond(tester);
+    await press(tester, 'Текст видео');
+    expect(find.text('Копировать всё'), findsOneWidget);
+    expect(find.textContaining('номер 0 о'), findsOneWidget);
+    await _shoot(tester, 'transcript');
+  });
+
+  testWidgets('настройки плеера: скорость сразу уходит плееру', (tester) async {
+    await start(tester);
+    await openSecond(tester);
+    await showControls(tester);
+    await tester.tap(button('Настройки').last);
     await tester.pumpAndSettle();
-    expect(device.awake, isNotEmpty);
+    await _shoot(tester, 'player_settings');
+    await tester.tap(find.text('Скорость воспроизведения'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1,5×'));
+    await tester.pumpAndSettle();
+    expect((player.speeds.last, services.settings.speed), (1.5, 1.5));
+  });
+
+  testWidgets('горизонтально остаётся только видео, назад возвращает страницу', (tester) async {
+    await start(tester);
+    await openSecond(tester);
+    player.say(at(130));
+    tester.view.physicalSize = const Size(2340, 1080);
+    await tester.pumpAndSettle();
+    expect(find.byType(WatchDetails), findsNothing);
+    await showControls(tester);
+    expect(button('Выйти из полноэкранного режима'), findsWidgets);
+    await _shoot(tester, 'player_wide');
+    await tester.tap(button('Далее').last);
+    await tester.pumpAndSettle();
+    expect(find.text(titles[0]), findsWidgets);
+    await _shoot(tester, 'up_next');
+    tester.view.physicalSize = const Size(1080, 2340);
+    await tester.pumpAndSettle();
+    expect(find.byType(WatchDetails), findsOneWidget);
+  });
+
+  testWidgets('комментарии, шортсы и подписки открываются без ошибок', (tester) async {
+    await start(tester);
+    for (final tab in ['Shorts', 'Подписки', 'Главная']) {
+      await tester.tap(find.text(tab).last);
+      await settle(tester);
+      await _shoot(tester, 'tab_$tab');
+    }
+    await openSecond(tester);
+    await tester.tap(find.text('Комментарии'));
+    await settle(tester);
+    await _shoot(tester, 'comments');
+    await tester.tap(find.byTooltip('Закрыть'));
+    await settle(tester);
+    expect(find.text('Комментарии'), findsOneWidget);
+  });
+
+  testWidgets('свайп влево ставит в закачку, без места видно почему', (tester) async {
+    services.settings.combatMode = true;
+    await start(tester);
+    device.free = 0;
+    await tester.fling(find.text(titles[2]), const Offset(-500, 0), 1500);
+    await tester.pumpAndSettle();
     expect(services.library.problems.keys, ['video000002']);
-    expect(find.textContaining('Мало места'), findsOneWidget);
+    await tester.tap(find.text('Скачанное'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Мало места'), findsWidgets);
+    await _shoot(tester, 'downloads');
+    services.library.cancel('video000002');
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('ссылка из другого приложения открывает один плеер', (tester) async {
@@ -217,37 +261,12 @@ void main() {
       ..add('Смотри https://youtu.be/video000001?si=x')
       ..add('https://youtu.be/video000003');
     await tester.pumpAndSettle();
-    expect(player.opened.last, 'video000003');
-    expect(find.byTooltip('Свернуть', skipOffstage: false), findsOneWidget);
-    await tester.tap(find.byTooltip('Свернуть'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Закрыть'), findsOneWidget);
-    await tester.tap(find.byTooltip('Закрыть'));
-    await tester.pumpAndSettle();
-    expect((player.stops, find.byTooltip('Закрыть').evaluate().length), (1, 0));
-  });
-
-  testWidgets('канал открывается из плеера, вкладка его закрывает', (tester) async {
-    await start(tester);
-    await search(tester);
-    await tester.tap(find.text(_titles[1]));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Канал 2 ›'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Свернуть'), findsNothing);
-    expect(find.text('1,2 млн подписчиков'), findsOneWidget);
-    expect(find.byTooltip('Закрыть'), findsOneWidget);
-    await tester.tap(find.text('Главная'));
-    await tester.pumpAndSettle();
-    expect(find.text('1,2 млн подписчиков'), findsNothing);
+    expect((player.opened.last, page.evaluate().length), ('video000003', 1));
   });
 
   testWidgets('окошко с видео разрешено, только пока видео играет', (tester) async {
-    services.memory['picture'] = true;
     await start(tester);
-    await search(tester);
-    await tester.tap(find.text(_titles[1]));
-    await tester.pumpAndSettle();
+    await openSecond(tester);
     const picture = (texture: 1, aspect: 1.5);
     player
       ..say(const PlayerState(videoId: 'video000001', isPlaying: true, picture: picture))
@@ -255,23 +274,44 @@ void main() {
     expect(device.allowed, [1.5, null]);
     device.floats.add(true);
     await tester.pump();
-    expect(find.byTooltip('Свернуть'), findsNothing);
+    expect(page, findsNothing);
     expect(find.byType(Texture), findsOneWidget);
     device.floats.add(false);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Свернуть'), findsOneWidget);
+    expect(page, findsOneWidget);
   });
 
-  testWidgets('вкладки «Скачанное» и «Вы» открываются', (tester) async {
+  testWidgets('«Вы», настройки, сохранённое, хранилище и RSS открываются', (tester) async {
     await start(tester);
-    await tester.tap(find.text('Скачанное'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Проведите по ролику влево'), findsOneWidget);
     await tester.tap(find.text('Вы'));
     await tester.pumpAndSettle();
+    expect(find.text('Вы не вошли в аккаунт'), findsOneWidget);
+    await _shoot(tester, 'you');
+    for (final (row, text) in [
+      ('Сохранённое', 'Здесь пусто'),
+      ('Очередь', 'Очередь пуста'),
+      ('RSS-ленты', 'Добавить канал'),
+    ]) {
+      await tester.tap(find.text(row));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget, reason: row);
+      services.pages.back();
+      await tester.pumpAndSettle();
+    }
+    await press(tester, 'Настройки');
     expect(find.text('Войти в аккаунт'), findsOneWidget);
+    await _shoot(tester, 'settings');
+    final list = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Счётчик кадров в плеере'), 300, scrollable: list);
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Счётчик кадров в плеере'));
     await tester.pumpAndSettle();
-    expect(services.memory['frames'], isTrue);
+    expect(services.settings.showsFrames, isTrue);
+    await tester.scrollUntilVisible(find.text('SponsorBlock'), -200, scrollable: list);
+    await tester.tap(find.text('SponsorBlock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Просьба подписаться'), findsOneWidget);
+    await _shoot(tester, 'sponsors');
   });
 }

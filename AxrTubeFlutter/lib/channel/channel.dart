@@ -2,10 +2,67 @@ import '../core/json.dart';
 
 /// Шапка страницы канала.
 class Channel {
-  const Channel({required this.id, required this.title, this.picture, this.about});
+  const Channel({required this.id, required this.title, this.picture, this.about, this.description});
+
+  factory Channel.fromMap(Map<String, Object?> map) => Channel(
+    id: '${map['id']}',
+    title: '${map['title']}',
+    picture: map['picture'] is String ? Uri.tryParse(map['picture']! as String) : null,
+  );
 
   final String id, title;
   final Uri? picture;
+
+  Map<String, Object?> toMap() => {'id': id, 'title': title, if (picture != null) 'picture': '$picture'};
+
+  Channel withPicture(Uri? found) => Channel(id: id, title: title, picture: found ?? picture, about: about);
+
+  /// Большой аватар весит десятки килобайт, а кружок на экране не больше 60 точек.
+  static Uri small(Uri picture) =>
+      Uri.parse('$picture'.replaceFirst(RegExp('=s[0-9]+'), '=s176').replaceAll('-no-rj', '-rj'));
+
+  /// Подписки из бокового меню телевизора, по алфавиту и без повторов.
+  static List<Channel> guide(Json response) {
+    final found = <String, Channel>{};
+    for (final entry in response.all('guideEntryRenderer')) {
+      final id = entry.at(['navigationEndpoint', 'browseEndpoint', 'browseId']).string ?? '';
+      // Кроме каналов, в меню лежат «Главная», «В тренде» и подобное.
+      if (!id.startsWith('UC') && !id.startsWith('@')) continue;
+      final picture = entry['thumbnail'].picture ?? entry['thumbnailDetails'].picture ?? entry['icon'].picture;
+      found.putIfAbsent(
+        id,
+        () => Channel(id: id, title: entry['formattedTitle'].text ?? entry['title'].text ?? '', picture: picture),
+      );
+    }
+    return found.values.toList()..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  }
+
+  /// Каналы из результатов поиска.
+  static List<Channel> found(Json response) {
+    final found = <String, Channel>{};
+    for (final card in response['contents'].all('channelRenderer')) {
+      final id = card['channelId'].string ?? '';
+      if (id.isEmpty) continue;
+      // В первом поле теперь имя «@…», а число подписчиков во втором.
+      final about = [
+        card['subscriberCountText'].text,
+        card['videoCountText'].text,
+      ].nonNulls.where((text) => text.isNotEmpty).join(' • ');
+      found.putIfAbsent(
+        id,
+        () => Channel(
+          id: id,
+          title: card['title'].text ?? '',
+          picture: card['thumbnail'].picture,
+          about: about.isEmpty ? null : about,
+        ),
+      );
+    }
+    return [...found.values];
+  }
+
+  /// Первые слова автора о канале.
+  final String? description;
 
   /// Подписчики и число роликов словами YouTube.
   final String? about;
@@ -26,34 +83,39 @@ class Channel {
       title: old['title'].string ?? fresh['pageTitle'].string ?? model['title'].text ?? about['title'].string ?? '',
       picture:
           old['avatar'].picture ?? model['image'].first('avatarViewModel')['image'].picture ?? about['avatar'].picture,
+      description: about['description'].string?.trim(),
       about: old['subscriberCountText'].text ?? (parts.isEmpty ? null : parts.join(' • ')),
     );
   }
 }
 
-/// Что YouTube знает о связи человека с роликом: подписка на канал и лайк.
-class Relation {
-  const Relation({this.channelId, this.isSubscribed = false, this.isLiked = false});
+enum Rating { none, like, dislike }
 
-  final String? channelId;
-  final bool isSubscribed, isLiked;
+/// Что человек думает о ролике.
+class Relation {
+  const Relation({this.rating = Rating.none});
+
+  final Rating rating;
 
   static Relation read(Json page) {
-    final button = page.all('subscribeButtonRenderer').where((button) => button['channelId'].exists).firstOrNull;
-    var isLiked = false, isFound = false;
+    var rating = Rating.none, isFound = false;
     page.walk((name, value) {
       if (isFound) return true;
       if (name == 'likeStatus' && value.string != null) {
-        (isFound, isLiked) = (true, value.string == 'LIKE');
+        isFound = true;
+        rating = switch (value.string) {
+          'LIKE' => Rating.like,
+          'DISLIKE' => Rating.dislike,
+          _ => Rating.none,
+        };
       } else if (name == 'segmentedLikeDislikeButtonRenderer') {
-        (isFound, isLiked) = (true, value.at(['likeButton', 'toggleButtonRenderer', 'isToggled']).isTrue);
+        isFound = true;
+        bool isOn(String name) => value.at([name, 'toggleButtonRenderer', 'isToggled']).isTrue;
+        if (isOn('likeButton')) rating = Rating.like;
+        if (isOn('dislikeButton')) rating = Rating.dislike;
       }
       return isFound;
     });
-    return Relation(
-      channelId: button?['channelId'].string,
-      isSubscribed: button?['subscribed'].isTrue ?? false,
-      isLiked: isLiked,
-    );
+    return Relation(rating: rating);
   }
 }

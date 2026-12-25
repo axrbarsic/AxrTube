@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../app/look.dart';
 import '../app/services.dart';
+import '../look/look.dart';
 import 'account.dart';
 
 void openSignIn(BuildContext context) =>
@@ -69,7 +69,7 @@ class _SignInScreenState extends State<SignInScreen> {
               Text(
                 'Откройте ${code.page.host}${code.page.path} и введите код',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Look.quiet),
+                style: TextStyle(color: Look.of(context).secondary),
               ),
               SelectableText(
                 code.user,
@@ -80,10 +80,10 @@ class _SignInScreenState extends State<SignInScreen> {
                 onPressed: () => _openPage(code.page, code.user),
                 child: const Text('Скопировать код и открыть сайт'),
               ),
-              const Text(
+              Text(
                 'После подтверждения этот экран закроется сам',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Look.quiet),
+                style: TextStyle(color: Look.of(context).secondary),
               ),
             ] else if (_account.problem case final problem?) ...[
               Text(problem, textAlign: TextAlign.center),

@@ -9,7 +9,8 @@ import 'package:axrtube/youtube/source_resolver.dart';
 
 class FakePlayer implements Player {
   final opened = <String>[], starts = <Duration>[], seeks = <Duration>[], urls = <Uri>[];
-  int stops = 0;
+  final speeds = <double>[];
+  int stops = 0, toggles = 0;
   final _states = StreamController<PlayerState>.broadcast(sync: true);
   final turning = StreamController<bool>.broadcast(sync: true);
 
@@ -29,13 +30,13 @@ class FakePlayer implements Player {
   }
 
   @override
-  Future<void> toggle() async {}
+  Future<void> toggle() async => toggles++;
   @override
   Future<void> stop() async => stops++;
   @override
   Future<void> seek(Duration position) async => seeks.add(position);
   @override
-  Future<void> setSpeed(double speed) async {}
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
 }
 
 class FakeDevice implements Device {
@@ -47,6 +48,7 @@ class FakeDevice implements Device {
   final sharing = StreamController<String>.broadcast(sync: true);
   final floats = StreamController<bool>.broadcast(sync: true);
   final allowed = <double?>[];
+  final shared = <String>[];
   bool unmetered = true;
   int free = 10 << 30;
 
@@ -66,9 +68,13 @@ class FakeDevice implements Device {
   @override
   Future<void> openPage(Uri page) async {}
   @override
+  Future<void> share(String text) async => shared.add(text);
+  @override
   Future<String> sha256(String text) async => 'abcdef';
   @override
   Future<void> allowFloating(double? aspect) async => allowed.add(aspect);
+  @override
+  Future<bool> float() async => true;
   @override
   Stream<bool> get floating => floats.stream;
   @override

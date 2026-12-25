@@ -31,7 +31,7 @@ class SoundServer {
 }
 
 Future<void> settle(SoundLibrary library) async {
-  for (var turn = 0; turn < 400 && library.waiting.isNotEmpty; turn++) {
+  for (var turn = 0; turn < 400 && library.isMoving; turn++) {
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }
   await Future<void>.delayed(const Duration(milliseconds: 5));

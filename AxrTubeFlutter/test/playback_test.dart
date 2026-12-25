@@ -6,6 +6,8 @@ import 'package:axrtube/downloads/saved_sound.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/sponsors.dart';
+import 'package:axrtube/settings/settings.dart';
+import 'package:axrtube/watch/watch_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -16,13 +18,25 @@ void main() {
   setUp(() => (folder, player) = (temporaryFolder(), FakePlayer()));
   tearDown(() => folder.deleteSync(recursive: true));
 
-  Playback playback({Resolve? resolve, List<Sponsor> sponsors = const [], SavedSound? saved}) => Playback(
-    player: player,
-    resolve: resolve ?? (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
-    saved: (_) => saved,
-    sponsorsOf: (_) async => sponsors,
-    memory: SavedMap(File('${folder.path}/settings.json')),
-  );
+  Playback playback({
+    Resolve? resolve,
+    List<Sponsor> sponsors = const [],
+    SavedSound? saved,
+    WatchPage page = const WatchPage(),
+    void Function(Settings)? change,
+  }) {
+    final memory = SavedMap(File('${folder.path}/settings.json')), settings = Settings(memory);
+    change?.call(settings);
+    return Playback(
+      player: player,
+      settings: settings,
+      pageOf: (_) async => page,
+      resolve: resolve ?? (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
+      saved: (_) => saved,
+      sponsorsOf: (_, _) async => sponsors,
+      memory: memory,
+    );
+  }
 
   PlayerState at(String id, int seconds, {bool isPlaying = true, bool isEnded = false}) => PlayerState(
     videoId: id,
@@ -40,7 +54,10 @@ void main() {
         return sourceOf(id);
       },
     );
-    final first = model.open(video('a')), second = model.open(video('b'));
+    final first = model.open(video('a'));
+    await pumpEventQueue();
+    final second = model.open(video('b'));
+    await pumpEventQueue();
     waiting['b']!.complete();
     await second;
     waiting['a']!.complete();
@@ -64,7 +81,7 @@ void main() {
     player.turning.add(false);
     await pumpEventQueue();
     expect(player.opened, ['a', 'b', 'c', 'b']);
-    expect(model.hasNext, isTrue);
+    expect((model.queue.place, model.hasNext), (1, true));
   });
 
   test('место остановки помнится, а дослушанное начинается сначала', () async {
@@ -76,11 +93,13 @@ void main() {
     await model.open(video('a'));
     await model.open(video('b'));
     expect(player.starts.map((time) => time.inSeconds), [0, 0, 120, 0]);
-    expect(model.watched(video('a')), closeTo(0.2, 0.001));
+    expect(model.watched(video('a'))?.fraction, closeTo(0.2, 0.001));
   });
 
   test('вставка пропускается, но вернуться в неё можно', () async {
-    final model = playback(sponsors: [(start: const Duration(seconds: 30), end: const Duration(seconds: 60))]);
+    final model = playback(
+      sponsors: [(start: const Duration(seconds: 30), end: const Duration(seconds: 60), kind: SponsorKind.sponsor)],
+    );
     await model.open(video('a'));
     player
       ..say(at('a', 29))
@@ -120,9 +139,59 @@ void main() {
     expect(model.problem, contains('ERROR_IO'));
   });
 
+  test('без очереди дальше идут рекомендации, но не по кругу', () async {
+    final model = playback(page: WatchPage(related: [video('a'), video('b'), video('c')]));
+    await model.open(video('a'));
+    await model.next();
+    await model.next();
+    expect(player.opened, ['a', 'b', 'c']);
+    await model.previous();
+    expect(player.opened.last, 'b');
+  });
+
+  test('без автовоспроизведения конец ролика ничего не включает', () async {
+    final model = playback(
+      page: WatchPage(related: [video('b')]),
+      change: (settings) => settings.autoplay = false,
+    );
+    await model.open(video('a'));
+    player.say(at('a', 600, isPlaying: false, isEnded: true));
+    await pumpEventQueue();
+    expect(player.opened, ['a']);
+  });
+
+  test('боевой режим включает звук, выбор человека не перебивает его', () async {
+    final kinds = <bool>[];
+    final model = playback(
+      resolve: (id, {audioOnly = false, lightest = false}) async {
+        kinds.add(audioOnly);
+        return sourceOf(id);
+      },
+    );
+    await model.open(video('a'));
+    model.settings.combatMode = true;
+    await pumpEventQueue();
+    await model.setPicture(isOn: true);
+    model.settings.combatMode = false;
+    await pumpEventQueue();
+    expect(kinds, [false, true, false]);
+  });
+
+  test('таймер сна и пауза не включают то, что уже стоит', () async {
+    final model = playback();
+    await model.open(video('a'));
+    player.say(at('a', 5));
+    await model.pause();
+    player.say(at('a', 5, isPlaying: false));
+    await model.pause();
+    expect(player.toggles, 1);
+  });
+
   test('вставки читаются только для своего ролика', () {
     const answer =
-        '[{"videoID":"b","segments":[{"segment":[1,2]}]},{"videoID":"a","segments":[{"segment":[5.5,9]},{"segment":[3,3]}]}]';
-    expect(Sponsors.read(answer, 'a'), [(start: const Duration(milliseconds: 5500), end: const Duration(seconds: 9))]);
+        '[{"videoID":"b","segments":[{"category":"sponsor","segment":[1,2]}]},{"videoID":"a","segments":[{"category":"sponsor","segment":[5.5,9]},{"category":"sponsor","segment":[3,3]}]}]';
+    expect(Sponsors.read(answer, 'a'), [
+      (start: const Duration(milliseconds: 5500), end: const Duration(seconds: 9), kind: SponsorKind.sponsor),
+    ]);
   });
 }

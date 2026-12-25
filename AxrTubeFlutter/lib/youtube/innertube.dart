@@ -43,13 +43,19 @@ class InnerTube {
   void forgetVisitor() => _visitor = null;
 
   /// Один запрос. `account` — ключ входа; открытый ключ приложения вместе с ним не отправляется.
-  Future<Json> send(String endpoint, ClientProfile client, Map<String, Object?> body, {String? account}) async {
+  Future<Json> send(
+    String endpoint,
+    ClientProfile client,
+    Map<String, Object?> body, {
+    String? account,
+    String? fields,
+  }) async {
     final visitor = client.visitor ? _visitor : null;
     final answer = await _http
         .post(
-          Uri.parse(
-            '${client.host}$endpoint',
-          ).replace(queryParameters: {if (account == null) 'key': client.key, 'prettyPrint': 'false'}),
+          Uri.parse('${client.host}$endpoint').replace(
+            queryParameters: {if (account == null) 'key': client.key, 'prettyPrint': 'false', 'fields': ?fields},
+          ),
           headers: {
             'Content-Type': 'application/json',
             'User-Agent': client.agent,

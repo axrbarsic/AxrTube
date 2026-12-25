@@ -8,9 +8,13 @@ import '../player/player_screen.dart';
 import 'services.dart';
 
 /// Включает ролик и раскрывает плеер. Тот, что уже играет, заново не начинается.
-void openVideo(BuildContext context, Video video, {List<Video>? from}) {
+void openVideo(BuildContext context, Video video) {
   final playback = Scope.of(context).playback;
-  if (playback.current?.id != video.id || playback.problem != null) unawaited(playback.open(video, from: from));
+  if (playback.current?.id != video.id || playback.problem != null || playback.isShort) {
+    unawaited(playback.open(video));
+  } else if (!playback.state.value.isPlaying && !playback.isOpening) {
+    unawaited(playback.player.toggle());
+  }
   openPlayer(context);
 }
 
@@ -23,15 +27,15 @@ void openPlayer(BuildContext context) {
   unawaited(Navigator.of(context, rootNavigator: true).push(screen).whenComplete(() => services.isPlayerOpen = false));
 }
 
-/// Канал открывается под плеером, поэтому плеер сначала сворачивается.
-void leavePlayerForChannel(BuildContext context, String id, String title) {
-  final pages = Scope.of(context).pages.currentState;
-  Navigator.of(context, rootNavigator: true).pop();
-  unawaited(
-    pages?.push(
-      MaterialPageRoute<void>(
-        builder: (_) => ChannelScreen(id: id, title: title),
-      ),
-    ),
-  );
+/// Канал открывается в текущей вкладке, поэтому раскрытый плеер сначала сворачивается.
+void openChannel(BuildContext context, String id, String title) {
+  final services = Scope.of(context);
+  if (services.isPlayerOpen) Navigator.of(context, rootNavigator: true).pop();
+  services.pages.open(ChannelScreen(id: id, title: title));
 }
+
+/// `null`, если YouTube не сказал, чей это ролик.
+VoidCallback? channelOpener(BuildContext context, Video video) => switch (video.channelId) {
+  final id? when id.isNotEmpty => () => openChannel(context, id, video.channel),
+  _ => null,
+};

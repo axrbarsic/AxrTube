@@ -34,7 +34,9 @@ class _FloatingPictureState extends State<FloatingPicture> {
   /// Окошко нужно, только пока видео играет: иначе приложение просто сворачивается.
   void _tell() {
     final playback = _services.playback, state = playback.state.value;
-    final aspect = playback.withPicture && state.isPlaying ? state.picture?.aspect : null;
+    final aspect = playback.withPicture && state.isPlaying && playback.settings.allowsFloating
+        ? state.picture?.aspect
+        : null;
     if (aspect == _told) return;
     _told = aspect;
     unawaited(_services.device.allowFloating(aspect));

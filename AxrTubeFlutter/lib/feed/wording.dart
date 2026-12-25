@@ -1,3 +1,5 @@
+import 'video.dart';
+
 /// Смысл коротких надписей YouTube: числа, длительность, давность.
 abstract final class Wording {
   static const _scales = {'k': 1e3, 'm': 1e6, 'b': 1e9, 'тыс': 1e3, 'млн': 1e6, 'млрд': 1e9};
@@ -33,7 +35,15 @@ abstract final class Wording {
 
   static final _age = RegExp(r'(\d+)\s*([a-zа-я]+)', caseSensitive: false);
 
-  /// Возраст ролика, если он не больше недели: «5h ago», «2 дня назад», «вчера».
+  /// Начала слов: «mo» и «мес» проверяются раньше минут.
+  static const _units = {
+    'mo': Duration(days: 30), 'мес': Duration(days: 30), 's': Duration(seconds: 1), 'сек': Duration(seconds: 1), //
+    'm': Duration(minutes: 1), 'мин': Duration(minutes: 1), 'h': Duration(hours: 1), 'ч': Duration(hours: 1),
+    'd': Duration(days: 1), 'д': Duration(days: 1), 'w': Duration(days: 7), 'нед': Duration(days: 7),
+    'y': Duration(days: 365), 'г': Duration(days: 365), 'л': Duration(days: 365),
+  };
+
+  /// Примерный возраст ролика: «5h ago», «2 дня назад», «вчера».
   static Duration? age(String text) {
     final low = text.toLowerCase();
     if (!isAge(low)) return null;
@@ -41,35 +51,80 @@ abstract final class Wording {
     if (low.contains('today') || low.contains('сегодня')) return Duration.zero;
     final match = _age.firstMatch(low);
     if (match == null) return null;
-    final count = int.parse(match[1]!), unit = match[2]!;
-    bool starts(List<String> marks) => marks.any(unit.startsWith);
-    // «mo» и «мес» — месяцы, хотя начинаются как минуты.
-    if (starts(const ['mo', 'мес'])) return null;
-    final age = switch (unit) {
-      _ when starts(const ['s', 'сек']) => Duration(seconds: count),
-      _ when starts(const ['m', 'мин']) => Duration(minutes: count),
-      _ when starts(const ['h', 'ч']) => Duration(hours: count),
-      _ when starts(const ['d', 'д']) => Duration(days: count),
-      _ => null,
+    final unit = _units.entries.where((unit) => match[2]!.startsWith(unit.key)).firstOrNull;
+    return unit == null ? null : unit.value * int.parse(match[1]!);
+  }
+
+  static const _russian = {
+    'second': ('секунду', 'секунды', 'секунд'),
+    'minute': ('минуту', 'минуты', 'минут'),
+    'hour': ('час', 'часа', 'часов'),
+    'day': ('день', 'дня', 'дней'),
+    'week': ('неделю', 'недели', 'недель'),
+    'month': ('месяц', 'месяца', 'месяцев'),
+    'year': ('год', 'года', 'лет'),
+  };
+  static final _english = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago', caseSensitive: false);
+
+  /// Телевизионная лента пишет давность по-английски, на карточке она по-русски.
+  static String published(String text) {
+    final match = _english.firstMatch(text);
+    if (match == null) return text;
+    final count = int.parse(match[1]!), forms = _russian[match[2]!.toLowerCase()]!;
+    return '$count ${plural(count, forms.$1, forms.$2, forms.$3)} назад';
+  }
+
+  /// Давность словами, когда известна точная дата: «3 дня назад».
+  static String ago(Duration passed) {
+    final days = passed.inDays;
+    final (count, unit) = switch (days) {
+      >= 365 => (days ~/ 365, 'year'),
+      >= 30 => (days ~/ 30, 'month'),
+      >= 7 => (days ~/ 7, 'week'),
+      >= 1 => (days, 'day'),
+      _ when passed.inHours > 0 => (passed.inHours, 'hour'),
+      _ => (passed.inMinutes.clamp(1, 59), 'minute'),
     };
-    return age == null || age > const Duration(days: 7) ? null : age;
+    final (one, few, many) = _russian[unit]!;
+    return '$count ${plural(count, one, few, many)} назад';
+  }
+
+  static String plural(int count, String one, String few, String many) {
+    final tail = count % 10, tens = count % 100;
+    if (tail == 1 && tens != 11) return one;
+    return tail >= 2 && tail <= 4 && (tens < 12 || tens > 14) ? few : many;
   }
 
   static bool isPremiere(String text) => text.startsWith('Scheduled for ');
 
   static bool _mentions(String text, List<String> marks) => marks.any(text.toLowerCase().contains);
 
-  /// «1,2 млн просм.»: полное слово вытеснило бы из карточки дату.
-  static String views(int count) {
-    String short(double value) =>
-        value.toStringAsFixed(value < 10 ? 1 : 0).replaceFirst('.0', '').replaceFirst('.', ',');
-    final number = switch (count) {
-      >= 1000000000 => '${short(count / 1e9)} млрд',
-      >= 1000000 => '${short(count / 1e6)} млн',
-      >= 1000 => '${short(count / 1e3)} тыс.',
-      _ => '$count',
-    };
-    return '$number просм.';
+  /// «1,2 млн»: до десяти с одним знаком, как у YouTube, без округления вверх.
+  static String compact(int count) {
+    for (final (scale, name) in const [(1000000000, 'млрд'), (1000000, 'млн'), (1000, 'тыс.')]) {
+      if (count < scale) continue;
+      final tenths = count * 10 ~/ scale;
+      return tenths < 100 && tenths % 10 != 0 ? '${tenths ~/ 10},${tenths % 10} $name' : '${tenths ~/ 10} $name';
+    }
+    return '$count';
+  }
+
+  static String views(int count) =>
+      '${compact(count)} ${count >= 1000 ? 'просмотров' : plural(count, 'просмотр', 'просмотра', 'просмотров')}';
+
+  /// «1,2 млн просмотров · 3 дня назад».
+  static String details(Video video) => [
+    if (video.views case final count?)
+      video.isLive ? '${compact(count)} ${plural(count, 'зритель', 'зрителя', 'зрителей')}' : views(count),
+    if (video.published case final text? when text.isNotEmpty && !video.isLive) published(text),
+  ].join(' · ');
+
+  static String bytes(int count) {
+    if (count < 1000) return '$count байт';
+    if (count < 1000000) return '${count ~/ 1000} КБ';
+    final (value, unit) = count < 1000000000 ? (count / 1e6, 'МБ') : (count / 1e9, 'ГБ');
+    final digits = count < 1000000000 ? 1 : 2;
+    return '${value.toStringAsFixed(digits).replaceFirst(RegExp(r'\.?0+$'), '').replaceFirst('.', ',')} $unit';
   }
 
   /// «3:07» или «1:02:03».

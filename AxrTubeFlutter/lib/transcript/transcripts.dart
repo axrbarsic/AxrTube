@@ -2,6 +2,7 @@ import '../downloads/saved_sound.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
+import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
 import 'web_vtt.dart';
 
@@ -23,13 +24,16 @@ class Transcripts {
     return _recent[videoId] = cues;
   }
 
+  /// Одна выбранная дорожка.
+  Future<List<Cue>> track(CaptionTrack track) async => WebVtt.read(await _tube.page(track.url) ?? '');
+
   Future<List<Cue>> _load(String videoId) async {
     Object? reason;
     for (final ClientProfile client in SourceResolver.ladder) {
       try {
         final track = (await _tube.player(videoId, client)).bestCaptions;
         if (track == null) continue;
-        final cues = WebVtt.read(await _tube.page(track.url) ?? '');
+        final cues = await this.track(track);
         if (cues.isNotEmpty) return cues;
       } on Exception catch (error) {
         reason ??= error;

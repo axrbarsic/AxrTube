@@ -30,7 +30,13 @@ class DeviceChannel(private val context: Context, private val floating: Floating
                 floating.allow(call.arguments as Double?)
                 result.success(null)
             }
+            "float" -> result.success(floating.enter())
             "openPage" -> result.success(open(call.arguments as String))
+            "share" -> {
+                val text = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
+                context.startActivity(Intent.createChooser(text, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
