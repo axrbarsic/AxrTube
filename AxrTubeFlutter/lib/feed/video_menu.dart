@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
+import '../journal/journal.dart';
 import 'video.dart';
 
 /// Кнопка «⋮» на карточке с действиями YouTube.
@@ -61,7 +62,10 @@ class VideoMenu extends StatelessWidget {
         )
       else ...[
         item(Icons.bookmark_outline, 'Сохранить', () => unawaited(saves.save(video))),
-        item(Icons.headphones, 'Сохранить только звук', () => saves.download(video)),
+        item(Icons.headphones, 'Сохранить только звук', () {
+          // Боевой режим качает только на телефон, ничего не меняя в аккаунте.
+          services.settings.combatMode ? saves.download(video) : unawaited(saves.save(video, isSoundOnly: true));
+        }),
       ],
       if (services.library.isNews(video.id))
         item(Icons.delete_outline, 'Удалить с телефона', () => saves.removeLocal(video.id), isDangerous: true),
@@ -84,7 +88,7 @@ class VideoMenu extends StatelessWidget {
     try {
       await services.feeds.dislikeTopic(video.id);
     } on Exception catch (error) {
-      debugPrint('Отзыв не отправлен: $error');
+      const AppLog('Feed').notice('Отзыв не отправлен: $error');
     }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../youtube/source_resolver.dart';
+import 'playback_stats.dart';
 
 /// Высота кадра и привычная подпись к ней.
 typedef PictureSize = ({int height, int label});
@@ -22,6 +23,7 @@ class PlayerState {
     this.position = Duration.zero,
     this.duration,
     this.traffic = 0,
+    this.stats,
     this.pictures = const [],
     this.sounds = const [],
     this.error,
@@ -46,6 +48,27 @@ class PlayerState {
       _ => null,
     },
     traffic: data['traffic'] as int? ?? 0,
+    stats: switch (data['stats']) {
+      {
+        'width': final int width,
+        'height': final int height,
+        'codec': final String? codec,
+        'bitrate': final int bitrate,
+        'network': final int network,
+        'dropped': final int dropped,
+        'stalls': final int stalls,
+      } =>
+        (
+          width: width,
+          height: height,
+          codec: codec,
+          bitrate: bitrate,
+          network: network,
+          dropped: dropped,
+          stalls: stalls,
+        ),
+      _ => null,
+    },
     pictures: [
       for (final map in data['pictures'] as List<Object?>? ?? const [])
         if (map case {'height': final int height, 'label': final int label}) (height: height, label: label),
@@ -70,6 +93,7 @@ class PlayerState {
 
   /// Сколько байт пришло из сети на этот ролик.
   final int traffic;
+  final StreamStats? stats;
 
   /// Из чего можно выбрать качество и звук.
   final List<PictureSize> pictures;
@@ -127,6 +151,7 @@ class SystemPlayer implements Player {
     'id': source.info.videoId,
     'start': start.inMilliseconds,
     'url': '${source.url}',
+    'sound': source.sound?.toString(),
     'agent': source.agent,
     'mime': source.isHls ? 'application/x-mpegURL' : null,
     'title': source.info.title,

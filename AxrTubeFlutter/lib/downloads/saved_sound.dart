@@ -7,7 +7,7 @@ import '../youtube/client_profile.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
 
-/// Скачанный звук: сам файл, сведения о ролике и, если были, субтитры.
+/// Скачанный звук, а по просьбе и картинка: сами файлы, сведения о ролике и, если были, субтитры.
 class SavedSound {
   const SavedSound({
     required this.video,
@@ -15,11 +15,17 @@ class SavedSound {
     required this.size,
     required this.savedAt,
     this.captions,
+    this.film,
     this.isFresh = false,
   });
 
   final Video video;
   final File file;
+
+  /// Картинка без звука.
+  final File? film;
+
+  /// Вместе с картинкой.
   final int size;
   final DateTime savedAt;
 
@@ -32,7 +38,11 @@ class SavedSound {
   List<Cue> readCues() => captions == null ? const [] : WebVtt.read(captions!.readAsStringSync());
 
   /// Источник для плеера: файл с диска вместо адреса YouTube.
-  PlayableSource get source => PlayableSource(
+  PlayableSource get source => _source(file.uri);
+
+  PlayableSource? get filmSource => film == null ? null : _source(film!.uri, sound: file.uri);
+
+  PlayableSource _source(Uri url, {Uri? sound}) => PlayableSource(
     info: PlayerInfo(
       videoId: video.id,
       title: video.title,
@@ -42,7 +52,8 @@ class SavedSound {
       hls: null,
       formats: const [],
     ),
-    url: file.uri,
+    url: url,
+    sound: sound,
     agent: ClientProfile.web.agent,
     isHls: false,
   );
@@ -54,7 +65,7 @@ class SavedSound {
     File('${note.path}.new')
       ..writeAsStringSync(jsonEncode({...map, 'fresh': false}), flush: true)
       ..renameSync(note.path);
-    return SavedSound(video: video, file: file, size: size, savedAt: savedAt, captions: captions);
+    return SavedSound(video: video, file: file, size: size, savedAt: savedAt, captions: captions, film: film);
   }
 
   /// Запись появляется последней, поэтому недокачанный файл готовым не считается.
@@ -63,12 +74,15 @@ class SavedSound {
       final map = jsonDecode(note.readAsStringSync()) as Map<String, Object?>;
       final folder = note.parent.path, id = map['id']! as String;
       final file = File('$folder/${map['file']}'), captions = File('$folder/$id.vtt');
-      final size = map['size']! as int;
+      final size = map['size']! as int, filmSize = map['filmSize'] as int? ?? 0;
+      final film = map['film'] == null ? null : File('$folder/${map['film']}');
       if (!file.existsSync() || file.lengthSync() != size) return null;
+      if (film != null && (!film.existsSync() || film.lengthSync() != filmSize)) return null;
       return SavedSound(
         video: Video.fromMap(map),
         file: file,
-        size: size,
+        film: film,
+        size: size + filmSize,
         savedAt: DateTime.fromMillisecondsSinceEpoch(map['savedAt']! as int),
         captions: captions.existsSync() ? captions : null,
         isFresh: map['fresh'] == true,

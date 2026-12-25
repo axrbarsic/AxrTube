@@ -9,6 +9,7 @@ import '../look/press.dart';
 import '../settings/settings.dart';
 import '../transcript/captions_model.dart';
 import '../transcript/transcript_screen.dart';
+import 'playback.dart';
 import 'player.dart';
 import 'sleep_timer.dart';
 
@@ -126,6 +127,15 @@ void openPlayerSettings(BuildContext context, CaptionsModel captions) {
           onTap: () => then((context) {
             if (playback.current case final video?) openTranscript(context, video);
           }),
+        ),
+        _Row(
+          icon: Icons.bar_chart,
+          title: 'Статистика для сисадминов',
+          value: services.stats.isShown ? 'Вкл.' : null,
+          onTap: () {
+            Navigator.of(sheet).pop();
+            services.stats.toggle();
+          },
         ),
       ];
     }),

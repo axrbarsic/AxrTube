@@ -1,0 +1,61 @@
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+
+import 'journal.dart';
+
+/// Единственный выход в сеть: считает принятые байты и записывает в журнал отказы и долгие ответы.
+class MeteredClient extends http.BaseClient {
+  MeteredClient(this._inner);
+
+  static const _log = AppLog('Traffic'), _slow = Duration(seconds: 10);
+
+  final http.Client _inner;
+
+  /// Кто показывает расход.
+  void Function(int bytes)? onBytes;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final clock = Stopwatch()..start(), server = _server(request.url);
+    try {
+      final answer = await _inner.send(request);
+      if (verdict(server, code: answer.statusCode, spent: clock.elapsed) case final text?) {
+        // Нет обложки в таком размере — обычное дело.
+        answer.statusCode >= 400 && !server.endsWith('ytimg.com') ? _log.error(text) : _log.notice(text);
+      }
+      return http.StreamedResponse(
+        answer.stream.map((piece) {
+          onBytes?.call(piece.length);
+          return piece;
+        }),
+        answer.statusCode,
+        contentLength: answer.contentLength,
+        request: answer.request,
+        headers: answer.headers,
+        isRedirect: answer.isRedirect,
+        persistentConnection: answer.persistentConnection,
+        reasonPhrase: answer.reasonPhrase,
+      );
+    } on Exception catch (error) {
+      _log.notice('$server: $error');
+      rethrow;
+    }
+  }
+
+  static String? verdict(String server, {required int code, required Duration spent}) {
+    // Так SponsorBlock отвечает о роликах без вставок.
+    if (code == 404 && server == 'ajay.app') return null;
+    if (code >= 400) return '$server: ответ $code';
+    return spent >= _slow ? '$server: ответ через ${spent.inSeconds} с' : null;
+  }
+
+  /// Без имени узла: у каждого куска потока оно своё, и одинаковые отказы не складывались бы.
+  static String _server(Uri link) {
+    final parts = link.host.split('.');
+    return parts.skip(parts.length > 2 ? parts.length - 2 : 0).join('.');
+  }
+
+  @override
+  void close() => _inner.close();
+}

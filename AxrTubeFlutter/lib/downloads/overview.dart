@@ -24,7 +24,10 @@ class DownloadOverview {
     final status = switch (problems) {
       _ when library.isMoving => 'Качается: 1${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
       // Одна причина на всех: например, на телефоне кончилось место.
-      _ when problems.length == 1 && problems.single.startsWith('Мало места') => problems.single,
+      _
+          when problems.length == 1 &&
+              (problems.single.startsWith('Мало места') || problems.single.startsWith('Видео ждёт')) =>
+        problems.single,
       _ when problems.isNotEmpty => 'Не скачивается: ${library.problems.length}. Попробую ещё раз',
       _ => 'Ждёт очереди',
     };

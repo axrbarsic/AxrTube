@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     private val links = LinkChannel()
     private val floating = FloatingWindow(this)
     private val files = FileSaver(this)
+    private val voice = VoiceChannel(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +33,10 @@ class MainActivity : FlutterActivity() {
         if (!files.answer(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (!voice.answered(requestCode, grantResults)) super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         floating.leaving()
@@ -49,6 +54,7 @@ class MainActivity : FlutterActivity() {
         val commands = MethodChannel(messenger, "axrtube/player")
         commands.setMethodCallHandler(channel)
         QueuePlayer.turn = { commands.invokeMethod("turn", it) }
+        EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/spectrum").setStreamHandler(SpectrumChannel())

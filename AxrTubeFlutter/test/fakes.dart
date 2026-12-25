@@ -51,6 +51,7 @@ class FakeDevice implements Device {
   final secrets = <String, String>{};
   final awake = <bool>[];
   final sharing = StreamController<String>.broadcast(sync: true);
+  final voices = StreamController<VoiceNews>.broadcast(sync: true);
   final floats = StreamController<bool>.broadcast(sync: true);
   final allowed = <double?>[];
   final shared = <String>[], files = <String, String>{};
@@ -73,6 +74,10 @@ class FakeDevice implements Device {
   @override
   Future<void> openPage(Uri page) async {}
   @override
+  Future<({int at, String reason})?> lastExit() async => null;
+  @override
+  Future<void> shareFiles(List<String> paths) async {}
+  @override
   Future<void> share(String text) async => shared.add(text);
   @override
   Future<bool> save(String text, {required String name, required String type}) async {
@@ -88,6 +93,8 @@ class FakeDevice implements Device {
   Future<bool> float() async => true;
   @override
   Stream<bool> get floating => floats.stream;
+  @override
+  Stream<VoiceNews> voice() => voices.stream;
   @override
   Stream<String> get links => sharing.stream;
 }

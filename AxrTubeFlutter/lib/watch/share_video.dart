@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/services.dart';
 import '../feed/video.dart';
+import '../player/playback.dart';
 
 /// Пока человек выбирает, кому отправить, ролик стоит; после возврата играет дальше.
 Future<void> shareVideo(Services services, Video video) async {

@@ -18,9 +18,13 @@ import '../feed/feeds.dart';
 import '../feed/news.dart';
 import '../feed/news_check.dart';
 import '../feed/visibility.dart';
+import '../journal/app_watch.dart';
+import '../journal/journal.dart';
+import '../journal/metered_client.dart';
 import '../look/picture_store.dart';
 import '../look/toast.dart';
 import '../player/playback.dart';
+import '../player/playback_stats.dart';
 import '../player/player.dart';
 import '../player/sponsors.dart';
 import '../rss/rss_feeds.dart';
@@ -36,11 +40,14 @@ import 'pages.dart';
 
 /// Всё, из чего собрано приложение. Экраны берут отсюда готовые части.
 class Services {
-  Services({required this.device, required Player player, required http.Client client, required Directory folder})
+  Services({required Device device, required Player player, required http.Client client, required Directory folder})
+    : this._(device, player, MeteredClient(client), folder);
+
+  Services._(this.device, Player player, MeteredClient client, Directory folder)
     : memory = SavedMap(File('${folder.path}/settings.json')),
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
-    final tube = InnerTube(client, token: account.token);
+    tube = InnerTube(client, token: account.token);
     final resolver = SourceResolver(tube, client);
     settings = Settings(memory);
     pictures = PictureStore(Directory('${folder.path}/pictures'), client);
@@ -60,7 +67,11 @@ class Services {
       // Для офлайна берём самый лёгкий звук: он быстрее качается и меньше занимает.
       (id) => resolver.resolve(id, audioOnly: true, lightest: true, fileOnly: true),
     );
-    saves = Saves(feeds, library, account, memory, toasts);
+    library
+      ..filmSide = (() => settings.filmSide)
+      ..filmsNeedWifi = (() => settings.filmsNeedWifi);
+    saves = Saves(feeds, library, account, memory, toasts)
+      ..wantsPicture = () async => !settings.isSoundOnly(isMetered: !await device.isUnmetered());
     playback = Playback(
       player: player,
       resolve: resolver.resolve,
@@ -72,8 +83,10 @@ class Services {
       isMetered: () async => !await device.isUnmetered(),
     )..onFinished = _finished;
     watchTime = WatchTime(playback, settings, WatchReports(client, tube));
+    client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
+    stats = PlaybackStats(playback);
     visibility = FeedVisibility(settings, playback);
-    transcripts = Transcripts(tube, saved: (id) => library[id]);
+    transcripts = Transcripts(tube, saved: (id) => library[id], folder: Directory('${folder.path}/transcripts'));
     newsCheck = NewsCheck(feeds, news, account);
     fresh = FreshSounds(
       feed: feeds.subscriptions,
@@ -88,12 +101,10 @@ class Services {
 
   static Future<Services> start() async {
     final device = SystemDevice();
-    final services = Services(
-      device: device,
-      player: SystemPlayer(),
-      client: http.Client(),
-      folder: Directory(await device.folder()),
-    );
+    final folder = Directory(await device.folder());
+    Journal.shared = Journal(Directory('${folder.path}/journal'));
+    final services = Services(device: device, player: SystemPlayer(), client: http.Client(), folder: folder);
+    unawaited(AppWatch(device, services.memory).start());
     await services.account.restore();
     services.library.resume();
     services.fresh.watch();
@@ -104,6 +115,7 @@ class Services {
   }
 
   final Device device;
+  late final InnerTube tube;
   final SavedMap memory;
   final Account account;
   final toasts = Toasts();
@@ -124,6 +136,7 @@ class Services {
   late final Saves saves;
   late final FreshSounds fresh;
   late final Playback playback;
+  late final PlaybackStats stats;
   late final WatchTime watchTime;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;

@@ -21,10 +21,6 @@ class PictureChoice {
     if (_settings.combatMode) return true;
     if (videoId != null && _soundFor == videoId) return true;
     if (videoId != null && _pictureFor == videoId) return false;
-    return switch (_settings.dataSaver) {
-      DataSaver.off => false,
-      DataSaver.cellular => isCostly,
-      DataSaver.always => true,
-    };
+    return _settings.isSoundOnly(isMetered: isCostly);
   }
 }

@@ -77,8 +77,24 @@ class Settings extends ChangeNotifier {
   String? get soundLanguage => _memory['soundLanguage'] as String?;
   set soundLanguage(String? value) => _set('soundLanguage', value);
 
+  /// На сотовой сети сохранённые ролики с картинкой ждут Wi-Fi.
+  bool get filmsNeedWifi => _flag('filmsNeedWifi');
+  set filmsNeedWifi(bool value) => _set('filmsNeedWifi', value);
+
+  /// Качество картинки для закачки: меньшая сторона кадра.
+  int get filmSide => quality ?? 1080;
+
   DataSaver get dataSaver => DataSaver.values.asNameMap()[_memory['dataSaver']] ?? DataSaver.cellular;
   set dataSaver(DataSaver value) => _set('dataSaver', value.name);
+
+  /// Нужен ли один звук, если человек не выбрал вид для самого ролика.
+  bool isSoundOnly({required bool isMetered}) =>
+      combatMode ||
+      switch (dataSaver) {
+        DataSaver.off => false,
+        DataSaver.cellular => isMetered,
+        DataSaver.always => true,
+      };
 
   bool get allowsFloating => _flag('allowsFloating', orElse: true);
   set allowsFloating(bool value) => _set('allowsFloating', value);

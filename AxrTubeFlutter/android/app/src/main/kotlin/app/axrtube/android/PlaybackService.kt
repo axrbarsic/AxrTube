@@ -15,7 +15,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -29,7 +28,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this, SoundTapRenderers(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(YouTubeData.factory(this)))
+            .setMediaSourceFactory(OpeningSources(this))
             // Второй аргумент: уступать звонкам и навигатору.
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true,
@@ -39,6 +38,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(SoundPlace)
+        player.addAnalyticsListener(StreamStats)
         SoundTap.heard = { player.currentPosition }
         // Нажатие на плеер в шторке возвращает в приложение.
         val screen = PendingIntent.getActivity(

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:axrtube/downloads/sound_library.dart';
 import 'package:axrtube/youtube/player_info.dart';
+import 'package:axrtube/youtube/source_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -121,5 +122,77 @@ void main() {
     final next = library(server)..resume();
     await settle(next);
     expect(next.saved.map((sound) => sound.video.id).toSet(), {'a', 'b'});
+  });
+
+  group('с картинкой', () {
+    PlayableSource film(String id) {
+      MediaFormat picture(int itag, int side, String codec) => MediaFormat(
+        itag: itag,
+        mimeType: 'video/mp4; codecs="$codec"',
+        url: Uri.parse('https://media.test/$id?mime=video/mp4&itag=$itag&clen=$size'),
+        bitrate: 1,
+        width: side,
+        height: side * 16 ~/ 9,
+      );
+      final sound = sourceOf(id, size: size);
+      return PlayableSource(
+        info: PlayerInfo(
+          videoId: id,
+          title: '',
+          channel: '',
+          duration: Duration.zero,
+          isLive: false,
+          hls: null,
+          formats: [
+            picture(1, 1080, 'av01.0'),
+            picture(2, 1080, 'vp9'),
+            picture(3, 720, 'vp9'),
+            picture(4, 720, 'avc1.6'),
+            picture(5, 144, 'avc1.4'),
+          ],
+        ),
+        url: sound.url,
+        agent: sound.agent,
+        isHls: false,
+      );
+    }
+
+    test('скачиваются два файла, после перезапуска и удаления всё на своих местах', () async {
+      final server = SoundServer(size)..failures = {5}, parts = <double>[];
+      final films = library(server, find: (id) async => film(id));
+      films
+        ..addListener(() => parts.add(films.progress('a') ?? 0))
+        ..download(video('a'), withPicture: true);
+      expect(films.hasFilm('a'), isTrue);
+      await settle(films);
+      final again = library(server), saved = again['a']!;
+      expect((saved.size, saved.film!.lengthSync(), saved.file.lengthSync()), (size * 2, size, size));
+      expect((saved.filmSource!.url, saved.filmSource!.sound), (saved.film!.uri, saved.file.uri));
+      expect([...parts]..sort(), parts, reason: 'полоса не прыгает назад');
+      again.remove('a');
+      expect(folder.listSync().map((file) => file.uri.pathSegments.last), ['queue.plan']);
+    });
+
+    test('без Wi-Fi видео ждёт, а звук качается', () async {
+      device.unmetered = false;
+      final server = SoundServer(size), films = library(server, find: (id) async => film(id));
+      films
+        ..filmsNeedWifi = (() => true)
+        ..download(video('a'), withPicture: true)
+        ..download(video('b'));
+      await settle(films);
+      expect((films['a'], films['b'] != null, films.problems['a']), (null, true, 'Видео ждёт Wi-Fi'));
+      films.dispose();
+    });
+
+    test('картинка выбирается по качеству: AVC раньше VP9, AV1 никогда', () {
+      final info = film('a').info;
+      expect(
+        [
+          for (final side in [2160, 1080, 720, 480, 100]) info.picture(side: side)!.itag,
+        ],
+        [2, 2, 4, 5, 5],
+      );
+    });
   });
 }

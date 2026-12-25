@@ -6,6 +6,7 @@ import '../core/json.dart';
 import '../core/saved_map.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/innertube.dart';
+import '../journal/journal.dart';
 import 'account.dart';
 
 /// Имя и картинка вошедшего человека. Последние известные видны и без сети.
@@ -45,7 +46,7 @@ class Profile extends ChangeNotifier {
       }, account: token);
       if (read(answer) case (final name, final picture)? when _account.isSignedIn) _keep(name, picture);
     } on Exception catch (error) {
-      debugPrint('Имя аккаунта неизвестно: $error');
+      const AppLog('Account').notice('Имя аккаунта неизвестно: $error');
     }
   }
 

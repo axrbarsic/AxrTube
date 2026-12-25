@@ -1,10 +1,10 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../youtube/client_profile.dart';
 import '../youtube/innertube.dart';
+import '../journal/journal.dart';
 
 /// Адреса отметок о просмотре, привязанные к аккаунту.
 typedef ReportLinks = ({Uri start, Uri watched});
@@ -35,7 +35,7 @@ class WatchReports {
       final watched = places.at(['videostatsWatchtimeUrl', 'baseUrl']).link;
       return (start: start ?? _spare('playback', videoId), watched: watched ?? _spare('watchtime', videoId));
     } on Exception catch (error) {
-      debugPrint('Адресов для истории нет: $error');
+      const AppLog('Watchtime').notice('Адресов для истории нет: $error');
       return null;
     }
   }
@@ -78,7 +78,7 @@ class WatchReports {
             .timeout(InnerTube.patience);
         return;
       } on Exception catch (error) {
-        debugPrint('Отметка о просмотре не ушла: $error');
+        const AppLog('Watchtime').notice('Отметка о просмотре не ушла: $error');
       }
     }
   }

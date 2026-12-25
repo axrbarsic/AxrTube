@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../look/look.dart';
 import '../transcript/captions_model.dart';
+import '../watch/end_cards.dart';
 import 'combat_deck.dart';
+import 'end_cards_layer.dart';
 import 'playback.dart';
+import 'playback_stats.dart';
 import 'player_controls.dart';
 import 'stage_gestures.dart';
 import 'stage_notes.dart';
@@ -16,6 +21,8 @@ class Stage extends StatefulWidget {
     required this.hands,
     required this.actions,
     required this.captions,
+    required this.endCards,
+    required this.stats,
     required this.isCovered,
     required this.onDrag,
     super.key,
@@ -25,6 +32,8 @@ class Stage extends StatefulWidget {
   final StageHands hands;
   final StageActions actions;
   final CaptionsModel captions;
+  final EndCardsModel endCards;
+  final PlaybackStats stats;
 
   /// Поверх раскрыта стенограмма на весь экран.
   final bool isCovered;
@@ -49,11 +58,11 @@ class _StageState extends State<Stage> {
   Widget build(BuildContext context) {
     final playback = widget.playback, hands = widget.hands, captions = widget.captions;
     return ListenableBuilder(
-      listenable: Listenable.merge([playback, playback.state, hands, captions]),
+      listenable: Listenable.merge([playback, playback.state, hands, captions, widget.endCards, widget.stats]),
       builder: (context, _) {
         final state = playback.state.value, isCombat = playback.settings.combatMode;
         final isBusy = playback.isOpening || state.isLoading;
-        final caption = captions.at(state.position);
+        final caption = captions.at(state.position), cards = widget.endCards.at(state.position);
         return ColoredBox(
           color: isCombat ? Look.of(context).background : Colors.black,
           child: Stack(
@@ -95,6 +104,8 @@ class _StageState extends State<Stage> {
               ),
               if (playback.problem != null) ProblemNote(playback: playback),
               SponsorOffer(playback: playback),
+              if (cards.isNotEmpty) EndCardsLayer(cards: cards, onOpen: (video) => unawaited(playback.open(video))),
+              if (widget.stats.isShown) StatsPanel(rows: widget.stats.rows),
               if (_hint case final seconds?) SeekHint(seconds),
             ],
           ),

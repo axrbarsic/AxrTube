@@ -163,7 +163,9 @@ void main() {
     services.settings.combatMode = true;
     await start(tester);
     await _shoot(tester, 'combat_home');
-    await openSecond(tester);
+    await search(tester);
+    await tester.tap(find.text(titles[1]));
+    await settle(tester);
     player.say(at(5));
     await settle(tester);
     expect(find.text('Боевой режим'), findsOneWidget);

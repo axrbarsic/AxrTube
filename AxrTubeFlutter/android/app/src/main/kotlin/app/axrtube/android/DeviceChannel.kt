@@ -1,13 +1,16 @@
 package app.axrtube.android
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.security.MessageDigest
 
 /** То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище. */
@@ -33,6 +36,11 @@ class DeviceChannel(private val context: Context, private val floating: Floating
             }
             "float" -> result.success(floating.enter())
             "openPage" -> result.success(open(call.arguments as String))
+            "lastExit" -> result.success(LastExit.read(context))
+            "shareFiles" -> {
+                shareFiles(call.arguments as List<*>)
+                result.success(null)
+            }
             "save" -> files.save(call, result)
             "share" -> {
                 val text = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
@@ -41,6 +49,17 @@ class DeviceChannel(private val context: Context, private val floating: Floating
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun shareFiles(paths: List<*>) {
+        val links = ArrayList(paths.map { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it as String)) })
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain").putParcelableArrayListExtra(Intent.EXTRA_STREAM, links)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Право читать файлы передаётся вместе с этим списком.
+        send.clipData = ClipData.newRawUri(null, links.first()).apply { links.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        context.startActivity(
+            Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
     }
 
     private fun isUnmetered(): Boolean {

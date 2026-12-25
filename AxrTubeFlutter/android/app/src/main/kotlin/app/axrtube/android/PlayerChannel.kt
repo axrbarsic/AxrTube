@@ -58,7 +58,10 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         when (call.method) {
             "open" -> {
                 val address = call.argument<String>("url") ?: return result.error("no_url", "Нет адреса ролика", null)
-                if (call.argument<String>("id") != player.currentMediaItem?.mediaId) Traffic.restart()
+                if (call.argument<String>("id") != player.currentMediaItem?.mediaId) {
+                    Traffic.restart()
+                    StreamStats.restart()
+                }
                 player.setMediaItem(item(call, address), (call.argument<Number>("start") ?: 0).toLong())
                 player.prepare()
                 player.play()
@@ -86,6 +89,7 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         val extras = Bundle().apply {
             putString(YouTubeData.AGENT, call.argument("agent"))
             putString(YouTubeData.MIME, call.argument("mime"))
+            putString(YouTubeData.SOUND, call.argument("sound"))
         }
         return MediaItem.Builder()
             .setMediaId(call.argument<String>("id").orEmpty())
@@ -129,6 +133,7 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 "position" to player.currentPosition,
                 "duration" to player.duration.takeIf { it != C.TIME_UNSET },
                 "traffic" to Traffic.bytes,
+                "stats" to StreamStats.map(),
                 "pictures" to MediaTracks.pictures(player.currentTracks),
                 "sounds" to MediaTracks.sounds(player.currentTracks),
                 "error" to player.playerError?.let(PlaybackException::getErrorCodeName),

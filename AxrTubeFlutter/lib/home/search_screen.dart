@@ -14,6 +14,7 @@ import '../look/press.dart';
 import '../youtube/video_link.dart';
 import 'search_filters.dart';
 import 'search_model.dart';
+import 'voice_search.dart';
 
 /// Поиск: пока набирают — подсказки, потом выдача. Вставленная ссылка сразу открывает ролик.
 class SearchScreen extends StatefulWidget {
@@ -111,6 +112,11 @@ class _SearchScreenState extends State<SearchScreen> {
             builder: (_, _) =>
                 _text.text.isEmpty ? const SizedBox.shrink() : button(Icons.cancel, 'Очистить', () => _type('')),
           ),
+          button(Icons.mic, 'Голосовой поиск', () async {
+            _focus.unfocus();
+            final query = await openVoiceSearch(context);
+            if (query != null && mounted) _search(query);
+          }),
           button(
             _model.filter.isDefault ? Icons.tune : Icons.tune_rounded,
             'Фильтры',

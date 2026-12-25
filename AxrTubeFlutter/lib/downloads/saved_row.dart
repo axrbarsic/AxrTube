@@ -125,7 +125,7 @@ class SavedRow extends StatelessWidget {
         action(Icons.format_quote, 'Текст видео', () => openTranscript(context, video)),
         action(Icons.ios_share, 'Поделиться', () => unawaited(services.device.share('${video.link}'))),
         if (item.part == null)
-          action(Icons.arrow_circle_down, 'Скачать на телефон', () => services.saves.download(video)),
+          action(Icons.arrow_circle_down, 'Скачать на телефон', () => unawaited(services.saves.downloadUsual(video))),
         action(Icons.delete_outline, 'Удалить из сохранённого', onDelete, isDangerous: true),
       ],
     );
@@ -160,7 +160,8 @@ class _Cover extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 3,
                   children: [
-                    if (part != null) const Icon(Icons.music_note, size: 12, color: Colors.white),
+                    if (part != null)
+                      Icon(item.hasFilm ? Icons.movie_outlined : Icons.music_note, size: 12, color: Colors.white),
                     if (item.video.duration case final length?)
                       Text(
                         Wording.clock(length),

@@ -8,6 +8,7 @@ import '../app/version.dart';
 import '../downloads/saves.dart';
 import '../feed/wording.dart';
 import '../home/chrome.dart';
+import '../journal/journal_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import 'rows.dart';
@@ -143,7 +144,8 @@ class SettingsScreen extends StatelessWidget {
     title: 'Сеть и трафик',
     note:
         'Экономия трафика: ролики идут только звуком (около 1 МБ в минуту), картинку для отдельного ролика '
-        'включает «Включить видео» в плеере.',
+        'включает «Включить видео» в плеере. Видео только по Wi-Fi: на сотовой сети сохранённые ролики с видео ждут '
+        'Wi-Fi, а «только звук» качаются сразу.',
     children: [
       SwitchRow(
         title: 'Боевой режим',
@@ -171,6 +173,11 @@ class SettingsScreen extends StatelessWidget {
         options: {for (final mode in DataSaver.values) mode: mode.title},
         onChanged: (mode) => settings.dataSaver = mode,
       ),
+      SwitchRow(
+        title: 'Видео только по Wi-Fi',
+        value: settings.filmsNeedWifi,
+        onChanged: (isOn) => settings.filmsNeedWifi = isOn,
+      ),
     ],
   );
 
@@ -180,7 +187,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (context, setState) => SettingsSection(
         title: 'Сохранённое',
         note:
-            '«Сохранить» кладёт ролик в «Смотреть позже», а его звук — на телефон. Новые ролики из «Смотреть позже» '
+            '«Сохранить» кладёт ролик в «Смотреть позже» и на телефон. Новые ролики из «Смотреть позже» '
             'с других устройств скачиваются сами, последние ${Saves.autoLimit}. Новинки подписок: на безлимитном Wi-Fi '
             'заранее качается только звук, около 10 МБ за полчаса. Он удаляется сам после прослушивания или через неделю.',
         children: [
@@ -244,6 +251,7 @@ class SettingsScreen extends StatelessWidget {
               title: 'Версия',
               trailing: Text(appVersion, style: TextStyle(fontSize: 17)),
             ),
+            LinkRow(title: 'Журнал', onTap: () => services.pages.open(const JournalScreen())),
             SwitchRow(
               title: 'Счётчик кадров в плеере',
               note: 'Нужен, пока версия для Android пробная: показывает, держит ли эффект частоту экрана.',

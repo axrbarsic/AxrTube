@@ -8,12 +8,13 @@ import 'package:http/http.dart' as http;
 import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
+import '../journal/journal.dart';
 import 'saved_sound.dart';
 import 'sound_download.dart';
 
 export 'sound_download.dart' show FindSound, NoSpace;
 
-/// Звук на телефоне: очередь закачки и готовые файлы. Качает по одному ролику,
+/// Звук и видео на телефоне: очередь закачки и готовые файлы. Качает по одному ролику,
 /// кусками с докачкой, поэтому обрыв сети начатого не теряет.
 class SoundLibrary extends ChangeNotifier {
   SoundLibrary(
@@ -32,13 +33,14 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Продолжает закачки, прерванные закрытием приложения.
   void resume() {
-    final fresh = switch (_plan['fresh']) {
+    Set<Object?> ids(String name) => switch (_plan[name]) {
       final List<Object?> ids => ids.toSet(),
-      _ => const <Object?>{},
+      _ => const {},
     };
+    final fresh = ids('fresh'), films = ids('films');
     if (_plan['videos'] case final List<Object?> videos) {
       for (final map in videos.whereType<Map<String, Object?>>()) {
-        download(Video.fromMap(map), isFresh: fresh.contains(map['id']));
+        download(Video.fromMap(map), isFresh: fresh.contains(map['id']), withPicture: films.contains(map['id']));
       }
     }
     // Начатое, к которому уже не вернёмся.
@@ -70,6 +72,13 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Новинки из очереди: их выбрало приложение, а не человек.
   final _fresh = <String>{};
+
+  /// С картинкой, а не только со звуком.
+  final _films = <String>{};
+
+  /// Качество картинки и сеть для неё задаются в настройках.
+  int Function() filmSide = () => 1080;
+  bool Function() filmsNeedWifi = () => false;
   Video? _current;
   double _progress = 0;
   bool _isRunning = false;
@@ -82,7 +91,10 @@ class SoundLibrary extends ChangeNotifier {
   late final _plan = SavedMap(File('${_folder.path}/queue.plan'));
 
   void _keepQueue() {
-    _fresh.retainAll({for (final video in waiting) video.id});
+    final ids = {for (final video in waiting) video.id};
+    _fresh.retainAll(ids);
+    _films.retainAll(ids);
+    _plan['films'] = _films.toList();
     _plan['fresh'] = _fresh.toList();
     _plan['videos'] = [for (final video in waiting) video.toMap()];
   }
@@ -102,6 +114,9 @@ class SoundLibrary extends ChangeNotifier {
   /// Новинка, которую приложение взяло само.
   bool isNews(String videoId) => (_saved[videoId]?.isFresh ?? false) || _fresh.contains(videoId);
 
+  /// Есть или качается картинка.
+  bool hasFilm(String videoId) => _saved[videoId]?.film != null || _films.contains(videoId);
+
   /// Доля скачанного: 0…1, `null` — ролик не в очереди.
   double? progress(String videoId) {
     if (_saved.containsKey(videoId)) return 1;
@@ -110,7 +125,7 @@ class SoundLibrary extends ChangeNotifier {
   }
 
   /// Просьба человека важнее новинок: она встаёт перед ними, а готовую новинку оставляет навсегда.
-  void download(Video video, {bool isFresh = false}) {
+  void download(Video video, {bool isFresh = false, bool withPicture = false}) {
     if (video.isLive || video.isUpcoming) return;
     if (_failed.containsKey(video.id) && !isFresh) {
       _failed.remove(video.id);
@@ -118,6 +133,7 @@ class SoundLibrary extends ChangeNotifier {
       return isFresh ? null : _keep(video.id);
     }
     _problems.remove(video.id);
+    withPicture ? _films.add(video.id) : _films.remove(video.id);
     if (isFresh) {
       _fresh.add(video.id);
       _queue.add(video);
@@ -177,7 +193,7 @@ class SoundLibrary extends ChangeNotifier {
     final sound = _saved.remove(videoId);
     if (sound == null) return;
     // Сначала запись: файл без неё готовым уже не считается.
-    for (final file in [File('${_folder.path}/$videoId.json'), sound.file, ?sound.captions]) {
+    for (final file in [File('${_folder.path}/$videoId.json'), sound.file, ?sound.film, ?sound.captions]) {
       if (file.existsSync()) file.deleteSync();
     }
     notifyListeners();
@@ -202,21 +218,29 @@ class SoundLibrary extends ChangeNotifier {
       notifyListeners();
       try {
         final sound = await _loader.save(
-          video,
-          isCancelled: () => _current?.id != video.id,
-          isFresh: () => _fresh.contains(video.id),
-          onProgress: (part, pace) {
-            _progress = part;
-            speed = pace;
-            notifyListeners();
-          },
+          DownloadOrder(
+            video: video,
+            pictureSide: _films.contains(video.id) ? filmSide() : null,
+            isCancelled: () => _current?.id != video.id,
+            isFresh: () => _fresh.contains(video.id),
+            isWifiOnly: () => _films.contains(video.id) && filmsNeedWifi(),
+            onProgress: (part, pace) {
+              _progress = part;
+              speed = pace;
+              notifyListeners();
+            },
+          ),
         );
         if (sound != null) _saved[video.id] = sound;
         refusals = 0;
       } on Metered {
         _dropFresh();
+      } on WaitsForWifi catch (error) {
+        _problems[video.id] = '$error';
+        _failed[video.id] = video;
       } on Object catch (error) {
         _problems[video.id] = '$error';
+        const AppLog('Downloads').error('${video.id}: $error');
         _failed[video.id] = video;
         if (++refusals >= _patience) _dropFresh();
       }

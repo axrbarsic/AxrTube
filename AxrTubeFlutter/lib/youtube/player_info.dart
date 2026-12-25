@@ -9,6 +9,7 @@ class MediaFormat {
     required this.url,
     required this.bitrate,
     required this.height,
+    this.width = 0,
     this.isDubbed = false,
   });
 
@@ -16,7 +17,10 @@ class MediaFormat {
   final String mimeType;
   final Uri? url;
   final int bitrate;
-  final int height;
+  final int width, height;
+
+  /// Меньшая сторона кадра: по ней называют качество.
+  int get side => width > 0 && width < height ? width : height;
 
   /// Перевод: исходная дорожка помечена как основная, остальные нет.
   final bool isDubbed;
@@ -24,6 +28,7 @@ class MediaFormat {
   bool get isAudio => mimeType.startsWith('audio/');
 
   /// Файл со звуком и картинкой: в типе названы сразу два кодека.
+  bool get isFilm => mimeType.startsWith('video/') && !isMuxed;
   bool get isMuxed => mimeType.startsWith('video/') && mimeType.contains(', ');
 }
 
@@ -36,6 +41,11 @@ class CaptionTrack {
 
   /// Распознана автоматически, а не написана автором.
   final bool isRecognized;
+
+  bool get isRussian => language.startsWith('ru');
+
+  /// Та же дорожка, переведённая самим YouTube.
+  Uri get inRussian => url.replace(queryParameters: {...url.queryParameters, 'tlang': 'ru'});
 
   static List<CaptionTrack> readAll(Json answer) => [
     for (final track in answer.at(['captions', 'playerCaptionsTracklistRenderer', 'captionTracks']).list)
@@ -78,9 +88,23 @@ class PlayerInfo {
     return lightest ? pool.first : pool.last;
   }
 
-  /// Русские субтитры, затем авторские на языке ролика, затем распознанные.
+  /// Отдельная картинка без звука не крупнее [side] по меньшей стороне. AVC и VP9 играет любой телефон, AV1 — нет.
+  MediaFormat? picture({required int side}) {
+    final films = [
+      for (final format in formats)
+        if (format.isFilm && format.url != null && !format.mimeType.contains('av01')) format,
+    ];
+    if (films.isEmpty) return null;
+    films.sort((a, b) => a.side - b.side);
+    final best = (films.where((film) => film.side <= side).lastOrNull ?? films.first).side;
+    final same = [...films.where((film) => film.side == best)];
+    return same.where((film) => film.mimeType.contains('avc1')).firstOrNull ?? same.first;
+  }
+
+  /// Русские субтитры, затем английские, затем любые; авторские важнее распознанных.
   CaptionTrack? get bestCaptions {
-    int rank(CaptionTrack track) => (track.language.startsWith('ru') ? 0 : 2) + (track.isRecognized ? 1 : 0);
+    int rank(CaptionTrack track) =>
+        (track.isRussian ? 0 : (track.language.startsWith('en') ? 2 : 4)) + (track.isRecognized ? 1 : 0);
     return captions.fold(null, (best, track) => best == null || rank(track) < rank(best) ? track : best);
   }
 
@@ -107,6 +131,7 @@ class PlayerInfo {
             url: entry['url'].link,
             bitrate: entry['bitrate'].integer ?? 0,
             height: entry['height'].integer ?? 0,
+            width: entry['width'].integer ?? 0,
             isDubbed: entry['audioTrack'].exists && !entry['audioTrack']['audioIsDefault'].isTrue,
           ),
     ];

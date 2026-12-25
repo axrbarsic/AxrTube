@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../journal/journal.dart';
 
 import 'channel.dart';
 import 'channels.dart';
@@ -26,7 +27,7 @@ class RelationModel extends ChangeNotifier {
       notifyListeners();
     } on Exception catch (error) {
       // Без этой кнопки ролик всё равно играет.
-      debugPrint('Оценка неизвестна: $error');
+      const AppLog('Watch').notice('Оценка неизвестна: $error');
     }
   }
 

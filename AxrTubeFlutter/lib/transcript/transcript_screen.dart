@@ -51,7 +51,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
         AsyncSnapshot(connectionState: != ConnectionState.done) => const _Status(
           icon: Icons.menu_book,
           title: 'Собираем стенограмму',
-          detail: 'Получаем полную дорожку субтитров и убираем повторы.',
+          detail: 'Получаем полную дорожку субтитров, при надобности переводим её на русский и убираем повторы.',
         ),
         AsyncSnapshot(:final data?) when data.sections.isNotEmpty => _ready(data),
         AsyncSnapshot(:final error) => _Status(

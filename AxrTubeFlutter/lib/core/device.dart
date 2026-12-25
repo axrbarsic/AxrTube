@@ -1,5 +1,10 @@
 import 'package:flutter/services.dart';
 
+enum VoiceState { listening, denied, finished, failed }
+
+/// Что расслышал микрофон.
+typedef VoiceNews = ({String? text, VoiceState? state});
+
 /// То, что знает только система телефона.
 abstract interface class Device {
   Future<String> folder();
@@ -13,6 +18,10 @@ abstract interface class Device {
   /// Идёт закачка: свёрнутое приложение усыплять нельзя.
   Future<void> keepAlive({required bool isNeeded});
   Future<void> openPage(Uri page);
+
+  /// Сбой, которым кончился прошлый запуск; `null` — всё было хорошо.
+  Future<({int at, String reason})?> lastExit();
+  Future<void> shareFiles(List<String> paths);
 
   /// Системное окно «Поделиться».
   Future<void> share(String text);
@@ -30,12 +39,16 @@ abstract interface class Device {
   /// Приложение свёрнуто в окошко или вернулось на весь экран.
   Stream<bool> get floating;
 
+  /// Слушает микрофон, пока на поток подписаны.
+  Stream<VoiceNews> voice();
+
   /// Ссылки из «Поделиться» других приложений.
   Stream<String> get links;
 }
 
 class SystemDevice implements Device {
   static const _channel = MethodChannel('axrtube/device');
+  static const _voice = EventChannel('axrtube/voice');
   static const _links = EventChannel('axrtube/links');
   static const _floating = EventChannel('axrtube/floating');
 
@@ -55,6 +68,13 @@ class SystemDevice implements Device {
   @override
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
   @override
+  Future<({int at, String reason})?> lastExit() async => switch (await _channel.invokeMethod<Object?>('lastExit')) {
+    {'at': final int at, 'reason': final String reason} => (at: at, reason: reason),
+    _ => null,
+  };
+  @override
+  Future<void> shareFiles(List<String> paths) => _channel.invokeMethod('shareFiles', paths);
+  @override
   Future<void> share(String text) => _channel.invokeMethod('share', text);
   @override
   Future<bool> save(String text, {required String name, required String type}) async =>
@@ -67,6 +87,11 @@ class SystemDevice implements Device {
   Future<bool> float() async => await _channel.invokeMethod<bool>('float') ?? false;
   @override
   late final Stream<bool> floating = _floating.receiveBroadcastStream().map((isFloating) => isFloating == true);
+  @override
+  Stream<VoiceNews> voice() => _voice.receiveBroadcastStream().map((news) {
+    final map = news as Map, state = map['state'];
+    return (text: map['text'] as String?, state: VoiceState.values.where((one) => one.name == state).firstOrNull);
+  });
   @override
   late final Stream<String> links = _links.receiveBroadcastStream().map((text) => text as String);
 }

@@ -75,3 +75,39 @@ Future<T?> askBelow<T>(
     );
   },
 );
+
+/// Окно с одной строкой ввода; `null` — человек передумал.
+Future<String?> askForText(
+  BuildContext context, {
+  required String title,
+  required String action,
+  String? note,
+  String? hint,
+}) async {
+  final text = TextEditingController();
+  final answer = await showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          if (note != null) Text(note),
+          TextField(
+            controller: text,
+            autofocus: true,
+            decoration: InputDecoration(hintText: hint),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Отмена')),
+        TextButton(onPressed: () => Navigator.of(dialog).pop(text.text.trim()), child: Text(action)),
+      ],
+    ),
+  );
+  // Окно ещё закрывается и держит поле ввода.
+  Future<void>.delayed(const Duration(seconds: 1), text.dispose).ignore();
+  return answer;
+}

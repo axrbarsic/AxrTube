@@ -15,6 +15,9 @@ object YouTubeData {
     const val AGENT = "agent"
     const val MIME = "mime"
 
+    /** Отдельный файл со звуком. */
+    const val SOUND = "sound"
+
     /** Адрес подписан для конкретного клиента, чужой User-Agent YouTube отклоняет. */
     @Volatile var agent = ""
 

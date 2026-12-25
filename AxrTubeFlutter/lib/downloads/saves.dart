@@ -23,6 +23,9 @@ class Saves extends ChangeNotifier {
   final SavedMap _memory;
   final Toasts _toasts;
 
+  /// Качать ли картинку: решают экономия трафика и боевой режим.
+  Future<bool> Function() wantsPicture = () async => false;
+
   List<Video> watchLater = const [];
   String? _next;
   bool isSyncing = false, didFail = false;
@@ -51,17 +54,28 @@ class Saves extends ChangeNotifier {
   bool isSaved(String id) => _library.isWanted(id) || watchLater.any((video) => video.id == id);
 
   /// Только звук и без изменений в аккаунте.
-  void download(Video video) {
+  void download(Video video) => _download(video, withPicture: false);
+
+  /// Кнопка «Скачать»: с картинкой, если экономия трафика её не запрещает.
+  Future<void> downloadUsual(Video video) async => _download(video, withPicture: await wantsPicture());
+
+  void _download(Video video, {required bool withPicture}) {
     if (video.isLive) return _toasts.show('Прямой эфир скачать нельзя');
     _setRemoved(video.id, isRemoved: false);
     final isReady = _library.progress(video.id) == 1;
-    _library.download(video);
-    _toasts.show(isReady ? 'Звук сохранён и доступен без интернета' : 'Сохранение звука в очереди');
+    _library.download(video, withPicture: withPicture);
+    final hasFilm = _library[video.id]?.film != null;
+    _toasts.show(switch ((isReady, isReady ? hasFilm : withPicture)) {
+      (true, true) => 'Видео сохранено и доступно без интернета',
+      (true, false) => 'Звук сохранён и доступен без интернета',
+      (false, true) => 'Сохранение видео в очереди',
+      (false, false) => 'Сохранение звука в очереди',
+    });
   }
 
-  Future<void> save(Video video) async {
+  Future<void> save(Video video, {bool isSoundOnly = false}) async {
     if (video.isLive) return _toasts.show('Прямой эфир скачать нельзя');
-    download(video);
+    _download(video, withPicture: !isSoundOnly && await wantsPicture());
     if (!_account.isSignedIn || watchLater.any((other) => other.id == video.id)) return;
     await _change([video, ...watchLater], video.id, isOn: true);
   }
@@ -105,8 +119,11 @@ class Saves extends ChangeNotifier {
     if (isSyncing || !isForced && last != null && DateTime.now().difference(last) < const Duration(minutes: 5)) return;
     await _read(null);
     if (didFail || !downloadsWatchLater || _memory['combatMode'] == true) return;
+    final withPicture = await wantsPicture();
     for (final video in watchLater.take(autoLimit)) {
-      if (_library.progress(video.id) == null && !_removed.contains(video.id)) _library.download(video);
+      if (_library.progress(video.id) == null && !_removed.contains(video.id)) {
+        _library.download(video, withPicture: withPicture);
+      }
     }
   }
 

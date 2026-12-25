@@ -1,0 +1,75 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
+
+import '../app/version.dart';
+import '../core/device.dart';
+import '../core/saved_map.dart';
+import 'journal.dart';
+
+/// Следит за здоровьем приложения и пишет в журнал: сбои, замирания экрана, нехватку памяти.
+class AppWatch with WidgetsBindingObserver {
+  AppWatch(this._device, this._memory);
+
+  static const _log = AppLog('App'), _beat = Duration(seconds: 1), _hang = Duration(seconds: 3);
+
+  final Device _device;
+  final SavedMap _memory;
+  Timer? _pulse;
+  DateTime _last = DateTime.now();
+
+  Future<void> start() async {
+    final before = FlutterError.onError;
+    FlutterError.onError = (details) {
+      _log.error('[сбой] ${details.exceptionAsString()}\n${_top(details.stack)}');
+      before?.call(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      _log.error('[сбой] $error\n${_top(stack)}');
+      return true;
+    };
+    WidgetsBinding.instance.addObserver(this);
+    _setPulse(isOn: true);
+    await _reportLastExit();
+    _log.notice('[launch] версия $appVersion, ${await _space()}');
+  }
+
+  /// Чем кончился прошлый запуск, знает только система.
+  Future<void> _reportLastExit() async {
+    final exit = await _device.lastExit();
+    if (exit == null || exit.at == _memory['lastExit']) return;
+    _memory['lastExit'] = exit.at;
+    _log.error('[launch] Прошлый запуск оборвался: ${exit.reason}');
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _log.notice('[phase] на экране');
+      _setPulse(isOn: true);
+    } else if (state == AppLifecycleState.paused) {
+      _log.notice('[phase] ушло с экрана');
+      _setPulse(isOn: false);
+    }
+  }
+
+  @override
+  void didHaveMemoryPressure() => _log.error('[memory] телефон просит освободить память');
+
+  /// Пока экран открыт, часы тикают раз в секунду: большой пропуск значит, что приложение не отвечало.
+  void _setPulse({required bool isOn}) {
+    _pulse?.cancel();
+    _last = DateTime.now();
+    if (!isOn) return;
+    _pulse = Timer.periodic(_beat, (_) {
+      final now = DateTime.now(), gap = now.difference(_last);
+      _last = now;
+      if (gap > _hang) _log.error('[hang] экран не отвечал ${(gap.inMilliseconds / 1000).toStringAsFixed(1)} с');
+    });
+  }
+
+  Future<String> _space() async => 'свободно ${await _device.freeSpace() >> 20} МБ';
+
+  static String _top(StackTrace? stack) => '$stack'.split('\n').take(8).join('\n');
+}

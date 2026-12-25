@@ -10,14 +10,18 @@ import '../settings/settings.dart';
 import '../watch/watch_page.dart';
 import '../youtube/errors.dart';
 import '../youtube/source_resolver.dart';
+import '../journal/journal.dart';
 import 'picture_choice.dart';
 import 'places.dart';
 import 'play_queue.dart';
+import 'playback_view.dart';
 import 'player.dart';
 import 'sleep_timer.dart';
 import 'sponsor_skipper.dart';
 import 'track_choice.dart';
 import 'traffic.dart';
+
+export 'playback_view.dart';
 
 typedef Resolve = Future<PlayableSource> Function(String videoId, {bool audioOnly, bool lightest});
 
@@ -97,27 +101,9 @@ class Playback extends ChangeNotifier {
   bool get hasPrevious => _history.isNotEmpty;
   double get speed => settings.speed;
 
-  Duration get length => state.value.duration ?? source?.info.duration ?? current?.duration ?? Duration.zero;
-
-  Duration get left {
-    final left = length - state.value.position;
-    return left.isNegative ? Duration.zero : left;
-  }
-
-  /// Сеть до конца ролика больше не понадобится.
-  bool get isFullyLoaded =>
-      (source?.url.isScheme('file') ?? false) ||
-      length > Duration.zero && state.value.buffered >= length - const Duration(milliseconds: 500);
-
   Future<void> toggle() => player.toggle();
 
-  Future<void> pause() async {
-    if (state.value.isPlaying) await player.toggle();
-  }
-
   Future<void> retry() => _reopen();
-
-  Chapter? get chapter => page?.chapters.where((chapter) => chapter.start <= state.value.position).lastOrNull;
 
   Future<void> setPicture({required bool isOn}) async {
     final id = current?.id;
@@ -191,7 +177,10 @@ class Playback extends ChangeNotifier {
     isOpening = true;
     isShort = asShort;
     _isFinished = false;
-    if (isNew) page = null;
+    if (isNew) {
+      page = null;
+      traffic.restart();
+    }
     _keepCurrent();
     notifyListeners();
     if (isNew || !isAgain) unawaited(sponsors.show(asShort ? null : video));
@@ -212,6 +201,7 @@ class Playback extends ChangeNotifier {
     } on Exception catch (error) {
       if (opening != _opening) return;
       problem = '$error';
+      const AppLog('Player').error('${video.id}: $error');
       needsSignIn = error is SignInRequired;
     }
     if (opening != _opening) return;
@@ -221,8 +211,9 @@ class Playback extends ChangeNotifier {
 
   /// Скачанный звук играет без сети, а при обрыве заменяет и видео.
   Future<PlayableSource> _find(Video video) async {
-    final sound = _saved(video.id)?.source;
-    if (sound != null && isSoundOnly) return sound;
+    final saved = _saved(video.id), sound = saved?.filmSource ?? saved?.source;
+    if (saved != null && isSoundOnly) return saved.source;
+    if (saved?.filmSource case final film?) return film;
     try {
       return await _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode);
     } on Exception {
@@ -239,7 +230,7 @@ class Playback extends ChangeNotifier {
       page = found;
       notifyListeners();
     } on Exception catch (error) {
-      debugPrint('Похожих роликов нет: $error');
+      const AppLog('Player').notice('Похожих роликов нет: $error');
     }
   }
 
@@ -286,14 +277,6 @@ class Playback extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> skip(Duration step) {
-    final to = state.value.position + step, end = length;
-    return player.seek(to < Duration.zero ? Duration.zero : (end > Duration.zero && to > end ? end : to));
-  }
-
-  /// Пока палец на экране, ролик идёт вдвое быстрее.
-  Future<void> hurry({required bool isOn}) => player.setSpeed(isOn ? 2 : speed);
-
   Future<void> skipOffer() async {
     if (sponsors.accept() case final end?) await _leap(end);
   }
@@ -334,12 +317,13 @@ class Playback extends ChangeNotifier {
 
   void _changed(PlayerState now) {
     state.value = now;
-    traffic.record(now.traffic, DateTime.now());
+    traffic.record(now.traffic, DateTime.now(), isCurrent: now.videoId == current?.id);
     if (current == null && !isOpening) _adopt(now);
     // Пока ищем новый ролик, служба ещё рассказывает о прошлом.
     if (current == null || isOpening || now.videoId != current!.id) return;
     if (now.error case final error? when problem == null) {
       problem = 'Не играет: $error';
+      const AppLog('Player').error('${current!.id}: $error');
       return notifyListeners();
     }
     if (now.isEnded) return _ended();

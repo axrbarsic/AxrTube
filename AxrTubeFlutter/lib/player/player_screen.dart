@@ -9,6 +9,7 @@ import '../transcript/captions_model.dart';
 import '../transcript/spoken_view.dart';
 import '../watch/comments_sheet.dart';
 import '../watch/description_panel.dart';
+import '../watch/end_cards.dart';
 import '../watch/share_video.dart';
 import '../watch/up_next_panel.dart';
 import '../watch/watch_details.dart';
@@ -41,6 +42,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Playback _playback = _services.playback;
   late final _model = WatchModel(_services);
   late final _captions = CaptionsModel(_playback, _services.transcripts, onProblem: _services.toasts.show);
+  late final _endCards = EndCardsModel(_playback, _services.tube);
   final _hands = StageHands();
   _Panel? _panel;
   String? _videoId;
@@ -110,6 +112,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _model.dispose();
     _captions.dispose();
+    _endCards.dispose();
     _hands.dispose();
     _drag.dispose();
     super.dispose();
@@ -171,6 +174,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     hands: _hands,
     actions: _actions,
     captions: _captions,
+    endCards: _endCards,
+    stats: _services.stats,
     isCovered: _panel == _Panel.spoken,
     onDrag: (distance) => _drag.value = _hands.isFullScreen ? 0 : distance,
   );

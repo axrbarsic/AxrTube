@@ -7,7 +7,7 @@ import 'player_info.dart';
 
 /// Адрес, который можно отдать плееру: YouTube уже подтвердил, что отдаёт его.
 class PlayableSource {
-  const PlayableSource({required this.info, required this.url, required this.agent, required this.isHls});
+  const PlayableSource({required this.info, required this.url, required this.agent, required this.isHls, this.sound});
 
   final PlayerInfo info;
   final Uri url;
@@ -15,6 +15,9 @@ class PlayableSource {
   /// Адрес подписан для конкретного клиента, чужой User-Agent YouTube отклоняет.
   final String agent;
   final bool isHls;
+
+  /// Звук отдельным файлом: так лежит скачанное видео.
+  final Uri? sound;
 }
 
 /// Находит рабочий источник ролика до того, как о нём узнает плеер.

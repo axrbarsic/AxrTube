@@ -7,16 +7,28 @@ class Traffic {
 
   final _received = <int, double>{};
   int total = 0;
+
+  /// Сколько насчитала служба к прошлому сообщению.
+  int _media = 0;
   DateTime? _seen;
 
   static double _place(DateTime time) => time.millisecondsSinceEpoch * _parts / 1000;
 
-  void record(int bytes, DateTime now) {
-    // Счёт начался заново: открыт другой ролик.
-    if (bytes < total) total = 0;
-    final fresh = bytes - total, end = _place(now);
+  /// Открыт другой ролик.
+  void restart() => total = 0;
+
+  /// Звук и картинка: служба сообщает общее число с начала ролика. Без [isCurrent] она ещё о прошлом.
+  void record(int bytes, DateTime now, {bool isCurrent = true}) {
+    final fresh = bytes < _media ? bytes : bytes - _media;
+    _media = bytes;
+    add(isCurrent ? fresh : 0, now);
+  }
+
+  /// Всё остальное: страницы, обложки, субтитры, закачки.
+  void add(int fresh, DateTime now) {
+    final end = _place(now);
     final start = max(min(_seen == null ? end : _place(_seen!), end - 0.001), end - _window * _parts);
-    total = bytes;
+    total += fresh;
     _seen = now;
     if (fresh <= 0) return;
     // Байты ложатся равномерно на всё время между двумя сообщениями.

@@ -48,7 +48,9 @@ void main() {
     expect(traffic.speed(at(2000)), closeTo(100000, 12000));
     expect((traffic.total, traffic.speed(at(4000)), traffic.isQuiet(at(4000))), (200000, 0, false));
     expect(traffic.isQuiet(at(40000)), isTrue);
-    traffic.record(500, at(41000));
+    traffic
+      ..restart()
+      ..record(500, at(41000));
     expect(traffic.total, 500);
     expect((Traffic.kilobytes(12345678), Traffic.bytes(1234567)), ('12\u202F346 КБ', '1,2 МБ'));
     expect((Traffic.scaleTop(0), Traffic.scaleTop(120000)), (50000, 200000));
