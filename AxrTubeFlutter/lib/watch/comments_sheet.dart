@@ -6,6 +6,7 @@ import '../app/services.dart';
 import '../feed/feed_view.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
+import '../look/press.dart';
 import '../look/pictures.dart';
 import 'comments.dart';
 import 'comments_model.dart';
@@ -60,7 +61,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
       listenable: _model,
       builder: (context, _) => Column(
         children: [
-          PanelHeader(title: 'Комментарии', onClose: widget.onClose),
+          PanelHeader(title: 'Комментарии', onClose: widget.onClose, top: 12, bottom: 10),
           if (_model.orders.length > 1)
             ChipRow(
               items: _model.orders,
@@ -145,22 +146,23 @@ class _CommentsPanelState extends State<CommentsPanel> {
 
 /// Заголовок панели под роликом с крестиком.
 class PanelHeader extends StatelessWidget {
-  const PanelHeader({required this.title, required this.onClose, this.extra, super.key});
+  const PanelHeader({required this.title, required this.onClose, this.extra, this.top = 8, this.bottom = 8, super.key});
 
   final String title;
   final VoidCallback onClose;
+  final double top, bottom;
   final Widget? extra;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+    padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
     child: Row(
       children: [
         Expanded(
           child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ),
         ?extra,
-        IconButton(icon: const Icon(Icons.close), tooltip: 'Закрыть', onPressed: onClose),
+        IconPress(Icons.close, label: 'Закрыть', size: 20.4, side: 40, color: Look.of(context).primary, onTap: onClose),
       ],
     ),
   );

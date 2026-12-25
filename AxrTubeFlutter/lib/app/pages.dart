@@ -7,8 +7,8 @@ import '../settings/settings.dart';
 /// Вкладки нижней панели.
 enum AppTab {
   home('Главная', Icons.home_outlined, Icons.home),
-  shorts('Shorts', Icons.video_library_outlined, Icons.video_library),
-  subscriptions('Подписки', Icons.subscriptions_outlined, Icons.subscriptions),
+  shorts('Shorts', Icons.subscriptions_outlined, Icons.subscriptions),
+  subscriptions('Подписки', Icons.video_library_outlined, Icons.video_library),
   downloads('Скачанное', Icons.arrow_circle_down_outlined, Icons.arrow_circle_down),
   you('Вы', Icons.account_circle_outlined, Icons.account_circle);
 

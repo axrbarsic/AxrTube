@@ -220,7 +220,7 @@ class _SpokenViewState extends State<SpokenView> {
           width: side,
           height: side,
           decoration: BoxDecoration(color: look.background.withValues(alpha: 0.55), shape: BoxShape.circle),
-          child: Icon(icon, size: widget.isStage ? 18 : 15, color: look.accent),
+          child: Icon(icon, size: widget.isStage ? 18 : 14.4, color: look.accent),
         ),
       ),
     );

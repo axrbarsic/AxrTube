@@ -24,6 +24,8 @@
 ## Ещё не перенесено
 
 - Полный список с причинами: [`../Tools/parity_known.txt`](../Tools/parity_known.txt). Новое расхождение находит `Tools/check_parity.py`.
+- Экраны сверяет `Tools/twin/compare.sh`: 12 экранов, отдельно для iPhone и Android. Осознанные отличия с причинами:
+  [`../contracts/screens_known.txt`](../contracts/screens_known.txt).
 - Написание комментариев и ответов: для него нужен отдельный вход через сайт YouTube, проверить его можно только на телефоне.
 - Виджет и расширение браузера.
 

@@ -70,12 +70,16 @@ class _Button extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Icon(isOn ? tab.chosenIcon : tab.icon, size: 24, color: color),
+                Icon(isOn ? tab.chosenIcon : tab.icon, size: 26.4, color: color),
                 if (tab == AppTab.subscriptions) Positioned(right: -5, top: -1, child: _NewsDot(services: services)),
                 if (showsCount) Positioned(left: 14, top: -5, child: DownloadCount(library: services.library)),
               ],
             ),
-            Text(tab.title, maxLines: 1, style: TextStyle(fontSize: 10, height: 1.1, color: color)),
+            Text(
+              tab.title,
+              maxLines: 1,
+              style: TextStyle(fontSize: 10, fontWeight: isOn ? FontWeight.w500 : FontWeight.normal, color: color),
+            ),
           ],
         ),
       ),

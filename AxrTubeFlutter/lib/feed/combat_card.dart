@@ -80,7 +80,6 @@ class CombatCard extends StatelessWidget {
     return DefaultTextStyle.merge(
       style: TextStyle(
         fontSize: 13,
-        height: 1.38,
         color: look.secondary,
         // Ореол цвета фона отделяет буквы от пёстрой обложки.
         shadows: hasCover
@@ -110,7 +109,6 @@ class CombatCard extends StatelessWidget {
   Widget _title(Look look, bool isFinished) {
     final style = TextStyle(
       fontSize: 17,
-      height: 1.294,
       fontWeight: FontWeight.w600,
       color: playing != null
           ? look.accent
@@ -204,7 +202,7 @@ class _Cover extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Picture(links, isCover: true),
+            Picture(links, isCover: true, placeholder: const SizedBox.expand()),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: [veil(0.86), veil(0.68), veil(0.34)], stops: const [0, 0.45, 1]),

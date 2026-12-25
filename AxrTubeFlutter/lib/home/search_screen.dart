@@ -79,9 +79,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _bar(BuildContext context) {
     final look = Look.of(context);
     Widget button(IconData icon, String title, VoidCallback action) =>
-        IconPress(icon, label: title, side: 42, color: look.primary, onTap: action);
+        IconPress(icon, label: title, side: 42, size: 21.6, color: look.primary, onTap: action);
     return Container(
-      height: 48,
+      height: 44,
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),

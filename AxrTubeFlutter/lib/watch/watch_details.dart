@@ -85,7 +85,6 @@ class WatchDetails extends StatelessWidget {
     final look = Look.of(context), video = model.video!, page = Scope.of(context).playback.page;
     final views = page?.views ?? video.views, date = Wording.published(video.published ?? page?.published ?? '');
     return Press(
-      label: 'Описание: ${video.title}',
       onTap: onDescription,
       child: Container(
         width: double.infinity,
@@ -175,7 +174,7 @@ class WatchDetails extends StatelessWidget {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: look.primary),
               ),
             ),
-            Icon(Icons.unfold_more, size: 17, color: look.secondary),
+            Icon(Icons.unfold_more, size: 14.4, color: look.secondary),
           ],
         ),
       ),

@@ -57,6 +57,26 @@ class Channels {
   Future<Relation> relation(String videoId) async =>
       Relation.read(await _tube.send('next', ClientProfile.tv, {'videoId': videoId}, account: await _account()));
 
+  /// Подписан ли человек на автора ролика. Из всего ответа нужны два слова, это меньше килобайта.
+  Future<({String channelId, bool isOn})?> subscription(String videoId) async {
+    const button = 'subscribeButtonRenderer(subscribed,channelId)';
+    final page = await _tube.send(
+      'next',
+      ClientProfile.tv,
+      {'videoId': videoId},
+      account: await _account(),
+      fields:
+          'transportControls.transportControlsRenderer.buttons.button.$button,'
+          'contents.singleColumnWatchNextResults.results.results.contents.itemSectionRenderer.contents'
+          '.videoMetadataRenderer.owner.videoOwnerRenderer.subscribeButton.$button',
+    );
+    for (final found in page.all('subscribeButtonRenderer')) {
+      final id = found['channelId'].string, isOn = found['subscribed'].raw;
+      if (id != null && isOn is bool) return (channelId: id, isOn: isOn);
+    }
+    return null;
+  }
+
   Future<void> subscribe(String channelId, {required bool isOn}) =>
       _act(isOn ? 'subscription/subscribe' : 'subscription/unsubscribe', {
         'channelIds': [channelId],

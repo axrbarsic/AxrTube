@@ -28,7 +28,9 @@ class _PictureState extends State<Picture> {
 
   @override
   Widget build(BuildContext context) {
-    final empty = widget.placeholder ?? const SizedBox.expand();
+    final empty =
+        widget.placeholder ??
+        (widget.isCover ? ColoredBox(color: Look.of(context).emptyCover) : const SizedBox.expand());
     if (_place >= widget.links.length) return empty;
     final link = widget.links[_place];
     return LayoutBuilder(

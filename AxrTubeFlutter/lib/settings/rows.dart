@@ -85,7 +85,7 @@ class SettingsRow extends StatelessWidget {
                 spacing: 4,
                 children: [
                   Text(title, style: TextStyle(fontSize: 17, color: color ?? look.primary)),
-                  if (note case final note?) Text(note, style: TextStyle(fontSize: 13, color: look.secondary)),
+                  if (note case final note?) Text(note, style: TextStyle(fontSize: 13, color: look.note)),
                 ],
               ),
             ),

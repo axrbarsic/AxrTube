@@ -10,7 +10,7 @@ class SkipButton extends StatelessWidget {
     required this.playback,
     required this.isForward,
     required this.color,
-    this.size = 32,
+    this.size = 38.4,
     this.onTap,
     super.key,
   });

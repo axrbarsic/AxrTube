@@ -94,7 +94,23 @@ class Followed extends ChangeNotifier {
   }
 
   /// `null`, пока список аккаунта не получен.
-  bool? contains(String id) => isLoaded ? _found.any((channel) => channel.id == id) : null;
+  bool? contains(String id) => isLoaded ? _found.any((channel) => channel.id == id) : _known[id];
+
+  final _known = <String, bool>{}, _asked = <String>{};
+
+  /// Узнаёт об одном канале, не загружая весь список. `video` — любой его ролик.
+  Future<void> ask(String channel, String video) async {
+    if (contains(channel) != null || !_asked.add(video)) return;
+    try {
+      final found = await _channels.subscription(video);
+      // У совместного ролика кнопка может относиться к другому автору.
+      if (found == null || found.channelId != channel || !_account.isSignedIn) return;
+      _known[channel] = found.isOn;
+      notifyListeners();
+    } on Exception {
+      // Кнопка останется без ответа, а нажатие на неё спросит ещё раз.
+    }
+  }
 
   void togglePin(Channel channel) {
     final list = pinned;
@@ -106,6 +122,8 @@ class Followed extends ChangeNotifier {
     if (_wasSignedIn == _account.isSignedIn) return;
     _wasSignedIn = _account.isSignedIn;
     _found = const [];
+    _known.clear();
+    _asked.clear();
     isLoaded = false;
     unawaited(refresh());
   }
@@ -148,6 +166,7 @@ class Followed extends ChangeNotifier {
     } else {
       _keep('followed', [..._saved('followed').where((other) => other.id != channel.id), if (isOn) channel]);
     }
+    _known[channel.id] = isOn;
     _found = [..._found.where((other) => other.id != channel.id), if (isOn) channel]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     notifyListeners();

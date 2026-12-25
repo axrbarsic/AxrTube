@@ -23,6 +23,8 @@
 - «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
   Сбой повторяется по номеру.
 - Сравнение с версией на Swift: `python3 ../Tools/check_parity.py` — по составу, `../Tools/pull_journal.sh` — по журналам
+- Сверка экранов со Swift на Mac: `../Tools/twin/compare.sh` — обе версии проходят одни шаги с одними ответами YouTube, а отчёт с
+  картинками называет разницу в словах, шрифтах, цветах, отступах и кнопках. Другой размер экрана расхождением не считается
   обеих версий с одного телефона.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
 - Файл для установки: `flutter build apk --release --target-platform android-arm64`.

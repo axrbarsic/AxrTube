@@ -183,7 +183,16 @@ class _Guest extends StatelessWidget {
           Row(
             spacing: 14,
             children: [
-              Icon(Icons.account_circle, size: 68, color: look.secondary),
+              // У знака на iPhone своя строка ниже рисунка: он немного выступает за неё.
+              SizedBox(
+                width: 62,
+                height: 48,
+                child: OverflowBox(
+                  maxWidth: 80,
+                  maxHeight: 80,
+                  child: Icon(Icons.account_circle, size: 77, color: look.secondary),
+                ),
+              ),
               const Expanded(
                 child: Text('Вы не вошли в аккаунт', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               ),
@@ -207,7 +216,7 @@ class _Guest extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  Icon(Icons.account_circle_outlined, size: 19, color: look.accent),
+                  Icon(Icons.account_circle_outlined, size: 16.8, color: look.accent),
                   Text(
                     'Войти',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: look.accent),

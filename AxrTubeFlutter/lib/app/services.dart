@@ -118,6 +118,8 @@ class Services {
       isSignedIn: () => account.isSignedIn,
     );
     playback.addListener(_played);
+    _wasCombat = settings.combatMode;
+    settings.addListener(_modeChanged);
   }
 
   static Future<Services> start() async {
@@ -186,6 +188,15 @@ class Services {
 
   void _finished(String id) {
     if (settings.deletesWatched && library[id] != null) saves.removeLocal(id);
+  }
+
+  late bool _wasCombat;
+
+  /// Режим переключают из шапки, плеера и настроек, а сообщение о нём одно.
+  void _modeChanged() {
+    if (_wasCombat == settings.combatMode) return;
+    _wasCombat = settings.combatMode;
+    toasts.show(_wasCombat ? 'Боевой режим: только звук' : 'Боевой режим выключен');
   }
 
   /// Открытый ролик новым больше не считается, где бы он ни встретился.

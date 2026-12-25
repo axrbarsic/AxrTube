@@ -128,18 +128,18 @@ class _Label extends StatelessWidget {
       decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(12)),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 3,
+        spacing: 4,
         children: [
           SizedBox(
-            height: 21,
-            child: Center(child: icon ?? Icon(iconData, size: 21, color: color)),
+            height: 20,
+            child: Center(child: icon ?? Icon(iconData, size: 21.6, color: color)),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               title,
               maxLines: 1,
-              style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w500, color: color),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: color),
             ),
           ),
         ],

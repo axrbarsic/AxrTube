@@ -1,0 +1,618 @@
+{
+ "/youtubei/v1/browse": {
+  "header": {
+   "c4TabbedHeaderRenderer": {
+    "title": "Канал 2",
+    "subscriberCountText": {
+     "simpleText": "1,2 млн подписчиков"
+    }
+   }
+  },
+  "contents": [
+   {
+    "videoRenderer": {
+     "videoId": "video000000",
+     "title": {
+      "simpleText": "Как устроен синтезатор: от генератора до фильтра"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 1",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC0"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "9:00"
+     },
+     "viewCountText": {
+      "simpleText": "12 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "5 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000001",
+     "title": {
+      "simpleText": "Ночной джаз для работы"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 2",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC1"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "10:01"
+     },
+     "viewCountText": {
+      "simpleText": "22 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "6 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000002",
+     "title": {
+      "simpleText": "Большой разговор о космосе с астрофизиком"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 3",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC2"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "11:02"
+     },
+     "viewCountText": {
+      "simpleText": "32 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "7 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000003",
+     "title": {
+      "simpleText": "Почему море солёное"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 4",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC3"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "12:03"
+     },
+     "viewCountText": {
+      "simpleText": "42 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "8 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000004",
+     "title": {
+      "simpleText": "История одного моста"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 5",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC4"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "13:04"
+     },
+     "viewCountText": {
+      "simpleText": "52 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "9 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000005",
+     "title": {
+      "simpleText": "Как варят сыр в горах"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 6",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC5"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "14:05"
+     },
+     "viewCountText": {
+      "simpleText": "62 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "10 дней назад"
+     }
+    }
+   }
+  ]
+ },
+ "/youtubei/v1/search": {
+  "header": {
+   "c4TabbedHeaderRenderer": {
+    "title": "Канал 2",
+    "subscriberCountText": {
+     "simpleText": "1,2 млн подписчиков"
+    }
+   }
+  },
+  "contents": [
+   {
+    "videoRenderer": {
+     "videoId": "video000000",
+     "title": {
+      "simpleText": "Как устроен синтезатор: от генератора до фильтра"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 1",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC0"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "9:00"
+     },
+     "viewCountText": {
+      "simpleText": "12 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "5 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000001",
+     "title": {
+      "simpleText": "Ночной джаз для работы"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 2",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC1"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "10:01"
+     },
+     "viewCountText": {
+      "simpleText": "22 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "6 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000002",
+     "title": {
+      "simpleText": "Большой разговор о космосе с астрофизиком"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 3",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC2"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "11:02"
+     },
+     "viewCountText": {
+      "simpleText": "32 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "7 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000003",
+     "title": {
+      "simpleText": "Почему море солёное"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 4",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC3"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "12:03"
+     },
+     "viewCountText": {
+      "simpleText": "42 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "8 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000004",
+     "title": {
+      "simpleText": "История одного моста"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 5",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC4"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "13:04"
+     },
+     "viewCountText": {
+      "simpleText": "52 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "9 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "video000005",
+     "title": {
+      "simpleText": "Как варят сыр в горах"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 6",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC5"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "14:05"
+     },
+     "viewCountText": {
+      "simpleText": "62 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "10 дней назад"
+     }
+    }
+   }
+  ]
+ },
+ "/youtubei/v1/next": {
+  "contents": {
+   "twoColumnWatchNextResults": {
+    "results": {
+     "videoOwnerRenderer": {
+      "title": {
+       "simpleText": "Канал 2"
+      },
+      "subscriberCountText": {
+       "simpleText": "1,2 млн подписчиков"
+      },
+      "navigationEndpoint": {
+       "browseEndpoint": {
+        "browseId": "UC1"
+       }
+      }
+     },
+     "videoSecondaryInfoRenderer": {
+      "attributedDescription": {
+       "content": "Музыка для работы ночью. Начало в 0:15, сайт https://axr.test"
+      }
+     }
+    },
+    "secondaryResults": [
+     {
+      "videoRenderer": {
+       "videoId": "video000000",
+       "title": {
+        "simpleText": "Как устроен синтезатор: от генератора до фильтра"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 1",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC0"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "9:00"
+       },
+       "viewCountText": {
+        "simpleText": "12 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "5 дней назад"
+       }
+      }
+     },
+     {
+      "videoRenderer": {
+       "videoId": "video000001",
+       "title": {
+        "simpleText": "Ночной джаз для работы"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 2",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC1"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "10:01"
+       },
+       "viewCountText": {
+        "simpleText": "22 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "6 дней назад"
+       }
+      }
+     },
+     {
+      "videoRenderer": {
+       "videoId": "video000002",
+       "title": {
+        "simpleText": "Большой разговор о космосе с астрофизиком"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 3",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC2"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "11:02"
+       },
+       "viewCountText": {
+        "simpleText": "32 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "7 дней назад"
+       }
+      }
+     },
+     {
+      "videoRenderer": {
+       "videoId": "video000003",
+       "title": {
+        "simpleText": "Почему море солёное"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 4",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC3"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "12:03"
+       },
+       "viewCountText": {
+        "simpleText": "42 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "8 дней назад"
+       }
+      }
+     },
+     {
+      "videoRenderer": {
+       "videoId": "video000004",
+       "title": {
+        "simpleText": "История одного моста"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 5",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC4"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "13:04"
+       },
+       "viewCountText": {
+        "simpleText": "52 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "9 дней назад"
+       }
+      }
+     },
+     {
+      "videoRenderer": {
+       "videoId": "video000005",
+       "title": {
+        "simpleText": "Как варят сыр в горах"
+       },
+       "ownerText": {
+        "runs": [
+         {
+          "text": "Канал 6",
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC5"
+           }
+          }
+         }
+        ]
+       },
+       "lengthText": {
+        "simpleText": "14:05"
+       },
+       "viewCountText": {
+        "simpleText": "62 345 просмотров"
+       },
+       "publishedTimeText": {
+        "simpleText": "10 дней назад"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "/youtubei/v1/player": {
+  "playabilityStatus": {
+   "status": "OK"
+  },
+  "videoDetails": {
+   "videoId": "$id",
+   "title": "Ночной джаз для работы",
+   "author": "Канал 2",
+   "lengthSeconds": "600",
+   "viewCount": "22345",
+   "shortDescription": "Музыка для работы ночью. Начало в 0:15, сайт https://axr.test",
+   "channelId": "UC1"
+  },
+  "streamingData": {
+   "formats": [
+    {
+     "itag": 18,
+     "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+     "url": "http://127.0.0.1:8765/clip.mp4?clen=9",
+     "bitrate": 1
+    }
+   ],
+   "adaptiveFormats": [
+    {
+     "itag": 140,
+     "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+     "bitrate": 1,
+     "url": "https://media.axr.test/videoplayback?itag=140&mime=audio/mp4&clen=9"
+    }
+   ]
+  },
+  "captions": {
+   "playerCaptionsTracklistRenderer": {
+    "captionTracks": [
+     {
+      "baseUrl": "https://www.youtube.com/captions",
+      "languageCode": "ru"
+     }
+    ]
+   }
+  }
+ }
+}

@@ -70,7 +70,7 @@ class CombatDeck extends StatelessWidget {
             child: Row(
               spacing: 6,
               children: [
-                Icon(Icons.offline_bolt, size: 20, color: look.accent),
+                Icon(Icons.offline_bolt, size: 18, color: look.accent),
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -92,7 +92,7 @@ class CombatDeck extends StatelessWidget {
             width: 44,
             height: 32,
             decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
-            child: Icon(Icons.graphic_eq, size: 18, color: look.accent),
+            child: Icon(Icons.graphic_eq, size: 16.8, color: look.accent),
           ),
         ),
         const SizedBox(width: 8),
@@ -138,7 +138,7 @@ class CombatDeck extends StatelessWidget {
     return Row(
       children: [
         clock(Wording.clock(place), TextAlign.left),
-        SkipButton(playback: playback, isForward: false, color: look.primary, size: 34, onTap: hands.hide),
+        SkipButton(playback: playback, isForward: false, color: look.primary, size: 36, onTap: hands.hide),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Opacity(
@@ -158,7 +158,7 @@ class CombatDeck extends StatelessWidget {
             ),
           ),
         ),
-        SkipButton(playback: playback, isForward: true, color: look.primary, size: 34, onTap: hands.hide),
+        SkipButton(playback: playback, isForward: true, color: look.primary, size: 36, onTap: hands.hide),
         clock(playback.length > Duration.zero && !left.isNegative ? '−${Wording.clock(left)}' : '', TextAlign.right),
       ],
     );

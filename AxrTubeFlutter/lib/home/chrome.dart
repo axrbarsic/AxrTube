@@ -80,7 +80,7 @@ class TopBar extends StatelessWidget {
               builder: (_, _) => IconPress(
                 settings.combatMode ? Icons.offline_bolt : Icons.offline_bolt_outlined,
                 label: 'Боевой режим',
-                size: 25,
+                size: 26.4,
                 color: settings.combatMode ? look.accent : look.primary,
                 onTap: () => settings.combatMode = !settings.combatMode,
               ),
@@ -88,7 +88,7 @@ class TopBar extends StatelessWidget {
             IconPress(
               Icons.search,
               label: 'Поиск',
-              size: 25,
+              size: 24,
               color: look.primary,
               onTap: () => services.pages.open(const SearchScreen()),
             ),
@@ -96,7 +96,7 @@ class TopBar extends StatelessWidget {
               IconPress(
                 Icons.settings_outlined,
                 label: 'Настройки',
-                size: 23,
+                size: 24,
                 color: look.primary,
                 onTap: () => services.pages.open(const SettingsScreen()),
               ),

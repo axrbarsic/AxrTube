@@ -131,10 +131,11 @@ void main() {
   testWidgets('описание, похожие и канал из плеера', (tester) async {
     await start(tester);
     await openSecond(tester);
-    await press(tester, 'Описание: ${titles[1]}');
+    await tester.tap(find.textContaining('...ещё', findRichText: true));
+    await tester.pumpAndSettle();
     expect(find.text('Показать текст видео'), findsOneWidget);
     await _shoot(tester, 'description');
-    await tester.tap(find.byTooltip('Закрыть'));
+    await tester.tap(button('Закрыть').last);
     await tester.pumpAndSettle();
     expect(find.text('Показать текст видео'), findsNothing);
     await tester.tap(find.descendant(of: page, matching: find.text('Канал 2')).first);
@@ -227,7 +228,7 @@ void main() {
     await tester.tap(find.text('Комментарии'));
     await settle(tester);
     await _shoot(tester, 'comments');
-    await tester.tap(find.byTooltip('Закрыть'));
+    await tester.tap(button('Закрыть').last);
     await settle(tester);
     expect(find.text('Комментарии'), findsOneWidget);
   });

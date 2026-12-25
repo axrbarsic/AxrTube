@@ -32,6 +32,26 @@ void main() {
     expect((fresh.id, fresh.title, fresh.about), ('UC2', 'Б', '7 млн • 90 видео'));
   });
 
+  test('подписка: один короткий вопрос, совместный ролик не путает каналы', () async {
+    var body = '{"c":[{"subscribeButtonRenderer":{"channelId":"UC1","subscribed":true}}]}';
+    late Uri asked;
+    final channels = Channels(
+      InnerTube(
+        MockClient((request) async {
+          asked = request.url;
+          return http.Response(body, 200);
+        }),
+        token: () async => 'мой',
+      ),
+    );
+    expect(await channels.subscription('v'), (channelId: 'UC1', isOn: true));
+    expect(asked.queryParameters['fields'], contains('subscribeButtonRenderer(subscribed,channelId)'));
+    body = '{"c":[{"subscribeButtonRenderer":{"channelId":"UC2","subscribed":false}}]}';
+    expect(await channels.subscription('v'), (channelId: 'UC2', isOn: false));
+    body = '{}';
+    expect(await channels.subscription('v'), null);
+  });
+
   test('оценка: запрос с ключом, при отказе кнопка возвращается', () async {
     final sent = <String>[];
     var status = 200;

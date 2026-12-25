@@ -32,3 +32,4 @@ GoogleService-Info.plist
 .venv/
 Tools/.phone/
 experiments/
+Tools/twin/donor/.work/

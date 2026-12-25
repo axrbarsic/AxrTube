@@ -65,7 +65,7 @@ class _Bubble extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(
             fontSize: 15,
             fontWeight: FontWeight.w600,
             color: Colors.white,

@@ -33,11 +33,15 @@ class WatchModel extends ChangeNotifier {
   void _changed() {
     if (_isClosed) return;
     // В боевом режиме сеть тратится только на звук: об оценке спросим, когда её поставят.
-    if (!_services.settings.combatMode) {
-      unawaited(_relation.show(_services.account.isSignedIn ? video?.id : null));
+    final isCombat = _services.settings.combatMode, isSignedIn = _services.account.isSignedIn;
+    if (!isCombat) unawaited(_relation.show(isSignedIn ? video?.id : null));
+    // Подписки гостя лежат на телефоне, сети они не просят.
+    if (!isCombat || !isSignedIn) {
       if (!_services.followed.isLoaded && !_services.followed.isLoading && _services.followed.problem == null) {
         unawaited(_services.followed.open());
       }
+    } else if (channelId case final channel? when video != null) {
+      unawaited(_services.followed.ask(channel, video!.id));
     }
     notifyListeners();
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../settings/settings.dart';
@@ -88,6 +89,12 @@ class Look extends ThemeExtension<Look> {
   final Color previewTitle;
   final bool isDark, isMatrix, hasGreenCovers;
 
+  /// Пояснение под строкой настроек: у iPhone оно светлее обычного второго цвета.
+  Color get note => isMatrix ? secondary : (isDark ? const Color(0x99EBEBF5) : const Color(0x993C3C43));
+
+  /// Тень поверх пустой обложки, пока картинка не пришла.
+  Color get emptyCover => isDark ? const Color(0x17EBEBF5) : const Color(0x173C3C43);
+
   static Look of(BuildContext context) => Theme.of(context).extension<Look>()!;
 
   /// Без явного выбора приложение берёт тему телефона.
@@ -105,6 +112,7 @@ class Look extends ThemeExtension<Look> {
       scaffoldBackgroundColor: background,
       canvasColor: background,
       dividerColor: divider,
+      typography: _typography,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
       colorScheme: ColorScheme.fromSeed(
@@ -122,16 +130,48 @@ class Look extends ThemeExtension<Look> {
         foregroundColor: primary,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: primary),
       ),
       bottomSheetTheme: BottomSheetThemeData(backgroundColor: elevated, surfaceTintColor: Colors.transparent),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: secondary, strokeWidth: 2.5),
       extensions: [this],
     );
     return base.copyWith(
+      appBarTheme: base.appBarTheme.copyWith(
+        titleTextStyle: base.textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, color: primary),
+      ),
       textTheme: base.textTheme.apply(bodyColor: primary, displayColor: primary),
     );
   }
+
+  /// Material раздвигает буквы и строки. Здесь надписи стоят так, как их задумал шрифт телефона, и как в версии на Swift.
+  static Typography get _typography =>
+      Typography.material2021(platform: defaultTargetPlatform, englishLike: _plain, dense: _plain, tall: _plain);
+  static final _plain = () {
+    TextStyle style(double size, [FontWeight weight = FontWeight.normal]) => TextStyle(
+      inherit: false,
+      fontSize: size,
+      fontWeight: weight,
+      letterSpacing: 0,
+      textBaseline: TextBaseline.alphabetic,
+    );
+    return TextTheme(
+      displayLarge: style(57),
+      displayMedium: style(45),
+      displaySmall: style(36), //
+      headlineLarge: style(32),
+      headlineMedium: style(28),
+      headlineSmall: style(24),
+      titleLarge: style(22),
+      titleMedium: style(16, FontWeight.w500),
+      titleSmall: style(14, FontWeight.w500),
+      bodyLarge: style(16),
+      bodyMedium: style(14),
+      bodySmall: style(12),
+      labelLarge: style(14, FontWeight.w500),
+      labelMedium: style(12, FontWeight.w500),
+      labelSmall: style(11, FontWeight.w500),
+    );
+  }();
 
   @override
   Look copyWith() => this;
