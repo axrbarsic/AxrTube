@@ -93,7 +93,7 @@ class _SpokenViewState extends State<SpokenView> {
   /// Выбранный вид. Если код не пошёл, вместо него полотно.
   TranscriptStyle get _picked {
     final style = _services.settings.transcriptStyle;
-    return style == TranscriptStyle.code && !TranscriptStyle.hasCode ? TranscriptStyle.sheet : style;
+    return style.isOffered ? style : TranscriptStyle.sheet;
   }
 
   /// YouTube назвал срок. В свёрнутом приложении не спрашиваем: ждём, пока его откроют.
@@ -205,6 +205,7 @@ class _SpokenViewState extends State<SpokenView> {
         _button(
           look,
           switch (style.next) {
+            TranscriptStyle.flight => Icons.landscape,
             TranscriptStyle.sea => Icons.auto_awesome,
             TranscriptStyle.wall => Icons.format_align_justify,
             TranscriptStyle.code => Icons.code,
@@ -240,7 +241,14 @@ class _SpokenViewState extends State<SpokenView> {
   }
 
   void _failed(TranscriptStyle style) {
-    style == TranscriptStyle.code ? TranscriptStyle.hasCode = false : _isRefused = true;
+    switch (style) {
+      case TranscriptStyle.code:
+        TranscriptStyle.hasCode = false;
+      case TranscriptStyle.flight:
+        TranscriptStyle.hasFlight = false;
+      case _:
+        _isRefused = true;
+    }
     setState(() {});
     _changed();
   }

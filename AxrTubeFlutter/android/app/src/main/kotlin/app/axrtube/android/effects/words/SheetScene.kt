@@ -6,6 +6,7 @@ import app.axrtube.android.effects.SceneTools
 import app.axrtube.android.effects.SoundState
 import app.axrtube.android.effects.Target
 import app.axrtube.android.effects.TargetPair
+import app.axrtube.android.effects.WavesScene
 import app.axrtube.android.effects.clearTo
 import app.axrtube.android.effects.drawToScreen
 import app.axrtube.android.effects.drawWhole
@@ -17,6 +18,7 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
     private val script: SheetScript = if (style.isCode) CodeScript(tools.code) else SpeechScript { speech }
     private val smoke = Program(tools.files, "screen.vert", "sheet_smoke.frag")
     private val paint = Program(tools.files, "sheet_point.vert", "sheet_color.frag")
+    private val under = if (style.under > 0) WavesScene(tools.files, style.under, WavesScene.SPARKS / 2) else null
     private val nodes = Target(Target.Format.PLACES, SheetStyle.COLUMNS, style.rows)
     private val rubber = Rubber(style)
     private val sheet = SheetState()
@@ -43,11 +45,15 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
         sheet.advance(frame.state.step, frame.state.swing, frame.high)
         val page = page
         val ink = ink
-        if (page != null && ink != null) paint(frame, page, ink) else {
-            drawToScreen(frame.width, frame.height)
-            clearTo(frame.palette)
-        }
+        if (page != null && ink != null) paint(frame, page, ink) else ground(frame)
         sheet.spendKnock()
+    }
+
+    /** То, на чём лежит полотно: ровный фон или полёт над хребтами. */
+    private fun ground(frame: EffectFrame) {
+        if (under != null) return under.draw(frame)
+        drawToScreen(frame.width, frame.height)
+        clearTo(frame.palette)
     }
 
     /** Держит звучащее слово в набранном куске. Соседний кусок подменяется незаметно, далёкий открывается сразу. */
@@ -89,11 +95,15 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
             drawWhole()
             air.swap()
         }
-        drawToScreen(frame.width, frame.height)
-        clearTo(frame.palette)
+        ground(frame)
+        if (under != null) {
+            GL.glEnable(GL.GL_BLEND)
+            GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA)
+        }
         paint.use("nodes" to nodes, "page" to ink, "air" to air.now)
         paint.set(values)
         GL.glDrawArrays(GL.GL_TRIANGLES, 0, (SheetStyle.COLUMNS - 1) * (style.rows - 1) * 6)
+        GL.glDisable(GL.GL_BLEND)
     }
 
     private fun values(frame: EffectFrame, page: SheetPage): Map<String, Any> {
@@ -107,6 +117,7 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
             "s.grab" to if (pull != null) 1f else 0f, "s.time" to (sheet.time % 3600).toFloat(), "s.scroll" to sheet.scroll,
             "s.level" to state.level, "s.hit" to state.hit, "s.glow" to sheet.glow, "s.plume" to style.plume,
             "s.flow" to sheet.step.toFloat() * max(state.presence, if (pull != null) 1f else 0f), "rows" to style.rows, "isCode" to if (style.isCode) 1 else 0,
+            "isClear" to if (under != null) 1 else 0,
         )
     }
 

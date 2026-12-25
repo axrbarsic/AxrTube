@@ -4,7 +4,12 @@ import kotlin.math.min
 import android.opengl.GLES30 as GL
 
 /** «Волны 3D»: полёт над ущельем, рельеф которого поднимает звук. */
-class WavesScene(files: ShaderFiles) : EffectScene {
+class WavesScene(
+    files: ShaderFiles,
+    /** Доля чёткости экрана: под текстом хватает меньшей. */
+    private val part: Float = 1f,
+    private val sparks: Int = SPARKS,
+) : EffectScene {
     private val rise = Program(files, "screen.vert", "waves_rise.frag")
     private val sky = Program(files, "waves_sky.vert", "light.frag")
     private val rock = Program(files, "waves_rock.vert", "waves_rock.frag")
@@ -37,30 +42,33 @@ class WavesScene(files: ShaderFiles) : EffectScene {
         flight.marks(marks)
         history.fill(ear.history)
         path.fill(marks)
-        val scene = prepare(frame.width, frame.height)
-        val values = values(frame)
+        val scene = prepare((frame.width * part).toInt(), (frame.height * part).toInt())
+        val values = values(frame, scene)
 
         grid.draw()
         rise.use("history" to history, "path" to path)
         rise.set(values)
         drawWhole()
 
-        paint(frame, values)
+        paint(scene, values)
         scene.draw()
         GL.glBindFramebuffer(GL.GL_READ_FRAMEBUFFER, rough)
         GL.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, scene.width, scene.height, GL.GL_COLOR_BUFFER_BIT, GL.GL_NEAREST)
+        // Черновик больше не нужен: иначе видеочип зря переписывал бы его в память.
+        GL.glInvalidateFramebuffer(GL.GL_READ_FRAMEBUFFER, 2, intArrayOf(GL.GL_COLOR_ATTACHMENT0, GL.GL_DEPTH_ATTACHMENT), 0)
         scene.shrink()
 
         drawToScreen(frame.width, frame.height)
         tone.use("scene" to scene)
         tone.set(values)
+        tone["w.size"] = frame.size
         drawWhole()
     }
 
-    private fun values(frame: EffectFrame): Map<String, Any> {
+    private fun values(frame: EffectFrame, scene: Target): Map<String, Any> {
         val state = frame.state
         return mapOf(
-            "w.colors" to frame.palette.colors, "w.size" to frame.size, "w.time" to frame.time,
+            "w.colors" to frame.palette.colors, "w.size" to floatArrayOf(scene.width.toFloat(), scene.height.toFloat()), "w.time" to frame.time,
             "w.eye" to floatArrayOf(flight.x.toFloat(), flight.y.toFloat(), (flight.z % Canyon.LAP).toFloat()),
             "w.yaw" to flight.yaw.toFloat(), "w.pitch" to flight.pitch.toFloat(), "w.roll" to flight.roll.toFloat(),
             "w.level" to state.level * state.presence, "w.presence" to state.presence, "w.shift" to ear.shift, "w.energy" to ear.energy,
@@ -70,9 +78,9 @@ class WavesScene(files: ShaderFiles) : EffectScene {
         )
     }
 
-    private fun paint(frame: EffectFrame, values: Map<String, Any>) {
+    private fun paint(scene: Target, values: Map<String, Any>) {
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, rough)
-        GL.glViewport(0, 0, frame.width, frame.height)
+        GL.glViewport(0, 0, scene.width, scene.height)
         GL.glDepthMask(true)
         GL.glClearColor(0f, 0f, 0f, 0f)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
@@ -93,7 +101,7 @@ class WavesScene(files: ShaderFiles) : EffectScene {
         GL.glDepthMask(false)
         spark.use("history" to history, "path" to path)
         spark.set(values)
-        GL.glDrawArrays(GL.GL_POINTS, 0, SPARKS)
+        GL.glDrawArrays(GL.GL_POINTS, 0, sparks)
         GL.glDepthMask(true)
         GL.glDisable(GL.GL_DEPTH_TEST)
         GL.glDisable(GL.GL_BLEND)
@@ -116,10 +124,10 @@ class WavesScene(files: ShaderFiles) : EffectScene {
         return Target(Target.Format.LIGHT, width, height, hasMips = true).also { scene = it }
     }
 
-    private companion object {
-        const val COLUMNS = 240
-        const val ROWS = 190
+    companion object {
         const val SPARKS = 98_304
-        const val SAMPLES = 4
+        private const val COLUMNS = 240
+        private const val ROWS = 190
+        private const val SAMPLES = 4
     }
 }

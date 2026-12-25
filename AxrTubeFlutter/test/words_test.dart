@@ -108,6 +108,26 @@ void main() {
     expect(services.settings.transcriptStyle, TranscriptStyle.sheet);
   });
 
+  testWidgets('«Полёт» стоит в круге видов сразу за «Желе» и рисуется своим эффектом', (tester) async {
+    TranscriptStyle.hasFlight = true;
+    addTearDown(() => TranscriptStyle.hasFlight = false);
+    await show(tester);
+    await play(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Вид стенограммы')));
+    await settle(tester);
+    expect(services.settings.transcriptStyle, TranscriptStyle.flight);
+    final kinds = [for (final call in calls.where((call) => call.method == 'create')) (call.arguments as Map)['kind']];
+    expect(kinds, contains('flight'));
+    expect(told('phrases')['phrases'], isNotEmpty);
+  });
+
+  testWidgets('выбранный «Полёт» там, где его нет, показывает «Желе»', (tester) async {
+    services.settings.transcriptStyle = TranscriptStyle.flight;
+    await show(tester);
+    await play(tester);
+    expect((calls.first.arguments as Map)['kind'], 'sheet');
+  });
+
   group('код вместо текста', () {
     setUp(() => TranscriptStyle.hasCode = true);
     tearDown(() => TranscriptStyle.hasCode = false);

@@ -3,6 +3,8 @@
 uniform sampler2D air;
 // По полотну бежит код: слова разного цвета, за курсором черта.
 uniform int isCode;
+// Полотно прозрачное, под ним другая картина. Краски тогда умножены на плотность.
+uniform int isClear;
 in vec2 base_at, seen_at, slope;
 in float squeeze;
 out vec4 color;
@@ -26,6 +28,8 @@ void main() {
     float body = 0.055 + 0.30 * shine + 0.05 * s.level;
     vec3 paint = shade(s.colors, body);
     paint = mix(paint, paint * s.colors[1].rgb, 0.55 * dark);
+    float cover = isClear == 1 ? unit(0.16 + 0.30 * shine + 0.35 * dark) : 1.0;
+    paint *= cover;
 
     // Буквы сверху теряют форму: рвутся, размываются и уходят в дым.
     float t = melting(at.y);
@@ -49,11 +53,20 @@ void main() {
     float plate = ramp(0.8, -0.8, edge) * s.glow;
     float halo = s.glow * exp(-max(edge, 0.0) / (9.0 + 26.0 * s.level)) * (0.10 + 0.42 * s.level + 0.3 * s.hit);
     paint = mix(paint, shade(s.colors, 0.62), halo * (1.0 - plate));
+    cover = mix(cover, 1.0, halo * (1.0 - plate));
+    // Поверх хребтов буквам нужна тень, иначе светлый гребень их съест.
+    if (isClear == 1) {
+        float shadow = ink(at + vec2(2.2, 1.2)) + ink(at + vec2(-2.2, 1.2)) + ink(at + vec2(0, -2.6)) + ink(at + vec2(0, 3.4));
+        shadow = min(shadow * 0.45, 0.8) * (1.0 - t) * (1.0 - plate);
+        paint = mix(paint, s.colors[0].rgb, shadow);
+        cover = mix(cover, 1.0, shadow);
+    }
 
     bool said = at.y < s.plate.y || (at.y < s.plate.y + s.plate.w && at.x < s.plate.x);
     vec4 tint = isCode == 1 ? dye(at) : vec4(1, 1, 1, 0);
-    vec3 word = min(shade(s.colors, (said ? 0.86 : isCode == 1 ? 0.62 : 0.50) + tint.a + 0.35 * shine) * tint.rgb, vec3(1));
+    vec3 word = min(shade(s.colors, (said ? 0.86 : isCode == 1 ? 0.62 : isClear == 1 ? 0.70 : 0.50) + tint.a + 0.35 * shine) * tint.rgb, vec3(1));
     paint = mix(paint, mix(word, word * s.colors[1].rgb, 0.3 * dark), letters * (1.0 - plate) * mix(1.0, 0.8, t));
+    cover = mix(cover, 1.0, max(letters * mix(1.0, 0.8, t), plate));
     vec3 lit = mix(shade(s.colors, 0.75 + 0.2 * shine), s.colors[0].rgb, clear);
     paint = mix(paint, lit, plate);
     // Курсор стоит за читаемым словом и вспыхивает на громком звуке.
@@ -72,11 +85,14 @@ void main() {
         float threads = puffs(at / (17.0 * s.plume) + vec2(0, s.time * 0.5), 4);
         float dense = 1.0 - exp(-(cloud.x * (0.45 + 1.2 * threads) + cloud.y * 0.25) * 1.5);
         paint = mix(paint, shade(s.colors, 0.30 + 0.62 * dense), dense * 0.88);
+        cover = mix(cover, 1.0, dense * 0.88);
     }
 
     // Края окна тонут в фоне, зерно убирает полосы на плавных переходах.
     vec2 rim = ramp(0.0, 16.0, seen_at) * ramp(0.0, 16.0, s.size - seen_at);
-    paint = mix(s.colors[0].rgb, paint, 0.35 + 0.65 * rim.x * rim.y);
+    float inside = 0.35 + 0.65 * rim.x * rim.y;
+    paint = mix(s.colors[0].rgb, paint, inside);
+    cover = mix(1.0, cover, inside);
     paint += (hash(gl_FragCoord.xy + fract(s.time) * 61.0) - 0.5) * 0.012;
-    color = vec4(paint, 1);
+    color = vec4(paint, cover);
 }

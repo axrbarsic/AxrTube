@@ -19,9 +19,13 @@ enum class SheetStyle(
     /** Сила толчка от нового слова: код читается втрое быстрее речи. */
     val knock: Float = 1f,
     val isCode: Boolean = false,
+    /** Чёткость хребтов под текстом, доля от чёткости экрана; 0 — полотно непрозрачное. */
+    val under: Float = 0f,
 ) {
     STRIP(25f, 19, 8, 1f, 1f),
     STAGE(35f, 45, 11, 0.6f, 2.6f),
+    FLIGHT_STRIP(25f, 19, 8, 1f, 1f, under = 0.67f),
+    FLIGHT_STAGE(35f, 45, 11, 0.6f, 2.6f, under = 0.5f),
     CODE_STRIP(14f, 19, 22, 1f, 1f, before = 12, reserve = 9, knock = 0.3f, isCode = true),
     CODE_STAGE(16f, 45, 44, 0.6f, 2.6f, before = 34, reserve = 24, knock = 0.3f, isCode = true);
 

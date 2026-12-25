@@ -12,7 +12,9 @@ uniform sampler2D history;
 uniform sampler2D path;
 const int bands = 24, slots = 40, marks = 200;
 const int rows = 190, columns = 240;
-const float focal = 1.45, nearest = 0.16, reach = 34.0, lapse = 1024.0;
+// На высоком экране взгляд шире: иначе ущелье не поместилось бы по бокам.
+#define focal (w.size.x < w.size.y ? max(0.9, 1.45 * sqrt(w.size.x / w.size.y)) : 1.45)
+const float nearest = 0.16, reach = 34.0, lapse = 1024.0;
 
 // Неровность и её уклон. Числа целые, поэтому узор замыкается в круг без шва.
 float grain(ivec2 cell, int lap) {

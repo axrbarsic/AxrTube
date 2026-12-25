@@ -32,10 +32,12 @@ void main() {
     if (flies) { lift += age * (0.5 + 0.9 * luck.y + 2.2 * at.loud); }
     vec4 place = seen(side, at.height + lift - w.eye.y, ahead);
     if (place.w < 0.12) { return; }
-    float size = w.size.y * (flies ? 0.0068 : 0.0058) * (0.6 + 0.8 * luck.x) * focal / place.w;
+    // На высоком экране меряем по ширине: иначе искры стали бы крупными хлопьями.
+    float side_ = min(w.size.x, w.size.y);
+    float size = side_ * (flies ? 0.0068 : 0.0058) * (0.6 + 0.8 * luck.x) * focal / place.w;
     gl_Position = place;
     gl_Position.z -= 0.024 * place.w;
-    gl_PointSize = clamp(size, 1.0, w.size.y * 0.030);
+    gl_PointSize = clamp(size, 1.0, side_ * 0.030);
     float top = ramp(0.2, 2.2, at.tall), twinkle = 0.75 + 0.25 * sin(w.time * (1.0 + luck.x * 3.0) + luck.y * 40.0);
     float glow = (0.42 + 0.75 * top + at.loud * (0.8 + 1.6 * top)) * twinkle;
     if (flies) { glow = (0.16 + 0.5 * w.energy + at.loud) * ramp(0.0, 0.12, age) * ramp(1.0, 0.45, age); }

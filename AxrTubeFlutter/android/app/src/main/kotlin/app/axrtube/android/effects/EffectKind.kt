@@ -20,6 +20,9 @@ enum class EffectKind(
     // Стенограммы. Полотно одно, но полоса под плеером и весь экран набраны по-разному.
     SHEET("sheet", 3f, { SheetScene(it, SheetStyle.STRIP) }),
     SHEET_STAGE("sheetStage", 3f, { SheetScene(it, SheetStyle.STAGE) }),
+    /** То же полотно, но прозрачное, а под ним полёт над хребтами. */
+    FLIGHT("flight", 3f, { SheetScene(it, SheetStyle.FLIGHT_STRIP) }),
+    FLIGHT_STAGE("flightStage", 3f, { SheetScene(it, SheetStyle.FLIGHT_STAGE) }),
     CODE("code", 3f, { SheetScene(it, SheetStyle.CODE_STRIP) }),
     CODE_STAGE("codeStage", 3f, { SheetScene(it, SheetStyle.CODE_STAGE) }),
     SEA("sea", 3f, { SeaScene(it) }),
