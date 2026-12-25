@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../look/look.dart';
 import '../transcript/captions_model.dart';
 import '../watch/end_cards.dart';
+import '../look/native_view.dart';
 import 'combat_deck.dart';
 import 'end_cards_layer.dart';
 import 'playback.dart';
@@ -72,10 +73,7 @@ class _StageState extends State<Stage> {
                 if (!isCombat) SoundCover(playback: playback),
               ] else if (state.picture case final picture?)
                 Center(
-                  child: AspectRatio(
-                    aspectRatio: picture.aspect,
-                    child: Texture(textureId: picture.texture),
-                  ),
+                  child: AspectRatio(aspectRatio: picture.aspect, child: NativeView.video(picture.texture)),
                 ),
               StageGestures(
                 playback: playback,

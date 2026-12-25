@@ -1,4 +1,4 @@
-# AXR Tube на Flutter (проба для Android)
+# AXR Tube на Flutter (проба для Android и iPhone)
 
 Отдельное приложение рядом с версией для iPhone на Swift; она остаётся основной.
 Проба отвечает на три вопроса: играет ли звук при заблокированном экране, держит ли
@@ -16,11 +16,17 @@
   (стенограммы — в `effects/words`),
   рисунок в `android/app/src/main/assets/effects`. Посмотреть рисунок без телефона: `tool/effects/index.html`
   через любой локальный веб-сервер, запущенный в этой папке.
+- `ios/Runner` — связь экранов с iPhone. Плеер, кэш, осциллографы и стенограммы там те же, что в приложении на Swift:
+  их отдаёт пакет `../AxrTube`, папка `Embedding`.
 - Проверка: `flutter analyze && flutter test`.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
 - Файл для установки: `flutter build apk --release --target-platform android-arm64`.
+- Сборка для iPhone (iOS 26 или новее): `flutter build ios --release`. Команда и имя приложения берутся из
+  `../AxrTubeApp/Config/Secrets.xcconfig`, для этой версии к имени добавляется `.flutter`; другое имя можно задать
+  в `ios/Flutter/Local.xcconfig`. Приложение встаёт рядом с версией на Swift и её данных не видит.
 - Живая проверка лент и субтитров: `dart run tool/check_feeds.dart <запрос>`.
 - Вид экранов без телефона: `SCREEN_SHOTS=папка FLUTTER_ROOT=… flutter test test/screens_test.dart`.
 - Живая проверка источника: `dart run tool/check_source.dart <id ролика>`.
 
-Собирается и проходит тесты. На настоящем телефоне проверены только установка и запуск.
+Собирается и проходит тесты. На телефоне с Android проверены только установка и запуск. Версия для iPhone собирается
+и запускается на Mac; на самом iPhone ещё не проверена.

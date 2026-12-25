@@ -13,6 +13,7 @@ import '../look/pictures.dart';
 import '../look/press.dart';
 import '../watch/comments_sheet.dart';
 import '../player/player.dart';
+import '../look/native_view.dart';
 
 /// Открывает Shorts на весь экран поверх вкладок.
 void openShorts(BuildContext context, List<Video> videos, Video first) =>
@@ -140,10 +141,7 @@ class _ShortPage extends StatelessWidget {
           ColoredBox(
             color: Colors.black,
             child: Center(
-              child: AspectRatio(
-                aspectRatio: picture.aspect,
-                child: Texture(textureId: picture.texture),
-              ),
+              child: AspectRatio(aspectRatio: picture.aspect, child: NativeView.video(picture.texture)),
             ),
           ),
         if (problem != null)

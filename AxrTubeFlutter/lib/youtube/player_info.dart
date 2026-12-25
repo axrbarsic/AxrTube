@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../core/json.dart';
 import 'errors.dart';
 
@@ -108,6 +110,9 @@ class PlayerInfo {
     return captions.fold(null, (best, track) => best == null || rank(track) < rank(best) ? track : best);
   }
 
+  /// iPhone не играет WebM: такие дорожки ему не показываем вовсе.
+  static bool skipsWebm = Platform.isIOS;
+
   static PlayerInfo read(Json answer, String videoId) {
     final streams = answer['streamingData'], status = answer['playabilityStatus'];
     if (!streams.exists && status['status'].string != 'OK') {
@@ -125,15 +130,16 @@ class PlayerInfo {
     final formats = [
       for (final entry in [...streams['formats'].list, ...streams['adaptiveFormats'].list])
         if (entry['itag'].integer case final itag?)
-          MediaFormat(
-            itag: itag,
-            mimeType: entry['mimeType'].string ?? '',
-            url: entry['url'].link,
-            bitrate: entry['bitrate'].integer ?? 0,
-            height: entry['height'].integer ?? 0,
-            width: entry['width'].integer ?? 0,
-            isDubbed: entry['audioTrack'].exists && !entry['audioTrack']['audioIsDefault'].isTrue,
-          ),
+          if (!skipsWebm || !(entry['mimeType'].string ?? '').contains('webm'))
+            MediaFormat(
+              itag: itag,
+              mimeType: entry['mimeType'].string ?? '',
+              url: entry['url'].link,
+              bitrate: entry['bitrate'].integer ?? 0,
+              height: entry['height'].integer ?? 0,
+              width: entry['width'].integer ?? 0,
+              isDubbed: entry['audioTrack'].exists && !entry['audioTrack']['audioIsDefault'].isTrue,
+            ),
     ];
     final hls = streams['hlsManifestUrl'].link;
     if (hls == null && !formats.any((format) => format.url != null)) {

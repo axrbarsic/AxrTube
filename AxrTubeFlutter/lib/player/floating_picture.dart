@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../look/native_view.dart';
 
 /// «Картинка в картинке»: система уменьшает всё окно, поэтому в нём остаётся одно видео.
 class FloatingPicture extends StatefulWidget {
@@ -69,7 +70,7 @@ class _FloatingPictureState extends State<FloatingPicture> {
                 : Center(
                     child: AspectRatio(
                       aspectRatio: state.picture!.aspect,
-                      child: Texture(textureId: state.picture!.texture),
+                      child: NativeView.video(state.picture!.texture),
                     ),
                   ),
           ),

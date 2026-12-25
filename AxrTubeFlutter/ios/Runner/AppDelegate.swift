@@ -1,0 +1,18 @@
+import AxrTube
+import Flutter
+import UIKit
+
+@main
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+    private var bridges: [AnyObject] = []
+
+    func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+        GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+        guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AxrTube") else { return }
+        let player = EmbeddedPlayer()
+        bridges = [
+            PlayerBridge(registrar, player), EffectBridge(registrar, player), ScopeBridge(registrar, player),
+            StreamBridge(registrar), DeviceBridge(registrar), VoiceBridge(registrar),
+        ]
+    }
+}

@@ -237,7 +237,7 @@ class SettingsScreen extends StatelessWidget {
             LinkRow(title: 'Журнал', onTap: () => services.pages.open(const JournalScreen())),
             SwitchRow(
               title: 'Счётчик кадров в плеере',
-              note: 'Нужен, пока версия для Android пробная: показывает, держит ли эффект частоту экрана.',
+              note: 'Нужен, пока версия на Flutter пробная: показывает, держит ли эффект частоту экрана.',
               value: settings.showsFrames,
               onChanged: (isOn) => settings.showsFrames = isOn,
             ),

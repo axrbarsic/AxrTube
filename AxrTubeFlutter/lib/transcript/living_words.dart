@@ -164,6 +164,7 @@ class _LivingWordsState extends State<LivingWords> {
         kind: _kind,
         isPlaying: _isPlaying,
         isCovered: widget.isCovered,
+        takesTouches: true,
         onFailed: widget.onFailed,
         onReady: _ready,
       ),

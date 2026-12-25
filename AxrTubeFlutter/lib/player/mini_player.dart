@@ -10,6 +10,7 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/native_view.dart';
 import 'playback.dart';
 import 'player.dart';
 
@@ -180,10 +181,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
       return ColoredBox(
         color: Colors.black,
         child: Center(
-          child: AspectRatio(
-            aspectRatio: state.picture!.aspect,
-            child: Texture(textureId: state.picture!.texture),
-          ),
+          child: AspectRatio(aspectRatio: state.picture!.aspect, child: NativeView.video(state.picture!.texture)),
         ),
       );
     }

@@ -1,0 +1,8 @@
+// Имя приложения для Apple и команда берутся из личного файла приложения на Swift, в GitHub их нет.
+// Отдельное имя: обе версии стоят на телефоне рядом и данных друг друга не видят.
+APP_ID = com.axrtube.app
+DEVELOPMENT_TEAM =
+FLUTTER_APP_ID = $(APP_ID).flutter
+#include? "../../../AxrTubeApp/Config/Secrets.xcconfig"
+// Другое имя для этого компьютера.
+#include? "Local.xcconfig"

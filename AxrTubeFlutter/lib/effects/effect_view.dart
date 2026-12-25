@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../journal/journal.dart';
 import '../journal/journal_record.dart';
 import '../look/look.dart';
+import '../look/native_view.dart';
 import 'effect_channel.dart';
 
 /// Место живого эффекта на экране. В свёрнутом приложении эффект стоит и не тратит заряд.
@@ -17,6 +18,7 @@ class EffectView extends StatefulWidget {
     this.onMeasured,
     this.onReady,
     this.isCovered = false,
+    this.takesTouches = false,
     super.key,
   });
 
@@ -26,6 +28,9 @@ class EffectView extends StatefulWidget {
 
   /// Закрыт другим экраном: стоит, но остаётся готовым.
   final bool isCovered;
+
+  /// Отзывается на пальцы.
+  final bool takesTouches;
   final VoidCallback onFailed;
   final ValueChanged<EffectPace>? onMeasured;
 
@@ -141,7 +146,9 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
         _effect?.resize(_size);
       }
       final effect = _effect;
-      return effect == null ? const SizedBox.expand() : Texture(textureId: effect.texture);
+      return effect == null
+          ? const SizedBox.expand()
+          : NativeView.effect(effect.texture, takesTouches: widget.takesTouches);
     },
   );
 }

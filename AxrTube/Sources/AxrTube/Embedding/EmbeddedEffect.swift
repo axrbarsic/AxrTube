@@ -1,0 +1,127 @@
+#if os(iOS)
+import MetalKit
+import AxrTubeCore
+
+/// Живой осциллограф или стенограмма для экрана Flutter. Рисуют их те же художники, что и в приложении на Swift.
+@MainActor
+public final class EmbeddedEffect {
+    public let view: UIView
+    /// Коснулись слова: туда и перемотать.
+    public var onJump: ((TimeInterval) -> Void)? {
+        didSet { artist.onJump = onJump }
+    }
+    /// Видеочип отказался: пора показать запасной вид.
+    public var onFailed: (() -> Void)?
+    /// Имя, под которым эффект отчитывается о кадрах.
+    public let meterName: String
+
+    private let artist: any EmbeddedArtist
+    private let picture: MTKView
+    private let player: EmbeddedPlayer
+    private var scene = EmbeddedScene()
+    private var shown: EmbeddedScene?
+    private var pulse: Task<Void, Never>?
+
+    /// `nil` — такого эффекта нет.
+    public init?(kind: String, player: EmbeddedPlayer) {
+        let screen = UIScreen.main.scale, sharpness: CGFloat
+        switch kind {
+        case "sheet": (artist, meterName, sharpness) = (SheetArtist(.strip, player), "sheet", screen)
+        case "sheetStage": (artist, meterName, sharpness) = (SheetArtist(.stage, player), "sheet", screen)
+        case "sea": (artist, meterName, sharpness) = (SeaArtist(player), "sea", screen)
+        case "wall": (artist, meterName, sharpness) = (WallArtist(player), "wall", screen)
+        default:
+            guard let scope = LiveScope.Kind(rawValue: kind == "ridges" ? "waves" : kind) else { return nil }
+            (artist, meterName, sharpness) = (ScopeArtist(scope), scope.rawValue, min(scope.sharpest, screen))
+        }
+        self.player = player
+        picture = EffectClock.view(scale: sharpness)
+        view = UIView()
+        picture.frame = view.bounds
+        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(picture)
+        artist.start(picture) { [weak self] in self?.onFailed?() }
+        player.add(self)
+    }
+
+    public func show(isPlaying: Bool, isVisible: Bool, isCalm: Bool, theme: String) {
+        (scene.isPlaying, scene.isVisible, scene.isCalm) = (isPlaying, isVisible, isCalm)
+        scene.palette = theme == "matrix" ? .matrix : theme == "light" ? .light : .dark
+        refresh()
+        follow()
+    }
+
+    /// Каждая фраза — слова и время, когда их произносят.
+    public func setPhrases(_ phrases: [(words: [String], starts: [TimeInterval])]) {
+        scene.transcript = SpokenTranscript(cues: phrases.compactMap { phrase in
+            guard let first = phrase.starts.first, let last = phrase.starts.last, phrase.words.count == phrase.starts.count else { return nil }
+            return CaptionCue(startTime: first, endTime: last + 1, text: phrase.words.joined(separator: " "), wordTimes: phrase.starts)
+        })
+        refresh()
+    }
+
+    /// Место кнопок в углу: текст его обходит.
+    public func setCorner(_ corner: CGSize) {
+        scene.corner = corner
+        refresh()
+    }
+
+    /// Перерисовать, даже если ничего не изменилось: на паузе картинка спит.
+    public func wake() {
+        shown = nil
+        refresh()
+    }
+
+    func refresh() {
+        (scene.videoID, scene.time, scene.duration) = (player.videoID ?? "", player.time, player.duration)
+        artist.follow(&scene)
+        guard scene.differs(from: shown) else { return }
+        shown = scene
+        artist.show(scene, on: picture)
+    }
+
+    /// Слово и наличие звука меняются сами, художник узнаёт о них отсюда.
+    private func follow() {
+        let isNeeded = scene.isPlaying && scene.isVisible
+        guard isNeeded != (pulse != nil) else { return }
+        pulse?.cancel()
+        pulse = isNeeded ? Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(33))
+                guard !Task.isCancelled, let self else { return }
+                refresh()
+            }
+        } : nil
+    }
+
+    public func stop() {
+        pulse?.cancel()
+        artist.stop()
+        picture.removeFromSuperview()
+    }
+}
+
+/// Всё, что художник должен знать о ролике и экране.
+struct EmbeddedScene {
+    var videoID = "", time: TimeInterval = 0, duration: TimeInterval = 0
+    var isPlaying = false, isVisible = true, isCalm = false
+    var palette = FogPalette.dark
+    var transcript = SpokenTranscript(cues: [])
+    var corner = CGSize.zero
+    var line: Int?, word: Int?
+    /// Осциллографу есть что рисовать.
+    var hasSound = false
+
+    /// Время идёт всегда, поэтому само по себе новостью не считается.
+    func differs(from other: Self?) -> Bool {
+        guard let other else { return true }
+        return videoID != other.videoID || isPlaying != other.isPlaying || isVisible != other.isVisible || isCalm != other.isCalm
+            || palette != other.palette || corner != other.corner || line != other.line || word != other.word
+            || hasSound != other.hasSound || transcript != other.transcript
+    }
+
+    var voice: SheetScope.Voice {
+        SheetScope.Voice(videoID: videoID, time: time, duration: duration, isPlaying: isPlaying, isVisible: isVisible)
+    }
+}
+#endif

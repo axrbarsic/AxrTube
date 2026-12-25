@@ -136,7 +136,7 @@ final class VoiceSearchSession {
 #if os(iOS)
 /// Apple Speech in Russian, using on-device recognition when supported.
 @MainActor
-private final class SystemVoiceSearchCapture: VoiceSearchCapture {
+final class SystemVoiceSearchCapture: VoiceSearchCapture {
     private enum Failure: Error { case unavailable }
 
     private let engine = AVAudioEngine()

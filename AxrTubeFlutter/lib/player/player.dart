@@ -168,6 +168,7 @@ class SystemPlayer implements Player {
   Future<void> open(PlayableSource source, {Duration start = Duration.zero}) => _commands.invokeMethod('open', {
     'id': source.info.videoId,
     'start': start.inMilliseconds,
+    'duration': source.info.duration.inMilliseconds,
     'url': '${source.url}',
     'sound': source.sound?.toString(),
     'agent': source.agent,
