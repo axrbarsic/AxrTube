@@ -58,6 +58,7 @@ extension PlaybackViewModel {
     func recoverCombatItem(_ item: AVPlayerItem) -> Bool {
         guard settings.policy.keepsSource, player.currentItem === item, currentVideo != nil,
               (item.asset as? AVURLAsset)?.url.isFileURL != true else { return false }
+        if let reason = item.error as NSError? { playerLog.notice("[combat] звук оборвался: \(reason.domain) \(reason.code)") }
         scheduleCombatRecovery()
         return true
     }

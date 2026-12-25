@@ -148,7 +148,8 @@ extension HLSCachingProxy {
         let base: URL
         let ready = session?.prepared.removeValue(forKey: pl.origin)
         var fetched = ready
-        if fetched == nil, !s.cacheOnly { fetched = try? await fetchPlaylist(pl.origin, headers: s.headers) }
+        // Дорожка целиком на диске: у сети спрашивать нечего, а на слабой связи пришлось бы ждать.
+        if fetched == nil, !s.cacheOnly, await !hasWholeRendition(pl.rendition, video: s.video) { fetched = try? await fetchPlaylist(pl.origin, headers: s.headers) }
         guard session?.id == id else { return .init(status: 404) }
         if let data = fetched,
            let fresh = String(data: data, encoding: .utf8), fresh.hasPrefix("#EXTM3U") {
@@ -203,6 +204,16 @@ extension HLSCachingProxy {
         }
         log.notice("[stream-cache] playlist \(pl.rendition): \(info.segments.count) segments, \(done.count) on disk")
         return .init(status: 200, contentType: Self.playlistMime, body: Data(rewritten.utf8))
+    }
+
+    private func hasWholeRendition(_ rendition: String, video: String) async -> Bool {
+        guard let stored = await cache.named(video: video, name: "pl-" + rendition) else { return false }
+        let info = HLSPlaylistText.mediaPlaylist(String(decoding: stored, as: UTF8.self), base: URL(fileURLWithPath: "/"))
+        guard info.isComplete, !info.segments.isEmpty else { return false }
+        for resource in info.resources {
+            guard await cache.hasNamed(video: video, name: HLSPlaylistText.resourceName(resource, rendition: rendition)) else { return false }
+        }
+        return await cache.cachedIndices(video: video, rendition: rendition).isSuperset(of: info.segments.indices)
     }
 
     private func registerOther(_ url: URL, rendition: String) -> Int {

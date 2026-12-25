@@ -31,7 +31,9 @@ extension PlaybackViewModel {
         if resumeCombatIfIdle(userInitiated: false) { return }
         guard let item = player.currentItem, parkedVideoId == nil else { return }
         if itemLifecycleTask == nil { observeItemLifecycle(item) }
-        if currentItemIsProxied { Task { await HLSCachingProxy.shared.ensureServerAlive() } }
+        if currentItemIsProxied {
+            if route.allowsPlayback { route.reviveLocalServer() } else { Task { await HLSCachingProxy.shared.ensureServerAlive() } }
+        }
         synchronizePlaybackTimeFromPlayer(reason: "foreground")
         route.record("lifecycle.foreground", route.interruption.userWantsPlayback ? "playIntent" : "pausedIntent")
         if route.retireMissedSilenceHint() { return }

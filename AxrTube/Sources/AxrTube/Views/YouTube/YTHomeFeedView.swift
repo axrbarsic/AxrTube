@@ -20,7 +20,7 @@ struct YTHomeFeedView: View {
     private static let topID = "home.top"
 
     init(api: InnerTubeAPI) {
-        _model = State(initialValue: YouTubeHomeFeedModel(api: api))
+        _model = State(initialValue: YouTubeHomeFeedModel(api: api, shelf: .shared))
     }
 
     var body: some View {
@@ -41,6 +41,7 @@ struct YTHomeFeedView: View {
                 geo.contentOffset.y + geo.contentInsets.top < 8
             } action: { _, atTop in
                 isAtTop = atTop
+                model.isBrowsing = !atTop
             }
             .refreshable { await model.refresh() }
             .onChange(of: model.replacementID) { _, _ in
@@ -90,7 +91,7 @@ struct YTHomeFeedView: View {
         // The auth task owns the first load. Don't replace rows under someone
         // who returns from background partway down Home.
         // В боевом режиме лента обновляется только по жесту пользователя.
-        guard !store.settings.combatMode, isVisible, isAtTop, scenePhase == .active, model.loadedAt != nil else { return }
+        guard !store.settings.combatMode, isVisible, isAtTop, scenePhase == .active, model.loadedAt != nil || model.showsSaved else { return }
         model.refreshIfStale()
     }
 

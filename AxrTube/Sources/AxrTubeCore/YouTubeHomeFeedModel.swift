@@ -39,6 +39,17 @@ public final class YouTubeHomeFeedModel {
     /// Only an explicit reload should send the viewport back to the top.
     public private(set) var replacementID = 0
 
+    /// На экране лента прошлого раза, свежая ещё не пришла.
+    public private(set) var showsSaved = false
+    /// Пока листают сохранённую ленту, свежая ждёт возврата наверх: ролики не должны меняться под пальцем.
+    public var isBrowsing = false {
+        didSet {
+            guard !isBrowsing, let page = waiting else { return }
+            show(page)
+        }
+    }
+
+    private var waiting: Page?
     private var cursor = PageCursor()
     private var generation = 0
     private var loadTask: Task<Void, Never>?
@@ -47,12 +58,14 @@ public final class YouTubeHomeFeedModel {
     private var hasAuth = false
     private var authGeneration: UInt64?
     private let api: any YouTubeCatalog
+    private let shelf: FeedShelf?
+    private var owner = FeedShelf.Owner(.signedOut(generation: 0))
 
     /// Bound the work when continuation pages contain only duplicates.
     private nonisolated static let maxPagesPerContinuation = 3
 
-    public init(api: any YouTubeCatalog) {
-        self.api = api
+    public init(api: any YouTubeCatalog, shelf: FeedShelf? = nil) {
+        (self.api, self.shelf) = (api, shelf)
     }
 
     public var hasMore: Bool { cursor.next != nil }
@@ -71,8 +84,13 @@ public final class YouTubeHomeFeedModel {
         let changed = signedIn != hasAuth
         hasAuth = signedIn
         if changed { clear() }
+        owner = FeedShelf.Owner(snapshot)
         await api.applyAuthSnapshot(snapshot)
         guard authGeneration == snapshot.generation else { return }
+        await showSaved()
+        guard authGeneration == snapshot.generation else { return }
+        // Ключ ещё обновляется: без него пришла бы чужая, гостевая лента.
+        if showsSaved, owner.awaitsKey { return }
         if loadedAt == nil && !isLoading { load() }
     }
 
@@ -83,6 +101,21 @@ public final class YouTubeHomeFeedModel {
         chip = newChip
         clear()
         load()
+        Task { await showSaved() }
+    }
+
+    private func showSaved() async {
+        guard let shelf, videos.isEmpty, loadedAt == nil else { return }
+        let owner = owner, chip = chip
+        let saved = await shelf.videos("home-\(chip.rawValue)", of: owner)
+        guard owner == self.owner, chip == self.chip, videos.isEmpty, loadedAt == nil, !saved.isEmpty else { return }
+        (videos, showsSaved) = (saved, true)
+    }
+
+    private func show(_ page: Page) {
+        videos = page.videos.new()
+        cursor = PageCursor(startingAt: page.next)
+        (waiting, showsSaved, loadedAt) = (nil, false, Date())
     }
 
     /// Starts a fresh first page. Keeps the current feed visible until the
@@ -103,7 +136,7 @@ public final class YouTubeHomeFeedModel {
         errorMessage = nil
         isLoading = true
         let chip = chip
-        let api = api
+        let api = api, owner = owner, epoch = shelf?.currentEpoch ?? 0
         loadTask = Task { [weak self] in
             defer { completion?.finish() }
             let result = await Self.fetchFirstPage(chip: chip, api: api)
@@ -112,9 +145,9 @@ public final class YouTubeHomeFeedModel {
             self.isLoading = false
             switch result {
             case .success(let page):
-                self.videos = page.videos.new()
-                self.cursor = PageCursor(startingAt: page.next)
-                self.loadedAt = Date()
+                self.shelf?.save(page.videos.new(), as: "home-\(chip.rawValue)", of: owner, epoch: epoch)
+                if self.showsSaved, self.isBrowsing { self.waiting = page; return }
+                self.show(page)
                 if scrollsToTop { self.replacementID &+= 1 }
             case .failure:
                 self.errorMessage = self.videos.isEmpty
@@ -134,7 +167,7 @@ public final class YouTubeHomeFeedModel {
     }
 
     public func refreshIfStale(threshold: TimeInterval = 30 * 60, now: Date = Date()) {
-        guard !isLoading, !isLoadingMore else { return }
+        guard !isLoading, !isLoadingMore, waiting == nil, !(showsSaved && owner.awaitsKey) else { return }
         if loadedAt.map({ now.timeIntervalSince($0) > threshold }) ?? true {
             startReload(scrollsToTop: false)
         }
@@ -165,6 +198,8 @@ public final class YouTubeHomeFeedModel {
 
     public func remove(videoID: String) {
         videos.removeAll { $0.id == videoID }
+        guard let shelf else { return }
+        shelf.save(videos, as: "home-\(chip.rawValue)", of: owner, epoch: shelf.currentEpoch)
     }
 
     private func clear() {
@@ -173,7 +208,7 @@ public final class YouTubeHomeFeedModel {
         pendingRefreshCompletion?.finish()
         pendingRefreshCompletion = nil
         moreTask?.cancel()
-        videos = []
+        (videos, showsSaved, waiting) = ([], false, nil)
         cursor = PageCursor()
         loadedAt = nil
         errorMessage = nil

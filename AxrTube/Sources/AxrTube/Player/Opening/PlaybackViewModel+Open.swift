@@ -178,23 +178,31 @@ extension PlaybackViewModel {
         return try await session.wait { await HLSCachingProxy.shared.pinnedAudioIsOriginal(video: video.id) }
     }
 
+    private func findSource(_ video: Video, prepared: PlayerInfo?, waits: Bool = true) async throws -> ResolvedStream {
+        // Без HLS заготовка бесполезна: может быть, лучший ответ уже в пути.
+        var known = prepared
+        if waits, known?.hlsURL == nil { known = await VideoPreloadCache.shared.pendingPlayer(video.id)?.value }
+        try Task.checkCancellation()
+        var request = sourceRequest(for: video)
+        request.known = known?.hlsURL == nil ? nil : known
+        // Приёмник ходит в YouTube мимо прокси, поэтому его адрес проверяется заранее.
+        request.trustsFirstHLS = !usesAirPlayRoute
+        return try await sourceResolver.resolve(request)
+    }
+
     private func openOnline(_ video: Video, session: PlaybackSession) async throws {
         let cache = VideoPreloadCache.shared
         let prepared = try await session.wait { await cache.prepared(video.id) }
         startup.prepared = prepared.summary
         let tracking = trackingRequest(for: video, prepared: prepared)
 
-        // Без HLS заготовка бесполезна: может быть, лучший ответ уже в пути.
-        var known = prepared.player
-        if known?.hlsURL == nil {
-            known = try await session.wait { await cache.pendingPlayer(video.id)?.value }
-        }
-        var request = sourceRequest(for: video)
-        request.known = known?.hlsURL == nil ? nil : known
-        // Приёмник ходит в YouTube мимо прокси, поэтому его адрес проверяется заранее.
-        request.trustsFirstHLS = !usesAirPlayRoute
         sourceAttempts.beginSearch()
-        let source = try await session.wait { try await self.sourceResolver.resolve(request) }
+        // Ролик скачан целиком: если YouTube не ответил быстро, играем с диска.
+        let limit: Duration? = library.entry(video.id)?.isComplete == true && !usesAirPlayRoute ? .seconds(4) : nil
+        let source = try await session.wait {
+            guard let limit else { return try await self.findSource(video, prepared: prepared.player) }
+            return try await within(limit) { try await self.findSource(video, prepared: prepared.player, waits: false) }
+        }
         if source.key.client == .startup {
             try await session.wait { await cache.save(source.info, for: video.id) }
         }

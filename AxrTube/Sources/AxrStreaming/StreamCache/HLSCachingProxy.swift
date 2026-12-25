@@ -57,6 +57,8 @@ public actor HLSCachingProxy {
         var retryAt: [String: Date] = [:]
         /// Последний кусок не поместился на телефон: качать вперёд впустую незачем.
         var isDiskFull = false
+        /// Какой по счёту запуск сервера застал сеанс: после перезапуска плеер надо подключить заново.
+        var serverStart = 0
         var attempts: [String: Int] = [:]
     }
 
@@ -64,8 +66,7 @@ public actor HLSCachingProxy {
     package let log = AppLog(category: "StreamCache")
     package let http: TrafficSession
     var server: LoopbackHTTPServer?
-    private var serverStartTask: Task<UInt16?, Never>?
-    private var serverHealthTask: Task<UInt16?, Never>?
+    var serverHealthTask: Task<UInt16?, Never>?
     private var startGeneration: UInt = 0
     package var session: Session?
     package var workers: [Task<Void, Never>] = []
@@ -124,21 +125,9 @@ public actor HLSCachingProxy {
                 await self?.handle(request) ?? .init(status: 404)
             }
         }
-        let port: UInt16?
-        if let checking = serverHealthTask {
-            port = await checking.value
-        } else if let activePort = server?.port {
-            port = activePort
-        } else if let starting = serverStartTask {
-            port = await starting.value
-        } else if let server {
-            let starting = Task { await server.start() }
-            serverStartTask = starting
-            port = await starting.value
-            serverStartTask = nil
-        } else {
-            return nil
-        }
+        // После долгой паузы iOS молча отбирает порт у спящего приложения, и сервер об этом не узнаёт.
+        // Поэтому он проверяется каждый раз: иначе новый источник попал бы на мёртвый адрес.
+        let port = await checkedServerPort()
         guard let port, generation == startGeneration, !Task.isCancelled else { return nil }
         await cache.markPlaying(videoID)
         guard generation == startGeneration, !Task.isCancelled else { return nil }
@@ -153,6 +142,7 @@ public actor HLSCachingProxy {
         session = Session(id: id, video: videoID, master: masterURL, headers: headers, maxHeight: maxHeight,
                           audioOnly: audioOnly, cacheOnly: cacheOnly, direct: direct, refresh: refresh,
                           startAt: startAt, fileMaster: fileMaster, usesFiles: filesOnly && fileMaster != nil)
+        session?.serverStart = server?.starts ?? 0
         workers = (0..<(cacheOnly || isLive ? 0 : direct != nil ? 2 : StreamCachePolicy.prefetchConnections)).map { _ in
             Task { [weak self] in await self?.workLoop(session: id) }
         }
@@ -224,32 +214,6 @@ public actor HLSCachingProxy {
         guard session?.id == id, session?.playlists[pid] != nil else { return }
         session?.playlists[pid]?.done.insert(index)
         notifyProgress()
-    }
-
-    /// Call when the app returns to the foreground.
-    public func ensureServerAlive() async {
-        guard session != nil else { return }
-        _ = await checkedServerPort()
-    }
-
-    /// Rebind only the loopback endpoint of the same installed session. Some
-    /// listener restarts cannot reclaim the old port; an old asset URL then
-    /// cannot reach the cache, even when every media segment is on disk.
-    public func checkedLocalPlaybackURL(for url: URL) async -> URL? {
-        guard url.scheme == "http", isProxied(url), let port = await checkedServerPort(), isProxied(url),
-              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        components.port = Int(port)
-        return components.url
-    }
-
-    private func checkedServerPort() async -> UInt16? {
-        if let starting = serverStartTask { return await starting.value }
-        if let checking = serverHealthTask { return await checking.value }
-        guard let server else { return nil }
-        let checking = Task { await server.ensureAlive() }
-        serverHealthTask = checking
-        defer { serverHealthTask = nil }
-        return await checking.value
     }
 
     /// Video whose session is downloading right now.

@@ -38,6 +38,10 @@ public final class LoopbackHTTPServer: @unchecked Sendable {
         self.handler = handler
     }
 
+    /// Сколько раз сервер запускался.
+    var starts: Int { launches.withLock { $0 } }
+    private let launches = OSAllocatedUnfairLock(initialState: 0)
+
     public var port: UInt16? { lock.withLock { $0.port } }
 
     /// Starts (or returns the running) listener's port.
@@ -60,6 +64,17 @@ public final class LoopbackHTTPServer: @unchecked Sendable {
         }
         old?.cancel()
         return await start()
+    }
+
+    /// Для тестов: порт отобран, а сервер считает себя живым, как после долгого сна на iPhone.
+    func loseListener() async {
+        let (lost, port) = lock.withLock { state in
+            defer { state.listener = nil }
+            return (state.listener, state.port)
+        }
+        lost?.cancel()
+        // Порт закрывается не мгновенно.
+        while let port, await Self.accepts(port: port) { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     private static func accepts(port: UInt16) async -> Bool {
@@ -117,6 +132,7 @@ public final class LoopbackHTTPServer: @unchecked Sendable {
         guard let port else { listener.cancel(); return nil }
         lock.withLock { $0 = (listener, port) }
         lastPort.withLock { $0 = port }
+        launches.withLock { $0 += 1 }
         return port
     }
 

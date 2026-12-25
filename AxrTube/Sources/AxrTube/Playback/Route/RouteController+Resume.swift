@@ -92,6 +92,7 @@ extension RouteController {
         if automatic { automaticResumeCount &+= 1 }
         record("recovery.resume.commanded", reason)
         scheduleVerification(reason: reason)
+        reviveLocalServer()
         return true
     }
 
@@ -134,12 +135,12 @@ extension RouteController {
     }
 
     /// Новый элемент с тем же содержимым: так AVPlayer заново создаёт звуковой тракт.
-    func reinstallItem(reason: String, resume: Bool) {
+    func reinstallItem(reason: String, resume: Bool, from address: URL? = nil) {
         guard let old = player.currentItem, let host else { return }
         let token = generation
         let session = engine.session
         let position = max(0, host.positionForReinstall)
-        let item = AVPlayerItem(asset: old.asset)
+        let item = address.map(AVPlayerItem.init(url:)) ?? AVPlayerItem(asset: old.asset)
         item.preferredForwardBufferDuration = old.preferredForwardBufferDuration
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = old.canUseNetworkResourcesForLiveStreamingWhilePaused
         item.audioMix = old.audioMix

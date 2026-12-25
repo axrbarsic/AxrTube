@@ -13,7 +13,7 @@ struct YTFeedView: View {
     @Environment(\.openScreen) private var openScreen
 
     init(_ kind: FeedModel.Kind, api: InnerTubeAPI) {
-        _feed = State(initialValue: FeedModel(kind, catalog: api))
+        _feed = State(initialValue: FeedModel(kind, catalog: api, shelf: .shared))
     }
 
     private struct Request: Equatable {

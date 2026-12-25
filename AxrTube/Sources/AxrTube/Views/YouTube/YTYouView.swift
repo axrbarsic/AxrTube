@@ -25,8 +25,8 @@ struct YTYouView: View {
     private var historyRequest: HistoryRequest { HistoryRequest(auth: auth.authSnapshot, historyEnabled: historyEnabled) }
 
     init(api: InnerTubeAPI) {
-        _history = State(initialValue: FeedModel(.history, catalog: api))
-        _playlists = State(initialValue: FeedModel(.playlists, catalog: api))
+        _history = State(initialValue: FeedModel(.history, catalog: api, shelf: .shared))
+        _playlists = State(initialValue: FeedModel(.playlists, catalog: api, shelf: .shared))
     }
 
     var body: some View {

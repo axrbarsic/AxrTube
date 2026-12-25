@@ -37,7 +37,7 @@ final class ListLoader {
 }
 
 /// Ограничивает запрос по времени: зависший сервер не должен держать экран пустым.
-func within<Value: Sendable>(
+package func within<Value: Sendable>(
     _ limit: Duration, _ work: @escaping @Sendable () async throws -> Value
 ) async throws -> Value {
     try await withThrowingTaskGroup(of: Value.self) { race in

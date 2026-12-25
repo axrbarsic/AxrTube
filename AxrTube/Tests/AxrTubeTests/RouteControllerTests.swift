@@ -93,6 +93,50 @@ struct RouteControllerTests {
         #expect(f.route.automaticResumeCount == 1)
     }
 
+    /// Щелчок после долгой паузы: iOS отобрала порт у сервера кэша, но звук продолжается с того же места.
+    /// Порт достался прежний либо новый: во втором случае плеер обязан подключиться заново.
+    @Test(arguments: [false, true]) func playAfterLostLocalServerContinues(portChanges: Bool) async throws {
+        let f = try await RouteFixture()
+        defer { f.close() }
+        let file = try #require(Bundle.module.url(forResource: "progressive-audio", withExtension: "m4a"))
+        let sound = try Data(contentsOf: file)
+        let server = LoopbackHTTPServer { _ in .init(status: 200, contentType: "audio/mp4", body: sound) }
+        let port = try #require(await server.start())
+        let old = try #require(URL(string: "http://127.0.0.1:\(port)/old.m4a"))
+        f.route.userPause(reason: "test")
+        let item = AVPlayerItem(url: old)
+        f.vm.engine.install(item)
+        try await f.wait { item.status == .readyToPlay }
+        await item.seek(to: CMTime(seconds: 3, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+
+        await server.loseListener()
+        let spare = LoopbackHTTPServer { _ in .init(status: 200, contentType: "audio/mp4", body: sound) }
+        f.route.revive = { current in
+            // Как и прокси: о перезапуске сообщается один раз.
+            guard current.lastPathComponent == "old.m4a",
+                  let port = await (portChanges ? spare : server).ensureAlive() else { return nil }
+            return URL(string: "http://127.0.0.1:\(port)/new.m4a")
+        }
+        f.route.userPlay(reason: "test")
+        if portChanges {
+            try await f.wait { (f.vm.player.currentItem?.asset as? AVURLAsset)?.url.lastPathComponent == "new.m4a" }
+        }
+        try await f.wait { f.vm.player.currentTime().seconds > 3.2 }
+        #expect(f.route.allowsPlayback && f.vm.player.currentTime().seconds < 5)
+        if !portChanges { #expect(server.starts == 2) }
+    }
+
+    /// На паузе и с живым сервером плеер не трогаем.
+    @Test func liveServerKeepsPlayerItem() async throws {
+        let f = try await RouteFixture()
+        defer { f.close() }
+        f.route.revive = { _ in nil }
+        f.route.userPause(reason: "test")
+        f.route.userPlay(reason: "test")
+        await f.settle()
+        #expect(f.vm.player.currentItem === f.item)
+    }
+
     // MARK: - Диктовка и наушники
 
     @Test func microphonePauseIsNotUserPause() async throws {

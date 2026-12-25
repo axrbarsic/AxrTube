@@ -180,6 +180,7 @@ public final class AuthService {
     private func forgetAccount() {
         (accessToken, refreshToken, expiry, cookie) = (nil, nil, nil, nil)
         (accountName, accountAvatarURL, accountID) = (nil, nil, nil)
+        FeedShelf.shared.forgetEverything()
     }
 
     /// Имя, номер аккаунта и кука сайта. Вход считается удачным и без них.

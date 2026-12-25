@@ -22,6 +22,9 @@ final class RouteController {
     /// Столько ждём, не окажется ли пауза началом прерывания.
     var pauseClassificationDelay: Duration = .milliseconds(700)
 
+    /// Новый адрес кэша, если его сервер пришлось перезапустить.
+    var revive: @Sendable (URL) async -> URL? = { await HLSCachingProxy.shared.revivedPlaybackURL(for: $0) }
+
     var resumeTask: Task<Void, Never>?
     var verificationTask: Task<Void, Never>?
     var pauseClassification: (id: UUID, task: Task<Void, Never>)?

@@ -67,7 +67,7 @@ struct YTShortsTabView: View {
     @Environment(AuthService.self) private var auth
 
     init(api: InnerTubeAPI) {
-        _feed = State(initialValue: FeedModel(.shorts, catalog: api))
+        _feed = State(initialValue: FeedModel(.shorts, catalog: api, shelf: .shared))
     }
 
     var body: some View {

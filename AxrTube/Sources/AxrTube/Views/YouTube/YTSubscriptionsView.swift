@@ -36,7 +36,7 @@ struct YTSubscriptionsView: View {
 
     init(api: InnerTubeAPI, isSelected: Bool) {
         self.isSelected = isSelected
-        _feed = State(initialValue: FeedModel(.subscriptions, catalog: api))
+        _feed = State(initialValue: FeedModel(.subscriptions, catalog: api, shelf: .shared))
     }
 
     var body: some View {

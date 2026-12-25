@@ -8,13 +8,16 @@ public final class FeedModel {
     public enum Kind: Sendable {
         case subscriptions, history, shorts, playlists
 
+        var shelfName: String { "\(self)" }
         var needsAccount: Bool { self == .history || self == .playlists }
     }
 
     public let kind: Kind
     public private(set) var videos: [Video] = []
+    /// На экране лента прошлого раза, свежая ещё не пришла.
+    public private(set) var showsSaved = false
     /// Выключенная история не запрашивается и не показывается.
-    public var isAllowed = true { didSet { if !isAllowed { clear() } } }
+    public var isAllowed = true { didSet { if !isAllowed { clear(); shelf?.forget(kind.shelfName, of: owner) } } }
 
     private var cursor = PageCursor()
     private var account = AccountWatch()
@@ -22,15 +25,23 @@ public final class FeedModel {
     private let dates = DateLookup()
     private let catalog: any YouTubeCatalog
     private let followed: LocalSubscriptionFeedService
+    private let shelf: FeedShelf?
+    private var owner = FeedShelf.Owner(.signedOut(generation: 0))
     @ObservationIgnored private var hidden: HiddenVideoWatch?
 
     private static let firstPageLimit = Duration.seconds(20)
     /// Сколько страниц подряд листать, если показать на них нечего.
     private static let pagesInRow = 5
 
-    public init(_ kind: Kind, catalog: any YouTubeCatalog, followed: LocalSubscriptionFeedService = .shared) {
-        (self.kind, self.catalog, self.followed) = (kind, catalog, followed)
-        hidden = HiddenVideoWatch { [weak self] id in self?.videos.removeAll { $0.id == id } }
+    public init(_ kind: Kind, catalog: any YouTubeCatalog, followed: LocalSubscriptionFeedService = .shared,
+                shelf: FeedShelf? = nil) {
+        (self.kind, self.catalog, self.followed, self.shelf) = (kind, catalog, followed, shelf)
+        hidden = HiddenVideoWatch { [weak self] id in
+            guard let self, videos.contains(where: { $0.id == id }) else { return }
+            videos.removeAll { $0.id == id }
+            guard let shelf = self.shelf else { return }
+            shelf.save(videos, as: kind.shelfName, of: owner, epoch: shelf.currentEpoch)
+        }
     }
 
     // MARK: Состояние
@@ -46,7 +57,7 @@ public final class FeedModel {
     private func clear() {
         loader.stop()
         dates.stop()
-        (videos, cursor) = ([], PageCursor())
+        (videos, cursor, showsSaved) = ([], PageCursor(), false)
     }
 
     // MARK: Первая страница
@@ -55,10 +66,22 @@ public final class FeedModel {
     public func open(as snapshot: AuthSessionSnapshot) async {
         if let change = account.accept(snapshot) {
             if change != .none { clear() }
+            owner = FeedShelf.Owner(snapshot)
             await catalog.applyAuthSnapshot(snapshot)
             guard !Task.isCancelled, account.generation == snapshot.generation else { return }
         }
-        if videos.isEmpty, loader.stage == nil, loader.failure == nil { load(asked: false) }
+        await showSaved()
+        guard !Task.isCancelled else { return }
+        // Ключ ещё обновляется: без него пришла бы чужая, гостевая лента.
+        if showsSaved, owner.awaitsKey { return }
+        if videos.isEmpty || showsSaved, loader.stage == nil, loader.failure == nil { load(asked: false) }
+    }
+
+    private func showSaved() async {
+        guard let shelf, canRead, videos.isEmpty else { return }
+        let owner = owner, saved = await shelf.videos(kind.shelfName, of: owner)
+        guard !Task.isCancelled, canRead, owner == self.owner, videos.isEmpty, !saved.isEmpty else { return }
+        (videos, showsSaved) = (saved, true)
     }
 
     /// Прежние ролики остаются на экране, пока не придут новые.
@@ -68,14 +91,17 @@ public final class FeedModel {
     private func load(asked: Bool) -> Task<Void, Never>? {
         guard canRead else { return nil }
         dates.stop()
+        let owner = owner, epoch = shelf?.currentEpoch ?? 0
         return loader.start(.first) { [self] in
+            if showsSaved, owner.awaitsKey { throw URLError(.notConnectedToInternet) }
             let page = if kind == .subscriptions, !account.hasKey {
                 try await followedChannels(again: asked)
             } else {
                 try await within(Self.firstPageLimit) { [kind, catalog] in try await Self.page(kind, after: nil, in: catalog) }
             }
             try Task.checkCancellation()
-            videos = inOrder(page.videos.new())
+            (videos, showsSaved) = (inOrder(page.videos.new()), false)
+            shelf?.save(videos, as: kind.shelfName, of: owner, epoch: epoch)
             cursor = PageCursor(startingAt: page.nextPageToken)
             findDates(reordering: true)
         }

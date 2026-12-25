@@ -40,6 +40,29 @@ struct StreamCacheProxyTests {
         #expect(await proxy.activeVideoID == nil)
     }
 
+    /// После долгой паузы iOS отбирает у приложения порт, а сервер по-прежнему считает себя живым.
+    @Test func serverLostWhilePausedIsRevivedForResumeAndForNewSession() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("axr-revive-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let proxy = HLSCachingProxy(cache: StreamSegmentCache(root: root), estimateKey: "test.\(UUID().uuidString)")
+        let origin = try #require(URL(string: "https://fixture.invalid/master.m3u8"))
+        let first = try #require(await proxy.startSession(videoID: "a", masterURL: origin, headers: [:], preferredMaxHeight: nil))
+        #expect(await proxy.revivedPlaybackURL(for: first) == nil)
+
+        await proxy.server?.loseListener()
+        await #expect(throws: (any Error).self) { try await get(local(first, "/")) }
+        let revived = try #require(await proxy.revivedPlaybackURL(for: first))
+        #expect(revived.path == first.path)
+        #expect(try await get(local(revived, "/")).1 == 404)
+        // Подключать плеер заново нужно один раз.
+        #expect(await proxy.revivedPlaybackURL(for: revived) == nil)
+
+        await proxy.server?.loseListener()
+        let second = try #require(await proxy.startSession(videoID: "b", masterURL: origin, headers: [:], preferredMaxHeight: nil))
+        #expect(try await get(local(second, "/")).1 == 404)
+        #expect(await proxy.revivedPlaybackURL(for: second) == nil)
+    }
+
     @Test func playsThroughProxyPrefetchesAndServesOffline() async throws {
         let origin = StreamTestOrigin()
         defer { origin.close() }
@@ -96,6 +119,17 @@ struct StreamCacheProxyTests {
         let progress = await proxy.progress()
         #expect(progress?.isComplete == true)
         #expect(progress?.ranges == [0...20])
+
+        // Скачанное целиком не спрашивает сеть, даже когда она есть: на слабой связи ответа ждали бы полминуты.
+        var changed = files
+        changed[v] = Data("#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5.0,\n\(origin.cdn)/itag/134/sq/0/seg.ts\n#EXT-X-ENDLIST\n".utf8)
+        origin.serve(changed)
+        let whole = try #require(await proxy.startSession(
+            videoID: video, masterURL: URL(string: "\(origin.media)/master.m3u8")!, headers: [:], preferredMaxHeight: 360
+        ))
+        let wholePath = try #require(firstPath(in: String(decoding: try await get(whole).0, as: UTF8.self), containing: "/pl/"))
+        let wholeText = String(decoding: try await get(local(whole, wholePath)).0, as: UTF8.self)
+        #expect(wholeText.components(separatedBy: "/seg/").count == 5)
 
         // Offline reopen: everything comes from disk.
         origin.goOffline()
