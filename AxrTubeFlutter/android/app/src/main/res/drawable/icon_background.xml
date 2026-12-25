@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тот же красный переход, что у значка на iPhone. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#F60100" android:centerColor="#BE0100" android:endColor="#870100" />
+</shape>

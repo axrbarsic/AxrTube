@@ -32,6 +32,9 @@ class EffectStage(
         fun failed(stage: EffectStage)
         fun measured(stage: EffectStage, rate: Int, granted: Int, scale: Float)
 
+        /** Ролик играет, а звук до эффекта не доходит. */
+        fun deaf(stage: EffectStage)
+
         /** Коснулись слова: туда и перемотать. */
         fun jump(stage: EffectStage, seconds: Double)
     }
@@ -65,6 +68,8 @@ class EffectStage(
     private var points = 0f to 0f
     private var moment = 0.0
     private var isChecked = false
+    private var silence = 0.0
+    private var isDeafTold = false
 
     val id: Long get() = producer.id()
 
@@ -177,8 +182,15 @@ class EffectStage(
         val window = window?.takeIf { it.isOpen } ?: return
         val wish = wish
         val heard = if (atMs != null && wish.isPlaying) ear.listen(atMs) else Heard.nothing
+        val elapsed = if (lastFrame > 0) (now - lastFrame) / 1e9 else 0.0
+        // Место в ролике идёт, а звука нет: об этом должен узнать журнал.
+        silence = if (heard.bars.isNotEmpty()) 0.0 else if (atMs != null && atMs / 1000.0 > moment) silence + min(elapsed, 0.1) else silence
+        if (silence > DEAF && !isDeafTold) {
+            isDeafTold = true
+            main.post { if (!isGone) events.deaf(this) }
+        }
         if (atMs != null) moment = atMs / 1000.0
-        state.advance(if (lastFrame > 0) (now - lastFrame) / 1e9 else 0.0, heard, wish.isPlaying, wish.isCalm)
+        state.advance(elapsed, heard, wish.isPlaying, wish.isCalm)
         lastFrame = now
         scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second, points.first, points.second, moment))
         if (!isChecked) {
@@ -226,5 +238,8 @@ class EffectStage(
 
     private companion object {
         const val TAG = "AxrTubeEffects"
+
+        /** Столько секунд без звука — уже поломка, а не задержка на старте. */
+        const val DEAF = 4.0
     }
 }

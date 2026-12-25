@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../journal/journal.dart';
+
 /// Замер одного эффекта: сколько кадров вышло, сколько даёт экран и какая сейчас чёткость.
 typedef EffectPace = ({int rate, int granted, double scale});
 
@@ -9,6 +11,7 @@ typedef EffectPace = ({int rate, int granted, double scale});
 class Effect {
   Effect._(this.texture);
 
+  static const _log = AppLog('Effect');
   static const _channel = MethodChannel('axrtube/effects');
   static final _live = <int, Effect>{};
 
@@ -32,6 +35,7 @@ class Effect {
   static Future<void> _receive(MethodCall call) async {
     final news = call.arguments as Map<Object?, Object?>, effect = _live[news['id']];
     if (call.method == 'failed') effect?.onFailed?.call();
+    if (call.method == 'deaf') _log.error('эффект не слышит звук: ${news['sound']}');
     if (call.method == 'jump') {
       effect?.onJump?.call(Duration(microseconds: ((news['seconds']! as double) * 1e6).round()));
     }

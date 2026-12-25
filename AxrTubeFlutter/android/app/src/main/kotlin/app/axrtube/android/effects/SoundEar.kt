@@ -25,7 +25,8 @@ class SoundEar(private val source: SoundSource) {
 
     /** Что слышно в миг `atMs` ролика. Пока звука нет, возвращает пустое. */
     fun listen(atMs: Long): Heard {
-        if (atMs == last) return heard
+        // Часы плеера иногда отступают на несколько миллисекунд: это не перемотка.
+        if (last - atMs in 0..STUTTER) return heard
         if (atMs < last || atMs > last + JUMP) loudness.clear()
         last = atMs
         prepare()
@@ -89,5 +90,6 @@ class SoundEar(private val source: SoundSource) {
         private const val WINDOW_MS = 2000L
         private const val GAIN_MS = 10_000L
         private const val JUMP = 1500L
+        private const val STUTTER = 100L
     }
 }

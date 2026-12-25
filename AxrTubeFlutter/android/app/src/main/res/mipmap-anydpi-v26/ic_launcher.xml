@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Форму задаёт сам телефон: круг, квадрат или капля. Одноцветный слой нужен для значков в цвет обоев. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_background" />
+    <foreground android:drawable="@drawable/icon_letters" />
+    <monochrome android:drawable="@drawable/icon_letters" />
+</adaptive-icon>
