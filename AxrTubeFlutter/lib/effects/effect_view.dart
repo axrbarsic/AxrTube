@@ -16,12 +16,16 @@ class EffectView extends StatefulWidget {
     required this.onFailed,
     this.onMeasured,
     this.onReady,
+    this.isCovered = false,
     super.key,
   });
 
   /// Имя эффекта в `EffectKind`.
   final String kind;
   final bool isPlaying;
+
+  /// Закрыт другим экраном: стоит, но остаётся готовым.
+  final bool isCovered;
   final VoidCallback onFailed;
   final ValueChanged<EffectPace>? onMeasured;
 
@@ -91,7 +95,7 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
     final look = Look.of(context);
     _effect?.show(
       isPlaying: widget.isPlaying,
-      isVisible: _isVisible,
+      isVisible: _isVisible && !widget.isCovered,
       isCalm: MediaQuery.disableAnimationsOf(context),
       theme: look.isMatrix
           ? 'matrix'
@@ -113,7 +117,7 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(EffectView old) {
     super.didUpdateWidget(old);
-    if (old.isPlaying != widget.isPlaying) _show();
+    if (old.isPlaying != widget.isPlaying || old.isCovered != widget.isCovered) _show();
   }
 
   @override

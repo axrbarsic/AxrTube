@@ -31,6 +31,9 @@ class EffectStage(
     interface Events {
         fun failed(stage: EffectStage)
         fun measured(stage: EffectStage, rate: Int, granted: Int, scale: Float)
+
+        /** Коснулись слова: туда и перемотать. */
+        fun jump(stage: EffectStage, seconds: Double)
     }
 
     /** Чего сейчас хочет экран. */
@@ -59,6 +62,8 @@ class EffectStage(
     private val sharpness = Sharpness(min(density, kind.sharpest))
     private var lastFrame = 0L
     private var pixels = 0 to 0
+    private var points = 0f to 0f
+    private var moment = 0.0
     private var isChecked = false
 
     val id: Long get() = producer.id()
@@ -66,7 +71,8 @@ class EffectStage(
     init {
         onDrawer {
             window = EglWindow()
-            scene = kind.scene(files, density)
+            val largest = IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
+            scene = kind.scene(SceneTools(files, density, min(largest, 8192)) { seconds -> main.post { if (!isGone) events.jump(this, seconds) } })
             main.post {
                 isReady = true
                 wake()
@@ -122,7 +128,7 @@ class EffectStage(
         lastTick = frameTimeNanos
         // Прошлый кадр ещё рисуется: лишняя очередь только отстала бы от звука.
         if (!isBusy.compareAndSet(false, true)) return
-        val at = if (wish.isPlaying) heardMs() else null
+        val at = heardMs()
         val rate = granted
         onDrawer {
             try {
@@ -139,9 +145,11 @@ class EffectStage(
         if (isGone || wide < 16 || high < 16) return
         producer.setSize(wide, high)
         val surface = producer.surface
+        val area = width to height
         onDrawer {
             window?.open(surface)
             pixels = wide to high
+            points = area
         }
         wake()
     }
@@ -168,10 +176,11 @@ class EffectStage(
         val scene = scene ?: return
         val window = window?.takeIf { it.isOpen } ?: return
         val wish = wish
-        val heard = if (atMs != null) ear.listen(atMs) else Heard.nothing
+        val heard = if (atMs != null && wish.isPlaying) ear.listen(atMs) else Heard.nothing
+        if (atMs != null) moment = atMs / 1000.0
         state.advance(if (lastFrame > 0) (now - lastFrame) / 1e9 else 0.0, heard, wish.isPlaying, wish.isCalm)
         lastFrame = now
-        scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second))
+        scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second, points.first, points.second, moment))
         if (!isChecked) {
             isChecked = true
             val error = GLES30.glGetError()

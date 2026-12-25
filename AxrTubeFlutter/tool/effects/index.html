@@ -4,12 +4,12 @@
 <style>body { margin: 0; background: #222; color: #eee; font: 14px sans-serif } canvas { display: block }</style>
 <canvas></canvas><p id="note">Готовлю…</p>
 <script type="module">
-  // Адрес: ?effect=fog|waves|swarm|pulse&kind=номер фигуры&theme=matrix|dark|light&width=…&height=…&seconds=…
+  // Адрес: ?effect=fog|waves|swarm|pulse|jelly|sea|wall&kind=номер фигуры&theme=matrix|dark|light&width=…&height=…&seconds=…
   const wish = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), note = document.querySelector('#note');
   canvas.width = +(wish.get('width') ?? 1000);
   canvas.height = +(wish.get('height') ?? 560);
   try {
-    const scopes = await import('./scopes.js'), {Sound, palettes} = await import('./sound.js'), {gl} = await import('./gl.js');
+    const scopes = {...await import('./scopes.js'), ...await import('./pages.js')}, {Sound, palettes} = await import('./sound.js'), {gl} = await import('./gl.js');
     const effect = wish.get('effect') ?? 'fog', kind = +(wish.get('kind') ?? 0), sound = new Sound(), colors = palettes[wish.get('theme') ?? 'matrix'];
     const draw = await (effect === 'pulse' ? scopes.swarm(kind, true) : effect === 'swarm' ? scopes.swarm(kind) : scopes[effect]());
     // Время идёт ровными шагами, поэтому картинка не зависит от скорости компьютера.

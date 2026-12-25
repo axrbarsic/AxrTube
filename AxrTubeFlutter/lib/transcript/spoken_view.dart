@@ -1,58 +1,60 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
 import '../app/services.dart';
+import '../journal/journal.dart';
+import '../journal/journal_record.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
 import '../youtube/errors.dart';
-import 'spoken_line.dart';
+import 'living_words.dart';
+import 'spoken_list.dart';
 import 'spoken_transcript.dart';
+import 'transcript_style.dart';
 
-/// Бегущая стенограмма под плеером боевого режима или на весь экран. Касание фразы перематывает к ней.
-/// Список можно листать, слежение на это время замирает.
+/// Бегущая стенограмма под плеером боевого режима или на весь экран:
+/// резиновое полотно, море слов, монолит или спокойный список.
 class SpokenView extends StatefulWidget {
-  const SpokenView({required this.onToggle, this.isStage = false, super.key});
+  const SpokenView({required this.onToggle, this.isStage = false, this.isCovered = false, super.key});
 
   /// Раскрывает полосу или закрывает сцену.
   final VoidCallback onToggle;
   final bool isStage;
 
+  /// Полосу закрыла сцена: рисовать под ней незачем.
+  final bool isCovered;
+
   @override
   State<SpokenView> createState() => _SpokenViewState();
 }
 
-class _SpokenViewState extends State<SpokenView> with SingleTickerProviderStateMixin {
-  static const _handsOff = Duration(seconds: 4);
-
-  final _center = GlobalKey(), _now = GlobalKey();
-  final _scroll = ScrollController();
+class _SpokenViewState extends State<SpokenView> {
   late final Services _services = Scope.of(context);
   late final Playback _playback = _services.playback;
-  late final Ticker _ticker = createTicker((_) => _listen());
-
-  /// Плеер сообщает место четыре раза в секунду, между сообщениями время считаем сами.
-  final _sinceReport = Stopwatch()..start();
   String? _videoId, _problem;
   bool _canRetry = false;
   List<SpokenLine>? _lines;
-
-  /// Фраза, от которой список растёт в обе стороны: к ней можно прыгнуть, не считая высоту остальных.
-  int _anchor = 0, _line = -1, _word = -1;
-  Timer? _release;
   bool _isListening = false;
+
+  /// Видеочип отказался: дальше только спокойный список.
+  bool _isRefused = false;
+  bool? _wasLiving;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_isListening) return;
     _isListening = true;
-    _playback.state.addListener(_heard);
     _playback.addListener(_changed);
     _changed();
+  }
+
+  @override
+  void dispose() {
+    _playback.removeListener(_changed);
+    super.dispose();
   }
 
   void _changed() {
@@ -66,8 +68,6 @@ class _SpokenViewState extends State<SpokenView> with SingleTickerProviderStateM
     final id = _videoId!;
     _lines = null;
     _problem = null;
-    _line = _word = -1;
-    _anchor = 0;
     if (mounted) setState(() {});
     try {
       final lines = SpokenTranscript.lines(await _services.transcripts.of(id));
@@ -81,153 +81,94 @@ class _SpokenViewState extends State<SpokenView> with SingleTickerProviderStateM
       _problem = _canRetry ? 'Текст не загрузился' : 'У этого ролика нет текста';
     }
     setState(() {});
-    _heard();
   }
 
-  void _heard() {
-    _sinceReport.reset();
-    final isNeeded = _playback.state.value.isPlaying && (_lines?.isNotEmpty ?? false);
-    if (isNeeded && !_ticker.isActive) unawaited(_ticker.start());
-    if (!isNeeded && _ticker.isActive) _ticker.stop();
-    _listen();
+  /// Живой вид не прочитать вслух, а при «Уменьшении движения» ему нечем быть.
+  bool _isLiving(BuildContext context, TranscriptStyle style) {
+    final isStill = MediaQuery.disableAnimationsOf(context), isRead = MediaQuery.accessibleNavigationOf(context);
+    final isLiving = style != TranscriptStyle.calm && !_isRefused && !isStill && !isRead;
+    if (_wasLiving != isLiving && !isLiving) {
+      Journal.shared?.add(
+        JournalLevel.notice,
+        'effects',
+        'спокойная стенограмма: движение $isStill, диктор $isRead, отказ $_isRefused',
+      );
+    }
+    _wasLiving = isLiving;
+    return isLiving;
   }
 
-  void _listen() {
-    final lines = _lines;
-    if (lines == null || lines.isEmpty) return;
-    final state = _playback.state.value;
-    final time = state.position + (state.isPlaying ? _sinceReport.elapsed * _playback.speed : Duration.zero);
-    final line = SpokenTranscript.lineAt(lines, time), word = line < 0 ? -1 : lines[line].wordAt(time);
-    if (line == _line && word == _word) return;
-    final isNew = line != _line, isFar = (line - _line).abs() > 8, isFree = _release == null;
-    setState(() {
-      _line = line;
-      _word = word;
-      if (isNew && isFar && isFree && line >= 0) _anchor = line;
-    });
-    if (isNew && isFree) _show(isFar: isFar);
-  }
-
-  void _show({required bool isFar}) {
-    if (isFar && _scroll.hasClients) return _scroll.jumpTo(0);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      final line = _now.currentContext;
-      if (line == null || !line.mounted) return;
-      unawaited(
-        Scrollable.ensureVisible(
-          line,
-          alignment: 0.35,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _services.settings,
+    builder: (context, _) {
+      final look = Look.of(context), lines = _lines ?? const [], style = _services.settings.transcriptStyle;
+      final isLiving = _isLiving(context, style) && lines.isNotEmpty;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(widget.isStage ? 0 : 12),
+        child: ColoredBox(
+          color: widget.isStage ? look.background : look.chip,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: lines.isEmpty
+                    ? Center(child: _note(look))
+                    : isLiving
+                    ? LivingWords(
+                        key: ValueKey(style),
+                        style: style,
+                        lines: lines,
+                        playback: _playback,
+                        isStage: widget.isStage,
+                        isCovered: widget.isCovered,
+                        onToggle: widget.onToggle,
+                        onFailed: () => setState(() => _isRefused = true),
+                      )
+                    : SpokenList(lines: lines, playback: _playback),
+              ),
+              Positioned(top: 4, right: 4, child: _buttons(look, isLiving ? style : null)),
+            ],
+          ),
         ),
       );
-    });
-  }
+    },
+  );
 
-  void _hold() {
-    _release?.cancel();
-    _release = Timer(_handsOff, () {
-      _release = null;
-      if (_line >= 0 && _now.currentContext == null) {
-        setState(() => _anchor = _line);
-        return _show(isFar: true);
-      }
-      _show(isFar: false);
-    });
-  }
-
-  void _jump(SpokenLine line) {
-    HapticFeedback.lightImpact();
-    _release?.cancel();
-    _release = null;
-    unawaited(_playback.player.seek(line.start));
-  }
-
-  @override
-  void dispose() {
-    _playback.state.removeListener(_heard);
-    _playback.removeListener(_changed);
-    _release?.cancel();
-    _ticker.dispose();
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context), lines = _lines;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.isStage ? 0 : 12),
-      child: ColoredBox(
-        color: widget.isStage ? look.background : look.chip,
-        child: Stack(
-          children: [
-            Positioned.fill(child: lines == null || lines.isEmpty ? Center(child: _note(look)) : _text(lines)),
-            Positioned(top: 4, right: 4, child: _toggle(look)),
-          ],
+  Widget _buttons(Look look, TranscriptStyle? style) => Row(
+    children: [
+      if (style != null)
+        // Значок вида, который откроется следующим.
+        _button(
+          look,
+          switch (style.next) {
+            TranscriptStyle.sea => Icons.auto_awesome,
+            TranscriptStyle.wall => Icons.format_align_justify,
+            _ => Icons.waves,
+          },
+          'Вид стенограммы: ${style.title}',
+          () => _services.settings.transcriptStyle = style.next,
         ),
+      _button(
+        look,
+        widget.isStage ? Icons.close_fullscreen : Icons.open_in_full,
+        widget.isStage ? 'Свернуть стенограмму' : 'Стенограмма на весь экран',
+        widget.onToggle,
       ),
-    );
-  }
+    ],
+  );
 
-  Widget _toggle(Look look) {
+  Widget _button(Look look, IconData icon, String label, VoidCallback onTap) {
     final side = widget.isStage ? 38.0 : 28.0;
     return Press(
-      label: widget.isStage ? 'Свернуть стенограмму' : 'Стенограмма на весь экран',
-      onTap: widget.onToggle,
+      label: label,
+      onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Container(
           width: side,
           height: side,
           decoration: BoxDecoration(color: look.background.withValues(alpha: 0.55), shape: BoxShape.circle),
-          child: Icon(
-            widget.isStage ? Icons.close_fullscreen : Icons.open_in_full,
-            size: widget.isStage ? 18 : 15,
-            color: look.accent,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _text(List<SpokenLine> lines) {
-    Widget line(int index) => Padding(
-      key: index == _line ? _now : null,
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _jump(lines[index]),
-        child: SpokenLineText(line: lines[index], isPast: index < _line, word: index == _line ? _word : null),
-      ),
-    );
-    return NotificationListener<ScrollUpdateNotification>(
-      onNotification: (scroll) {
-        if (scroll.dragDetails != null) _hold();
-        return true;
-      },
-      // Строки мягко исчезают у краёв окна.
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (area) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-          stops: [0, 0.1, 0.85, 1],
-        ).createShader(area),
-        child: CustomScrollView(
-          controller: _scroll,
-          center: _center,
-          anchor: 0.12,
-          slivers: [
-            SliverList.builder(itemCount: _anchor, itemBuilder: (_, index) => line(_anchor - 1 - index)),
-            SliverList.builder(
-              key: _center,
-              itemCount: lines.length - _anchor,
-              itemBuilder: (_, index) => line(_anchor + index),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 120)),
-          ],
+          child: Icon(icon, size: widget.isStage ? 18 : 15, color: look.accent),
         ),
       ),
     );

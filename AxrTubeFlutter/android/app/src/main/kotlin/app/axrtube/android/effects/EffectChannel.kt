@@ -50,6 +50,9 @@ class EffectChannel(context: Context, messenger: BinaryMessenger, private val te
         mapOf("id" to stage.id, "rate" to rate, "granted" to granted, "scale" to scale.toDouble()),
     )
 
+    override fun jump(stage: EffectStage, seconds: Double) =
+        channel.invokeMethod("jump", mapOf("id" to stage.id, "seconds" to seconds))
+
     fun release() {
         channel.setMethodCallHandler(null)
         stages.values.forEach { it.release() }

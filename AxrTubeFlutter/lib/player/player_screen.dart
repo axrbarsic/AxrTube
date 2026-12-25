@@ -199,6 +199,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onDescription: () => _show(_Panel.description),
                   onComments: () => _show(_Panel.comments),
                   onSpoken: () => _show(_Panel.spoken),
+                  isCovered: _panel == _Panel.spoken,
                 ),
                 _slide(isShown: _panel == _Panel.description, child: _description),
                 _slide(isShown: _panel == _Panel.comments, child: _comments),

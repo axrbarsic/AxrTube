@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../core/saved_map.dart';
 import '../effects/scope_style.dart';
 import '../player/sponsors.dart';
+import '../transcript/transcript_style.dart';
 
 /// Три темы версии для iPhone.
 enum Appearance {
@@ -48,6 +49,10 @@ class Settings extends ChangeNotifier {
 
   ScopeStyle get scopeStyle => ScopeStyle.values.asNameMap()[_memory['scopeStyle']] ?? ScopeStyle.fog;
   set scopeStyle(ScopeStyle value) => _set('scopeStyle', value.name);
+
+  TranscriptStyle get transcriptStyle =>
+      TranscriptStyle.values.asNameMap()[_memory['transcriptStyle']] ?? TranscriptStyle.sheet;
+  set transcriptStyle(TranscriptStyle value) => _set('transcriptStyle', value.name);
 
   /// Боевой режим прячет Shorts, но выбор человека не меняет.
   bool get showShorts => !_flag('hideShorts') && !combatMode;

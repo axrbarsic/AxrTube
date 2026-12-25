@@ -6,6 +6,7 @@ import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/player_screen.dart';
 import 'package:axrtube/settings/settings_screen.dart';
+import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/watch/watch_details.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -160,7 +161,9 @@ void main() {
   });
 
   testWidgets('боевой режим: стенограмма идёт за голосом и перематывает', (tester) async {
-    services.settings.combatMode = true;
+    services.settings
+      ..combatMode = true
+      ..transcriptStyle = TranscriptStyle.calm;
     await start(tester);
     await _shoot(tester, 'combat_home');
     await search(tester);

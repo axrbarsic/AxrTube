@@ -54,13 +54,13 @@ class SwarmTest {
         val folder = File("src/main/assets/effects")
         val files = ShaderFiles { File(folder, it).readText() }
         val names = folder.list()!!.filter { it.endsWith(".vert") || it.endsWith(".frag") }
-        assertTrue(names.size >= 18)
+        assertTrue(names.size >= 32)
         for (name in names) {
             val source = files.source(name)
             assertTrue(name, source.startsWith("#version 300 es\n") && "#include" !in source && "void main()" in source)
         }
         // Программы просят файлы по именам: опечатка всплыла бы только на телефоне.
-        val asked = File("src/main/kotlin/app/axrtube/android/effects").listFiles()!!
+        val asked = File("src/main/kotlin/app/axrtube/android/effects").walk().filter { it.isFile }.toList()
             .flatMap { Regex("\"(\\w+\\.(?:vert|frag))\"").findAll(it.readText()).map { found -> found.groupValues[1] } }.toSet()
         assertEquals(asked, names.toSet())
     }
@@ -68,7 +68,7 @@ class SwarmTest {
     /** Числа передаются по именам, а неизвестное имя молча пропускается: сверяем их заранее. */
     @Test fun everyNumberSentHasItsPlace() {
         val shaders = File("src/main/assets/effects").listFiles()!!.joinToString("\n") { it.readText() }
-        val sent = File("src/main/kotlin/app/axrtube/android/effects").listFiles()!!
+        val sent = File("src/main/kotlin/app/axrtube/android/effects").walk().filter { it.isFile }.toList()
             .flatMap { Regex("\"(\\w+)\\.(\\w+)\" to").findAll(it.readText()).map { found -> found.groupValues[1] to found.groupValues[2] } }.toSet()
         assertTrue(sent.size > 30)
         for ((owner, field) in sent) {

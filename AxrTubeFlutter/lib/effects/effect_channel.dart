@@ -19,6 +19,9 @@ class Effect {
   VoidCallback? onFailed;
   void Function(EffectPace pace)? onMeasured;
 
+  /// Коснулись слова: туда и перемотать.
+  ValueChanged<Duration>? onJump;
+
   static Future<Effect> create(String kind, {required double density}) async {
     _channel.setMethodCallHandler(_receive);
     final id = await _channel.invokeMethod<int>('create', {'kind': kind, 'density': density});
@@ -29,6 +32,9 @@ class Effect {
   static Future<void> _receive(MethodCall call) async {
     final news = call.arguments as Map<Object?, Object?>, effect = _live[news['id']];
     if (call.method == 'failed') effect?.onFailed?.call();
+    if (call.method == 'jump') {
+      effect?.onJump?.call(Duration(microseconds: ((news['seconds']! as double) * 1e6).round()));
+    }
     if (call.method == 'measured') {
       effect?.onMeasured?.call((
         rate: news['rate']! as int,

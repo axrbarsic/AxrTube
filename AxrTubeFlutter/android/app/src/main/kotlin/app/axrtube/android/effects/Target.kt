@@ -1,5 +1,6 @@
 package app.axrtube.android.effects
 
+import app.axrtube.android.effects.words.Ink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.max
@@ -11,6 +12,7 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
         LIGHT(GL.GL_R16F, GL.GL_RED, 1, false),
         FLOW(GL.GL_RG16F, GL.GL_RG, 2, false),
         COLOR(GL.GL_RGBA16F, GL.GL_RGBA, 4, false),
+        INK(GL.GL_R8, GL.GL_RED, 1, false),
         NUMBERS(GL.GL_R32F, GL.GL_RED, 1, true),
         PAIRS(GL.GL_RG32F, GL.GL_RG, 2, true),
         PLACES(GL.GL_RGBA32F, GL.GL_RGBA, 4, true),
@@ -45,6 +47,16 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
         GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, width, height, format.part, GL.GL_FLOAT, upload)
     }
 
+    /** Кладёт напечатанный текст. */
+    private fun print(ink: Ink) {
+        GL.glBindTexture(GL.GL_TEXTURE_2D, id)
+        GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT, 1)
+        GL.glPixelStorei(GL.GL_UNPACK_ROW_LENGTH, ink.row)
+        GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, width, height, format.part, GL.GL_UNSIGNED_BYTE, ink.pixels)
+        GL.glPixelStorei(GL.GL_UNPACK_ROW_LENGTH, 0)
+        GL.glPixelStorei(GL.GL_UNPACK_ALIGNMENT, 4)
+    }
+
     /** Дальше рисуем сюда. */
     fun draw() {
         if (frame == 0) {
@@ -69,6 +81,8 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
     }
 
     companion object {
+        fun of(ink: Ink) = Target(Format.INK, ink.width, ink.height).also { it.print(ink) }
+
         fun newFrame() = IntArray(1).also { GL.glGenFramebuffers(1, it, 0) }[0]
 
         fun checkFrame(name: String) {
@@ -97,6 +111,13 @@ class TargetPair(format: Target.Format, width: Int, height: Int, hasMips: Boolea
 
 /** Рисует один треугольник на весь холст. */
 fun drawWhole() = GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3)
+
+/** Заливает холст фоном темы, а без темы пустотой. */
+fun clearTo(palette: Palette?) {
+    val color = palette?.colors
+    if (color == null) GL.glClearColor(0f, 0f, 0f, 0f) else GL.glClearColor(color[0], color[1], color[2], 1f)
+    GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+}
 
 /** Сам экран: туда идёт готовый кадр. */
 fun drawToScreen(width: Int, height: Int) {

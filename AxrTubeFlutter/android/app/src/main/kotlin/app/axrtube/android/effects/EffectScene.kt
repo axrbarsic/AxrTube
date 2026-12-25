@@ -8,12 +8,28 @@ class EffectFrame(
     val isCalm: Boolean,
     val width: Int,
     val height: Int,
+    /** Те же размеры в точках экрана: по ним набирается текст. */
+    val wide: Float,
+    val high: Float,
+    /** Что сейчас звучит, в секундах от начала ролика. */
+    val moment: Double,
 ) {
     val size = floatArrayOf(width.toFloat(), height.toFloat())
 
     /** Время по кругу: у больших чисел теряется дробная часть, и движение стало бы рваным. */
     val time = (state.time % 3600).toFloat()
 }
+
+/** Что эффект получает при создании. */
+class SceneTools(
+    val files: ShaderFiles,
+    /** Точек экрана в одной точке интерфейса. */
+    val density: Float,
+    /** Самая высокая картинка, которую примет видеочип. */
+    val largest: Int,
+    /** Просит перемотать ролик, секунды от начала. */
+    val jump: (seconds: Double) -> Unit,
+)
 
 /** Живая картинка: каждый кадр получает услышанное и рисует его по-своему. Живёт в потоке видеочипа. */
 interface EffectScene {

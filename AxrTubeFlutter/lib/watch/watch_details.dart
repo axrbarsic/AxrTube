@@ -21,11 +21,15 @@ class WatchDetails extends StatelessWidget {
     required this.onDescription,
     required this.onComments,
     required this.onSpoken,
+    this.isCovered = false,
     super.key,
   });
 
   final WatchModel model;
   final VoidCallback onDescription, onComments, onSpoken;
+
+  /// Стенограмма раскрыта на весь экран поверх страницы.
+  final bool isCovered;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -57,7 +61,7 @@ class WatchDetails extends StatelessWidget {
                   child: Container(
                     height: free < 200 ? 200 : free,
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: SpokenView(onToggle: onSpoken),
+                    child: SpokenView(onToggle: onSpoken, isCovered: isCovered),
                   ),
                 );
               },

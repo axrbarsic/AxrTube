@@ -12,6 +12,7 @@ import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
+import '../transcript/transcript_style.dart';
 import 'rows.dart';
 import 'settings.dart';
 import 'sponsor_screen.dart';
@@ -113,6 +114,13 @@ class SettingsScreen extends StatelessWidget {
           value: settings.spokenTranscript,
           onChanged: (isOn) => settings.spokenTranscript = isOn,
         ),
+        if (settings.spokenTranscript)
+          ChoiceRow(
+            title: 'Вид стенограммы',
+            value: settings.transcriptStyle,
+            options: {for (final style in TranscriptStyle.values) style: style.title},
+            onChanged: (style) => settings.transcriptStyle = style,
+          ),
       ],
     );
   }
