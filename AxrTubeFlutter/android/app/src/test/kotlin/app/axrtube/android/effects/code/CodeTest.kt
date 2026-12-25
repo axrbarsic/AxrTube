@@ -20,17 +20,43 @@ class CodeTest {
         }
     }
 
-    private fun inks(line: String) = CodeLexer.words(line).flatMap { it.runs }.map { "${it.ink.name.lowercase()}:${it.text}" }
+    private fun inks(line: String, tongue: CodeTongue = CodeTongue.SWIFT) =
+        CodeLexer.words(line, tongue).flatMap { it.runs }.map { "${it.ink.name.lowercase()}:${it.text}" }
 
     @Test fun colorsSwift() {
         assertEquals(
-            listOf("keyword:let", "plain:a", "sign:=", "type:Image", "sign:(", "string:\"x", "string:\\\"", "string:y\"", "sign:)", "comment://", "comment:конец"),
+            listOf("keyword:let", "plain:a", "sign:=", "type:Image", "bracket:(", "string:\"x", "string:\\\"", "string:y\"", "bracket:)", "comment://", "comment:конец"),
             inks("let a = Image(\"x \\\" y\") // конец"),
         )
-        assertEquals(listOf("plain:view", "sign:.", "call:run", "sign:(", "number:0x1F", "sign:,", "number:2.5", "sign:)"), inks("  view.run(0x1F, 2.5)"))
-        assertEquals(listOf("keyword:@State", "keyword:case", "sign:.", "plain:default"), inks("@State case .default"))
+        assertEquals(
+            listOf("plain:view", "sign:.", "member:layer", "sign:.", "call:run", "bracket:(", "label:for", "sign::", "number:0x1F", "sign:,", "constant:nil", "bracket:)"),
+            inks("  view.layer.run(for: 0x1F, nil)"),
+        )
+        assertEquals(listOf("attribute:@State", "flow:case", "sign:.", "case:default"), inks("@State case .default"))
+        assertEquals(listOf("flow:default", "sign::", "flow:return"), inks("default: return"))
+        assertEquals(listOf("keyword:func", "call:sort", "sign:<", "type:T", "sign:>", "bracket:()"), inks("func sort<T>()"))
         assertEquals(listOf(4, 2), CodeLexer.words("    a  b").map { it.gap })
-        assertTrue(CodeLexer.words("float x = 1;", isQuoted = true).all { word -> word.runs.all { it.ink == CodeInk.STRING } })
+        assertEquals(listOf("string:float", "string:x;"), inks("float x;", CodeTongue.TEXT))
+    }
+
+    @Test fun colorsCodeInsideStrings() {
+        assertEquals(
+            listOf("string:\"до", "bracket:\\(", "plain:list", "sign:.", "member:count", "bracket:)", "string:после\""),
+            inks("\"до \\(list.count) после\""),
+        )
+        assertEquals(listOf("string:\"\\(нет\""), inks("\"\\(нет\""))
+    }
+
+    @Test fun colorsShaders() {
+        assertEquals(
+            listOf("keyword:fragment", "type:float4", "call:dot", "bracket:(", "type:Dot", "plain:in", "bracket:)"),
+            inks("fragment float4 dot(Dot in)", CodeTongue.SHADER),
+        )
+        val piece = CodePiece("A.swift", listOf("let a = \"\"\"", "float2 to = at * 2.0;", "\"\"\""), setOf(1))
+        assertEquals(listOf(CodeTongue.SWIFT, CodeTongue.SHADER, CodeTongue.SWIFT), piece.lines.indices.map(piece::tongue))
+        assertEquals(CodeTongue.TEXT, CodePiece("A.swift", listOf("a", "просто текст"), setOf(1)).tongue(1))
+        val shaders = library.pieces.filter { it.isShader }
+        assertTrue("${shaders.size}", shaders.size > 20)
     }
 
     /** Раскраска ничего не теряет ни в одной строке настоящего кода. */
@@ -38,9 +64,11 @@ class CodeTest {
         val lines = library.pieces.flatMap { it.lines }
         assertTrue("${lines.size}", lines.size > 20_000)
         for (line in lines) {
-            val words = CodeLexer.words(line)
-            assertEquals(line.filterNot { it.isWhitespace() }, words.joinToString("") { word -> word.runs.joinToString("") { it.text } })
-            assertTrue(words.all { it.length <= CodeLexer.WIDEST })
+            for (tongue in CodeTongue.entries) {
+                val words = CodeLexer.words(line, tongue)
+                assertEquals(line.filterNot { it.isWhitespace() }, words.joinToString("") { word -> word.runs.joinToString("") { it.text } })
+                assertTrue(words.all { it.length <= CodeLexer.WIDEST })
+            }
         }
     }
 

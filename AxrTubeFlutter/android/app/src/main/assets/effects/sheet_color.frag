@@ -10,16 +10,7 @@ in vec2 base_at, seen_at, slope;
 in float squeeze;
 out vec4 color;
 
-// Краска слова: оттенок и насколько оно светлее или темнее соседей. Порядок тот же, что у `CodeInk`.
-const vec4 dyes[9] = vec4[9](
-    vec4(1, 1, 1, 0), vec4(1, 1, 1, 0), vec4(1.25, 1.0, 1.05, 0.14), vec4(0.55, 0.96, 1.5, 0.03), vec4(1.05, 1.0, 0.62, 0.03),
-    vec4(1.35, 1.0, 0.3, -0.04), vec4(1.3, 0.96, 0.5, 0.02), vec4(0.9, 0.85, 1.0, -0.2), vec4(1, 1, 1, -0.12)
-);
-vec4 dye(vec2 at) {
-    ivec2 size = textureSize(page, 0);
-    ivec2 spot = clamp(ivec2((at + vec2(0, s.scroll)) / s.page * vec2(size)), ivec2(0), size - 1);
-    return dyes[clamp(int(texelFetch(page, spot, 0).y * 8.0 + 0.5), 0, 8)];
-}
+#include sheet_code.glsl
 
 // Пробы вокруг буквы: по кругу, всё дальше от середины.
 const vec2 around[6] = vec2[6](vec2(-0.30, 0.28), vec2(0.05, -0.57), vec2(0.43, 0.56), vec2(-0.80, -0.14), vec2(0.76, -0.49), vec2(-0.26, 0.96));
@@ -38,10 +29,12 @@ void main() {
     // Буквы сверху теряют форму: рвутся, размываются и уходят в дым.
     float t = melting(at.y);
     float clear = ink(at), letters = clear;
+    vec2 from = at;
     if (t > 0.01) {
         vec4 puff = texture(haze, at / s.size);
         vec2 bend = (puff.xy - 0.5) * 58.0 * s.plume * t * t;
         letters = ink(at + bend);
+        from = at + bend;
         // Пока размытие меньше точки, хватает одной пробы.
         if (t > 0.3) {
             for (int i = 0; i < 6; i++) { letters += ink(at + bend + around[i] * t * t * 9.0); }
@@ -68,8 +61,7 @@ void main() {
     }
 
     bool said = at.y < s.plate.y || (at.y < s.plate.y + s.plate.w && at.x < s.plate.x);
-    vec4 tint = isCode == 1 ? dye(at) : vec4(1, 1, 1, 0);
-    vec3 word = min(shade(s.colors, (said ? 0.86 : isCode == 1 ? 0.62 : isClear == 1 ? 0.70 : 0.50) + tint.a + 0.35 * shine) * tint.rgb, vec3(1));
+    vec3 word = isCode == 1 ? dye(from, said, shine) : shade(s.colors, (said ? 0.86 : isClear == 1 ? 0.70 : 0.50) + 0.35 * shine);
     paint = mix(paint, mix(word, word * s.colors[1].rgb, 0.3 * dark), letters * (1.0 - plate) * mix(1.0, 0.8, t));
     cover = mix(cover, 1.0, max(letters * mix(1.0, 0.8, t), plate));
     vec3 lit = mix(shade(s.colors, 0.75 + 0.2 * shine), s.colors[0].rgb, clear);

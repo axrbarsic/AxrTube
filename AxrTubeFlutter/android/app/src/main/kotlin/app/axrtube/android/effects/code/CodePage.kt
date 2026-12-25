@@ -44,7 +44,7 @@ object CodePage {
         }
         val scale = min(density, tallest / top)
         val printed = spots.map {
-            Printed(it.run.text, style.fontSize * scale, it.x * scale, (it.y + style.rowHeight * 0.72f) * scale, it.run.ink == CodeInk.KEYWORD)
+            Printed(it.run.text, style.fontSize * scale, it.x * scale, (it.y + style.rowHeight * 0.72f) * scale, it.run.ink == CodeInk.KEYWORD || it.run.ink == CodeInk.FLOW)
         }
         val ink = letters.print(printed, max((width * scale).toInt(), 1), max((top * scale).toInt(), 1))
         return SheetPage(style, lines, width, top, placed, paint(ink, spots, letter * scale, style.rowHeight * scale, scale))
@@ -63,7 +63,7 @@ object CodePage {
         for (spot in spots) {
             val left = (spot.x * scale).toInt().coerceIn(0, ink.width)
             val right = (spot.x * scale + spot.run.text.length * letter).toInt().coerceIn(left, ink.width)
-            val color = ((spot.run.ink.ordinal + 1) * 255 / 8).toByte()
+            val color = spot.run.ink.mark
             for (y in (spot.y * scale).toInt() until min((spot.y * scale + row).toInt(), ink.height)) {
                 for (x in left until right) both[(y * ink.width + x) * 2 + 1] = color
             }

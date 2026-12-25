@@ -7,7 +7,17 @@ class CodePiece(
     /** Какие строки лежат внутри текста в тройных кавычках. */
     val quoted: Set<Int>,
 ) {
+    /** В тройных кавычках лежит шейдер, а не просто текст: его строки кончаются точкой с запятой. */
+    val isShader = quoted.any { lines[it].substringBefore("//").trimEnd().endsWith(";") }
+
     val mark: Int = lines.joinToString("\n").toByteArray().fold(-2_128_831_035) { sum, byte -> (sum xor (byte.toInt() and 0xFF)) * 16_777_619 }
+}
+
+/** На каком языке строка куска. */
+fun CodePiece.tongue(line: Int) = when {
+    line !in quoted -> CodeTongue.SWIFT
+    isShader -> CodeTongue.SHADER
+    else -> CodeTongue.TEXT
 }
 
 /** Собственный код приложения, разрезанный на куски. Архив собирает `Tools/pack_code.py`. */

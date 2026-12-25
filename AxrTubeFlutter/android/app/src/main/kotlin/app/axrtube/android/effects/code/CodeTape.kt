@@ -57,7 +57,7 @@ class CodeTape(private val library: CodeLibrary, saved: ByteArray?, private val 
             val piece = next()
             lines += CodeLexer.words("// " + piece.file)
             piece.lines.forEachIndexed { index, text ->
-                CodeLexer.words(text, isQuoted = index in piece.quoted).takeIf { it.isNotEmpty() }?.let { lines += it }
+                CodeLexer.words(text, piece.tongue(index)).takeIf { it.isNotEmpty() }?.let { lines += it }
             }
         }
     }
