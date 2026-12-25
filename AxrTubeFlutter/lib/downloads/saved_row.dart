@@ -31,6 +31,7 @@ class SavedRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
             children: [
               Expanded(
                 child: Press(
@@ -41,48 +42,51 @@ class SavedRow extends StatelessWidget {
                     children: [
                       _Cover(item: item),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            Text(
-                              video.title.isEmpty ? 'Ролик без названия' : video.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w500),
-                            ),
-                            Text(
-                              video.channel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: look.secondary),
-                            ),
-                            if (isPlaying)
-                              const Row(
-                                spacing: 4,
-                                children: [
-                                  Icon(Icons.graphic_eq, size: 15, color: Look.brandRed),
-                                  Text(
-                                    'Сейчас играет',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Look.brandRed),
-                                  ),
-                                ],
-                              )
-                            else
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
                               Text(
-                                item.status,
+                                video.title.isEmpty ? 'Ролик без названия' : video.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w500),
+                              ),
+                              Text(
+                                video.channel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 12, color: look.secondary),
                               ),
-                          ],
+                              if (isPlaying)
+                                const Row(
+                                  spacing: 4,
+                                  children: [
+                                    Icon(Icons.graphic_eq, size: 15, color: Look.brandRed),
+                                    Text(
+                                      'Сейчас играет',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Look.brandRed),
+                                    ),
+                                  ],
+                                )
+                              else
+                                Text(
+                                  item.status,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: look.secondary),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              _menu(context, listen),
+              SizedBox.square(dimension: 44, child: _menu(context, listen)),
             ],
           ),
         ),
@@ -111,6 +115,7 @@ class SavedRow extends StatelessWidget {
 
     return PopupMenuButton<VoidCallback>(
       tooltip: 'Действия',
+      padding: EdgeInsets.zero,
       color: look.elevated,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

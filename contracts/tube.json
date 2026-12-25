@@ -614,5 +614,191 @@
     ]
    }
   }
+ },
+ "/youtubei/v1/search #shorts": {
+  "header": {
+   "c4TabbedHeaderRenderer": {
+    "title": "Канал 2",
+    "subscriberCountText": {
+     "simpleText": "1,2 млн подписчиков"
+    }
+   }
+  },
+  "contents": [
+   {
+    "videoRenderer": {
+     "videoId": "short000000",
+     "title": {
+      "simpleText": "Как устроен синтезатор: от генератора до фильтра"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 1",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC0"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:21"
+     },
+     "viewCountText": {
+      "simpleText": "12 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "5 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "short000001",
+     "title": {
+      "simpleText": "Ночной джаз для работы"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 2",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC1"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:22"
+     },
+     "viewCountText": {
+      "simpleText": "22 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "6 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "short000002",
+     "title": {
+      "simpleText": "Большой разговор о космосе с астрофизиком"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 3",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC2"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:23"
+     },
+     "viewCountText": {
+      "simpleText": "32 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "7 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "short000003",
+     "title": {
+      "simpleText": "Почему море солёное"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 4",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC3"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:24"
+     },
+     "viewCountText": {
+      "simpleText": "42 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "8 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "short000004",
+     "title": {
+      "simpleText": "История одного моста"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 5",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC4"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:25"
+     },
+     "viewCountText": {
+      "simpleText": "52 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "9 дней назад"
+     }
+    }
+   },
+   {
+    "videoRenderer": {
+     "videoId": "short000005",
+     "title": {
+      "simpleText": "Как варят сыр в горах"
+     },
+     "ownerText": {
+      "runs": [
+       {
+        "text": "Канал 6",
+        "navigationEndpoint": {
+         "browseEndpoint": {
+          "browseId": "UC5"
+         }
+        }
+       }
+      ]
+     },
+     "lengthText": {
+      "simpleText": "0:26"
+     },
+     "viewCountText": {
+      "simpleText": "62 345 просмотров"
+     },
+     "publishedTimeText": {
+      "simpleText": "10 дней назад"
+     }
+    }
+   }
+  ]
  }
 }

@@ -25,6 +25,7 @@ class ScreenView {
   final _marks = <Object?>[];
   final _spinners = <Rect>[];
   int _pictures = 0, _missing = 0;
+  bool _hasBigSign = false;
 
   /// Пустое поле ввода: экран ждёт человека, а не наоборот.
   bool _isAsking = false;
@@ -60,7 +61,7 @@ class ScreenView {
 
   /// Ни слова, ни картинки, ни загрузки там, где обычно содержимое.
   bool get _isEmpty {
-    if (_pictures > 0 || _spinners.isNotEmpty || _isAsking) return false;
+    if (_pictures > 0 || _spinners.isNotEmpty || _isAsking || _hasBigSign) return false;
     final middle = Rect.fromLTRB(0, _screen.height * 0.15, _screen.width, _screen.height * 0.8);
     return !texts.any((seen) => seen.place.overlaps(middle));
   }
@@ -100,7 +101,12 @@ class ScreenView {
       case RenderParagraph():
         final text = object.text.toPlainText(includeSemanticsLabels: false, includePlaceholders: false).trim();
         final place = text.isEmpty ? null : _place(object);
-        if (place == null || _isSymbol(text)) return;
+        if (place == null) return;
+        if (_isSymbol(text)) {
+          // Крупный значок посередине, например «играть» на паузе, — тоже содержимое.
+          if (place.height >= 48) _hasBigSign = true;
+          return;
+        }
         texts.add((text: text, place: place));
         _marks.add((text.replaceAll(_digits, ''), object.text.style?.color));
         _checkFrame(object, text, place);

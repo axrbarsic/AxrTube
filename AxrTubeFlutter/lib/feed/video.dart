@@ -64,6 +64,9 @@ class Video {
   /// На странице канала его названия в карточках нет, а очереди и закачкам оно нужно.
   Video of(String channelId, String channel) => Video.fromMap({...toMap(), 'channelId': channelId, 'channel': channel});
 
+  /// У скачанного просмотры и давность быстро устаревают, поэтому их не показывают.
+  Video get timeless => Video.fromMap({...toMap(), 'views': null, 'published': null});
+
   Uri _cover(String name) => Uri.parse('https://i.ytimg.com/vi/$id/$name.jpg');
 
   /// От большей к меньшей: крупная есть не у каждого ролика.

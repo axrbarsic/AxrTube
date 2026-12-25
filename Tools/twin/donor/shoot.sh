@@ -47,6 +47,14 @@ codesign -s - -f $app 2>/dev/null
     -c:a aac -b:a 16k -movflags +faststart .work/media/clip.mp4
   ffmpeg -v error -y -i .work/media/clip.mp4 -vn -c copy -movflags +dash+global_sidx -frag_duration 10000000 .work/media/clip.m4a; }
 python3 ../media.py .work/media 8765 & server=$!
-home=$(mktemp -d); trap 'kill $server 2>/dev/null; rm -rf $home; defaults delete app.axrtube.donor >/dev/null 2>&1 || true' EXIT; mkdir -p $home/Library/{Caches,Preferences,Application\ Support}
-CFFIXED_USER_HOME=$home HOME=$home AXR_CONTRACTS=$root/contracts AXR_SHOTS=$shots AXR_MEDIA=$PWD/.work/media \
-  SWIFTUI_VIEW_DEBUG=287 $app/Contents/MacOS/Donor -AppleLanguages '(ru)' -AppleLocale ru_RU
+home=$(mktemp -d); trap 'kill $server 2>/dev/null; rm -rf "${home:?}"; for half in 1 2; do defaults delete app.axrtube.donor$half >/dev/null 2>&1 || true; done' EXIT
+# Два окна снимают по половине экранов. Папки и настройки у каждого свои.
+for half in 1 2; do
+  copy=.work/Donor$half.app; rm -rf "${copy:?}"; cp -Rc $app $copy
+  plutil -replace CFBundleIdentifier -string app.axrtube.donor$half $copy/Contents/Info.plist; codesign -s - -f $copy 2>/dev/null
+  mkdir -p $home/$half/Library/{Caches,Preferences,Application\ Support}
+  CFFIXED_USER_HOME=$home/$half HOME=$home/$half AXR_HALF=$half AXR_CONTRACTS=$root/contracts AXR_SHOTS=$shots AXR_MEDIA=$PWD/.work/media \
+    SWIFTUI_VIEW_DEBUG=287 $copy/Contents/MacOS/Donor -AppleLanguages '(ru)' -AppleLocale ru_RU &
+  windows+=($!)
+done
+wait $windows

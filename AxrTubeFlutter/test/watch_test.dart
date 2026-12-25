@@ -135,7 +135,26 @@ void main() {
     final book = TranscriptBook.of(video('a'), [cue(0, 'Раз'), cue(2, 'два'), cue(20, 'три'), cue(301, 'четыре')]);
     expect(book.sections.map((section) => section.paragraphs.length), [2, 1]);
     expect(book.sections.first.paragraphs.first.text, 'Раз два');
-    expect(book.text, contains('Раздел 2, 5:01'));
+    expect(book.text(at: DateTime.utc(2026)), contains('Язык: Русский\nДлительность: 10:00\n'));
+    expect(book.text(at: DateTime.utc(2026)), contains('Раздел 2, 05:01'));
+    // Повтор конца прошлой реплики уходит; фраза в 40 слов рвётся только через 45 секунд.
+    expect(
+      TranscriptBook.of(video('a'), [cue(0, 'раз два'), cue(2, 'Два, три')]).sections.single.paragraphs.single.text,
+      'раз два три',
+    );
+    final phrase = [for (var word = 0; word < 40; word++) 'с$word'].join(' ');
+    List<String> split(int next) => [
+      for (final part in TranscriptBook.of(video('a'), [
+        Cue(
+          start: Duration.zero,
+          end: Duration(seconds: next),
+          text: '$phrase.',
+        ),
+        cue(next, 'дальше'),
+      ]).sections.single.paragraphs)
+        part.text,
+    ];
+    expect((split(30).length, split(46).length), (1, 2));
   });
 
   test('RSS: номер канала из ссылки и ролики с датой', () {

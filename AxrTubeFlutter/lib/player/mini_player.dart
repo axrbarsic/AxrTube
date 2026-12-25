@@ -101,8 +101,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     children: [
                       if (isCombat)
                         Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: Icon(Icons.offline_bolt, size: 25, color: look.accent),
+                          padding: const EdgeInsets.only(left: 10),
+                          child: Icon(Icons.offline_bolt, size: 24, color: look.accent),
                         )
                       else
                         SizedBox(width: 107, height: 60, child: _picture(video, state)),

@@ -76,8 +76,10 @@ def compare(swift, flutter, system):
 
 
 def texts(swift, flutter, system, rules, tell, low):
+    # Слова без размера сказал экранный диктор: про часть экрана известно только от него.
+    isPartly = any(not line["size"] for line in swift["lines"])
     same, gone, extra = pairs(swift["lines"], flutter["lines"], "text", 0.72)
-    ours, theirs = (plain(" ".join(line["text"] for line in shot["lines"])) for shot in (swift, flutter))
+    ours, theirs = (plain(" ".join([line["text"] for line in shot["lines"]] + [item["label"] for item in shot["items"] if isPartly])) for shot in (swift, flutter))
     for item in gone:
         if len(plain(item["text"])) > 2 and plain(item["text"]) not in theirs and item["y"] < low:
             tell(3, f"нет текста «{item['text'][:60]}»", item)
@@ -88,11 +90,11 @@ def texts(swift, flutter, system, rules, tell, low):
     above = None
     for a, b in sorted(same, key=lambda pair: pair[0]["y"]):
         name, first, second = f"«{a['text'][:40]}»", a, b
-        if abs(b["size"] / a["size"] - 1) > 0.04:
+        if a["size"] and abs(b["size"] / a["size"] - 1) > 0.04:
             tell(2, f"{name}: шрифт {b['size']:g}, а нужен {a['size']:g}", a, b)
         elif system == "ios" and a["text"] == b["text"] and abs(b["w"] / a["w"] - 1) > rules["size"] and abs(b["h"] - a["h"]) < 6:
             tell(2, f"{name}: буквы {'шире' if b['w'] > a['w'] else 'уже'} на {abs(b['w'] / a['w'] - 1):.0%}", a, b)
-        if a["weight"] != b["weight"]:
+        if a["size"] and a["weight"] != b["weight"]:
             tell(2, f"{name}: жирность {b['weight']}, а нужна {a['weight']}", a, b)
         if far(a["back"], b["back"]) > rules["color"]:
             tell(2, f"{name}: фон {tint(b['back'])}, а нужен {tint(a['back'])}", a, b)

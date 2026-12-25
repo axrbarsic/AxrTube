@@ -33,18 +33,18 @@ struct DonorRoot: View {
             .environment(\.horizontalSizeClass, .compact)
             // Так эти части выглядят на iPhone; Mac рисует их по-своему.
             .listStyle(.insetGrouped).pickerStyle(.menu)
-            .task { await Self.run { parts = Parts() } }
+            .task { await Self.run({ parts = Parts() }, { parts.settings.settings.appearance = .init(rawValue: $0)! }, { parts.player.minimize() }) }
     }
 
     private static var isRunning = false
-    private static func run(_ restart: @escaping () -> Void) async {
+    private static func run(_ restart: @escaping () -> Void, _ paint: @escaping (String) -> Void, _ fold: @escaping () -> Void) async {
         guard !isRunning else { return }
         isRunning = true
         let restart = {
             UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
             restart()
         }
-        await Task { await Script(restart: restart).run() }.value
+        await Task { await Script(restart: restart, paint: paint, fold: fold).run() }.value
     }
 }
 

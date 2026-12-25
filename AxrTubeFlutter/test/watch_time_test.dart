@@ -149,10 +149,10 @@ void main() {
   });
 
   test('стенограмма в Markdown: оглавление, ссылки на место, знаки разметки не ломают текст', () {
-    final book = TranscriptBook.of(video('a', title: 'Раз [два]'), const [
+    final book = TranscriptBook.of(video('a', title: 'Раз [два]'), code: 'ru-RU', const [
       Cue(start: Duration(seconds: 65), end: Duration(seconds: 70), text: 'Слово *звезда*'),
     ]);
-    final text = book.markdown(at: DateTime.utc(2026, 12, 24, 10), language: 'ru-RU');
+    final text = book.markdown(at: DateTime.utc(2026, 12, 24, 10));
     expect(text, startsWith('# Раз \\[два\\]\n'));
     expect(text, contains('- Язык: Русский\n- Длительность: 10:00\n- Создано: 2026-12-24T10:00:00Z'));
     expect(text, contains('- [Раздел 1, 01:05](#'));

@@ -168,7 +168,7 @@ class DownloadStatusRow extends StatelessWidget {
             overview.isMoving
                 ? 'Приложение можно свернуть: ход загрузки виден в уведомлении.'
                 : 'Загрузка продолжится, даже если свернуть приложение.',
-            style: TextStyle(fontSize: 13, color: look.secondary),
+            style: TextStyle(fontSize: 13, height: 18 / 13, color: look.secondary),
           ),
         ],
       ),

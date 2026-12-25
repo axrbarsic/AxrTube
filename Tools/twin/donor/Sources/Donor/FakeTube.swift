@@ -27,8 +27,11 @@ final class FakeTube: URLProtocol, @unchecked Sendable {
     }
 
     private func answer(_ url: URL) -> (Int, Data) {
-        if let known = Self.answers[url.path()], var data = try? JSONSerialization.data(withJSONObject: known) {
-            if let id = sent.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })?["videoId"] as? String {
+        let asked = sent.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        // Свой ответ на особый запрос: «адрес слова запроса».
+        let special = (asked["query"] as? String).flatMap { Self.answers["\(url.path()) \($0)"] }
+        if let known = special ?? Self.answers[url.path()], var data = try? JSONSerialization.data(withJSONObject: known) {
+            if let id = asked["videoId"] as? String {
                 data = Data(String(decoding: data, as: UTF8.self).replacing("$id", with: id).utf8)
             }
             return (200, data)

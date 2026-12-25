@@ -22,7 +22,12 @@ class DownloadsTab extends StatelessWidget {
         listenable: library,
         builder: (context, _) {
           final waiting = library.waiting, videos = [...waiting, for (final sound in library.saved) sound.video];
-          if (videos.isEmpty) return const _Empty();
+          if (videos.isEmpty) {
+            return ListView(
+              padding: insets.copyWith(top: insets.top + 108),
+              children: const [_Empty()],
+            );
+          }
           return ListView.builder(
             padding: insets.copyWith(bottom: insets.bottom + 24),
             itemCount: videos.length + 1,
@@ -35,7 +40,7 @@ class DownloadsTab extends StatelessWidget {
                   ],
                 );
               }
-              final video = videos[index - 1];
+              final video = videos[index - 1].timeless;
               return VideoCard(key: ValueKey(video.id), video: video, onSelect: () => openVideo(context, video));
             },
           );
@@ -98,9 +103,10 @@ class _Empty extends StatelessWidget {
 
 /// Пустой список скачанного или сохранённого.
 class DownloadsNote extends StatelessWidget {
-  const DownloadsNote({required this.color, required this.title, required this.text, super.key});
+  const DownloadsNote({required this.color, required this.title, required this.text, this.size = 15, super.key});
 
   final Color color;
+  final double size;
   final String title, text;
 
   @override
@@ -111,17 +117,17 @@ class DownloadsNote extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: 12,
           children: [
-            Icon(Icons.arrow_circle_down_outlined, size: 52, color: color),
+            Icon(Icons.arrow_circle_down_outlined, size: 58, color: color),
             Text(
               title,
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: look.primary),
             ),
+            const SizedBox(height: 12),
             Text(
               text,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, color: look.secondary),
+              style: TextStyle(fontSize: size, height: 20 / 15, color: look.secondary),
             ),
           ],
         ),

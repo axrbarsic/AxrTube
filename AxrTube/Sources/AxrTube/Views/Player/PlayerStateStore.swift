@@ -82,7 +82,7 @@ public final class PlayerStateStore {
         show(.inline)
     }
 
-    func minimize() {
+    public func minimize() {
         if presentation == .fullScreen { show(.miniPlayer) }
     }
 

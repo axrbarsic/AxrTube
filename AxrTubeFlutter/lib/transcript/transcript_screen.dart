@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../feed/video.dart';
-import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../youtube/errors.dart';
@@ -33,12 +32,15 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
   late Future<TranscriptBook> _book = _load()..ignore();
   bool _isCopied = false;
 
-  Future<TranscriptBook> _load() async =>
-      TranscriptBook.of(widget.video, await Scope.of(context).transcripts.of(widget.video.id));
+  Future<TranscriptBook> _load() async {
+    final transcripts = Scope.of(context).transcripts, id = widget.video.id, cues = await transcripts.of(id);
+    return TranscriptBook.of(widget.video, cues, code: transcripts.languageOf(id));
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      toolbarHeight: 50,
       title: const Text('Стенограмма'),
       leading: IconButton(
         icon: const Icon(Icons.close),
@@ -52,16 +54,16 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
         AsyncSnapshot(connectionState: != ConnectionState.done) => const _Status(
           icon: Icons.menu_book,
           title: 'Собираем стенограмму',
-          detail: 'Получаем полную дорожку субтитров, при надобности переводим её на русский и убираем повторы.',
+          detail: 'Получаем полную дорожку субтитров и убираем повторы.',
         ),
         AsyncSnapshot(:final data?) when data.sections.isNotEmpty => _ready(data),
         AsyncSnapshot(:final error) => _Status(
           icon: Icons.closed_caption_disabled_outlined,
           title: error == null || error is Unavailable ? 'Стенограмма недоступна' : 'Не удалось получить стенограмму',
           detail: switch (error) {
-            null || Unavailable() => 'У этого ролика нет дорожки субтитров YouTube.',
+            null || Unavailable() => 'У этого ролика нет русской или английской дорожки субтитров YouTube.',
             TooMany() => error.message,
-            _ => 'Проверьте подключение и повторите загрузку.',
+            _ => 'Повторите загрузку субтитров или подготовку текста.',
           },
           onRetry: () => setState(() {
             _book = _load()..ignore();
@@ -74,7 +76,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
   Future<void> _save(TranscriptBook book) async {
     final services = Scope.of(context), title = widget.video.title.replaceAll(RegExp(r'[\\/:*?"<>|\n]'), ' ').trim();
     try {
-      final text = book.markdown(at: DateTime.now(), language: services.transcripts.languageOf(widget.video.id));
+      final text = book.markdown(at: DateTime.now());
       final isSaved = await services.device.save(
         text,
         name: '${title.isEmpty ? 'Стенограмма' : title}.md',
@@ -96,13 +98,13 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             border: Border(bottom: BorderSide(width: 0.5, color: look.divider)),
           ),
           child: Column(
-            spacing: 10,
+            spacing: 8,
             children: [
               _MainButton(
                 icon: _isCopied ? Icons.check_circle : Icons.copy,
                 title: _isCopied ? 'Скопировано' : 'Копировать всё',
                 onTap: () async {
-                  await Clipboard.setData(ClipboardData(text: book.text));
+                  await Clipboard.setData(ClipboardData(text: book.text(at: DateTime.now())));
                   if (mounted) setState(() => _isCopied = true);
                 },
               ),
@@ -121,9 +123,16 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
               padding: EdgeInsets.fromLTRB(20, 22, 20, 32 + MediaQuery.viewPaddingOf(context).bottom),
               itemCount: book.sections.length + 1,
               itemBuilder: (_, index) => index == 0
-                  ? Text(
-                      book.video.title,
-                      style: const TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.bold),
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 20,
+                      children: [
+                        Text(
+                          book.video.title,
+                          style: const TextStyle(fontSize: 22, height: 28 / 22, fontWeight: FontWeight.bold),
+                        ),
+                        Text(book.language, style: TextStyle(fontSize: 15, color: look.secondary)),
+                      ],
                     )
                   : _section(look, book.sections[index - 1]),
             ),
@@ -140,11 +149,11 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
       spacing: 16,
       children: [
         Text(
-          Wording.clock(section.start),
+          TranscriptBook.stamp(section.start),
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: look.accent),
         ),
         for (final paragraph in section.paragraphs)
-          Text(paragraph.text, style: const TextStyle(fontSize: 17, height: 1.35)),
+          Text(paragraph.text, style: const TextStyle(fontSize: 17, height: 22 / 17)),
       ],
     ),
   );

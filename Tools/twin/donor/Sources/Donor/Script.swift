@@ -11,6 +11,10 @@ struct Script {
     private static let output = URL(filePath: ProcessInfo.processInfo.environment["AXR_SHOTS"] ?? "shots")
 
     let restart: () -> Void
+    /// Тема по имени: `light`, `dark`, `matrix`.
+    let paint: (String) -> Void
+    /// Сворачивает плеер, как кнопка поверх видео: сама она видна только после касания.
+    let fold: () -> Void
 
     private var window: UIWindow {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
@@ -28,13 +32,22 @@ struct Script {
             }
             window.overrideUserInterfaceStyle = .light
             await wait(3)
-            for screen in screens {
+            paint("light")
+            for screen in Self.part(of: screens) {
                 for step in screen.steps { await perform(step, on: screen.name) }
                 await wait(1)
                 try shoot(screen.name)
             }
         } catch { print("стенд: \(error)") }
         exit(0)
+    }
+
+    /// Половина экранов: стенд запускают дважды одновременно. Делить можно только там, где всё начинается заново.
+    private static func part(of screens: [Screen]) -> ArraySlice<Screen> {
+        guard let half = ProcessInfo.processInfo.environment["AXR_HALF"] else { return screens[...] }
+        let middle = screens.count / 2
+        let cut = screens.indices.filter { screens[$0].steps.first == "заново" }.min { abs($0 - middle) < abs($1 - middle) } ?? 0
+        return half == "1" ? screens[..<cut] : screens[cut...]
     }
 
     private func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
@@ -59,7 +72,16 @@ struct Script {
             let all = Reader.elements(of: window), names = ["Назад", "Закрыть", "Готово", "Свернуть"]
             let way = names.lazy.compactMap { name in all.last { $0.accessibilityLabel == name } }.first
             if way?.accessibilityActivate() != true { print("[\(screen)] нет пути назад: \(all.compactMap(\.accessibilityLabel).prefix(40))") }
-        case "заново": restart()
+        case "заново":
+            fold()
+            await wait(0.6)
+            window.overrideUserInterfaceStyle = .light
+            restart()
+            paint("light")
+        case "свернуть": fold()
+        case "тема":
+            window.overrideUserInterfaceStyle = what == "light" ? .light : .dark
+            paint(what)
         default: print("[\(screen)] незнакомый шаг «\(step)»")
         }
         await wait(1.2)

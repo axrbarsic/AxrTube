@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:axrtube/app/services.dart';
+import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:flutter/foundation.dart';
@@ -46,11 +47,16 @@ void main() {
 
   testWidgets('экраны для сверки', (tester) async {
     final system = debugDefaultTargetPlatformOverride == TargetPlatform.iOS ? 'ios' : 'android';
-    final folder = temporaryFolder();
+    final folders = <Directory>[];
     late FakePlayer player;
+    late Services services;
     Future<void> start() async {
+      holdsSound = false;
       player = FakePlayer();
-      final services = Services(device: FakeDevice(folder), player: player, client: fakeTube, folder: folder);
+      // Настройки прошлых экранов не должны влиять на следующие.
+      final folder = temporaryFolder();
+      folders.add(folder);
+      services = Services(device: FakeDevice(folder), player: player, client: fakeTube, folder: folder);
       await tester.pumpWidget(AxrTubeApp(key: UniqueKey(), services: services));
     }
 
@@ -96,6 +102,8 @@ void main() {
             debugPrint('[$system/$screen] не нажать «$what»: ${[for (final seen in all.take(40)) seen['label']]}');
             break;
           }
+          // Образец снят, пока закачка ждёт очереди: здесь её звук тоже не приходит.
+          if (what == 'Сохранить') holdsSound = true;
           final [x, y, w, h] = [
             for (final key in const ['x', 'y', 'w', 'h']) found[key]! as double,
           ];
@@ -104,8 +112,10 @@ void main() {
           await tester.enterText(find.byType(TextField).last, what);
         case 'листать':
           await tester.dragFrom(const Offset(200, 600), Offset(0, -double.parse(what)));
-        case 'назад':
+        case 'назад' || 'свернуть':
           await tester.binding.handlePopRoute();
+        case 'тема':
+          services.settings.appearance = Appearance.values.byName(what);
         case 'заново':
           await start();
       }
@@ -138,8 +148,12 @@ void main() {
     }
     words.dispose();
     await tester.pumpWidget(const SizedBox());
+    // Иначе библиотека взялась бы за недокачанное ещё раз через пять минут.
+    [for (final video in services.library.waiting) video.id].forEach(services.library.cancel);
     await tester.pump(const Duration(minutes: 1));
-    folder.deleteSync(recursive: true);
+    for (final folder in folders) {
+      folder.deleteSync(recursive: true);
+    }
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
 }
 

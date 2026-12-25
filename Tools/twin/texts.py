@@ -54,7 +54,8 @@ def texts(tree):
         for child in node.get("children", []):
             walk(child, place, size, move)
 
-    for node in tree:
+    # Вместо одного дерева SwiftUI иногда отдаёт пустышку без частей.
+    for node in tree if isinstance(tree, list) else []:
         walk(node, [0, 0], [0, 0], [0, 0])
     return found
 
@@ -64,9 +65,21 @@ def main(folder):
         if file.name.count(".") > 1:
             continue
         shot = json.loads(file.read_text())
+        isWhole = True
         for tree in sorted(folder.glob(f"{file.stem}~*.debug.json")):
-            shot["texts"] += texts(json.loads(tree.read_text()))
+            parts = json.loads(tree.read_text())
+            isWhole = isWhole and isinstance(parts, list)
+            shot["texts"] += texts(parts)
             tree.unlink()
+        labels = [item["label"] for item in shot["items"]]
+        if file.stem == "transcript" and "Копировать всё" in labels:
+            # Плеер под этим экраном диктору всё ещё виден.
+            isWhole = False
+            shot["items"] = shot["items"][labels.index("Копировать всё"):labels.index("Стенограмма") + 1]
+        if not isWhole:
+            # Описания части экрана нет: слова берутся у экранного диктора, без шрифта и цвета.
+            shot["texts"] = [{key: item[key] for key in "xywh"} | {"text": item["label"], "size": 0, "weight": 0, "ink": [0, 0, 0], "alpha": 1}
+                             for item in shot["items"] if not item["isButton"]]
         shot["texts"] = [text for text in shot["texts"] if text["text"] and text["w"] > 0 and text["y"] < shot["height"] and text["y"] + text["h"] > 0]
         file.write_text(json.dumps(shot, ensure_ascii=False, indent=1))
 

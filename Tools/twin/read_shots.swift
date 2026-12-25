@@ -99,7 +99,8 @@ func read(_ file: URL) throws {
         // Закрытую надпись выдаёт чужая краска, которая тянется дальше её места.
         let beside = CGRect(x: area.minX - 2.5 * scale, y: area.minY, width: 1.5 * scale, height: area.height)
         guard pixels.isEven(beside, back: ink.back) else { return nil }
-        guard Pixels.far(ink.color, seen) < 70, ink.place.width > area.width * 0.85 || words.text.count < 3 else { return nil }
+        // Нулевой размер: слова известны только от экранного диктора, без шрифта и цвета.
+        guard words.size == 0 || Pixels.far(ink.color, seen) < 70, ink.place.width > area.width * 0.85 || words.text.count < 3 else { return nil }
         return Line(text: words.text, size: words.size, weight: words.weight,
                     x: ink.place.minX / scale, y: ink.place.minY / scale, w: ink.place.width / scale, h: ink.place.height / scale,
                     color: ink.color, back: ink.back,

@@ -267,21 +267,19 @@ class _ActionsState extends State<_Actions> {
 
   Widget _button(IconData icon, String title, VoidCallback action) => Press(
     onTap: action,
-    child: SizedBox(
-      width: 66,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 56),
       child: Column(
         spacing: 4,
         children: [
           Transform.flip(
             flipX: icon == Icons.reply,
-            child: Icon(icon, size: 28, color: Colors.white, shadows: _shade),
+            child: Icon(icon, size: 31, color: Colors.white, shadows: _shade),
           ),
           Text(
             title,
             textAlign: TextAlign.center,
             maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white, shadows: _shade),
           ),
         ],

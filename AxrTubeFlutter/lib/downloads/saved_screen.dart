@@ -94,10 +94,11 @@ class _SavedScreenState extends State<SavedScreen> {
                 ),
               if (all.isEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.only(top: 120),
+                  padding: const EdgeInsets.only(top: 108),
                   sliver: SliverToBoxAdapter(
                     child: DownloadsNote(
                       color: Look.of(context).secondary,
+                      size: 14,
                       title: 'Здесь пусто',
                       text:
                           'Нажмите «Сохранить» под видео: ролик попадёт в «Смотреть позже» '
@@ -109,7 +110,7 @@ class _SavedScreenState extends State<SavedScreen> {
                 SliverToBoxAdapter(child: DownloadStatusRow(library: library)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     child: Text(
                       '${roughCount(all.length)} · ${Wording.bytes(library.size)}',
                       style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
