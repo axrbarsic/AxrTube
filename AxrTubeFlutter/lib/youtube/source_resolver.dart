@@ -7,7 +7,14 @@ import 'player_info.dart';
 
 /// Адрес, который можно отдать плееру: YouTube уже подтвердил, что отдаёт его.
 class PlayableSource {
-  const PlayableSource({required this.info, required this.url, required this.agent, required this.isHls, this.sound});
+  const PlayableSource({
+    required this.info,
+    required this.url,
+    required this.agent,
+    required this.isHls,
+    this.sound,
+    this.isKept = false,
+  });
 
   final PlayerInfo info;
   final Uri url;
@@ -18,6 +25,12 @@ class PlayableSource {
 
   /// Звук отдельным файлом: так лежит скачанное видео.
   final Uri? sound;
+
+  /// Адрес прежний: играет то, что осталось в кэше просмотра.
+  final bool isKept;
+
+  /// Записанный ролик из сети: его можно хранить на телефоне. Эфир и готовые файлы — нет.
+  bool get canKeep => !info.isLive && !url.isScheme('file');
 }
 
 /// Находит рабочий источник ролика до того, как о нём узнает плеер.

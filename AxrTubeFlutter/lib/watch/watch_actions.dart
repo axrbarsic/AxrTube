@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/services.dart';
 import '../channel/channel.dart';
 import '../look/dialogs.dart';
+import '../look/glow.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../transcript/transcript_screen.dart';
@@ -20,6 +21,7 @@ class WatchActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), video = model.video!, rating = model.rating;
+    final isBright = services.settings.brightEffects;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Row(
@@ -31,15 +33,23 @@ class WatchActions extends StatelessWidget {
             () => unawaited(model.rate(Rating.like)),
             label: 'Нравится',
             isOn: rating == Rating.like,
+            glow: isBright ? Glow.white : null,
           ),
           _button(
             rating == Rating.dislike ? Icons.thumb_down : Icons.thumb_down_outlined,
             'Не нравится',
             () => unawaited(model.rate(Rating.dislike)),
             isOn: rating == Rating.dislike,
+            glow: isBright ? Glow.white : null,
           ),
           _button(Icons.ios_share, 'Поделиться', () => unawaited(shareVideo(services, video))),
-          _save(context, services),
+          Expanded(
+            child: GlowFlash(
+              tint: Glow.blue,
+              isOn: isBright,
+              child: Row(children: [_save(context, services)]),
+            ),
+          ),
           _button(Icons.format_quote, 'Текст', () => openTranscript(context, video), label: 'Текст видео'),
         ],
       ),
@@ -86,13 +96,18 @@ class WatchActions extends StatelessWidget {
     await services.saves.remove(id);
   }
 
-  Widget _button(IconData icon, String title, VoidCallback action, {String? label, bool isOn = false}) => Expanded(
-    child: Press(
-      label: label,
-      onTap: action,
-      child: _Label(title: title, isOn: isOn, iconData: icon),
-    ),
-  );
+  Widget _button(IconData icon, String title, VoidCallback action, {String? label, bool isOn = false, Color? glow}) =>
+      Expanded(
+        child: GlowFlash(
+          tint: glow ?? Glow.white,
+          isOn: glow != null,
+          child: Press(
+            label: label,
+            onTap: action,
+            child: _Label(title: title, isOn: isOn, iconData: icon),
+          ),
+        ),
+      );
 }
 
 /// Значок над подписью. Подпись сжимается, а не обрезается, если экран узкий.

@@ -11,6 +11,7 @@ import '../watch/watch_page.dart';
 import '../youtube/errors.dart';
 import '../youtube/source_resolver.dart';
 import '../journal/journal.dart';
+import 'kept_streams.dart';
 import 'picture_choice.dart';
 import 'places.dart';
 import 'play_queue.dart';
@@ -34,6 +35,7 @@ class Playback extends ChangeNotifier {
     required this._saved,
     required this._pageOf,
     required FindSponsors sponsorsOf,
+    this._streams,
     required this._memory,
     this._isMetered = _never,
   }) : sponsors = SponsorSkipper(settings, sponsorsOf),
@@ -53,6 +55,7 @@ class Playback extends ChangeNotifier {
   final Future<WatchPage> Function(String videoId) _pageOf;
   final Future<bool> Function() _isMetered;
   final SavedMap _memory;
+  final KeptStreams? _streams;
   final SponsorSkipper sponsors;
   final Places places;
   final PlayQueue queue;
@@ -209,15 +212,18 @@ class Playback extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Скачанный звук играет без сети, а при обрыве заменяет и видео.
+  /// Скачанный звук играет без сети, а при обрыве заменяет и видео. Недавно смотренное есть в кэше.
   Future<PlayableSource> _find(Video video) async {
     final saved = _saved(video.id), sound = saved?.filmSource ?? saved?.source;
     if (saved != null && isSoundOnly) return saved.source;
     if (saved?.filmSource case final film?) return film;
     try {
-      return await _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode);
+      final found = await _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode);
+      _streams?.note(found, audioOnly: isSoundOnly);
+      return found;
     } on Exception {
-      if (sound != null) return sound;
+      final kept = sound ?? await _streams?.restore(video.id, audioOnly: isSoundOnly);
+      if (kept != null) return kept;
       rethrow;
     }
   }

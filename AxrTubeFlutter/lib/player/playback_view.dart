@@ -13,7 +13,17 @@ extension PlaybackView on Playback {
   /// Сеть до конца ролика больше не понадобится.
   bool get isFullyLoaded =>
       (source?.url.isScheme('file') ?? false) ||
+      state.value.isWhole ||
       length > Duration.zero && state.value.buffered >= length - const Duration(milliseconds: 500);
+
+  /// Сколько ролик проиграет без сети с этого места.
+  Duration get supply {
+    final now = state.value;
+    if (isFullyLoaded) return left;
+    final kept = now.kept.where((part) => part.from <= now.position && part.to > now.position).firstOrNull;
+    final end = kept != null && kept.to > now.buffered ? kept.to : now.buffered;
+    return end > now.position ? end - now.position : Duration.zero;
+  }
 
   Future<void> pause() async {
     if (state.value.isPlaying) await player.toggle();

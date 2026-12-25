@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.axrtube.android.streams.StreamFill
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -24,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var fill: StreamFill? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -40,6 +42,7 @@ class PlaybackService : MediaSessionService() {
         player.addListener(SoundPlace)
         player.addAnalyticsListener(StreamStats)
         SoundTap.heard = { player.currentPosition }
+        fill = StreamFill(this, player).apply { start() }
         // Нажатие на плеер в шторке возвращает в приложение.
         val screen = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -51,6 +54,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         SoundTap.heard = null
+        fill?.stop()
+        fill = null
         session?.run {
             player.release()
             release()
@@ -72,9 +77,7 @@ class PlaybackService : MediaSessionService() {
             }
             val items = mediaItems.map { item ->
                 item.requestMetadata.extras?.getString(YouTubeData.AGENT)?.let { YouTubeData.agent = it }
-                item.buildUpon().setUri(item.requestMetadata.mediaUri).setMimeType(
-                    item.requestMetadata.extras?.getString(YouTubeData.MIME),
-                ).build()
+                OpeningSources.readable(item)
             }
             return Futures.immediateFuture(items.toMutableList())
         }

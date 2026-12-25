@@ -4,13 +4,17 @@ import 'package:flutter/widgets.dart';
 
 import '../look/look.dart';
 
+/// Что рисовать: луч целиком, одни столбики громкости или одну волну.
+enum BeamParts { all, columns, wave }
+
 /// «Луч»: сетка, столбики громкости за две секунды и живая волна поверх них.
 class BeamView extends StatefulWidget {
-  const BeamView({required this.sound, required this.isPlaying, super.key});
+  const BeamView({required this.sound, required this.isPlaying, this.parts = BeamParts.all, super.key});
 
   /// Столбики громкости, а сразу за ними точки волны.
   final Stream<List<double>> sound;
   final bool isPlaying;
+  final BeamParts parts;
 
   static const bars = 56;
 
@@ -54,21 +58,22 @@ class _BeamViewState extends State<BeamView> {
   Widget build(BuildContext context) => RepaintBoundary(
     child: CustomPaint(
       size: Size.infinite,
-      painter: _BeamPainter(_heard, Look.of(context).accent, strength: widget.isPlaying ? 1 : 0.45),
+      painter: _BeamPainter(_heard, Look.of(context).accent, widget.parts, strength: widget.isPlaying ? 1 : 0.45),
     ),
   );
 }
 
 class _BeamPainter extends CustomPainter {
-  _BeamPainter(this.heard, this.ink, {required this.strength}) : super(repaint: heard);
+  _BeamPainter(this.heard, this.ink, this.parts, {required this.strength}) : super(repaint: heard);
 
   final ValueNotifier<List<double>> heard;
   final Color ink;
+  final BeamParts parts;
   final double strength;
 
   @override
   void paint(Canvas canvas, Size size) {
-    _grid(canvas, size);
+    if (parts == BeamParts.all) _grid(canvas, size);
     final sound = heard.value, middle = size.height / 2;
     if (sound.length <= BeamView.bars + 1) {
       // Тишина или звук ещё не разобран: ровный луч.
@@ -79,6 +84,11 @@ class _BeamPainter extends CustomPainter {
       );
       return;
     }
+    if (parts != BeamParts.wave) _columns(canvas, size, sound, middle);
+    if (parts != BeamParts.columns) _wave(canvas, size, sound, middle);
+  }
+
+  void _columns(Canvas canvas, Size size, List<double> sound, double middle) {
     final step = size.width / BeamView.bars, columns = Path();
     for (var index = 0; index < BeamView.bars; index++) {
       if (sound[index] <= 0) continue;
@@ -86,8 +96,10 @@ class _BeamPainter extends CustomPainter {
       final place = Rect.fromLTWH(index * step + 1, middle - height / 2, (step - 2).clamp(1.0, step), height);
       columns.addRRect(RRect.fromRectAndRadius(place, const Radius.circular(2)));
     }
-    canvas.drawPath(columns, Paint()..color = ink.withValues(alpha: 0.24 * strength));
+    canvas.drawPath(columns, Paint()..color = ink.withValues(alpha: (parts == BeamParts.all ? 0.24 : 0.8) * strength));
+  }
 
+  void _wave(Canvas canvas, Size size, List<double> sound, double middle) {
     final beam = Path(), last = sound.length - BeamView.bars - 1;
     for (var index = 0; index <= last; index++) {
       final x = size.width * index / last, y = middle - sound[BeamView.bars + index] * size.height * 0.44;
@@ -120,5 +132,5 @@ class _BeamPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BeamPainter old) => old.ink != ink || old.strength != strength;
+  bool shouldRepaint(_BeamPainter old) => old.ink != ink || old.parts != parts || old.strength != strength;
 }

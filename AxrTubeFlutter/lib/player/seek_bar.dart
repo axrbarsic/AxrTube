@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../feed/wording.dart';
+import '../look/glow.dart';
 import '../look/look.dart';
 import 'playback.dart';
 import 'touch.dart';
@@ -133,6 +134,7 @@ class _SeekBarState extends State<SeekBar> {
     final isHeld = _hands.scrub != null, isWide = widget.isInline || _hands.areControlsVisible;
     final double thickness = isHeld ? 16 : (isWide ? 10 : 8), knob = isHeld ? 30 : (isWide ? 20 : 0);
     final bottom = widget.isInline ? (SeekBar.height + thickness) / 2 : SeekBar.above, x = _x(width);
+    final isBright = widget.playback.settings.brightEffects;
     const time = Duration(milliseconds: 180);
     return Stack(
       clipBehavior: Clip.none,
@@ -143,8 +145,15 @@ class _SeekBarState extends State<SeekBar> {
           right: 0,
           top: bottom - thickness,
           height: thickness,
-          child: CustomPaint(
-            painter: _BarPainter(playback: widget.playback, x: x, track: widget.track),
+          child: GlowFlash(
+            tint: Glow.blue,
+            isOn: isBright,
+            radius: 2,
+            trigger: widget.playback.isFullyLoaded,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _BarPainter(playback: widget.playback, x: x, track: widget.track),
+            ),
           ),
         ),
         AnimatedPositioned(
@@ -153,8 +162,8 @@ class _SeekBarState extends State<SeekBar> {
           top: bottom - thickness / 2 - knob / 2,
           width: knob,
           height: knob,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(color: Look.played, shape: BoxShape.circle),
+          child: CustomPaint(
+            painter: _KnobPainter(glow: isHeld && isBright ? Glow.tint(Look.of(context), Glow.red) : null),
           ),
         ),
         if (_hands.scrub case final place?)
@@ -183,6 +192,23 @@ class _SeekBarState extends State<SeekBar> {
   }
 }
 
+/// Бегунок; под пальцем он светится.
+class _KnobPainter extends CustomPainter {
+  const _KnobPainter({this.glow});
+
+  final Color? glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final place = Offset.zero & size;
+    canvas.drawOval(place, Paint()..color = Look.played);
+    if (glow case final tint?) paintGlow(canvas, place, tint, radius: size.width / 2, heat: 0.9);
+  }
+
+  @override
+  bool shouldRepaint(_KnobPainter old) => old.glow != glow;
+}
+
 class _BarPainter extends CustomPainter {
   _BarPainter({required this.playback, required this.x, required this.track});
 
@@ -198,6 +224,11 @@ class _BarPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTRB(from, 0, to, size.height), Paint()..color = color);
     fill(0, size.width, track);
     fill(0, playback.isFullyLoaded ? size.width : at(playback.state.value.buffered), Look.cached);
+    if (!playback.isFullyLoaded) {
+      for (final part in playback.state.value.kept) {
+        fill(at(part.from), at(part.to), Look.cached);
+      }
+    }
     for (final part in playback.sponsors.parts) {
       final from = at(part.start), to = at(part.end);
       fill(from, to - from < 2 ? from + 2 : to, Color(part.kind.color));

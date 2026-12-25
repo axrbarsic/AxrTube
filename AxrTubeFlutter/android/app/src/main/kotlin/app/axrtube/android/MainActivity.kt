@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import app.axrtube.android.effects.EffectChannel
+import app.axrtube.android.streams.StreamChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -56,6 +57,7 @@ class MainActivity : FlutterActivity() {
         val commands = MethodChannel(messenger, "axrtube/player")
         commands.setMethodCallHandler(channel)
         QueuePlayer.turn = { commands.invokeMethod("turn", it) }
+        MethodChannel(messenger, "axrtube/streams").setMethodCallHandler(StreamChannel(applicationContext))
         EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)

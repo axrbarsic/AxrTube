@@ -52,7 +52,7 @@ class _CombatReadoutsState extends State<CombatReadouts> {
   String get _supply {
     if (_playback.isFullyLoaded) return 'Ролик скачан целиком, сеть не нужна';
     if (_playback.isOpening) return 'Подключаюсь…';
-    final ahead = _playback.state.value.buffered - _playback.state.value.position;
+    final ahead = _playback.supply;
     return ahead.inSeconds < 1 ? 'Запаса пока нет' : 'Без сети доиграет ещё ${Wording.clock(ahead)}';
   }
 

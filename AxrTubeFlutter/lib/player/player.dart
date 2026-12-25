@@ -8,6 +8,9 @@ import 'playback_stats.dart';
 /// Высота кадра и привычная подпись к ней.
 typedef PictureSize = ({int height, int label});
 
+/// Отрезок ролика.
+typedef Stretch = ({Duration from, Duration to});
+
 /// Звуковая дорожка: оригинал или перевод.
 typedef SoundTrack = ({String language, String name, bool isOriginal, bool isSelected});
 
@@ -19,6 +22,8 @@ class PlayerState {
     this.isEnded = false,
     this.videoId,
     this.buffered = Duration.zero,
+    this.kept = const [],
+    this.isWhole = false,
     this.picture,
     this.position = Duration.zero,
     this.duration,
@@ -35,6 +40,13 @@ class PlayerState {
     isEnded: data['ended'] == true,
     videoId: data['video'] as String?,
     buffered: Duration(milliseconds: data['buffered'] as int? ?? 0),
+    kept: switch (data['kept']) {
+      final List<double> ends => [
+        for (var index = 0; index + 1 < ends.length; index += 2) (from: _time(ends[index]), to: _time(ends[index + 1])),
+      ],
+      _ => const [],
+    },
+    isWhole: data['whole'] == true,
     picture: switch ((data['texture'], data['width'], data['height'])) {
       (final int texture, final int width, final int height) when width > 0 && height > 0 => (
         texture: texture,
@@ -81,11 +93,17 @@ class PlayerState {
     error: data['error'] as String?,
   );
 
+  static Duration _time(double seconds) => Duration(milliseconds: (seconds * 1000).round());
+
   final bool isPlaying, isLoading, isEnded;
 
   /// Какой ролик открыт в службе: она живёт дольше экрана.
   final String? videoId;
   final Duration position, buffered;
+
+  /// Что лежит в кэше просмотра, и весь ли там ролик.
+  final List<Stretch> kept;
+  final bool isWhole;
 
   /// Картинка, если она есть у источника.
   final ({int texture, double aspect})? picture;
@@ -153,6 +171,8 @@ class SystemPlayer implements Player {
     'url': '${source.url}',
     'sound': source.sound?.toString(),
     'agent': source.agent,
+    'keep': source.canKeep,
+    'offline': source.isKept,
     'mime': source.isHls ? 'application/x-mpegURL' : null,
     'title': source.info.title,
     'artist': source.info.channel,

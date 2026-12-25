@@ -105,6 +105,27 @@ class Settings extends ChangeNotifier {
         DataSaver.always => true,
       };
 
+  /// Первая минута следующего ролика заранее.
+  bool get preparesNext => _flag('preparesNext');
+  set preparesNext(bool value) => _set('preparesNext', value);
+
+  bool get playsInBackground => _flag('playsInBackground', orElse: true);
+  set playsInBackground(bool value) => _set('playsInBackground', value);
+
+  /// В «Сохранённом» вместо столбиков громкости живая волна.
+  bool get savedWave => _flag('savedWave');
+  set savedWave(bool value) => _set('savedWave', value);
+
+  /// Вспышки под пальцем и на полосе перемотки.
+  bool get brightEffects => _flag('brightEffects', orElse: true);
+  set brightEffects(bool value) => _set('brightEffects', value);
+
+  /// Предел кэша просмотра, мегабайты.
+  int get streamLimit => _memory['streamLimit'] as int? ?? 4096;
+  set streamLimit(int value) => _set('streamLimit', value);
+
+  static const streamLimits = [1024, 2048, 4096, 8192, 16384];
+
   bool get allowsFloating => _flag('allowsFloating', orElse: true);
   set allowsFloating(bool value) => _set('allowsFloating', value);
 

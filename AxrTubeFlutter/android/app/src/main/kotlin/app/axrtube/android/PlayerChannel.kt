@@ -15,6 +15,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import app.axrtube.android.streams.StreamFill
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -90,6 +91,8 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
             putString(YouTubeData.AGENT, call.argument("agent"))
             putString(YouTubeData.MIME, call.argument("mime"))
             putString(YouTubeData.SOUND, call.argument("sound"))
+            putBoolean(YouTubeData.KEEP, call.argument("keep") ?: false)
+            putBoolean(YouTubeData.OFFLINE, call.argument("offline") ?: false)
         }
         return MediaItem.Builder()
             .setMediaId(call.argument<String>("id").orEmpty())
@@ -132,6 +135,8 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 "buffered" to player.bufferedPosition,
                 "position" to player.currentPosition,
                 "duration" to player.duration.takeIf { it != C.TIME_UNSET },
+                "kept" to StreamFill.kept.ranges,
+                "whole" to StreamFill.kept.isWhole,
                 "traffic" to Traffic.bytes,
                 "stats" to StreamStats.map(),
                 "pictures" to MediaTracks.pictures(player.currentTracks),
@@ -141,7 +146,7 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         )
         stopClock()
         // Пока ролик качается, счётчик трафика идёт и на паузе.
-        if (player.isPlaying || player.isLoading) tick = Runnable(::report).also { clock.postDelayed(it, 250) }
+        if (player.isPlaying || player.isLoading || StreamFill.isBusy) tick = Runnable(::report).also { clock.postDelayed(it, 250) }
     }
 
     private fun stopClock() {

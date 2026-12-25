@@ -7,6 +7,7 @@ import '../app/services.dart';
 import '../feed/video_card.dart';
 import '../feed/wording.dart';
 import '../look/capsule.dart';
+import '../look/glow.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
@@ -147,7 +148,11 @@ class WatchDetails extends StatelessWidget {
               ),
             ),
           ),
-          SubscribeButton(isOn: model.isSubscribed, onTap: id == null ? null : model.toggleSubscription),
+          GlowFlash(
+            tint: Glow.red,
+            isOn: services.settings.brightEffects && model.isSubscribed == false,
+            child: SubscribeButton(isOn: model.isSubscribed, onTap: id == null ? null : model.toggleSubscription),
+          ),
         ],
       ),
     );

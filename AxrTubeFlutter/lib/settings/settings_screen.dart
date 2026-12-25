@@ -6,13 +6,13 @@ import '../account/sign_in_screen.dart';
 import '../app/services.dart';
 import '../app/version.dart';
 import '../downloads/saves.dart';
-import '../effects/scope_style.dart';
 import '../feed/wording.dart';
 import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../transcript/transcript_style.dart';
+import 'network_section.dart';
 import 'rows.dart';
 import 'settings.dart';
 import 'sponsor_screen.dart';
@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
             _account(context, services),
             _general(context, services.settings),
             _playback(services.settings),
-            _network(context, services.settings),
+            NetworkSection(settings: services.settings),
             _saved(services),
             _app(services),
           ],
@@ -121,6 +121,11 @@ class SettingsScreen extends StatelessWidget {
             options: {for (final style in TranscriptStyle.values) style: style.title},
             onChanged: (style) => settings.transcriptStyle = style,
           ),
+        SwitchRow(
+          title: 'Яркие эффекты',
+          value: settings.brightEffects,
+          onChanged: (isOn) => settings.brightEffects = isOn,
+        ),
       ],
     );
   }
@@ -142,56 +147,19 @@ class SettingsScreen extends StatelessWidget {
         onChanged: (speed) => settings.speed = speed,
       ),
       SwitchRow(
+        title: 'Фоновое воспроизведение',
+        value: settings.playsInBackground,
+        onChanged: (isOn) => settings.playsInBackground = isOn,
+      ),
+      SwitchRow(
         title: 'Картинка в картинке',
         value: settings.allowsFloating,
         onChanged: (isOn) => settings.allowsFloating = isOn,
       ),
-    ],
-  );
-
-  Widget _network(BuildContext context, Settings settings) => SettingsSection(
-    title: 'Сеть и трафик',
-    note:
-        'Экономия трафика: ролики идут только звуком (около 1 МБ в минуту), картинку для отдельного ролика '
-        'включает «Включить видео» в плеере. Видео только по Wi-Fi: на сотовой сети сохранённые ролики с видео ждут '
-        'Wi-Fi, а «только звук» качаются сразу.',
-    children: [
       SwitchRow(
-        title: 'Боевой режим',
-        icon: Icons.offline_bolt,
-        color: Look.of(context).accent,
-        value: settings.combatMode,
-        onChanged: (isOn) => settings.combatMode = isOn,
-      ),
-      SwitchRow(
-        title: 'Обложки в боевом режиме',
-        note: 'Мелкая картинка за текстом карточки, около 14 КБ на ролик.',
-        value: settings.combatCovers,
-        onChanged: (isOn) => settings.combatCovers = isOn,
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Text(
-          'Только звук на любой сети, без видеопотока. После выключения вернутся обычные настройки.',
-          style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
-        ),
-      ),
-      ChoiceRow(
-        title: 'Осциллограф боевого режима',
-        value: settings.scopeStyle,
-        options: {for (final style in ScopeStyle.values) style: style.title},
-        onChanged: (style) => settings.scopeStyle = style,
-      ),
-      ChoiceRow(
-        title: 'Экономия трафика',
-        value: settings.dataSaver,
-        options: {for (final mode in DataSaver.values) mode: mode.title},
-        onChanged: (mode) => settings.dataSaver = mode,
-      ),
-      SwitchRow(
-        title: 'Видео только по Wi-Fi',
-        value: settings.filmsNeedWifi,
-        onChanged: (isOn) => settings.filmsNeedWifi = isOn,
+        title: 'Осциллограф в сохранённом',
+        value: settings.savedWave,
+        onChanged: (isOn) => settings.savedWave = isOn,
       ),
     ],
   );

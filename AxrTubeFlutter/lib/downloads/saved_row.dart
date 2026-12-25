@@ -9,8 +9,8 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
-import '../player/seek_bar.dart';
 import '../transcript/transcript_screen.dart';
+import 'now_playing_strip.dart';
 import 'saved_list.dart';
 
 /// Строка «Сохранённого». Касание включает только звук и оставляет в списке.
@@ -86,7 +86,7 @@ class SavedRow extends StatelessWidget {
             ],
           ),
         ),
-        if (isPlaying) const _NowPlayingStrip(),
+        if (isPlaying) const NowPlayingStrip(),
       ],
     );
   }
@@ -189,47 +189,6 @@ class _Cover extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Полоска под играющей строкой: пауза и перемотка, не выходя из списка.
-class _NowPlayingStrip extends StatelessWidget {
-  const _NowPlayingStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    final playback = Scope.of(context).playback, look = Look.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(12)),
-      child: ValueListenableBuilder(
-        valueListenable: playback.state,
-        builder: (context, state, _) => Row(
-          spacing: 10,
-          children: [
-            Press(
-              label: state.isEnded ? 'Повторить' : (state.isPlaying ? 'Пауза' : 'Воспроизвести'),
-              onTap: playback.toggle,
-              child: CircleAvatar(
-                radius: 20,
-                backgroundColor: look.chipSelected,
-                child: Icon(
-                  state.isEnded ? Icons.replay : (state.isPlaying ? Icons.pause : Icons.play_arrow),
-                  size: 22,
-                  color: look.chipSelectedText,
-                ),
-              ),
-            ),
-            Expanded(child: SeekBar(playback: playback, isInline: true)),
-            Text(
-              Wording.clock(state.position),
-              style: TextStyle(fontSize: 12, color: look.secondary, fontFeatures: const [FontFeature.tabularFigures()]),
-            ),
           ],
         ),
       ),

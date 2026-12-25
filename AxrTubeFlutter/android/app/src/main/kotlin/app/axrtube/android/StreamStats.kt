@@ -20,6 +20,12 @@ object StreamStats : AnalyticsListener {
     private var stalls = 0
     private var hasStarted = false
 
+    /** Имена играющих дорожек в списке качеств. */
+    val pictureId get() = video?.id
+    val soundId get() = audio?.id
+
+    val height get() = video?.height ?: 0
+
     fun restart() {
         size = VideoSize.UNKNOWN
         video = null

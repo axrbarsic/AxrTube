@@ -44,9 +44,8 @@ class SoundTest {
     }
 
     @Test fun wholeFileIsAskedWithRange() {
-        YouTubeData.agent = "клиент"
-        assertEquals("bytes=0-", YouTubeData.headers(0, -1)["Range"])
-        assertEquals(null, YouTubeData.headers(500, -1)["Range"])
-        assertEquals("клиент", YouTubeData.headers(500, 10)["User-Agent"])
+        assertEquals("bytes=0-", YouTubeData.headers("клиент", 0, -1)["Range"])
+        assertEquals(null, YouTubeData.headers("клиент", 500, -1)["Range"])
+        assertEquals("клиент", YouTubeData.headers("клиент", 500, 10)["User-Agent"])
     }
 }

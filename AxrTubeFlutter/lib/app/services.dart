@@ -23,10 +23,14 @@ import '../journal/journal.dart';
 import '../journal/metered_client.dart';
 import '../look/picture_store.dart';
 import '../look/toast.dart';
+import '../player/background_pause.dart';
+import '../player/kept_streams.dart';
+import '../player/next_ahead.dart';
 import '../player/playback.dart';
 import '../player/playback_stats.dart';
 import '../player/player.dart';
 import '../player/sponsors.dart';
+import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
@@ -40,10 +44,15 @@ import 'pages.dart';
 
 /// Всё, из чего собрано приложение. Экраны берут отсюда готовые части.
 class Services {
-  Services({required Device device, required Player player, required http.Client client, required Directory folder})
-    : this._(device, player, MeteredClient(client), folder);
+  Services({
+    required Device device,
+    required Player player,
+    required http.Client client,
+    required Directory folder,
+    StreamStore streams = const SystemStreams(),
+  }) : this._(device, player, MeteredClient(client), folder, streams);
 
-  Services._(this.device, Player player, MeteredClient client, Directory folder)
+  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams)
     : memory = SavedMap(File('${folder.path}/settings.json')),
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
@@ -78,10 +87,12 @@ class Services {
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
       memory: memory,
+      streams: KeptStreams(streams, file('streams')),
       settings: settings,
       pageOf: watchPages.of,
       isMetered: () async => !await device.isUnmetered(),
     )..onFinished = _finished;
+    nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
     watchTime = WatchTime(playback, settings, WatchReports(client, tube));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);
@@ -107,6 +118,8 @@ class Services {
     unawaited(AppWatch(device, services.memory).start());
     await services.account.restore();
     services.library.resume();
+    unawaited(services.streams.setLimit(services.settings.streamLimit));
+    services.background = BackgroundPause(services.playback, services.settings);
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.profile.load());
@@ -115,6 +128,7 @@ class Services {
   }
 
   final Device device;
+  final StreamStore streams;
   late final InnerTube tube;
   final SavedMap memory;
   final Account account;
@@ -138,6 +152,8 @@ class Services {
   late final Playback playback;
   late final PlaybackStats stats;
   late final WatchTime watchTime;
+  late final NextAhead nextAhead;
+  late final BackgroundPause background;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
 

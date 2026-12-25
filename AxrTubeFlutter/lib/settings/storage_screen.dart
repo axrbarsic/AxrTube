@@ -6,8 +6,11 @@ import '../app/services.dart';
 import '../downloads/clear_downloads.dart';
 import '../feed/wording.dart';
 import '../home/chrome.dart';
+import '../journal/journal.dart';
+import '../look/dialogs.dart';
 import '../look/look.dart';
 import 'rows.dart';
+import 'settings.dart';
 
 /// «Хранилище»: всё, что приложение держит на телефоне.
 class StorageScreen extends StatefulWidget {
@@ -20,6 +23,34 @@ class StorageScreen extends StatefulWidget {
 class _StorageScreenState extends State<StorageScreen> {
   late final Services _services = Scope.of(context);
   late int _pictures = _services.pictures.size;
+  int _streams = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_measure()));
+  }
+
+  Future<void> _measure() async {
+    try {
+      final size = await _services.streams.size();
+      if (mounted) setState(() => _streams = size);
+    } on Exception catch (error) {
+      const AppLog('Streams').notice('Кэш не измерен: $error');
+    }
+  }
+
+  Future<void> _dropStreams() async {
+    final isSure = await askBelow<bool>(context, title: 'Очистить кэш просмотра?', choices: [('Очистить', true)]);
+    if (!(isSure ?? false)) return;
+    await _services.streams.clear();
+    await _measure();
+  }
+
+  void _setLimit(int megabytes) {
+    setState(() => _services.settings.streamLimit = megabytes);
+    unawaited(_services.streams.setLimit(megabytes).then((_) => _measure()));
+  }
 
   Future<void> _dropPictures() async {
     await _services.pictures.clear();
@@ -37,16 +68,19 @@ class _StorageScreenState extends State<StorageScreen> {
           padding: insets,
           children: [
             SettingsSection(
-              title: 'Занято · ${Wording.bytes(library.size + _pictures)}',
-              note:
-                  'На телефоне всегда остаётся свободное место: если его мало, закачка останавливается и ждёт. '
-                  'Сохранённое вами само не удаляется.',
+              title: 'Занято · ${Wording.bytes(library.size + _pictures + _streams)}',
               children: [
                 SettingsRow(
                   title: 'Сохранённое',
                   icon: Icons.bookmark,
                   iconColor: Look.cached,
                   trailing: Text(Wording.bytes(library.size)),
+                ),
+                SettingsRow(
+                  title: 'Кэш просмотра',
+                  icon: Icons.history,
+                  iconColor: Colors.orange,
+                  trailing: Text(Wording.bytes(_streams)),
                 ),
                 SettingsRow(
                   title: 'Обложки',
@@ -58,9 +92,30 @@ class _StorageScreenState extends State<StorageScreen> {
                   title: 'Очистить всё скачанное',
                   icon: Icons.delete_outline,
                   isDangerous: true,
-                  onTap: library.size == 0 ? null : () => unawaited(askToClearDownloads(context)),
+                  onTap: library.size + _streams == 0
+                      ? null
+                      : () => unawaited(askToClearDownloads(context, streams: _streams).then((_) => _measure())),
                 ),
                 ActionRow(title: 'Очистить обложки', onTap: _pictures == 0 ? null : _dropPictures),
+              ],
+            ),
+            SettingsSection(
+              note:
+                  'Пока ты смотришь, ролик докачивается целиком, чтобы играть без сети. Когда кэш упирается в лимит, '
+                  'первыми удаляются давно просмотренные ролики. На телефоне всегда остаётся не меньше 3 ГБ свободного '
+                  'места. Сохранённое вами в лимит не входит и само не удаляется.',
+              children: [
+                ChoiceRow(
+                  title: 'Лимит кэша просмотра',
+                  value: _services.settings.streamLimit,
+                  options: {for (final limit in Settings.streamLimits) limit: '${limit ~/ 1024} ГБ'},
+                  onChanged: _setLimit,
+                ),
+                ActionRow(
+                  title: 'Очистить кэш просмотра',
+                  isDangerous: true,
+                  onTap: _streams == 0 ? null : () => unawaited(_dropStreams()),
+                ),
               ],
             ),
           ],

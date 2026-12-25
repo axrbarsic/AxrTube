@@ -3,19 +3,55 @@ package app.axrtube.android
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import app.axrtube.android.streams.StreamCache
+import app.axrtube.android.streams.StreamKeys
 
-/** Обычный источник, а для скачанного видео — два файла сразу: картинка и звук лежат отдельно. */
+/**
+ * Откуда играет ролик: запись идёт через кэш просмотра, эфир и файлы с телефона напрямую.
+ * У скачанного видео файлов два: картинка и звук лежат отдельно.
+ */
 @OptIn(UnstableApi::class)
-class OpeningSources(context: Context, private val usual: DefaultMediaSourceFactory = DefaultMediaSourceFactory(YouTubeData.factory(context))) :
-    MediaSource.Factory by usual {
+class OpeningSources(
+    private val context: Context,
+    private val usual: DefaultMediaSourceFactory = DefaultMediaSourceFactory(YouTubeData.factory(context)),
+) : MediaSource.Factory by usual {
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        val extras = mediaItem.requestMetadata.extras
+        if (extras?.getBoolean(YouTubeData.KEEP) == true) return kept(mediaItem)
         val picture = usual.createMediaSource(mediaItem)
-        val sound = mediaItem.requestMetadata.extras?.getString(YouTubeData.SOUND) ?: return picture
+        val sound = extras?.getString(YouTubeData.SOUND) ?: return picture
         val item = MediaItem.Builder().setMediaId(mediaItem.mediaId).setUri(sound).build()
         return MergingMediaSource(picture, usual.createMediaSource(item))
+    }
+
+    private fun kept(item: MediaItem): MediaSource {
+        val cache = StreamCache.of(context)
+        val video = StreamKeys.video(item.mediaId)
+        cache.play(video)
+        cache.measure()
+        val hasRoom = cache.hasRoom(video)
+        return if (item.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) {
+            HlsMediaSource.Factory(cache.hls(hasRoom)).createMediaSource(item)
+        } else {
+            ProgressiveMediaSource.Factory(cache.source(StreamCache.SOUND, hasRoom)).createMediaSource(item)
+        }
+    }
+
+    companion object {
+        /** Адрес доходит до службы только в `requestMetadata`, плееру он нужен на своём месте. */
+        fun readable(item: MediaItem): MediaItem {
+            val address = item.requestMetadata.mediaUri
+            val mime = item.requestMetadata.extras?.getString(YouTubeData.MIME)
+            val isKept = item.requestMetadata.extras?.getBoolean(YouTubeData.KEEP) == true
+            return item.buildUpon().setUri(address).setMimeType(mime)
+                .setCustomCacheKey(if (isKept && mime == null) StreamKeys.file(item.mediaId, "$address") else null).build()
+        }
     }
 }
