@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/saved_map.dart';
+import '../effects/scope_style.dart';
 import '../player/sponsors.dart';
 
 /// Три темы версии для iPhone.
@@ -44,6 +45,9 @@ class Settings extends ChangeNotifier {
   /// Мелкие обложки за текстом карточек боевого режима.
   bool get combatCovers => _flag('combatCovers', orElse: true);
   set combatCovers(bool value) => _set('combatCovers', value);
+
+  ScopeStyle get scopeStyle => ScopeStyle.values.asNameMap()[_memory['scopeStyle']] ?? ScopeStyle.fog;
+  set scopeStyle(ScopeStyle value) => _set('scopeStyle', value.name);
 
   /// Боевой режим прячет Shorts, но выбор человека не меняет.
   bool get showShorts => !_flag('hideShorts') && !combatMode;

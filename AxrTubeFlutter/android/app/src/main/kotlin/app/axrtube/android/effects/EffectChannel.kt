@@ -1,0 +1,60 @@
+package app.axrtube.android.effects
+
+import android.content.Context
+import app.axrtube.android.SoundTap
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
+
+/** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
+class EffectChannel(context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry) :
+    MethodChannel.MethodCallHandler, EffectStage.Events {
+    private val channel = MethodChannel(messenger, "axrtube/effects").also { it.setMethodCallHandler(this) }
+    private val stages = HashMap<Long, EffectStage>()
+    private val files = context.assets.let { assets ->
+        ShaderFiles { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "create") {
+            val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
+            val density = call.argument<Double>("density")?.toFloat() ?: 2f
+            val stage = EffectStage(textures, kind, files, SoundTap, density, { SoundTap.heard?.invoke() }, this)
+            stages[stage.id] = stage
+            return result.success(stage.id)
+        }
+        val id = call.argument<Number>("id")?.toLong()
+        val stage = stages[id] ?: return result.success(null)
+        when (call.method) {
+            "resize" -> stage.resize(call.number("width"), call.number("height"))
+            "show" -> stage.show(
+                EffectStage.Wish(
+                    isPlaying = call.argument("isPlaying") ?: false,
+                    isVisible = call.argument("isVisible") ?: true,
+                    isCalm = call.argument("isCalm") ?: false,
+                    palette = Palette.named(call.argument("theme")),
+                ),
+            )
+            "tell" -> stage.tell(call.argument<Map<String, Any?>>("news").orEmpty())
+            "dispose" -> stages.remove(id)?.release()
+            else -> return result.notImplemented()
+        }
+        result.success(null)
+    }
+
+    override fun failed(stage: EffectStage) = channel.invokeMethod("failed", mapOf("id" to stage.id))
+
+    override fun measured(stage: EffectStage, rate: Int, granted: Int, scale: Float) = channel.invokeMethod(
+        "measured",
+        mapOf("id" to stage.id, "rate" to rate, "granted" to granted, "scale" to scale.toDouble()),
+    )
+
+    fun release() {
+        channel.setMethodCallHandler(null)
+        stages.values.forEach { it.release() }
+        stages.clear()
+    }
+
+    private fun MethodCall.number(name: String) = argument<Number>(name)?.toFloat() ?: 0f
+}

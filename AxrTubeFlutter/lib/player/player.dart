@@ -105,8 +105,8 @@ class PlayerState {
 abstract interface class Player {
   Stream<PlayerState> get states;
 
-  /// Громкость полос от басов к шипящим, 0…1: то, что слышно сейчас.
-  Stream<List<double>> get spectrum;
+  /// То, что слышно сейчас: 56 столбиков громкости и за ними 128 точек волны.
+  Stream<List<double>> get scope;
 
   /// Нажаты «следующий» (`true`) или «прошлый» на блокировке либо наушниках.
   Stream<bool> get turns;
@@ -125,7 +125,7 @@ abstract interface class Player {
 class SystemPlayer implements Player {
   static const _commands = MethodChannel('axrtube/player');
   static const _states = EventChannel('axrtube/player/state');
-  static const _spectrum = EventChannel('axrtube/spectrum');
+  static const _scope = EventChannel('axrtube/scope');
 
   @override
   late final Stream<PlayerState> states = _states.receiveBroadcastStream().map(
@@ -133,7 +133,7 @@ class SystemPlayer implements Player {
   );
 
   @override
-  late final Stream<List<double>> spectrum = _spectrum.receiveBroadcastStream().map((event) => event as List<double>);
+  late final Stream<List<double>> scope = _scope.receiveBroadcastStream().map((event) => event as List<double>);
 
   @override
   late final Stream<bool> turns = _listenForTurns();

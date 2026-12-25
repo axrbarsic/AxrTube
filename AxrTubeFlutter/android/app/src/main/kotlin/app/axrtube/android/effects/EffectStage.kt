@@ -1,0 +1,221 @@
+package app.axrtube.android.effects
+
+import android.opengl.GLES30
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.util.Log
+import android.view.Choreographer
+import io.flutter.view.TextureRegistry
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Место одного эффекта на экране. Кадры просит сам экран, рисует отдельный поток,
+ * поэтому интерфейс не ждёт видеочип. Все открытые методы вызывать из главного потока.
+ */
+class EffectStage(
+    textures: TextureRegistry,
+    private val kind: EffectKind,
+    files: ShaderFiles,
+    source: SoundSource,
+    private val density: Float,
+    /** Что слышно сейчас, в миллисекундах от начала ролика. */
+    private val heardMs: () -> Long?,
+    private val events: Events,
+) : Choreographer.FrameCallback, TextureRegistry.SurfaceProducer.Callback {
+    interface Events {
+        fun failed(stage: EffectStage)
+        fun measured(stage: EffectStage, rate: Int, granted: Int, scale: Float)
+    }
+
+    /** Чего сейчас хочет экран. */
+    data class Wish(val isPlaying: Boolean = false, val isVisible: Boolean = true, val isCalm: Boolean = false, val palette: Palette = Palette.named(null))
+
+    private val main = Handler(Looper.getMainLooper())
+    private val producer = textures.createSurfaceProducer().also { it.setCallback(this) }
+    private val thread = HandlerThread("axrtube-effect").apply { start() }
+    private val drawer = Handler(thread.looper)
+    private val isBusy = AtomicBoolean(false)
+    private var isRunning = false
+    private var isReady = false
+    private var isGone = false
+    private var lastTick = 0L
+    private var granted = 120
+    private var width = 0f
+    private var height = 0f
+
+    @Volatile private var wish = Wish()
+
+    // Дальше всё живёт только в потоке видеочипа.
+    private var window: EglWindow? = null
+    private var scene: EffectScene? = null
+    private val ear = SoundEar(source)
+    private val state = SoundState()
+    private val sharpness = Sharpness(min(density, kind.sharpest))
+    private var lastFrame = 0L
+    private var pixels = 0 to 0
+    private var isChecked = false
+
+    val id: Long get() = producer.id()
+
+    init {
+        onDrawer {
+            window = EglWindow()
+            scene = kind.scene(files, density)
+            main.post {
+                isReady = true
+                wake()
+            }
+        }
+    }
+
+    fun resize(width: Float, height: Float) {
+        this.width = width
+        this.height = height
+        fit(sharpness.scale)
+    }
+
+    fun show(wish: Wish) {
+        this.wish = wish
+        wake()
+    }
+
+    fun tell(news: Map<String, Any?>) {
+        onDrawer { scene?.tell(news) }
+        wake()
+    }
+
+    fun release() {
+        isGone = true
+        rest()
+        drawer.post {
+            window?.release()
+            window = null
+            thread.quitSafely()
+            main.post { producer.release() }
+        }
+    }
+
+    override fun onSurfaceAvailable() = fit(sharpness.scale)
+
+    /** Поверхность сейчас исчезнет: дожидаемся, пока поток перестанет в неё рисовать. */
+    override fun onSurfaceCleanup() {
+        rest()
+        val closing = FutureTask { window?.close() }
+        if (!drawer.post(closing)) return
+        try {
+            closing.get(300, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            Log.w(TAG, "видеочип не успел отпустить окно")
+        }
+    }
+
+    override fun doFrame(frameTimeNanos: Long) {
+        if (!isRunning) return
+        Choreographer.getInstance().postFrameCallback(this)
+        if (lastTick > 0 && frameTimeNanos > lastTick) granted = (1e9 / (frameTimeNanos - lastTick)).roundToInt()
+        lastTick = frameTimeNanos
+        // Прошлый кадр ещё рисуется: лишняя очередь только отстала бы от звука.
+        if (!isBusy.compareAndSet(false, true)) return
+        val at = if (wish.isPlaying) heardMs() else null
+        val rate = granted
+        onDrawer {
+            try {
+                draw(frameTimeNanos, at, rate)
+            } finally {
+                isBusy.set(false)
+            }
+        }
+    }
+
+    private fun fit(scale: Float) {
+        val wide = (width * scale).roundToInt()
+        val high = (height * scale).roundToInt()
+        if (isGone || wide < 16 || high < 16) return
+        producer.setSize(wide, high)
+        val surface = producer.surface
+        onDrawer {
+            window?.open(surface)
+            pixels = wide to high
+        }
+        wake()
+    }
+
+    private fun wake() {
+        // В фоне рисовать нельзя, без движения — незачем.
+        if (isGone || !isReady || !wish.isVisible) return rest()
+        if (isRunning) return
+        isRunning = true
+        lastTick = 0
+        onDrawer {
+            lastFrame = 0
+            sharpness.pause()
+        }
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    private fun rest() {
+        isRunning = false
+        Choreographer.getInstance().removeFrameCallback(this)
+    }
+
+    private fun draw(now: Long, atMs: Long?, granted: Int) {
+        val scene = scene ?: return
+        val window = window?.takeIf { it.isOpen } ?: return
+        val wish = wish
+        val heard = if (atMs != null) ear.listen(atMs) else Heard.nothing
+        state.advance(if (lastFrame > 0) (now - lastFrame) / 1e9 else 0.0, heard, wish.isPlaying, wish.isCalm)
+        lastFrame = now
+        scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second))
+        if (!isChecked) {
+            isChecked = true
+            val error = GLES30.glGetError()
+            if (error != GLES30.GL_NO_ERROR) throw GraphicsRefused("первый кадр: $error")
+        }
+        window.show()
+
+        val was = sharpness.scale
+        sharpness.watch(now / 1e9, granted)?.let { rate ->
+            val scale = sharpness.scale
+            main.post {
+                if (isGone) return@post
+                events.measured(this, rate, granted, scale)
+                if (scale != was) fit(scale)
+            }
+        }
+        // Рассеялся: последний кадр остаётся на экране, заряд больше не тратится.
+        if (!wish.isPlaying && scene.isSettled(state)) main.post { if (!this.wish.isPlaying) rest() }
+    }
+
+    /** Любой отказ видеочипа — повод показать запасной вид, а не уронить приложение. */
+    private fun onDrawer(work: () -> Unit) {
+        drawer.post {
+            try {
+                work()
+            } catch (problem: RuntimeException) {
+                refuse(problem)
+            } catch (problem: GraphicsRefused) {
+                refuse(problem)
+            }
+        }
+    }
+
+    private fun refuse(problem: Exception) {
+        Log.e(TAG, "эффект ${kind.id} остановлен", problem)
+        main.post {
+            if (isGone) return@post
+            rest()
+            isReady = false
+            events.failed(this)
+        }
+    }
+
+    private companion object {
+        const val TAG = "AxrTubeEffects"
+    }
+}

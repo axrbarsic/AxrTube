@@ -1,0 +1,55 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+/// Замер одного эффекта: сколько кадров вышло, сколько даёт экран и какая сейчас чёткость.
+typedef EffectPace = ({int rate, int granted, double scale});
+
+/// Один живой эффект. Рисует его видеочип в Android, Flutter показывает готовую картинку.
+class Effect {
+  Effect._(this.texture);
+
+  static const _channel = MethodChannel('axrtube/effects');
+  static final _live = <int, Effect>{};
+
+  /// Номер картинки для `Texture`.
+  final int texture;
+
+  /// Видеочип отказался: пора показать запасной вид.
+  VoidCallback? onFailed;
+  void Function(EffectPace pace)? onMeasured;
+
+  static Future<Effect> create(String kind, {required double density}) async {
+    _channel.setMethodCallHandler(_receive);
+    final id = await _channel.invokeMethod<int>('create', {'kind': kind, 'density': density});
+    if (id == null) throw PlatformException(code: 'effect');
+    return _live[id] = Effect._(id);
+  }
+
+  static Future<void> _receive(MethodCall call) async {
+    final news = call.arguments as Map<Object?, Object?>, effect = _live[news['id']];
+    if (call.method == 'failed') effect?.onFailed?.call();
+    if (call.method == 'measured') {
+      effect?.onMeasured?.call((
+        rate: news['rate']! as int,
+        granted: news['granted']! as int,
+        scale: news['scale']! as double,
+      ));
+    }
+  }
+
+  void resize(Size size) => _send('resize', {'width': size.width, 'height': size.height});
+
+  void show({required bool isPlaying, required bool isVisible, required bool isCalm, required String theme}) =>
+      _send('show', {'isPlaying': isPlaying, 'isVisible': isVisible, 'isCalm': isCalm, 'theme': theme});
+
+  void tell(Map<String, Object?> news) => _send('tell', {'news': news});
+
+  void dispose() {
+    _live.remove(texture);
+    _send('dispose', const {});
+  }
+
+  void _send(String method, Map<String, Object?> values) =>
+      unawaited(_channel.invokeMethod<void>(method, {'id': texture, ...values}));
+}

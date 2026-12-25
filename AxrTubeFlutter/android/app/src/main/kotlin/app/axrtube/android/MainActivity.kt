@@ -3,6 +3,7 @@ package app.axrtube.android
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import app.axrtube.android.effects.EffectChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -10,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
+    private var effects: EffectChannel? = null
     private val links = LinkChannel()
     private val floating = FloatingWindow(this)
     private val files = FileSaver(this)
@@ -57,7 +59,8 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
-        EventChannel(messenger, "axrtube/spectrum").setStreamHandler(SpectrumChannel())
+        EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
+        effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer)
         MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating, files))
         EventChannel(messenger, "axrtube/floating").setStreamHandler(floating)
         channel.connect()
@@ -65,6 +68,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         QueuePlayer.turn = null
+        effects?.release()
+        effects = null
         player?.disconnect()
         player = null
         super.cleanUpFlutterEngine(flutterEngine)

@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import app.axrtube.android.effects.SoundSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -12,7 +13,7 @@ import java.nio.ByteOrder
  * отдаём не самый свежий кусок, а тот, который сейчас слышно.
  */
 @OptIn(UnstableApi::class)
-object SoundTap : TeeAudioProcessor.AudioBufferSink {
+object SoundTap : TeeAudioProcessor.AudioBufferSink, SoundSource {
     private const val CAPACITY = 1 shl 18 // больше 5 секунд при 48 кГц
 
     private val sound = FloatArray(CAPACITY)
@@ -20,7 +21,7 @@ object SoundTap : TeeAudioProcessor.AudioBufferSink {
     private var channels = 2
     private var encoding = C.ENCODING_PCM_16BIT
 
-    @Volatile var rate = 48_000
+    @Volatile override var rate = 48_000
         private set
 
     /** Место в ролике, где начался отсчёт. */
@@ -51,7 +52,7 @@ object SoundTap : TeeAudioProcessor.AudioBufferSink {
 
     /** Заполняет `into` звуком, который закончился в момент `atMs`. Нет такого — `false`. */
     @Synchronized
-    fun read(atMs: Long, into: FloatArray): Boolean {
+    override fun read(atMs: Long, into: FloatArray): Boolean {
         val end = (atMs - startMs) * rate / 1000
         val start = end - into.size
         if (start < 0 || end > written || start < written - CAPACITY) return false

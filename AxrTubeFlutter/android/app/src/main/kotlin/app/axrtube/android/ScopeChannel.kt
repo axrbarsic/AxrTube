@@ -1,18 +1,22 @@
 package app.axrtube.android
 
 import android.view.Choreographer
+import app.axrtube.android.effects.SoundEar
 import io.flutter.plugin.common.EventChannel
 
-/** Отдаёт эффекту громкость полос на каждый кадр. Пока эффект не смотрят, ничего не считает. */
-class SpectrumChannel : EventChannel.StreamHandler, Choreographer.FrameCallback {
+/**
+ * Отдаёт «Лучу» на каждый кадр столбики громкости и вслед за ними форму волны.
+ * Пока его не смотрят, ничего не считает.
+ */
+class ScopeChannel : EventChannel.StreamHandler, Choreographer.FrameCallback {
     private var sink: EventChannel.EventSink? = null
-    private var spectrum: Spectrum? = null
-    private var rate = 0
-    private val samples = FloatArray(Spectrum.SIZE)
+    private var ear = SoundEar(SoundTap)
     private var last = -1L
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events
+        ear = SoundEar(SoundTap)
+        last = -1
         Choreographer.getInstance().postFrameCallback(this)
     }
 
@@ -27,11 +31,7 @@ class SpectrumChannel : EventChannel.StreamHandler, Choreographer.FrameCallback 
         val now = SoundTap.heard?.invoke() ?: return
         if (now == last) return // пауза
         last = now
-        if (!SoundTap.read(now, samples)) return
-        if (rate != SoundTap.rate) {
-            rate = SoundTap.rate
-            spectrum = Spectrum(rate)
-        }
-        spectrum?.let { sink.success(it.bands(samples)) }
+        val heard = ear.listen(now)
+        if (heard.bars.isNotEmpty()) sink.success(heard.bars + heard.wave)
     }
 }

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../app/services.dart';
-import '../effects/waves_view.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import 'combat_readouts.dart';
+import 'combat_scope.dart';
 import 'playback.dart';
 import 'seek_bar.dart';
 import 'skip_button.dart';
@@ -81,6 +80,17 @@ class CombatDeck extends StatelessWidget {
           ),
         ),
         Press(
+          label: 'Вид осциллографа: ${playback.settings.scopeStyle.title}',
+          onTap: () => playback.settings.scopeStyle = playback.settings.scopeStyle.next,
+          child: Container(
+            width: 44,
+            height: 32,
+            decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
+            child: Icon(Icons.graphic_eq, size: 18, color: look.accent),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Press(
           label: 'Выключить боевой режим',
           onTap: () => playback.settings.combatMode = false,
           child: Container(
@@ -99,7 +109,7 @@ class CombatDeck extends StatelessWidget {
   }
 
   Widget _scope() => IgnorePointer(
-    child: _Scope(playback: playback, isCovered: isCovered),
+    child: CombatScope(playback: playback, isCovered: isCovered),
   );
 
   Widget _transport(BuildContext context) {
@@ -144,61 +154,6 @@ class CombatDeck extends StatelessWidget {
         ),
         SkipButton(playback: playback, isForward: true, color: look.primary, size: 34, onTap: hands.hide),
         clock(playback.length > Duration.zero && !left.isNegative ? '−${Wording.clock(left)}' : '', TextAlign.right),
-      ],
-    );
-  }
-}
-
-/// «Волны 3D» под звук и, если включено, счётчик кадров.
-class _Scope extends StatefulWidget {
-  const _Scope({required this.playback, required this.isCovered});
-
-  final Playback playback;
-  final bool isCovered;
-
-  @override
-  State<_Scope> createState() => _ScopeState();
-}
-
-class _ScopeState extends State<_Scope> {
-  final _frames = ValueNotifier('');
-
-  @override
-  void dispose() {
-    _frames.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final playback = widget.playback, look = Look.of(context), showsFrames = Scope.of(context).settings.showsFrames;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (!widget.isCovered)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: WavesView(
-              sound: playback.player.spectrum,
-              isPlaying: playback.state.value.isPlaying,
-              onFrames: showsFrames
-                  ? (shown, late, rate, sharpness) => _frames.value =
-                        '$shown к/с из ${rate.round()}, опоздало $late, чёткость ${(sharpness * 100).round()} %'
-                  : null,
-            ),
-          ),
-        if (playback.isOpening)
-          Center(
-            child: Text('Подключение…', style: TextStyle(fontSize: 15, color: look.secondary)),
-          ),
-        if (showsFrames)
-          Align(
-            alignment: Alignment.topLeft,
-            child: ValueListenableBuilder(
-              valueListenable: _frames,
-              builder: (_, text, _) => Text(text, style: TextStyle(fontSize: 12, color: look.secondary)),
-            ),
-          ),
       ],
     );
   }

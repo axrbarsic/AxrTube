@@ -6,6 +6,7 @@ import '../account/sign_in_screen.dart';
 import '../app/services.dart';
 import '../app/version.dart';
 import '../downloads/saves.dart';
+import '../effects/scope_style.dart';
 import '../feed/wording.dart';
 import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
@@ -166,6 +167,12 @@ class SettingsScreen extends StatelessWidget {
           'Только звук на любой сети, без видеопотока. После выключения вернутся обычные настройки.',
           style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
         ),
+      ),
+      ChoiceRow(
+        title: 'Осциллограф боевого режима',
+        value: settings.scopeStyle,
+        options: {for (final style in ScopeStyle.values) style: style.title},
+        onChanged: (style) => settings.scopeStyle = style,
       ),
       ChoiceRow(
         title: 'Экономия трафика',

@@ -22,7 +22,7 @@ class FakePlayer implements Player {
   @override
   Stream<bool> get turns => turning.stream;
   @override
-  Stream<List<double>> get spectrum => const Stream.empty();
+  Stream<List<double>> get scope => const Stream.empty();
   @override
   Future<void> open(PlayableSource source, {Duration start = Duration.zero}) async {
     opened.add(source.info.videoId);

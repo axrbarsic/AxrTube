@@ -12,7 +12,9 @@
 - `lib/youtube` — запросы и выбор источника, `lib/feed` — ленты и карточки, `lib/account` — вход по коду.
 - `lib/player` — очередь и экран плеера, `lib/watch` — всё под видео, `lib/channel` — каналы и подписки,
   `android/…/PlaybackService.kt` — служба с самим плеером.
-- `lib/downloads` — закачка, `lib/transcript` — стенограмма, `lib/effects` — эффект под звук.
+- `lib/downloads` — закачка, `lib/transcript` — стенограмма, `lib/effects` — эффекты под звук. Рисует их видеочип: код в `android/…/effects`,
+  рисунок в `android/app/src/main/assets/effects`. Посмотреть рисунок без телефона: `tool/effects/index.html`
+  через любой локальный веб-сервер, запущенный в этой папке.
 - Проверка: `flutter analyze && flutter test`.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
 - Файл для установки: `flutter build apk --release --target-platform android-arm64`.
