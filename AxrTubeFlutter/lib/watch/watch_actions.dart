@@ -8,6 +8,7 @@ import '../look/dialogs.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../transcript/transcript_screen.dart';
+import 'share_video.dart';
 import 'watch_model.dart';
 
 /// Действия под роликом: пять равных кнопок во всю ширину, всё видно без прокрутки.
@@ -37,7 +38,7 @@ class WatchActions extends StatelessWidget {
             () => unawaited(model.rate(Rating.dislike)),
             isOn: rating == Rating.dislike,
           ),
-          _button(Icons.ios_share, 'Поделиться', () => unawaited(services.device.share('${video.link}'))),
+          _button(Icons.ios_share, 'Поделиться', () => unawaited(shareVideo(services, video))),
           _save(context, services),
           _button(Icons.format_quote, 'Текст', () => openTranscript(context, video), label: 'Текст видео'),
         ],

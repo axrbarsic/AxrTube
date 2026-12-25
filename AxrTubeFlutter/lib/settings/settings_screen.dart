@@ -120,6 +120,12 @@ class SettingsScreen extends StatelessWidget {
     children: [
       SwitchRow(title: 'Автовоспроизведение', value: settings.autoplay, onChanged: (isOn) => settings.autoplay = isOn),
       ChoiceRow(
+        title: 'Качество видео',
+        value: settings.quality ?? 0,
+        options: {0: 'Авто', for (final height in Settings.qualities) height: '${height}p'},
+        onChanged: (height) => settings.quality = height == 0 ? null : height,
+      ),
+      ChoiceRow(
         title: 'Скорость по умолчанию',
         value: settings.speed,
         options: {for (final speed in Settings.speeds) speed: speedTitle(speed)},

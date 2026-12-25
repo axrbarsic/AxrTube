@@ -72,4 +72,56 @@ class TranscriptBook {
     ],
     '',
   ].join('\n');
+
+  /// Та же стенограмма файлом: оглавление, разделы и ссылки на место в ролике.
+  String markdown({required DateTime at, String? language}) {
+    String anchor(Section section) => 'section-${section.start.inSeconds}';
+    return [
+      '# ${_escaped(video.title.isEmpty ? 'Стенограмма' : video.title)}',
+      '',
+      '> ${_escaped(video.channel.isEmpty ? 'Неизвестный канал' : video.channel)}',
+      '',
+      '- [Исходное видео](${video.link})',
+      if (language != null) '- Язык: ${_language(language)}',
+      if (video.duration case final length?) '- Длительность: ${_stamp(length)}',
+      '- Создано: ${at.toUtc().toIso8601String().split('.').first}Z',
+      '',
+      '## Оглавление',
+      '',
+      for (final (place, section) in sections.indexed)
+        '- [Раздел ${place + 1}, ${_stamp(section.start)}](#${anchor(section)})',
+      '',
+      '---',
+      '',
+      for (final (place, section) in sections.indexed) ...[
+        '<a id="${anchor(section)}"></a>',
+        '## Раздел ${place + 1} · ${_stamp(section.start)}',
+        '',
+        for (final paragraph in section.paragraphs) ...[
+          '### [${_stamp(paragraph.start)}](${video.link}&t=${paragraph.start.inSeconds}s)',
+          '',
+          _escaped(paragraph.text),
+          '',
+        ],
+      ],
+      '---',
+      '',
+      '[Открыть исходный ролик](${video.link})',
+      '',
+    ].join('\n');
+  }
+
+  static String _language(String code) => switch (code.split('-').first) {
+    'ru' => 'Русский',
+    'en' => 'English',
+    _ => code,
+  };
+
+  static String _stamp(Duration time) {
+    final text = Wording.clock(time);
+    return text.length == 4 ? '0$text' : text;
+  }
+
+  static String _escaped(String text) =>
+      text.replaceAllMapped(RegExp(r'[\\`*_\[\]<>#|]'), (character) => '\\${character[0]}');
 }

@@ -26,6 +26,8 @@ import '../player/sponsors.dart';
 import '../rss/rss_feeds.dart';
 import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
+import '../watch/watch_reports.dart';
+import '../watch/watch_time.dart';
 import '../watch/comments.dart';
 import '../watch/watch_page.dart';
 import '../youtube/innertube.dart';
@@ -69,6 +71,7 @@ class Services {
       pageOf: watchPages.of,
       isMetered: () async => !await device.isUnmetered(),
     )..onFinished = _finished;
+    watchTime = WatchTime(playback, settings, WatchReports(client, tube));
     visibility = FeedVisibility(settings, playback);
     transcripts = Transcripts(tube, saved: (id) => library[id]);
     newsCheck = NewsCheck(feeds, news, account);
@@ -121,6 +124,7 @@ class Services {
   late final Saves saves;
   late final FreshSounds fresh;
   late final Playback playback;
+  late final WatchTime watchTime;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
 

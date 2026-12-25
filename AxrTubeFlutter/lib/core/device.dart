@@ -16,6 +16,9 @@ abstract interface class Device {
 
   /// Системное окно «Поделиться».
   Future<void> share(String text);
+
+  /// Текст в файл: место выбирает человек. `false`, если он передумал.
+  Future<bool> save(String text, {required String name, required String type});
   Future<String> sha256(String text);
 
   /// Какой формы окошко открыть, если человек уйдёт из приложения; `null` — никакого.
@@ -53,6 +56,9 @@ class SystemDevice implements Device {
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
   @override
   Future<void> share(String text) => _channel.invokeMethod('share', text);
+  @override
+  Future<bool> save(String text, {required String name, required String type}) async =>
+      await _channel.invokeMethod<bool>('save', {'text': text, 'name': name, 'type': type}) ?? false;
   @override
   Future<String> sha256(String text) async => (await _channel.invokeMethod<String>('sha256', text))!;
   @override

@@ -4,6 +4,12 @@ import 'package:flutter/services.dart';
 
 import '../youtube/source_resolver.dart';
 
+/// Высота кадра и привычная подпись к ней.
+typedef PictureSize = ({int height, int label});
+
+/// Звуковая дорожка: оригинал или перевод.
+typedef SoundTrack = ({String language, String name, bool isOriginal, bool isSelected});
+
 /// Что сейчас делает плеер.
 class PlayerState {
   const PlayerState({
@@ -16,6 +22,8 @@ class PlayerState {
     this.position = Duration.zero,
     this.duration,
     this.traffic = 0,
+    this.pictures = const [],
+    this.sounds = const [],
     this.error,
   });
 
@@ -38,6 +46,15 @@ class PlayerState {
       _ => null,
     },
     traffic: data['traffic'] as int? ?? 0,
+    pictures: [
+      for (final map in data['pictures'] as List<Object?>? ?? const [])
+        if (map case {'height': final int height, 'label': final int label}) (height: height, label: label),
+    ],
+    sounds: [
+      for (final map in data['sounds'] as List<Object?>? ?? const [])
+        if (map case {'language': final String language, 'name': final String name})
+          (language: language, name: name, isOriginal: map['original'] == true, isSelected: map['selected'] == true),
+    ],
     error: data['error'] as String?,
   );
 
@@ -53,6 +70,10 @@ class PlayerState {
 
   /// Сколько байт пришло из сети на этот ролик.
   final int traffic;
+
+  /// Из чего можно выбрать качество и звук.
+  final List<PictureSize> pictures;
+  final List<SoundTrack> sounds;
   final String? error;
 }
 
@@ -71,6 +92,10 @@ abstract interface class Player {
   Future<void> stop();
   Future<void> seek(Duration position);
   Future<void> setSpeed(double speed);
+
+  /// Предел высоты кадра и язык звука; `null` — на усмотрение плеера.
+  Future<void> setQuality(int? height);
+  Future<void> setSound(String? language);
 }
 
 class SystemPlayer implements Player {
@@ -117,6 +142,12 @@ class SystemPlayer implements Player {
 
   @override
   Future<void> setSpeed(double speed) => _commands.invokeMethod('speed', speed);
+
+  @override
+  Future<void> setQuality(int? height) => _commands.invokeMethod('quality', height);
+
+  @override
+  Future<void> setSound(String? language) => _commands.invokeMethod('sound', language);
 
   @override
   Future<void> seek(Duration position) => _commands.invokeMethod('seek', position.inMilliseconds);

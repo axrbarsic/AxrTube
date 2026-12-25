@@ -57,6 +57,10 @@ class ClientProfile {
       'com.google.android.apps.youtube.vr.oculus/1.65.10 '
       '(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
 
+  static const _safari =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 '
+      '(KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)';
+
   static const _chrome =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -71,6 +75,18 @@ class ClientProfile {
     version: '2.20260206.01.00',
     agent: _chrome,
     fields: {'hl': 'ru', 'gl': 'RU'},
+  );
+
+  /// Сайт в Safari: выдаёт адреса, по которым ролик попадает в историю аккаунта.
+  static const safari = ClientProfile(
+    name: 'WEB',
+    id: '1',
+    version: '2.20260114.08.00',
+    agent: _safari,
+    html5: true,
+    timestamp: true,
+    visitor: true,
+    fields: {'hl': 'en', 'timeZone': 'UTC', 'utcOffsetMinutes': 0, 'userAgent': _safari},
   );
 
   /// Телевизор. К нему привязан вход по коду, поэтому через него идёт всё личное.

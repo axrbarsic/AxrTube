@@ -70,6 +70,8 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 player.play()
             }
             "speed" -> player.setPlaybackSpeed((call.arguments as Number).toFloat())
+            "quality" -> MediaTracks.limit(player, (call.arguments as Number?)?.toInt())
+            "sound" -> MediaTracks.prefer(player, call.arguments as String?)
             "stop" -> {
                 player.stop()
                 player.clearMediaItems()
@@ -127,6 +129,8 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 "position" to player.currentPosition,
                 "duration" to player.duration.takeIf { it != C.TIME_UNSET },
                 "traffic" to Traffic.bytes,
+                "pictures" to MediaTracks.pictures(player.currentTracks),
+                "sounds" to MediaTracks.sounds(player.currentTracks),
                 "error" to player.playerError?.let(PlaybackException::getErrorCodeName),
             ),
         )

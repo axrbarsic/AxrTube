@@ -11,7 +11,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
 /** То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище. */
-class DeviceChannel(private val context: Context, private val floating: FloatingWindow) : MethodChannel.MethodCallHandler {
+class DeviceChannel(private val context: Context, private val floating: FloatingWindow, private val files: FileSaver) :
+    MethodChannel.MethodCallHandler {
     private val secrets = SecretStore(context)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -32,6 +33,7 @@ class DeviceChannel(private val context: Context, private val floating: Floating
             }
             "float" -> result.success(floating.enter())
             "openPage" -> result.success(open(call.arguments as String))
+            "save" -> files.save(call, result)
             "share" -> {
                 val text = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
                 context.startActivity(Intent.createChooser(text, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

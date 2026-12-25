@@ -9,6 +9,7 @@ import '../look/press.dart';
 import '../settings/settings.dart';
 import '../transcript/captions_model.dart';
 import '../transcript/transcript_screen.dart';
+import 'player.dart';
 import 'sleep_timer.dart';
 
 /// Панель снизу поверх видео: ролик под ней играет дальше.
@@ -73,6 +74,14 @@ void openPlayerSettings(BuildContext context, CaptionsModel captions) {
           value: settings.combatMode,
           onChanged: (isOn) => settings.combatMode = isOn,
         ),
+        if (!settings.combatMode)
+          _Row(
+            icon: Icons.tune,
+            title: 'Качество',
+            value: _quality(settings.quality, playback.state.value.pictures),
+            opensMore: true,
+            onTap: () => then(_openQuality),
+          ),
         if (captions.tracks.isNotEmpty)
           _Row(
             icon: Icons.closed_caption_outlined,
@@ -95,6 +104,14 @@ void openPlayerSettings(BuildContext context, CaptionsModel captions) {
           opensMore: true,
           onTap: () => then(_openSleepTimer),
         ),
+        if (playback.state.value.sounds.length > 1)
+          _Row(
+            icon: Icons.graphic_eq,
+            title: 'Звуковая дорожка',
+            value: playback.state.value.sounds.where((track) => track.isSelected).firstOrNull?.name ?? 'Авто',
+            opensMore: true,
+            onTap: () => then(_openSounds),
+          ),
         if (!settings.combatMode)
           _Toggle(
             Icons.headphones,
@@ -134,6 +151,57 @@ void openCaptions(BuildContext context, CaptionsModel captions) => unawaited(
           note: track.isRecognized ? 'Создано автоматически' : null,
           isChosen: captions.selected == track,
           onTap: () => choose(sheet, () => unawaited(captions.select(track))),
+        ),
+    ];
+  }),
+);
+
+String _quality(int? height, List<PictureSize> sizes) {
+  if (height == null) return 'Авто';
+  return '${sizes.where((size) => size.height == height).firstOrNull?.label ?? height}p';
+}
+
+void _openQuality(BuildContext context) => unawaited(
+  _open(context, title: 'Качество', (sheet) {
+    final services = Scope.of(sheet), settings = services.settings;
+    void choose(int? height, String toast) {
+      settings.quality = height;
+      services.toasts.show(toast);
+      Navigator.of(sheet).pop();
+    }
+
+    return [
+      _Row.choice(
+        'Автоматически',
+        isChosen: settings.quality == null,
+        onTap: () => choose(null, 'Качество выбирается автоматически'),
+      ),
+      for (final size in services.playback.state.value.pictures)
+        _Row.choice(
+          '${size.label}p',
+          isChosen: settings.quality == size.height,
+          onTap: () => choose(size.height, '${size.label}p'),
+        ),
+    ];
+  }),
+);
+
+void _openSounds(BuildContext context) => unawaited(
+  _open(context, title: 'Звуковая дорожка', (sheet) {
+    final services = Scope.of(sheet), settings = services.settings;
+    void choose(String? language) {
+      settings.soundLanguage = language;
+      Navigator.of(sheet).pop();
+    }
+
+    return [
+      _Row.choice('Автоматически', isChosen: settings.soundLanguage == null, onTap: () => choose(null)),
+      for (final track in services.playback.state.value.sounds)
+        _Row.choice(
+          track.name,
+          note: track.isOriginal ? 'Оригинал' : null,
+          isChosen: settings.soundLanguage == track.language,
+          onTap: () => choose(track.language),
         ),
     ];
   }),

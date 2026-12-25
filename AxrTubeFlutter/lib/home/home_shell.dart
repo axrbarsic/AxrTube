@@ -55,6 +55,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_services.newsCheck.run());
+    if (state == AppLifecycleState.paused) unawaited(_services.watchTime.checkpoint());
   }
 
   @override

@@ -10,6 +10,7 @@ import 'package:axrtube/youtube/source_resolver.dart';
 class FakePlayer implements Player {
   final opened = <String>[], starts = <Duration>[], seeks = <Duration>[], urls = <Uri>[];
   final speeds = <double>[];
+  final qualities = <int?>[], sounds = <String?>[];
   int stops = 0, toggles = 0;
   final _states = StreamController<PlayerState>.broadcast(sync: true);
   final turning = StreamController<bool>.broadcast(sync: true);
@@ -37,6 +38,10 @@ class FakePlayer implements Player {
   Future<void> seek(Duration position) async => seeks.add(position);
   @override
   Future<void> setSpeed(double speed) async => speeds.add(speed);
+  @override
+  Future<void> setQuality(int? height) async => qualities.add(height);
+  @override
+  Future<void> setSound(String? language) async => sounds.add(language);
 }
 
 class FakeDevice implements Device {
@@ -48,7 +53,7 @@ class FakeDevice implements Device {
   final sharing = StreamController<String>.broadcast(sync: true);
   final floats = StreamController<bool>.broadcast(sync: true);
   final allowed = <double?>[];
-  final shared = <String>[];
+  final shared = <String>[], files = <String, String>{};
   bool unmetered = true;
   int free = 10 << 30;
 
@@ -69,6 +74,12 @@ class FakeDevice implements Device {
   Future<void> openPage(Uri page) async {}
   @override
   Future<void> share(String text) async => shared.add(text);
+  @override
+  Future<bool> save(String text, {required String name, required String type}) async {
+    files[name] = text;
+    return true;
+  }
+
   @override
   Future<String> sha256(String text) async => 'abcdef';
   @override

@@ -66,6 +66,21 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
     ),
   );
 
+  Future<void> _save(TranscriptBook book) async {
+    final services = Scope.of(context), title = widget.video.title.replaceAll(RegExp(r'[\\/:*?"<>|\n]'), ' ').trim();
+    try {
+      final text = book.markdown(at: DateTime.now(), language: services.transcripts.languageOf(widget.video.id));
+      final isSaved = await services.device.save(
+        text,
+        name: '${title.isEmpty ? 'Стенограмма' : title}.md',
+        type: 'text/markdown',
+      );
+      if (isSaved) services.toasts.show('Стенограмма сохранена');
+    } on PlatformException {
+      services.toasts.show('Не удалось сохранить файл');
+    }
+  }
+
   Widget _ready(TranscriptBook book) {
     final look = Look.of(context);
     return Column(
@@ -75,13 +90,24 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(width: 0.5, color: look.divider)),
           ),
-          child: _MainButton(
-            icon: _isCopied ? Icons.check_circle : Icons.copy,
-            title: _isCopied ? 'Скопировано' : 'Копировать всё',
-            onTap: () async {
-              await Clipboard.setData(ClipboardData(text: book.text));
-              if (mounted) setState(() => _isCopied = true);
-            },
+          child: Column(
+            spacing: 10,
+            children: [
+              _MainButton(
+                icon: _isCopied ? Icons.check_circle : Icons.copy,
+                title: _isCopied ? 'Скопировано' : 'Копировать всё',
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: book.text));
+                  if (mounted) setState(() => _isCopied = true);
+                },
+              ),
+              _MainButton(
+                icon: Icons.save_alt,
+                title: 'Сохранить Markdown',
+                isMain: false,
+                onTap: () => unawaited(_save(book)),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -120,8 +146,9 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
 }
 
 class _MainButton extends StatelessWidget {
-  const _MainButton({required this.icon, required this.title, required this.onTap});
+  const _MainButton({required this.icon, required this.title, required this.onTap, this.isMain = true});
 
+  final bool isMain;
   final IconData icon;
   final String title;
   final VoidCallback onTap;
@@ -134,15 +161,22 @@ class _MainButton extends StatelessWidget {
       child: Container(
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 24),
-        decoration: BoxDecoration(color: look.chipSelected, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(
+          color: isMain ? look.chipSelected : look.chip,
+          borderRadius: BorderRadius.circular(24),
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 8,
           children: [
-            Icon(icon, size: 20, color: look.chipSelectedText),
+            Icon(icon, size: 20, color: isMain ? look.chipSelectedText : look.primary),
             Text(
               title,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: look.chipSelectedText),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: isMain ? look.chipSelectedText : look.primary,
+              ),
             ),
           ],
         ),

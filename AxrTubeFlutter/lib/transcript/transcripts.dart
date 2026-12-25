@@ -16,6 +16,10 @@ class Transcripts {
   final SavedSound? Function(String videoId) _saved;
   final _recent = <String, List<Cue>>{};
 
+  /// Язык дорожек, полученных с YouTube.
+  final _languages = <String, String>{};
+  String? languageOf(String videoId) => _languages[videoId];
+
   Future<List<Cue>> of(String videoId) async {
     if (_recent[videoId] case final known?) return known;
     final offline = _saved(videoId)?.readCues() ?? const [];
@@ -34,7 +38,9 @@ class Transcripts {
         final track = (await _tube.player(videoId, client)).bestCaptions;
         if (track == null) continue;
         final cues = await this.track(track);
-        if (cues.isNotEmpty) return cues;
+        if (cues.isEmpty) continue;
+        _languages[videoId] = track.language;
+        return cues;
       } on Exception catch (error) {
         reason ??= error;
       }

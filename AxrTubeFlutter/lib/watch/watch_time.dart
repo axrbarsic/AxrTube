@@ -1,0 +1,70 @@
+import 'dart:async';
+
+import '../player/playback.dart';
+import '../settings/settings.dart';
+import 'watch_reports.dart';
+
+class _Visit {
+  _Visit(this.video, this.links);
+
+  final String video, code = WatchReports.code();
+
+  /// Адреса приходят позже самого ролика.
+  final Future<ReportLinks?> links;
+  Duration position = Duration.zero;
+
+  /// Начало ещё не отправленного отрезка; `null`, пока не ушла первая отметка.
+  Duration? from;
+}
+
+/// Сообщает YouTube, какой отрезок ролика просмотрен: на паузе, при смене ролика и сворачивании.
+class WatchTime {
+  WatchTime(this._playback, this._settings, this._reports) {
+    _playback.addListener(_changed);
+    _playback.state.addListener(_moved);
+  }
+
+  final Playback _playback;
+  final Settings _settings;
+  final WatchReports _reports;
+  _Visit? _visit;
+  bool _wasPlaying = false;
+
+  void _changed() {
+    final id = _playback.current?.id;
+    if (id == _visit?.video) return;
+    unawaited(checkpoint());
+    _wasPlaying = false;
+    _visit = id == null || !_settings.keepsHistory ? null : _Visit(id, _reports.links(id));
+  }
+
+  void _moved() {
+    final now = _playback.state.value, visit = _visit;
+    if (visit == null || now.videoId != visit.video) return;
+    visit.position = now.position;
+    if (_wasPlaying && !now.isPlaying && !now.isLoading) unawaited(checkpoint());
+    if (!now.isLoading) _wasPlaying = now.isPlaying;
+  }
+
+  Future<void> checkpoint() async {
+    final visit = _visit;
+    // Ролик могли закрыть, не дождавшись звука: ноль не должен стереть прежнюю отметку.
+    if (visit == null || !_settings.keepsHistory || visit.position == Duration.zero) return;
+    final isFirst = visit.from == null, to = visit.position;
+    // Отрезок считается от нуля: отрезок нулевой длины YouTube отбрасывает вместе с местом остановки.
+    final from = visit.from ?? Duration.zero;
+    if (from == to) return;
+    // Сдвигаем до отправки: пока она идёт, может начаться другой ролик.
+    visit.from = to;
+    final links = await visit.links;
+    if (links == null) return;
+    if (isFirst) await _reports.started(links, visit.video, visit.code);
+    // После перемотки назад отрезок вышел бы вывернутым.
+    if (to > from) await _reports.watched(links, visit.video, visit.code, from: from, to: to);
+  }
+
+  void dispose() {
+    _playback.removeListener(_changed);
+    _playback.state.removeListener(_moved);
+  }
+}

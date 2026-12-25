@@ -67,6 +67,16 @@ class Settings extends ChangeNotifier {
   double get speed => (_memory['speed'] as num?)?.toDouble() ?? 1;
   set speed(double value) => _set('speed', value);
 
+  /// Предел высоты кадра; `null` — «Авто».
+  int? get quality => _memory['quality'] as int?;
+  set quality(int? value) => _set('quality', value);
+
+  static const qualities = [2160, 1440, 1080, 720, 480, 360, 240, 144];
+
+  /// Язык звуковой дорожки; `null` — выбирает приложение.
+  String? get soundLanguage => _memory['soundLanguage'] as String?;
+  set soundLanguage(String? value) => _set('soundLanguage', value);
+
   DataSaver get dataSaver => DataSaver.values.asNameMap()[_memory['dataSaver']] ?? DataSaver.cellular;
   set dataSaver(DataSaver value) => _set('dataSaver', value.name);
 

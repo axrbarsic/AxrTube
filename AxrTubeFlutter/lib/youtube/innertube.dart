@@ -24,7 +24,11 @@ class InnerTube {
   String? _visitor;
   ({int value, DateTime at})? _timestamp;
 
-  Future<PlayerInfo> player(String videoId, ClientProfile client) async {
+  Future<PlayerInfo> player(String videoId, ClientProfile client) async =>
+      PlayerInfo.read(await playerAnswer(videoId, client), videoId);
+
+  /// Ответ о ролике целиком; с [account] он привязан к аккаунту.
+  Future<Json> playerAnswer(String videoId, ClientProfile client, {String? account}) async {
     final stranger = _visitor == null;
     final timestamp = client.timestamp ? await _signatureTimestamp() : null;
     final playback = {if (client.html5) 'html5Preference': 'HTML5_PREF_WANTS', 'signatureTimestamp': ?timestamp};
@@ -34,9 +38,11 @@ class InnerTube {
       'contentCheckOk': true,
       if (playback.isNotEmpty) 'playbackContext': {'contentPlaybackContext': playback},
     };
-    var answer = await send('player', client, body);
-    if (stranger && client.secondTry && _visitor != null) answer = await send('player', client, body);
-    return PlayerInfo.read(answer, videoId);
+    var answer = await send('player', client, body, account: account);
+    if (stranger && client.secondTry && _visitor != null) {
+      answer = await send('player', client, body, account: account);
+    }
+    return answer;
   }
 
   /// Код посетителя привязан к адресу сети: после её смены старый приводит к отказам.
@@ -64,6 +70,7 @@ class InnerTube {
             if (client.host == ClientProfile.site) 'Origin': 'https://www.youtube.com',
             'X-Goog-Visitor-Id': ?visitor,
             if (account != null) 'Authorization': 'Bearer $account',
+            if (account != null && client.host == ClientProfile.site) 'X-Goog-AuthUser': '0',
           },
           body: jsonEncode({...body, 'context': client.context(_visitor)}),
         )

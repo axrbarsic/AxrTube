@@ -9,6 +9,7 @@ import '../transcript/captions_model.dart';
 import '../transcript/spoken_view.dart';
 import '../watch/comments_sheet.dart';
 import '../watch/description_panel.dart';
+import '../watch/share_video.dart';
 import '../watch/up_next_panel.dart';
 import '../watch/watch_details.dart';
 import '../watch/watch_model.dart';
@@ -95,7 +96,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     settings: () => openPlayerSettings(context, _captions),
     comments: () => _show(_Panel.comments),
     share: () {
-      if (_playback.current case final video?) unawaited(_services.device.share('${video.link}'));
+      if (_playback.current case final video?) unawaited(shareVideo(_services, video));
     },
     upNext: () => _show(_Panel.upNext),
     rate: (rating) => unawaited(_model.rate(rating)),

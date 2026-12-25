@@ -12,6 +12,7 @@ class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private val links = LinkChannel()
     private val floating = FloatingWindow(this)
+    private val files = FileSaver(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,6 +24,12 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         links.receive(intent)
+    }
+
+    @Deprecated("Другого способа у FlutterActivity нет")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        if (!files.answer(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onUserLeaveHint() {
@@ -45,7 +52,7 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/spectrum").setStreamHandler(SpectrumChannel())
-        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating))
+        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating, files))
         EventChannel(messenger, "axrtube/floating").setStreamHandler(floating)
         channel.connect()
     }
