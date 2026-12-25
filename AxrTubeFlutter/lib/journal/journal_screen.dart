@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../home/chrome.dart';
@@ -37,6 +38,24 @@ class _JournalScreenState extends State<JournalScreen> {
     _reload();
   }
 
+  void _share() => unawaited(Scope.of(context).device.shareFiles([Journal.shared!.bundle().path]));
+
+  Future<void> _save() async {
+    final services = Scope.of(context);
+    try {
+      final isSaved = await services.device.save(Journal.shared!.text(), name: Journal.fileName, type: 'text/plain');
+      if (isSaved) services.toasts.show('Журнал сохранён, теперь его можно прикрепить к сообщению');
+    } on PlatformException {
+      services.toasts.show('Не удалось сохранить журнал');
+    }
+  }
+
+  Future<void> _copy() async {
+    final toasts = Scope.of(context).toasts, digest = Journal.shared!.digest();
+    await Clipboard.setData(ClipboardData(text: digest));
+    toasts.show(digest.isEmpty ? 'Ошибок не записано' : 'Ошибки скопированы, вставьте их в сообщение');
+  }
+
   Future<void> _clear() async {
     final isSure = await askBelow<bool>(context, title: 'Очистить журнал?', choices: const [('Очистить', true)]);
     if (isSure != true || !mounted) return;
@@ -46,7 +65,7 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final files = [for (final file in Journal.shared?.files ?? const []) file.path as String];
+    final isEmpty = Journal.shared?.files.isEmpty ?? true;
     return SubPage(
       title: 'Журнал',
       builder: (context, insets) => ListView(
@@ -55,14 +74,20 @@ class _JournalScreenState extends State<JournalScreen> {
           SettingsSection(
             note:
                 'Приложение само записывает сбои, замирания экрана, отказы сети и загрузок. Записи хранятся 14 дней '
-                'на этом телефоне. В них нет паролей и ключей, но есть номера открытых роликов.',
+                'на этом телефоне. В них нет паролей и ключей, но есть номера открытых роликов. Отправить их можно с любой связью: сохраните файл и прикрепите к сообщению.',
             children: [
               ActionRow(title: 'Отметить проблему', icon: Icons.flag_outlined, onTap: () => unawaited(_mark())),
               ActionRow(
-                title: 'Поделиться журналом',
-                icon: Icons.ios_share,
-                onTap: files.isEmpty ? null : () => unawaited(Scope.of(context).device.shareFiles(files)),
+                title: 'Сохранить журнал в файл',
+                icon: Icons.save_alt,
+                onTap: isEmpty ? null : () => unawaited(_save()),
               ),
+              ActionRow(
+                title: 'Скопировать ошибки',
+                icon: Icons.copy,
+                onTap: isEmpty ? null : () => unawaited(_copy()),
+              ),
+              ActionRow(title: 'Поделиться журналом', icon: Icons.ios_share, onTap: isEmpty ? null : _share),
               ActionRow(
                 title: 'Очистить журнал',
                 icon: Icons.delete_outline,

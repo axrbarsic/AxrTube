@@ -42,6 +42,40 @@ class Journal {
       ..sort((a, b) => b.path.compareTo(a.path));
   }
 
+  static const fileName = 'AxrTube-journal.txt';
+
+  /// Свежие дни одним текстом, чтобы отправить его с любой связью. Старое, что не влезло, остаётся на телефоне.
+  String text({int limit = 3 << 20}) {
+    final days = <String>[];
+    var room = limit;
+    for (final file in files) {
+      if (room <= 0) break;
+      var day = utf8.decode(file.readAsBytesSync(), allowMalformed: true);
+      // Важнее всего конец дня: у длинного отрезается начало, по целую строку.
+      if (day.length > room) day = day.substring(day.indexOf('\n', day.length - room) + 1);
+      room -= day.length;
+      days.insert(0, day);
+    }
+    return days.join('\n');
+  }
+
+  /// Тот же текст файлом рядом с журналом: другим приложениям отдают файл.
+  File bundle() => File('${_folder.path}/$fileName')..writeAsStringSync(text());
+
+  /// Ошибки и то, что было перед каждой: столько можно вставить прямо в сообщение.
+  String digest({int limit = 30000}) {
+    const before = 5;
+    final all = JournalRecord.readAll(text()), kept = <String>[];
+    var room = limit, sinceError = before + 1;
+    for (final record in all.reversed) {
+      sinceError = record.level == JournalLevel.notice ? sinceError + 1 : 0;
+      if (sinceError > before) continue;
+      if ((room -= record.line.length + 1) < 0) break;
+      kept.add(record.line);
+    }
+    return kept.reversed.join('\n');
+  }
+
   /// Последние ошибки и отметки, новые первыми.
   List<JournalRecord> problems({int count = 200}) {
     final found = <JournalRecord>[];

@@ -18,7 +18,7 @@ BEFORE = 12  # сколько записей перед ошибкой пока�
 def read(folder, days):
     since = (datetime.date.today() - datetime.timedelta(days=days - 1)).isoformat()
     records = []
-    for path in sorted([*folder.rglob("*.jsonl"), *folder.rglob("*.jsonl.z")]):
+    for path in sorted([*folder.rglob("*.jsonl"), *folder.rglob("*.jsonl.z"), *folder.rglob("AxrTube-journal*.txt")]):
         if path.name[:10] < since:
             continue
         data = path.read_bytes()

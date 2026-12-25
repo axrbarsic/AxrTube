@@ -52,6 +52,22 @@ void main() {
     expect(journal.files.single.lengthSync(), lessThanOrEqualTo(400));
   });
 
+  test('журнал для отправки: дни по порядку, лишнее начало отрезано, в кратком есть то, что было перед ошибкой', () {
+    final journal = Journal(folder, now: () => now);
+    for (var index = 0; index < 9; index++) {
+      journal.add(JournalLevel.notice, 'App', 'шаг $index');
+    }
+    journal.add(JournalLevel.error, 'App', 'беда');
+    now = DateTime(2026, 12, 25, 10);
+    journal.add(JournalLevel.notice, 'App', 'назавтра');
+    Iterable<String> texts(String text) => JournalRecord.readAll(text).map((record) => record.text);
+    expect(texts(journal.text()), [for (var index = 0; index < 9; index++) 'шаг $index', 'беда', 'назавтра']);
+    expect(texts(journal.text(limit: 200)).last, 'назавтра');
+    expect(texts(journal.digest()), ['шаг 4', 'шаг 5', 'шаг 6', 'шаг 7', 'шаг 8', 'беда']);
+    expect(texts(journal.bundle().readAsStringSync()), hasLength(11));
+    expect(journal.files, hasLength(2));
+  });
+
   test('ключи, адреса и почта в журнал не попадают', () {
     final text = JournalScrubber.clean(
       'https://r1.googlevideo.com/videoplayback?sig=abc Bearer ya29.secretsecret me@mail.test refresh_token: 1//abcdefghij',
