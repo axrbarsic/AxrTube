@@ -87,7 +87,7 @@ class _SpokenViewState extends State<SpokenView> {
     unawaited(_load());
   }
 
-  /// Выбранный вид. Код бежит не на всяком телефоне, вместо него полотно.
+  /// Выбранный вид. Если код не пошёл, вместо него полотно.
   TranscriptStyle get _picked {
     final style = _services.settings.transcriptStyle;
     return style == TranscriptStyle.code && !TranscriptStyle.hasCode ? TranscriptStyle.sheet : style;

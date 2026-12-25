@@ -24,6 +24,8 @@ var holdsSound = false;
 final fakeTube = MockClient((request) async {
   http.Response json(Object body) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+  // Картинок на столе нет: их проверяет `pictures_test.dart`.
+  if (request.url.host case 'axr.test' || 'i.ytimg.com') return http.Response('', 404);
   final path = request.url.path;
   if (_answers[path] != null) {
     final asked = request.body.isEmpty ? const <String, Object?>{} : jsonDecode(request.body) as Map<String, Object?>;

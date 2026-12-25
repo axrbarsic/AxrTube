@@ -1,9 +1,22 @@
 #include tools.glsl
 #include sheet_state.glsl
 uniform sampler2D air;
+// По полотну бежит код: слова разного цвета, за курсором черта.
+uniform int isCode;
 in vec2 base_at, seen_at, slope;
 in float squeeze;
 out vec4 color;
+
+// Краска слова: оттенок и насколько оно светлее или темнее соседей. Порядок тот же, что у `CodeInk`.
+const vec4 dyes[9] = vec4[9](
+    vec4(1, 1, 1, 0), vec4(1, 1, 1, 0), vec4(1.25, 1.0, 1.05, 0.14), vec4(0.55, 0.96, 1.5, 0.03), vec4(1.05, 1.0, 0.62, 0.03),
+    vec4(1.35, 1.0, 0.3, -0.04), vec4(1.3, 0.96, 0.5, 0.02), vec4(0.9, 0.85, 1.0, -0.2), vec4(1, 1, 1, -0.12)
+);
+vec4 dye(vec2 at) {
+    ivec2 size = textureSize(page, 0);
+    ivec2 spot = clamp(ivec2((at + vec2(0, s.scroll)) / s.page * vec2(size)), ivec2(0), size - 1);
+    return dyes[clamp(int(texelFetch(page, spot, 0).y * 8.0 + 0.5), 0, 8)];
+}
 
 void main() {
     vec2 at = base_at;
@@ -38,10 +51,18 @@ void main() {
     paint = mix(paint, shade(s.colors, 0.62), halo * (1.0 - plate));
 
     bool said = at.y < s.plate.y || (at.y < s.plate.y + s.plate.w && at.x < s.plate.x);
-    vec3 word = shade(s.colors, (said ? 0.86 : 0.50) + 0.35 * shine);
+    vec4 tint = isCode == 1 ? dye(at) : vec4(1, 1, 1, 0);
+    vec3 word = min(shade(s.colors, (said ? 0.86 : isCode == 1 ? 0.62 : 0.50) + tint.a + 0.35 * shine) * tint.rgb, vec3(1));
     paint = mix(paint, mix(word, word * s.colors[1].rgb, 0.3 * dark), letters * (1.0 - plate) * mix(1.0, 0.8, t));
     vec3 lit = mix(shade(s.colors, 0.75 + 0.2 * shine), s.colors[0].rgb, clear);
     paint = mix(paint, lit, plate);
+    // Курсор стоит за читаемым словом и вспыхивает на громком звуке.
+    if (isCode == 1) {
+        vec2 caret = abs(at - vec2(s.plate.x + s.plate.z + 7.0, middle().y)) - vec2(1.1, s.plate.w * 0.5 + 1.0);
+        float reach = max(caret.x, caret.y);
+        paint = mix(paint, shade(s.colors, 1.0), ramp(0.6, -0.4, reach) * s.glow);
+        paint += shade(s.colors, 0.75) * exp(-max(reach, 0.0) / 5.0) * (0.12 + 0.3 * s.hit) * s.glow * (1.0 - plate);
+    }
 
     // Дым от сказанных слов: плотные клубы светлее, края прозрачны.
     vec2 drift = (vec2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;

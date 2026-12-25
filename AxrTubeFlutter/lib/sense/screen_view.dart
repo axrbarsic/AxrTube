@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../look/native_view.dart';
+import '../look/pictures.dart';
 
 /// Надпись на экране и её место.
 typedef SeenText = ({String text, Rect place});
@@ -14,7 +15,7 @@ typedef Oddity = ({String what, String where, Duration patience});
 class ScreenView {
   ScreenView._(this._screen);
 
-  static const _soon = Duration(seconds: 3), _wait = Duration(seconds: 12), _long = Duration(seconds: 20);
+  static const _soon = Duration(seconds: 3), _wait = Duration(seconds: 12);
 
   /// Длинные названия обрезать можно, короткие надписи и кнопки — нет.
   static const _shortest = 18;
@@ -55,7 +56,7 @@ class ScreenView {
     ..._oddities,
     if (_spinners.firstOrNull case final place?)
       (what: 'загрузка крутится и не кончается', where: 'около «${_nearest(place)}»', patience: _wait),
-    if (_missing > 0) (what: 'картинки не загрузились', where: '$_missing из $_pictures', patience: _long),
+    if (_missing > 0) (what: 'картинки не загрузились', where: '$_missing из $_pictures', patience: _wait),
     if (_isEmpty) (what: 'посередине экрана пусто', where: '', patience: const Duration(seconds: 6)),
   ];
 
@@ -86,6 +87,13 @@ class ScreenView {
     // Видео и эффекты рисует система: что внутри, отсюда не видно, за ними следит сам плеер.
     if (widget is NativeView) {
       if (_place(element.renderObject) != null) _pictures++;
+      return;
+    }
+    // Незагруженная картинка прозрачна или заменена заглушкой: сама она знает о себе лучше.
+    if (element case StatefulElement(state: final SeenPicture picture)) {
+      if (_place(element.renderObject) == null) return;
+      _pictures++;
+      if (picture.isMissing) _missing++;
       return;
     }
     if (widget is ErrorWidget) _oddities.add((what: 'часть экрана сломалась', where: '', patience: Duration.zero));

@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:axrtube/core/device.dart';
 import 'package:axrtube/feed/video.dart';
+import 'package:axrtube/look/pictures.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/youtube/player_info.dart';
 import 'package:axrtube/youtube/source_resolver.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 class FakePlayer implements Player {
   final opened = <String>[], starts = <Duration>[], seeks = <Duration>[], urls = <Uri>[];
@@ -128,3 +130,12 @@ PlayableSource sourceOf(String id, {int size = 100, int itag = 140, List<Caption
       agent: 'agent',
       isHls: false,
     );
+
+/// Картинки читаются с настоящего диска, а часы в тестах ненастоящие: даём чтению закончиться.
+Future<void> settlePictures(WidgetTester tester) async {
+  bool isWaiting() => tester.stateList(find.byType(Picture)).any((state) => (state as SeenPicture).isMissing);
+  for (var step = 0; step < 60 && isWaiting(); step++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+    await tester.pump();
+  }
+}

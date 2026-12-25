@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -28,6 +30,27 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+// Вид «Код»: приложение показывает собственный код, архив собирается заново при каждой его перемене.
+abstract class PackCode @Inject constructor(private val runner: ExecOperations) : DefaultTask() {
+    @get:InputFile abstract val script: RegularFileProperty
+    @get:InputFiles abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+
+    @TaskAction fun pack() {
+        runner.exec { commandLine("python3", script.get().asFile.path, folder.file("AxrCode.z").get().asFile.path) }
+    }
+}
+val packCode = tasks.register<PackCode>("packCode") {
+    val root = rootProject.file("../..")
+    script.set(root.resolve("Tools/pack_code.py"))
+    sources.from(root.resolve("AxrTube/Sources"), root.resolve("AxrTubeApp/Sources"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(packCode, PackCode::folder) }
+tasks.withType<Test>().configureEach {
+    dependsOn(packCode)
+    doFirst { systemProperty("axr.code", packCode.get().folder.file("AxrCode.z").get().asFile.path) }
 }
 
 kotlin {

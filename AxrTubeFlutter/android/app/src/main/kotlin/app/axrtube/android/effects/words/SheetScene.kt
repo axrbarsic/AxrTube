@@ -12,12 +12,12 @@ import app.axrtube.android.effects.drawWhole
 import kotlin.math.max
 import android.opengl.GLES30 as GL
 
-/** Стенограмма «Желе»: резиновое полотно дышит голосом, тянется за пальцем, а сказанное уходит в дым. */
+/** «Желе» и «Код»: резиновое полотно дышит голосом, тянется за пальцем, а сказанное уходит в дым. */
 class SheetScene(private val tools: SceneTools, private val style: SheetStyle) : WordsScene(tools.jump) {
+    private val script: SheetScript = if (style.isCode) CodeScript(tools.code) else SpeechScript { speech }
     private val smoke = Program(tools.files, "screen.vert", "sheet_smoke.frag")
     private val paint = Program(tools.files, "sheet_point.vert", "sheet_color.frag")
     private val nodes = Target(Target.Format.PLACES, SheetStyle.COLUMNS, style.rows)
-    private val letters = SystemLetters(600)
     private val rubber = Rubber(style)
     private val sheet = SheetState()
     private val typesetting = Aside<Pair<Int, SheetPage?>>()
@@ -33,9 +33,9 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
     override fun touch(x: Float, y: Float) = sheet.touch(x, y)
     override fun release() = sheet.release()
 
-    override fun momentAt(x: Float, y: Float) = page?.lineAt(y + sheet.scroll)?.let { speech.phrases.getOrNull(it)?.start }
+    override fun momentAt(x: Float, y: Float) = page?.lineAt(y + sheet.scroll)?.let(script::startOf)
 
-    override fun isSettled(state: SoundState) = state.isSettled && sheet.isSettled && !typesetting.isBusy
+    override fun isSettled(state: SoundState) = state.isSettled && sheet.isSettled && !typesetting.isBusy && !script.isLoading
 
     override fun draw(frame: EffectFrame) {
         typesetting.take { (line, fresh) -> fresh?.let { put(it, line, frame.high) } }
@@ -52,22 +52,19 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
 
     /** Держит звучащее слово в набранном куске. Соседний кусок подменяется незаметно, далёкий открывается сразу. */
     private fun follow(frame: EffectFrame) {
-        val spoken = speech.lineAt(frame.moment)
-        val line = spoken ?: 0
-        if (line !in speech.phrases.indices) return
+        val at = script.follow(frame) ?: return
         val now = page
-        if (needsPage || now?.width != frame.wide || !now.covers(line, speech.phrases.size)) typeset(line, frame.wide)
-        val word = spoken?.let { speech.phrases[it].wordAt(frame.moment) }
-        val place = page?.place(line, word ?: 0) ?: return
-        sheet.say(place, frame.state.level, frame.high, isSpoken = word != null)
+        if (needsPage || now?.width != frame.wide || !now.covers(at.line, at.count)) typeset(at.line, frame.wide)
+        val place = page?.place(at.line, at.word ?: 0) ?: return
+        sheet.say(place, frame.state.level, frame.high, isSpoken = at.word != null, force = style.knock)
     }
 
     /** Набор занимает почти целый кадр, поэтому идёт в стороне, а полотно тем временем движется. */
     private fun typeset(line: Int, width: Float) {
         if (typesetting.isBusy) return
         needsPage = false
-        val speech = speech
-        typesetting.start { line to SheetPage.around(line, speech, width, tools.density, style, letters, tools.largest) }
+        val typeset = script.typesetter(line, width, tools.density, style, tools.largest)
+        typesetting.start { line to typeset() }
     }
 
     private fun put(fresh: SheetPage, line: Int, height: Float) {
@@ -109,7 +106,7 @@ class SheetScene(private val tools: SceneTools, private val style: SheetStyle) :
             "s.grabNow" to floatArrayOf(pull?.x ?: 0f, pull?.y ?: 0f), "s.grabSpeed" to floatArrayOf(pull?.speedX ?: 0f, pull?.speedY ?: 0f),
             "s.grab" to if (pull != null) 1f else 0f, "s.time" to (sheet.time % 3600).toFloat(), "s.scroll" to sheet.scroll,
             "s.level" to state.level, "s.hit" to state.hit, "s.glow" to sheet.glow, "s.plume" to style.plume,
-            "s.flow" to sheet.step.toFloat() * max(state.presence, if (pull != null) 1f else 0f), "rows" to style.rows,
+            "s.flow" to sheet.step.toFloat() * max(state.presence, if (pull != null) 1f else 0f), "rows" to style.rows, "isCode" to if (style.isCode) 1 else 0,
         )
     }
 

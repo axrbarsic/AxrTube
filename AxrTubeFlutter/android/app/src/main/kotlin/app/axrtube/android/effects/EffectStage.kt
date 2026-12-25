@@ -6,6 +6,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
+import app.axrtube.android.effects.code.CodeShelf
 import io.flutter.view.TextureRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
@@ -23,6 +24,7 @@ class EffectStage(
     textures: TextureRegistry,
     private val kind: EffectKind,
     files: ShaderFiles,
+    code: CodeShelf,
     source: SoundSource,
     private val density: Float,
     /** Что слышно сейчас, в миллисекундах от начала ролика. */
@@ -79,7 +81,7 @@ class EffectStage(
         onDrawer {
             window = EglWindow()
             val largest = IntArray(1).also { GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
-            scene = kind.scene(SceneTools(files, density, min(largest, 8192)) { seconds -> main.post { if (!isGone) events.jump(this, seconds) } })
+            scene = kind.scene(SceneTools(files, code, density, min(largest, 8192)) { seconds -> main.post { if (!isGone) events.jump(this, seconds) } })
             main.post {
                 isReady = true
                 wake()
@@ -214,7 +216,7 @@ class EffectStage(
         if (atMs != null) moment = atMs / 1000.0
         state.advance(elapsed, heard, wish.isPlaying, wish.isCalm)
         lastFrame = now
-        scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second, points.first, points.second, moment))
+        scene.draw(EffectFrame(state, wish.palette, wish.isCalm, pixels.first, pixels.second, points.first, points.second, moment, wish.isPlaying))
         if (!isChecked) {
             isChecked = true
             val error = GLES30.glGetError()

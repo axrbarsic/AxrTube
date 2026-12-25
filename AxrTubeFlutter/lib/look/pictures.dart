@@ -1,9 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import 'look.dart';
 
-/// Картинка из сети с запасными адресами: не загрузилась одна — пробуем следующую.
+/// Картинка, о которой самоконтроль может спросить, видна ли она человеку.
+abstract interface class SeenPicture {
+  /// Должна быть на экране, но её нет: ещё грузится или не загрузилась.
+  bool get isMissing;
+}
+
+/// Картинка из сети с запасными адресами: не загрузилась одна — пробуем следующую. Не загрузилась ни одна —
+/// значит, пропала сеть: пробуем все снова, пока карточка на экране.
 class Picture extends StatefulWidget {
   const Picture(this.links, {this.isCover = false, this.placeholder, super.key});
 
@@ -17,13 +26,38 @@ class Picture extends StatefulWidget {
   State<Picture> createState() => _PictureState();
 }
 
-class _PictureState extends State<Picture> {
-  int _place = 0;
+class _PictureState extends State<Picture> implements SeenPicture {
+  static const _pauses = [1, 3, 5, 10, 20, 40, 60];
+
+  int _place = 0, _tries = 0;
+  bool _isShown = false;
+  Timer? _again;
+
+  @override
+  bool get isMissing => !_isShown && !widget.links.every(Scope.of(context).pictures.isGone);
 
   @override
   void didUpdateWidget(Picture old) {
     super.didUpdateWidget(old);
-    if (old.links.firstOrNull != widget.links.firstOrNull) _place = 0;
+    if (old.links.firstOrNull == widget.links.firstOrNull) return;
+    _again?.cancel();
+    _place = _tries = 0;
+    _isShown = false;
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  void _failed(Uri link) {
+    if (!mounted || _place >= widget.links.length || widget.links[_place] != link) return;
+    setState(() => _place++);
+    if (_place < widget.links.length || !isMissing) return;
+    final pause = _pauses[_tries.clamp(0, _pauses.length - 1)];
+    _tries++;
+    _again = Timer(Duration(seconds: pause), () => setState(() => _place = 0));
   }
 
   @override
@@ -48,6 +82,7 @@ class _PictureState extends State<Picture> {
           gaplessPlayback: true,
           color: null,
           frameBuilder: (_, child, frame, wasReady) {
+            _isShown = frame != null;
             final shown = widget.isCover && Look.of(context).hasGreenCovers ? _Green(child: child) : child;
             return Stack(
               fit: StackFit.passthrough,
@@ -62,9 +97,7 @@ class _PictureState extends State<Picture> {
             );
           },
           errorBuilder: (_, _, _) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _place < widget.links.length && widget.links[_place] == link) setState(() => _place++);
-            });
+            WidgetsBinding.instance.addPostFrameCallback((_) => _failed(link));
             return empty;
           },
         );

@@ -13,6 +13,7 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
         FLOW(GL.GL_RG16F, GL.GL_RG, 2, false),
         COLOR(GL.GL_RGBA16F, GL.GL_RGBA, 4, false),
         INK(GL.GL_R8, GL.GL_RED, 1, false),
+        CODE(GL.GL_RG8, GL.GL_RG, 2, false),
         NUMBERS(GL.GL_R32F, GL.GL_RED, 1, true),
         PAIRS(GL.GL_RG32F, GL.GL_RG, 2, true),
         PLACES(GL.GL_RGBA32F, GL.GL_RGBA, 4, true),
@@ -81,7 +82,7 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
     }
 
     companion object {
-        fun of(ink: Ink) = Target(Format.INK, ink.width, ink.height).also { it.print(ink) }
+        fun of(ink: Ink) = Target(if (ink.channels == 2) Format.CODE else Format.INK, ink.width, ink.height).also { it.print(ink) }
 
         fun newFrame() = IntArray(1).also { GL.glGenFramebuffers(1, it, 0) }[0]
 

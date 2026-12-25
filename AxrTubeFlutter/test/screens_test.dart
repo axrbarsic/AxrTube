@@ -19,6 +19,7 @@ import 'fonts.dart';
 
 /// С `SCREEN_SHOTS=папка` сохраняет вид экранов, шрифты берёт из самого Flutter.
 Future<void> _shoot(WidgetTester tester, String name) async {
+  await settlePictures(tester);
   final view = ScreenSense.look()!;
   expect(view.oddities.map((odd) => '${odd.what} ${odd.where}'), isEmpty, reason: 'экран $name: ${view.title}');
   final folder = Platform.environment['SCREEN_SHOTS'];

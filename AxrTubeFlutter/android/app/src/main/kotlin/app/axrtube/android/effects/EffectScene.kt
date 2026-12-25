@@ -1,5 +1,7 @@
 package app.axrtube.android.effects
 
+import app.axrtube.android.effects.code.CodeShelf
+
 /** Всё, что нужно для одного кадра. */
 class EffectFrame(
     val state: SoundState,
@@ -13,6 +15,7 @@ class EffectFrame(
     val high: Float,
     /** Что сейчас звучит, в секундах от начала ролика. */
     val moment: Double,
+    val isPlaying: Boolean,
 ) {
     val size = floatArrayOf(width.toFloat(), height.toFloat())
 
@@ -23,6 +26,8 @@ class EffectFrame(
 /** Что эффект получает при создании. */
 class SceneTools(
     val files: ShaderFiles,
+    /** Собственный код приложения. */
+    val code: CodeShelf,
     /** Точек экрана в одной точке интерфейса. */
     val density: Float,
     /** Самая высокая картинка, которую примет видеочип. */

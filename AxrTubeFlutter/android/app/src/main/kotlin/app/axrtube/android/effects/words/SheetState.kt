@@ -65,14 +65,14 @@ class SheetState {
     }
 
     /** Плашка переходит на новое слово, а оно толкает полотно тем сильнее, чем громче голос. */
-    fun say(place: Box, level: Float, height: Float, isSpoken: Boolean = true) {
+    fun say(place: Box, level: Float, height: Float, isSpoken: Boolean = true, force: Float = 1f) {
         this.isSpoken = isSpoken
         val old = goal
         if (old == place) return
         if (abs(scrollTo(place, height) - scroll) > height * 1.5f) return jump(place, height)
         if (old == null || abs(old.y - place.y) >= 1) plate = place
         goal = place
-        knock = 40 + 260 * level
+        knock = (40 + 260 * level) * force
         stir()
     }
 

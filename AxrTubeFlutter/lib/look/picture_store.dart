@@ -6,23 +6,34 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:http/http.dart' as http;
 
+import '../journal/journal.dart';
+
 /// Картинки на диске: обложка, которую уже видели, второй раз из сети не берётся.
 class PictureStore {
   PictureStore(this._folder, this._http) {
     _folder.createSync(recursive: true);
   }
 
-  static const _limit = 200 << 20;
+  static const _limit = 200 << 20, _patience = Duration(seconds: 15), _log = AppLog('Pictures');
 
   final Directory _folder;
   final http.Client _http;
   final _loading = <Uri, Future<Uint8List>>{};
+
+  /// Таких картинок у YouTube нет: крупная обложка есть не у каждого ролика.
+  final _gone = <Uri>{};
   int _written = 0;
 
   ImageProvider of(Uri link) => StoredPicture(link, this);
 
   /// Один адрес одновременно качается один раз, сколько бы карточек его ни ждали.
-  Future<Uint8List> bytes(Uri link) => _loading[link] ??= _read(link).whenComplete(() => _loading.remove(link));
+  Future<Uint8List> bytes(Uri link) => _loading[link] ??= _read(link).whenComplete(() {
+    // Без скобок `remove` вернул бы саму эту загрузку, и она вечно ждала бы собственного конца.
+    _loading.remove(link);
+  });
+
+  /// Просить ещё раз бесполезно.
+  bool isGone(Uri link) => _gone.contains(link);
 
   Future<Uint8List> _read(Uri link) async {
     final file = File('${_folder.path}/${_name(link)}');
@@ -32,7 +43,16 @@ class PictureStore {
     } on FileSystemException {
       // ещё не видели
     }
-    final answer = await _http.get(link).timeout(const Duration(seconds: 20));
+    final answer = await _http
+        .get(link)
+        .timeout(
+          _patience,
+          onTimeout: () {
+            _log.error('картинка не пришла за ${_patience.inSeconds} с');
+            throw TimeoutException('$link');
+          },
+        );
+    if (answer.statusCode == 404 || answer.statusCode == 410) _gone.add(link);
     if (answer.statusCode != 200 || answer.bodyBytes.isEmpty) throw HttpException('${answer.statusCode}', uri: link);
     unawaited(_save(file, answer.bodyBytes));
     return answer.bodyBytes;
@@ -110,8 +130,8 @@ class StoredPicture extends ImageProvider<StoredPicture> {
   }
 
   @override
-  bool operator ==(Object other) => other is StoredPicture && other.link == link;
+  bool operator ==(Object other) => other is StoredPicture && other.link == link && other._store == _store;
 
   @override
-  int get hashCode => link.hashCode;
+  int get hashCode => Object.hash(link, _store);
 }

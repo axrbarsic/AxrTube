@@ -11,8 +11,8 @@ enum TranscriptStyle {
   const TranscriptStyle(this.title);
   final String title;
 
-  /// Есть ли в приложении его собственный код: бежит он только на iPhone.
-  static bool hasCode = Platform.isIOS;
+  /// Есть ли в приложении его собственный код: без него вида «Код» нет.
+  static bool hasCode = Platform.isIOS || Platform.isAndroid;
 
   static List<TranscriptStyle> get offered => [...values.where((style) => style != code || hasCode)];
 

@@ -18,8 +18,8 @@ class SheetPage(
     val ink: Ink,
 ) {
     /** Хватит ли этого куска, когда звучит фраза [line]. */
-    fun covers(line: Int, count: Int) = line in lines && (lines.first == 0 || line - lines.first >= RESERVE) &&
-        (lines.last == count - 1 || lines.last - line >= RESERVE)
+    fun covers(line: Int, count: Int) = line in lines && (lines.first == 0 || line - lines.first >= style.reserve) &&
+        (lines.last == count - 1 || lines.last - line >= style.reserve)
 
     fun place(line: Int, word: Int): Box? = words.getOrNull(line - lines.first)?.getOrNull(word)
 
@@ -27,14 +27,12 @@ class SheetPage(
         words.indexOfFirst { row -> row.isNotEmpty() && y < row.last().bottom + style.lineGap / 2 }.takeIf { it >= 0 }?.plus(lines.first)
 
     companion object {
-        private const val BEFORE = 5
-        private const val RESERVE = 3
         const val MARGIN = 18f
 
         /** @param tallest выше этого картинку видеочип не примет: тогда буквы печатаются чуть грубее. */
         fun around(line: Int, speech: Speech, width: Float, density: Float, style: SheetStyle, letters: Letters, tallest: Int = 8192): SheetPage? {
             if (line !in speech.phrases.indices || width <= MARGIN * 4 || density <= 0) return null
-            val lines = max(0, line - BEFORE)..min(speech.phrases.lastIndex, line + style.after)
+            val lines = max(0, line - style.before)..min(speech.phrases.lastIndex, line + style.after)
             val space = letters.width(" ", style.fontSize)
             var top = 0f
             val placed = speech.phrases.slice(lines).map { phrase ->

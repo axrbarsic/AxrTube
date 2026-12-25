@@ -142,6 +142,7 @@ class Monkey {
     final sense = ScreenSense(), now = DateTime(2026);
     for (var time = 0; time <= 24; time += 3) {
       await rest(3);
+      await settlePictures(tester);
       sense.judge(ScreenSense.look()!, now.add(Duration(seconds: time)));
     }
     // На самом узком экране с крупным шрифтом пометка «Офлайн» сжимает имя канала, в Swift так же.

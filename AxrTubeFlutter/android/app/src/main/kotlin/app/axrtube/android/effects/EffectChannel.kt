@@ -2,10 +2,12 @@ package app.axrtube.android.effects
 
 import android.content.Context
 import app.axrtube.android.SoundTap
+import app.axrtube.android.effects.code.CodeShelf
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
+import java.io.File
 
 /** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
 class EffectChannel(context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry) :
@@ -16,11 +18,13 @@ class EffectChannel(context: Context, messenger: BinaryMessenger, private val te
         ShaderFiles { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
     }
 
+    private val code = CodeShelf({ context.assets.open("AxrCode.z") }, File(context.filesDir, "code_read"))
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (call.method == "create") {
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
-            val stage = EffectStage(textures, kind, files, SoundTap, density, { SoundTap.heard?.invoke() }, this)
+            val stage = EffectStage(textures, kind, files, code, SoundTap, density, { SoundTap.heard?.invoke() }, this)
             stages[stage.id] = stage
             return result.success(stage.id)
         }
