@@ -31,6 +31,18 @@ class PlayableSource {
 
   /// Записанный ролик из сети: его можно хранить на телефоне. Эфир и готовые файлы — нет.
   bool get canKeep => !info.isLive && !url.isScheme('file');
+
+  /// Картинки здесь нет: скачан или взят из кэша только звук.
+  bool get isSound =>
+      sound == null && !isHls && (url.isScheme('file') || (url.queryParameters['mime'] ?? '').startsWith('audio/'));
+
+  /// Для журнала.
+  String get kind =>
+      '${isSound ? 'звук' : 'видео'} ${url.isScheme('file')
+          ? 'с телефона'
+          : isKept
+          ? 'из кэша'
+          : 'из сети'}';
 }
 
 /// Находит рабочий источник ролика до того, как о нём узнает плеер.

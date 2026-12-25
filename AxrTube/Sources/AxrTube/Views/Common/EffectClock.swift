@@ -19,6 +19,11 @@ final class EffectClock: NSObject {
     /// Сколько кадров в секунду сейчас даёт сам экран.
     private(set) var granted = EffectFrames.perSecond
 
+    /// Кому сообщить о первом показанном кадре окна.
+    private static let newcomers = NSMapTable<MTKView, FirstPaint>.weakToStrongObjects()
+
+    static func onFirstPaint(_ view: MTKView, _ act: @escaping () -> Void) { newcomers.setObject(FirstPaint(act), forKey: view) }
+
     var isRunning: Bool { link != nil }
 
     static var range: CAFrameRateRange {
@@ -79,7 +84,16 @@ final class EffectClock: NSObject {
         guard view.drawableSize == size else { return view.drawableSize = size }
         guard view.bounds.width >= 1, view.bounds.height >= 1 else { return }
         painter.paint(view, on: drawable, at: shown)
+        if let first = Self.newcomers.object(forKey: view) {
+            Self.newcomers.removeObject(forKey: view)
+            first.act()
+        }
     }
+}
+
+private final class FirstPaint {
+    let act: () -> Void
+    init(_ act: @escaping () -> Void) { self.act = act }
 }
 
 extension EffectClock: @preconcurrency CAMetalDisplayLinkDelegate {

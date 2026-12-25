@@ -1,0 +1,72 @@
+#if os(iOS)
+import AVKit
+import AxrTubeCore
+
+private let log = AppLog(category: "Player")
+
+/// Единственный слой видео. Мест на экране бывает несколько, но два слоя на одном плеере спорят,
+/// и картинка остаётся только в одном из них. Поэтому слой один и переезжает туда, где его видно.
+@MainActor
+final class EmbeddedScreen {
+    private let picture: PlayerPictureView
+    private let floating = PictureInPicture()
+    private let places = NSHashTable<UIView>.weakObjects()
+    private weak var last: UIView?
+    private var check: Task<Void, Never>?
+
+    /// Уходить ли в окошко, когда приложение сворачивают.
+    var allowsFloating = false {
+        didSet { floating.startsAutomatically = allowsFloating }
+    }
+
+    init(player: AVPlayer) {
+        picture = PlayerPictureView(player: player)
+        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        picture.isUserInteractionEnabled = false
+        floating.startsAutomatically = false
+    }
+
+    /// Место появилось, исчезло или сменило размер.
+    func update(_ place: UIView, isNew: Bool = false) {
+        if place.window == nil { places.remove(place) } else { places.add(place) }
+        if isNew { last = place }
+        settle()
+    }
+
+    /// Самое большое место и есть главное: страница ролика важнее мини-плеера под ней.
+    private func settle() {
+        let seen = places.allObjects.filter { $0.window != nil }
+        guard let best = seen.max(by: { rank($0) < rank($1) }), picture.superview !== best else { return }
+        picture.frame = best.bounds
+        best.addSubview(picture)
+        floating.attach(to: picture.playerLayer) {}
+    }
+
+    private func rank(_ place: UIView) -> (CGFloat, Int) {
+        (place.bounds.width * place.bounds.height, place === last ? 1 : 0)
+    }
+
+    /// Кнопка в плеере. `false`, если окошко сейчас невозможно.
+    func float() -> Bool {
+        guard floating.isAvailable else { return false }
+        floating.toggle()
+        return true
+    }
+
+    /// Через несколько секунд после начала пишет в журнал, дошла ли картинка до экрана.
+    func watch(_ id: String) {
+        check?.cancel()
+        check = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, let self, UIApplication.shared.applicationState == .active else { return }
+            let layer = picture.playerLayer, size = layer.player?.currentItem?.presentationSize ?? .zero
+            let state = "видео \(Int(size.width))×\(Int(size.height)), место \(Int(picture.bounds.width))×\(Int(picture.bounds.height)), мест \(places.allObjects.count)"
+            if layer.isReadyForDisplay, picture.window != nil {
+                log.notice("[picture] \(id): показано, \(state)")
+            } else {
+                log.error("[picture] \(id): картинки нет, \(state), готово \(layer.isReadyForDisplay), на экране \(picture.window != nil)")
+            }
+        }
+    }
+}
+#endif

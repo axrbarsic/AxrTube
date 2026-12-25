@@ -209,13 +209,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
         Positioned(left: 0, right: 0, top: 0, height: height, child: _stage()),
         ListenableBuilder(
-          listenable: _hands,
-          builder: (_, _) => !isCombat && _playback.isSoundOnly && !_hands.areControlsVisible
+          listenable: Listenable.merge([_hands, _playback]),
+          builder: (_, _) =>
+              !isCombat && (_playback.isSoundOnly || _playback.isSoundInstead) && !_hands.areControlsVisible
               ? Positioned(
                   left: 0,
                   right: 0,
                   top: height - SeekBar.above - 32,
-                  child: Center(child: PicturePill(onTap: () => unawaited(_playback.setPicture(isOn: true)))),
+                  child: Center(
+                    child: _playback.isSoundInstead
+                        ? PicturePill(text: 'Видео не открылось · Повторить', onTap: () => unawaited(_playback.retry()))
+                        : PicturePill(onTap: () => unawaited(_playback.setPicture(isOn: true))),
+                  ),
                 )
               : const SizedBox.shrink(),
         ),

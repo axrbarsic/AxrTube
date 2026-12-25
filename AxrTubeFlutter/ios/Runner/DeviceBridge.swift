@@ -6,13 +6,15 @@ import Network
 /// То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище.
 @MainActor
 final class DeviceBridge {
+    private let player: EmbeddedPlayer
     private let links: NewsStream
     private let floating: NewsStream
     private let network = NWPathMonitor()
     private let sheets = SystemSheets()
     private var background = UIBackgroundTaskIdentifier.invalid
 
-    init(_ registrar: any FlutterPluginRegistrar) {
+    init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
+        self.player = player
         links = NewsStream("axrtube/links", registrar)
         // Окошко рисует сама система, приложение под ним остаётся обычным: сообщать экранам нечего.
         floating = NewsStream("axrtube/floating", registrar)
@@ -40,9 +42,9 @@ final class DeviceBridge {
             keepAlive(call.arguments as? Bool ?? false)
             result(nil)
         case "allowFloating":
-            EmbeddedPicture.allowFloating(call.arguments is NSNumber)
+            player.allowFloating(call.arguments is NSNumber)
             result(nil)
-        case "float": result(EmbeddedPicture.float())
+        case "float": result(player.float())
         case "openPage":
             if let page = text.flatMap(URL.init(string:)) { UIApplication.shared.open(page) }
             result(nil)

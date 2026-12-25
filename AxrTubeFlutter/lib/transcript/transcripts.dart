@@ -12,7 +12,7 @@ import 'web_vtt.dart';
 
 /// Стенограмма ролика: с телефона, если звук скачан, иначе с YouTube. Чужой язык переводится на русский.
 class Transcripts {
-  Transcripts(this._tube, {required this._saved, this._folder});
+  Transcripts(this._tube, {required this._saved, this._folder, this._now = DateTime.now});
 
   static const _remembered = 10, _keptTranslations = 100;
   static const _log = AppLog('Captions');
@@ -20,7 +20,14 @@ class Transcripts {
   final InnerTube _tube;
   final SavedSound? Function(String videoId) _saved;
 
-  /// Готовые переводы: YouTube делает их неохотно, второй раз просить не стоит.
+  final DateTime Function() _now;
+
+  /// До каких пор не просить тексты и переводы и сколько ждать в следующий раз.
+  DateTime? _closed, _closedTranslation;
+  var _pause = _firstPause;
+  static const _firstPause = Duration(minutes: 15), _longestPause = Duration(hours: 2);
+
+  /// Готовые русские тексты: каждый лишний запрос приближает отказ YouTube.
   final Directory? _folder;
   final _recent = <String, List<Cue>>{};
 
@@ -37,9 +44,36 @@ class Transcripts {
   }
 
   /// Одна выбранная дорожка.
-  Future<List<Cue>> track(CaptionTrack track) async => WebVtt.read(await _tube.page(track.url) ?? '');
+  Future<List<Cue>> track(CaptionTrack track) async => WebVtt.read(await _text(track.url));
+
+  Future<String> _text(Uri link) async {
+    if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
+    try {
+      final text = await _tube.page(link, minds: true) ?? '';
+      _pause = _firstPause;
+      return text;
+    } on HttpFailure {
+      // Отказ действует на всю сеть: другой ролик и другой клиент получат то же самое.
+      final until = _closed = _now().add(_pause);
+      _log.error('YouTube не отдаёт тексты, пауза ${_pause.inMinutes} мин');
+      _pause = _pause * 2 > _longestPause ? _longestPause : _pause * 2;
+      throw TooMany(until);
+    }
+  }
+
+  /// Перевод YouTube ограничивает строже самого текста, поэтому его отказ считается отдельно.
+  Future<String> _russian(CaptionTrack track) async {
+    if (_closedTranslation case final until? when _now().isBefore(until)) return '';
+    try {
+      return await _tube.page(track.inRussian, minds: true) ?? '';
+    } on HttpFailure {
+      _closedTranslation = _now().add(_firstPause);
+      return '';
+    }
+  }
 
   Future<List<Cue>> _load(String videoId) async {
+    if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
     Object? reason;
     (String, List<Cue>)? original;
     for (final ClientProfile client in SourceResolver.ladder) {
@@ -48,7 +82,7 @@ class Transcripts {
         if (track == null) continue;
         if (!track.isRussian) {
           // Перевод YouTube часто отклоняет, а адрес другого клиента может сработать.
-          final text = await _tube.page(track.inRussian) ?? '', cues = WebVtt.read(text);
+          final text = await _russian(track), cues = WebVtt.read(text);
           if (cues.isNotEmpty) {
             _keep(videoId, text);
             return cues;
@@ -56,10 +90,14 @@ class Transcripts {
           _log.notice('$videoId: перевод ${track.language} через ${client.name} не дали');
           if (original != null) continue;
         }
-        final cues = await this.track(track);
+        final text = await _text(track.url), cues = WebVtt.read(text);
         if (cues.isEmpty) continue;
+        if (track.isRussian) _keep(videoId, text);
         original = (track.language, cues);
         if (track.isRussian) break;
+      } on TooMany catch (error) {
+        reason = error;
+        break;
       } on Exception catch (error) {
         reason ??= error;
       }
@@ -72,7 +110,7 @@ class Transcripts {
     throw reason ?? const Unavailable('У ролика нет субтитров');
   }
 
-  // MARK: Переводы на диске
+  // MARK: Русские тексты на диске
 
   File? _file(String videoId) => _folder == null ? null : File('${_folder.path}/$videoId.vtt');
 
@@ -98,7 +136,7 @@ class Transcripts {
         old.deleteSync();
       }
     } on FileSystemException catch (error) {
-      _log.notice('Перевод не сохранён: $error');
+      _log.notice('Текст не сохранён: $error');
     }
   }
 }

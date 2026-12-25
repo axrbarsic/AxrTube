@@ -38,6 +38,9 @@ class _SpokenViewState extends State<SpokenView> {
   List<SpokenLine>? _lines;
   bool _isListening = false;
 
+  /// YouTube назвал срок: спросим сами, когда он выйдет.
+  Timer? _again;
+
   /// Видеочип отказался: дальше только спокойный список.
   bool _isRefused = false;
   bool? _wasLiving;
@@ -53,6 +56,7 @@ class _SpokenViewState extends State<SpokenView> {
 
   @override
   void dispose() {
+    _again?.cancel();
     _playback.removeListener(_changed);
     super.dispose();
   }
@@ -68,6 +72,7 @@ class _SpokenViewState extends State<SpokenView> {
     final id = _videoId!;
     _lines = null;
     _problem = null;
+    _again?.cancel();
     if (mounted) setState(() {});
     try {
       final lines = SpokenTranscript.lines(await _services.transcripts.of(id));
@@ -77,8 +82,13 @@ class _SpokenViewState extends State<SpokenView> {
       _canRetry = false;
     } on Exception catch (error) {
       if (!mounted || id != _videoId) return;
-      _canRetry = error is! Unavailable;
-      _problem = _canRetry ? 'Текст не загрузился' : 'У этого ролика нет текста';
+      _canRetry = error is! Unavailable && error is! TooMany;
+      if (error is TooMany) _again = Timer(error.wait, () => unawaited(_load()));
+      _problem = switch (error) {
+        TooMany() => error.message,
+        Unavailable() => 'У этого ролика нет текста',
+        _ => 'Текст не загрузился',
+      };
     }
     setState(() {});
   }

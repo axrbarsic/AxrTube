@@ -54,8 +54,12 @@ class AppWatch with WidgetsBindingObserver {
     }
   }
 
+  /// При сворачивании система присылает то же самое всегда, это не нехватка памяти.
   @override
-  void didHaveMemoryPressure() => _log.error('[memory] телефон просит освободить память');
+  void didHaveMemoryPressure() {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _log.error('[memory] телефон просит освободить память');
+  }
 
   /// Пока экран открыт, часы тикают раз в секунду: большой пропуск значит, что приложение не отвечало.
   void _setPulse({required bool isOn}) {

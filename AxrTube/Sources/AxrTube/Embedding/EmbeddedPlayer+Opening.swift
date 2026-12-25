@@ -64,6 +64,7 @@ extension EmbeddedPlayer {
         if plays { route.userPlay(reason: "source ready") }
         publishLockScreen()
         report()
+        if let source, source.isHLS { screen.watch(source.id) }
         if let source, source.isHLS, source.keeps { heights = try await session.wait { await Self.heights(of: source) } }
     }
 

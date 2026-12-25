@@ -24,8 +24,11 @@ void main() {
   late List<http.Request> sent;
   var place = 'https://s.youtube.com/api/stats';
   String? token;
+  var refuses = false;
+  var questions = 0;
 
   setUp(() {
+    (refuses, questions) = (false, 0);
     (folder, player, sent, token, place) = (
       temporaryFolder(),
       FakePlayer(),
@@ -46,6 +49,8 @@ void main() {
     );
     final client = MockClient((request) async {
       if (request.url.path.endsWith('/player')) {
+        questions++;
+        if (refuses) return http.Response('', 400);
         return http.Response(
           '{"playbackTracking":{"videostatsPlaybackUrl":{"baseUrl":"$place/playback?ei=1&docid=свой"},'
           '"videostatsWatchtimeUrl":{"baseUrl":"$place/watchtime?ei=1"}}}',
@@ -84,6 +89,22 @@ void main() {
     expect((first['st'], first['et'], second['st'], second['et']), ('0.000', '60.000', '60.000', '90.000'));
     expect(first['cpn'], second['cpn']);
     expect(sent.first.headers['Authorization'], 'Bearer мой');
+  });
+
+  test('сайт отклонил вход: отметка идёт по запасному адресу, лишний раз не спрашиваем', () async {
+    refuses = true;
+    for (final id in ['a', 'b']) {
+      await playback.open(video(id));
+      await say(id, 5, isPlaying: true);
+      await say(id, 60, isPlaying: false);
+    }
+    expect(sent.map((request) => (request.url.pathSegments.last, request.url.queryParameters['docid'])), [
+      ('playback', 'a'),
+      ('watchtime', 'a'),
+      ('playback', 'b'),
+      ('watchtime', 'b'),
+    ]);
+    expect((questions, sent.first.url.host), (1, 'www.youtube.com'));
   });
 
   test('без входа, при выключенной истории и на чужой адрес ничего не уходит', () async {

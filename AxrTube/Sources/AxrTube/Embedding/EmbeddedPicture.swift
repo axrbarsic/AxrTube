@@ -1,23 +1,15 @@
 #if os(iOS)
-import AVKit
 import UIKit
 
 /// Место видео на экране Flutter. Таких мест бывает несколько подряд: страница ролика, мини-плеер, Shorts.
+/// Само видео одно на всех, его держит `EmbeddedScreen`.
 public final class EmbeddedPicture: UIView {
-    private let picture: PlayerPictureView
-    private let floating = PictureInPicture()
-
-    /// Последнее показанное место: из него видео уходит в окошко.
-    private static weak var latest: EmbeddedPicture?
-    private static var allowsFloating = false
+    private let screen: EmbeddedScreen
 
     public init(player: EmbeddedPlayer) {
-        picture = PlayerPictureView(player: player.player)
+        screen = player.screen
         super.init(frame: .zero)
-        picture.frame = bounds
-        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        picture.isUserInteractionEnabled = false
-        addSubview(picture)
+        backgroundColor = .black
     }
 
     @available(*, unavailable)
@@ -25,23 +17,20 @@ public final class EmbeddedPicture: UIView {
 
     override public func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil else { return }
-        Self.latest = self
-        floating.attach(to: picture.playerLayer) {}
-        floating.startsAutomatically = Self.allowsFloating
+        screen.update(self, isNew: window != nil)
     }
 
-    /// Уходить ли в окошко, когда приложение сворачивают.
-    public static func allowFloating(_ isAllowed: Bool) {
-        allowsFloating = isAllowed
-        latest?.floating.startsAutomatically = isAllowed
+    override public func layoutSubviews() {
+        super.layoutSubviews()
+        screen.update(self)
     }
+}
+
+extension EmbeddedPlayer {
+    /// Уходить ли в окошко, когда приложение сворачивают.
+    public func allowFloating(_ isAllowed: Bool) { screen.allowsFloating = isAllowed }
 
     /// Кнопка в плеере. `false`, если окошко сейчас невозможно.
-    public static func float() -> Bool {
-        guard let floating = latest?.floating, floating.isAvailable else { return false }
-        floating.toggle()
-        return true
-    }
+    public func float() -> Bool { screen.float() }
 }
 #endif

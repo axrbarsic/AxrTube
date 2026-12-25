@@ -195,6 +195,7 @@ class Playback extends ChangeNotifier {
       final found = await _find(video);
       if (opening != _opening) return;
       source = found;
+      const AppLog('Player').notice('[open] ${video.id}: ${isSoundOnly ? 'нужен звук' : 'нужно видео'}, ${found.kind}');
       if (video.title.isEmpty) current = video.named(found.info.title, found.info.channel);
       _keepCurrent();
       _kept = asShort ? Duration.zero : places[video.id];
@@ -221,7 +222,8 @@ class Playback extends ChangeNotifier {
       final found = await _resolve(video.id, audioOnly: isSoundOnly, lightest: settings.combatMode);
       _streams?.note(found, audioOnly: isSoundOnly);
       return found;
-    } on Exception {
+    } on Exception catch (error) {
+      const AppLog('Player').error('${video.id}: источник не дали: $error');
       final kept = sound ?? await _streams?.restore(video.id, audioOnly: isSoundOnly);
       if (kept != null) return kept;
       rethrow;

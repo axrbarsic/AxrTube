@@ -65,6 +65,7 @@ class CaptionTrack {
 class PlayerInfo {
   const PlayerInfo({
     this.captions = const [],
+    this.reports = const (start: null, watched: null),
     required this.videoId,
     required this.title,
     required this.channel,
@@ -80,6 +81,17 @@ class PlayerInfo {
   final Uri? hls;
   final List<MediaFormat> formats;
   final List<CaptionTrack> captions;
+
+  /// Куда сообщать о просмотре.
+  final ({Uri? start, Uri? watched}) reports;
+
+  static ({Uri? start, Uri? watched}) readReports(Json answer) {
+    final places = answer['playbackTracking'];
+    return (
+      start: places.at(['videostatsPlaybackUrl', 'baseUrl']).link,
+      watched: places.at(['videostatsWatchtimeUrl', 'baseUrl']).link,
+    );
+  }
 
   /// Лучший звук оригинала. На медленной сети берут самый лёгкий.
   MediaFormat? audio({bool lightest = false}) {
@@ -120,6 +132,7 @@ class PlayerInfo {
           status['reason'].string ??
           status.at(['errorScreen', 'playerErrorMessageRenderer', 'subreason']).text ??
           'Ролик недоступен';
+      if (Suspected.isMeant(reason)) throw const Suspected();
       throw status['status'].string == 'LOGIN_REQUIRED' ? SignInRequired(reason) : Unavailable(reason);
     }
     final about = answer['videoDetails'];
@@ -154,6 +167,7 @@ class PlayerInfo {
       hls: hls,
       formats: formats,
       captions: CaptionTrack.readAll(answer),
+      reports: readReports(answer),
     );
   }
 }

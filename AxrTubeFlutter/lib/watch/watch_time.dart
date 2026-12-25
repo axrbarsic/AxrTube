@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../player/playback.dart';
 import '../settings/settings.dart';
+import '../youtube/player_info.dart';
 import 'watch_reports.dart';
 
 class _Visit {
@@ -12,6 +13,9 @@ class _Visit {
   /// Адреса приходят позже самого ролика.
   final Future<ReportLinks?> links;
   Duration position = Duration.zero;
+
+  /// Ответ плееру о том же ролике: из него берутся запасные адреса.
+  PlayerInfo? info;
 
   /// Начало ещё не отправленного отрезка; `null`, пока не ушла первая отметка.
   Duration? from;
@@ -42,6 +46,7 @@ class WatchTime {
     final now = _playback.state.value, visit = _visit;
     if (visit == null || now.videoId != visit.video) return;
     visit.position = now.position;
+    visit.info ??= _playback.source?.info;
     if (_wasPlaying && !now.isPlaying && !now.isLoading) unawaited(checkpoint());
     if (!now.isLoading) _wasPlaying = now.isPlaying;
   }
@@ -56,8 +61,7 @@ class WatchTime {
     if (from == to) return;
     // Сдвигаем до отправки: пока она идёт, может начаться другой ролик.
     visit.from = to;
-    final links = await visit.links;
-    if (links == null) return;
+    final links = await visit.links ?? WatchReports.spare(visit.video, visit.info);
     if (isFirst) await _reports.started(links, visit.video, visit.code);
     // После перемотки назад отрезок вышел бы вывернутым.
     if (to > from) await _reports.watched(links, visit.video, visit.code, from: from, to: to);

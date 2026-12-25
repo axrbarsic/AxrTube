@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -24,8 +25,32 @@ class InnerTube {
   String? _visitor;
   ({int value, DateTime at})? _timestamp;
 
-  Future<PlayerInfo> player(String videoId, ClientProfile client) async =>
-      PlayerInfo.read(await playerAnswer(videoId, client), videoId);
+  /// Плеер и стенограмма спрашивают об одном ролике почти сразу: им хватает одного ответа.
+  static const _shared = Duration(seconds: 5);
+  final _asked = <(String, String), ({Future<PlayerInfo> answer, DateTime at})>{};
+
+  Future<PlayerInfo> player(String videoId, ClientProfile client) {
+    final now = DateTime.now(), key = (videoId, client.name);
+    _asked.removeWhere((_, one) => now.difference(one.at) > _shared);
+    if (_asked[key] case final recent?) return recent.answer;
+    final answer = _player(videoId, client);
+    _asked[key] = (answer: answer, at: now);
+    // Отказ не запоминаем: повтор должен спросить заново.
+    unawaited(answer.then((_) {}, onError: (_) => _asked.remove(key)));
+    return answer;
+  }
+
+  Future<PlayerInfo> _player(String videoId, ClientProfile client) async {
+    final wasKnown = _visitor != null;
+    try {
+      return PlayerInfo.read(await playerAnswer(videoId, client), videoId);
+    } on Suspected {
+      // Под подозрением сам код посетителя: с ним откажут и дальше. Новый просим один раз.
+      forgetVisitor();
+      if (!wasKnown || !client.secondTry) rethrow;
+      return PlayerInfo.read(await playerAnswer(videoId, client), videoId);
+    }
+  }
 
   /// Ответ о ролике целиком; с [account] он привязан к аккаунту.
   Future<Json> playerAnswer(String videoId, ClientProfile client, {String? account}) async {
@@ -85,9 +110,10 @@ class InnerTube {
     }
   }
 
-  /// Обычная страница.
-  Future<String?> page(Uri url) async {
+  /// Обычная страница; [minds] — сообщить ошибкой, если YouTube просит не частить.
+  Future<String?> page(Uri url, {bool minds = false}) async {
     final answer = await _http.get(url).timeout(patience);
+    if (minds && answer.statusCode == 429) throw const HttpFailure(429);
     return answer.statusCode ~/ 100 == 2 ? utf8.decode(answer.bodyBytes, allowMalformed: true) : null;
   }
 

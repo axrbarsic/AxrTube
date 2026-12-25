@@ -8,6 +8,7 @@ import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/sponsors.dart';
 import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/watch/watch_page.dart';
+import 'package:axrtube/youtube/source_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -64,6 +65,26 @@ void main() {
     await first;
     expect(player.opened, ['b']);
     expect(model.current?.id, 'b');
+  });
+
+  test('YouTube не дал видео: играет скачанный звук, и экран об этом знает', () async {
+    final saved = SavedSound(video: video('a'), file: File('${folder.path}/a.m4a'), size: 1, savedAt: DateTime(2026));
+    var refuses = true;
+    final model = playback(
+      saved: saved,
+      resolve: (id, {audioOnly = false, lightest = false}) async {
+        if (refuses) throw const SocketException('нет сети');
+        final found = sourceOf(id);
+        return PlayableSource(info: found.info, url: Uri.parse('https://media.test/a.m3u8'), agent: 'a', isHls: true);
+      },
+    );
+    await model.open(video('a'));
+    expect((model.withPicture, model.isSoundInstead, model.showsPicture), (true, true, false));
+    refuses = false;
+    await model.retry();
+    player.say(const PlayerState(videoId: 'a', isPlaying: true, picture: (texture: 1, aspect: 1.5)));
+    await pumpEventQueue();
+    expect((model.isSoundInstead, model.showsPicture), (false, true));
   });
 
   test('очередь: конец ролика включает следующий один раз, кнопки блокировки листают', () async {

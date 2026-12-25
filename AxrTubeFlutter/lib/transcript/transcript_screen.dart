@@ -57,9 +57,11 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
         AsyncSnapshot(:final error) => _Status(
           icon: Icons.closed_caption_disabled_outlined,
           title: error == null || error is Unavailable ? 'Стенограмма недоступна' : 'Не удалось получить стенограмму',
-          detail: error == null || error is Unavailable
-              ? 'У этого ролика нет дорожки субтитров YouTube.'
-              : 'Проверьте подключение и повторите загрузку.',
+          detail: switch (error) {
+            null || Unavailable() => 'У этого ролика нет дорожки субтитров YouTube.',
+            TooMany() => error.message,
+            _ => 'Проверьте подключение и повторите загрузку.',
+          },
           onRetry: () => setState(() => _book = _load()),
         ),
       },

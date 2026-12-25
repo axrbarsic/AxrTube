@@ -2,10 +2,12 @@
 import MetalKit
 import AxrTubeCore
 
+private let log = AppLog(category: "effects")
+
 /// Живой осциллограф или стенограмма для экрана Flutter. Рисуют их те же художники, что и в приложении на Swift.
 @MainActor
 public final class EmbeddedEffect {
-    public let view: UIView
+    public var view: UIView { place }
     /// Коснулись слова: туда и перемотать.
     public var onJump: ((TimeInterval) -> Void)? {
         didSet { artist.onJump = onJump }
@@ -17,6 +19,9 @@ public final class EmbeddedEffect {
 
     private let artist: any EmbeddedArtist
     private let picture: MTKView
+    private let place = EffectPlace()
+    private var isStarted = false
+    private let began = CACurrentMediaTime()
     private let player: EmbeddedPlayer
     private var scene = EmbeddedScene()
     private var shown: EmbeddedScene?
@@ -36,11 +41,10 @@ public final class EmbeddedEffect {
         }
         self.player = player
         picture = EffectClock.view(scale: sharpness)
-        view = UIView()
-        picture.frame = view.bounds
+        picture.frame = place.bounds
         picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(picture)
-        artist.start(picture) { [weak self] in self?.onFailed?() }
+        place.addSubview(picture)
+        place.onChange = { [weak self] in self?.settle() }
         player.add(self)
     }
 
@@ -49,6 +53,18 @@ public final class EmbeddedEffect {
         scene.palette = theme == "matrix" ? .matrix : theme == "light" ? .light : .dark
         refresh()
         follow()
+    }
+
+    /// Часы кадров, запущенные до появления окна на экране, могут не пойти совсем: ждём и окна, и его размера.
+    private func settle() {
+        if place.isReady, !isStarted {
+            isStarted = true
+            EffectClock.onFirstPaint(picture) { [meterName, began] in
+                log.notice("[effect] \(meterName): первый кадр через \(Int((CACurrentMediaTime() - began) * 1000)) мс")
+            }
+            artist.start(picture) { [weak self] in self?.onFailed?() }
+        }
+        refresh()
     }
 
     /// Каждая фраза — слова и время, когда их произносят.
@@ -75,9 +91,12 @@ public final class EmbeddedEffect {
     func refresh() {
         (scene.videoID, scene.time, scene.duration) = (player.videoID ?? "", player.time, player.duration)
         artist.follow(&scene)
-        guard scene.differs(from: shown) else { return }
-        shown = scene
-        artist.show(scene, on: picture)
+        // Окно сняли с экрана: часы встают, а при возвращении заводятся заново.
+        var now = scene
+        now.isVisible = scene.isVisible && place.isReady
+        guard isStarted, now.differs(from: shown) else { return }
+        shown = now
+        artist.show(now, on: picture)
     }
 
     /// Слово и наличие звука меняются сами, художник узнаёт о них отсюда.
@@ -96,8 +115,32 @@ public final class EmbeddedEffect {
 
     public func stop() {
         pulse?.cancel()
+        place.onChange = nil
         artist.stop()
         picture.removeFromSuperview()
+    }
+}
+
+/// Место эффекта: сообщает, когда попало на экран и получило размер.
+private final class EffectPlace: UIView {
+    var onChange: (() -> Void)?
+    var isReady: Bool { window != nil && bounds.width >= 1 && bounds.height >= 1 }
+    private var wasReady = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        tell()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        tell()
+    }
+
+    private func tell() {
+        guard isReady != wasReady else { return }
+        wasReady = isReady
+        onChange?()
     }
 }
 

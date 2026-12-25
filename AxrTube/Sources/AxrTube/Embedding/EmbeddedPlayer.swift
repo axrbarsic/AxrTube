@@ -10,6 +10,7 @@ public final class EmbeddedPlayer {
     let route: RouteController
     let nowPlaying = NowPlayingController()
     let tracks: AudioTrackModel
+    let screen: EmbeddedScreen
     private let remote = RemoteCommands()
     private let hosts = NSHashTable<AnyObject>.weakObjects()
 
@@ -42,6 +43,7 @@ public final class EmbeddedPlayer {
     public init() {
         route = RouteController(audio: DeviceAudioSystem(), engine: engine)
         tracks = AudioTrackModel(player: engine.player)
+        screen = EmbeddedScreen(player: engine.player)
         route.host = self
         route.audio.startObserving()
         // Видео с кэша отдаёт сам телефон, приёмнику его не достать: на AirPlay уходит звук.

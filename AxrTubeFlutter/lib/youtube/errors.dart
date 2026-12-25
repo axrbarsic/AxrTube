@@ -32,7 +32,30 @@ class Unavailable extends TubeError {
   const Unavailable(super.message);
 }
 
-/// YouTube требует войти или подтвердить, что это не бот.
+/// YouTube принял нас за бота. Вход здесь не поможет, помогает новый код посетителя или время.
+class Suspected extends TubeError {
+  const Suspected() : super('YouTube проверяет, не бот ли это, и ролик пока не отдаёт. Повторите чуть позже.');
+
+  static bool isMeant(String reason) =>
+      RegExp("not a bot|automated |your ip|ip address|vpn|proxy").hasMatch(reason.toLowerCase());
+}
+
+/// YouTube просит не спрашивать так часто: до [until] молчим, иначе запрет только продлится.
+class TooMany extends TubeError {
+  TooMany(this.until)
+    : super(
+        'YouTube временно не отдаёт текст в эту сеть. Можно повторить после '
+        '${'${until.hour}'.padLeft(2, '0')}:${'${until.minute}'.padLeft(2, '0')}.',
+      );
+  final DateTime until;
+
+  Duration get wait {
+    final left = until.difference(DateTime.now());
+    return left.isNegative ? const Duration(seconds: 1) : left + const Duration(seconds: 1);
+  }
+}
+
+/// YouTube требует войти.
 class SignInRequired extends TubeError {
   const SignInRequired(super.message);
 }

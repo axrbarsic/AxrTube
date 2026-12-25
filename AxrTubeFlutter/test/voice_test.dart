@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:axrtube/core/device.dart';
 import 'package:axrtube/home/voice_search.dart';
 import 'package:axrtube/transcript/transcripts.dart';
+import 'package:axrtube/youtube/errors.dart';
 import 'package:axrtube/youtube/innertube.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -49,10 +50,13 @@ void main() {
   group('перевод', () {
     const head = 'WEBVTT\n\n00:01.000 --> 00:02.000\n';
     late Directory folder;
-    var refuses = false, translations = 0;
+    var refuses = false, isClosed = false, translations = 0, texts = 0, language = 'en';
     final client = MockClient((request) async {
       if (request.url.path == '/captions') {
-        if (request.url.queryParameters['tlang'] == null) return http.Response('${head}Hello', 200);
+        if (request.url.queryParameters['tlang'] == null) {
+          texts++;
+          return isClosed ? http.Response('', 429) : http.Response('${head}Hello', 200);
+        }
         translations++;
         return refuses
             ? http.Response('', 429)
@@ -61,12 +65,15 @@ void main() {
       return http.Response(
         '{"playabilityStatus":{"status":"OK"},"streamingData":{"hlsManifestUrl":"https://media.test/a"},'
         '"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":['
-        '{"baseUrl":"https://www.youtube.com/captions","languageCode":"en"}]}}}',
+        '{"baseUrl":"https://www.youtube.com/captions","languageCode":"$language"}]}}}',
         200,
       );
     });
     Transcripts transcripts() => Transcripts(InnerTube(client), saved: (_) => null, folder: folder);
-    setUp(() => (folder, refuses, translations) = (temporaryFolder(), false, 0));
+    setUp(() {
+      (folder, refuses, isClosed) = (temporaryFolder(), false, false);
+      (translations, texts, language) = (0, 0, 'en');
+    });
     tearDown(() => folder.deleteSync(recursive: true));
 
     test('английский текст переводится, второй раз перевод берётся с телефона', () async {
@@ -81,6 +88,25 @@ void main() {
       final first = transcripts();
       expect(((await first.of('a')).single.text, first.languageOf('a')), ('Hello', 'en'));
       expect(folder.listSync(), isEmpty);
+    });
+
+    test('YouTube просит не частить: молчим до срока, потом спрашиваем снова', () async {
+      (language, isClosed) = ('ru', true);
+      var now = DateTime(2026, 12, 25, 10);
+      final all = Transcripts(InnerTube(client), saved: (_) => null, folder: folder, now: () => now);
+      Matcher closedUntil(int hour, int minute) =>
+          throwsA(isA<TooMany>().having((error) => error.until, 'срок', DateTime(2026, 12, 25, hour, minute)));
+      await expectLater(all.of('a'), closedUntil(10, 15));
+      await expectLater(all.of('b'), closedUntil(10, 15));
+      expect(texts, 1);
+      now = DateTime(2026, 12, 25, 10, 16);
+      await expectLater(all.of('a'), closedUntil(10, 46));
+      (now, isClosed) = (DateTime(2026, 12, 25, 11), false);
+      expect((await all.of('a')).single.text, 'Hello');
+      // Русский текст остался на телефоне.
+      isClosed = true;
+      expect((await transcripts().of('a')).single.text, 'Hello');
+      expect(texts, 3);
     });
   });
 }

@@ -3,6 +3,12 @@ import 'playback.dart';
 
 /// Простые вопросы и просьбы к играющему ролику.
 extension PlaybackView on Playback {
+  /// Картинка нужна и уже пришла. Без неё на её месте обложка, а не чернота.
+  bool get showsPicture => withPicture && state.value.picture != null;
+
+  /// Просили видео, а играет звук: YouTube отказал, и выручил скачанный или недосмотренный звук.
+  bool get isSoundInstead => withPicture && !isOpening && (source?.isSound ?? false);
+
   Duration get length => state.value.duration ?? source?.info.duration ?? current?.duration ?? Duration.zero;
 
   Duration get left {

@@ -69,12 +69,15 @@ class _StageState extends State<Stage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (playback.isSoundOnly) ...[
-                if (!isCombat) SoundCover(playback: playback),
-              ] else if (state.picture case final picture?)
+              if (playback.showsPicture)
                 Center(
-                  child: AspectRatio(aspectRatio: picture.aspect, child: NativeView.video(picture.texture)),
-                ),
+                  child: AspectRatio(
+                    aspectRatio: state.picture!.aspect,
+                    child: NativeView.video(state.picture!.texture),
+                  ),
+                )
+              else if (!isCombat)
+                SoundCover(playback: playback),
               StageGestures(
                 playback: playback,
                 hands: hands,

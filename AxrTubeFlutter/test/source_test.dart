@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:axrtube/core/json.dart';
+import 'package:axrtube/youtube/client_profile.dart';
 import 'package:axrtube/youtube/errors.dart';
 import 'package:axrtube/youtube/innertube.dart';
 import 'package:axrtube/youtube/player_info.dart';
@@ -110,6 +111,31 @@ void main() {
       tube.resolver.resolve(id),
       throwsA(isA<Unavailable>().having((error) => error.message, 'причина', 'Ролик удалён')),
     );
+  });
+
+  test('«не бот ли вы»: старый код посетителя забывается, с новым ролик открывается', () async {
+    var visitor = 'первый';
+    final asked = <String?>[];
+    final client = MockClient((request) async {
+      final sent = Json(jsonDecode(request.body)).at(['context', 'client', 'visitorData']).string;
+      asked.add(sent);
+      final reply = sent != null && sent != visitor
+          ? {
+              'playabilityStatus': {'status': 'LOGIN_REQUIRED', 'reason': 'Sign in to confirm you’re not a bot'},
+            }
+          : {
+              ...answer(hls: 'https://media.test/master'),
+              'responseContext': {'visitorData': visitor},
+            };
+      return http.Response(jsonEncode(reply), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+    final tube = InnerTube(client);
+    await tube.player(id, ClientProfile.web);
+    visitor = 'второй';
+    asked.clear();
+    // Другой клиент, чтобы не получить готовый ответ.
+    expect((await tube.player(id, ClientProfile.vision)).hls, isNotNull);
+    expect((asked.first, asked.last), ('первый', 'второй'));
   });
 
   test('чужой ролик и зашифрованные адреса не играют', () {

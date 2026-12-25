@@ -171,7 +171,9 @@ class SoundCover extends StatelessWidget {
 
 /// Пилюля поверх обложки: одним касанием вернуть картинку.
 class PicturePill extends StatelessWidget {
-  const PicturePill({required this.onTap, super.key});
+  const PicturePill({required this.onTap, this.text = 'Только звук · Включить видео', super.key});
+
+  final String text;
 
   final VoidCallback onTap;
 
@@ -183,14 +185,14 @@ class PicturePill extends StatelessWidget {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(16)),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          Icon(Icons.headphones, size: 16, color: Colors.white),
+          const Icon(Icons.headphones, size: 16, color: Colors.white),
           Text(
-            'Только звук · Включить видео',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+            text,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
           ),
         ],
       ),

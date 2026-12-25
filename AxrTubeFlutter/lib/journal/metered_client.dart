@@ -53,7 +53,10 @@ class MeteredClient extends http.BaseClient {
   /// Без имени узла: у каждого куска потока оно своё, и одинаковые отказы не складывались бы.
   static String _server(Uri link) {
     final parts = link.host.split('.');
-    return parts.skip(parts.length > 2 ? parts.length - 2 : 0).join('.');
+    final site = parts.skip(parts.length > 2 ? parts.length - 2 : 0).join('.');
+    // У самого YouTube важно, какой именно запрос отклонён: плеер, текст или отметка.
+    final request = link.pathSegments.lastOrNull ?? '';
+    return site == 'youtube.com' && request.isNotEmpty ? '$site/$request' : site;
   }
 
   @override

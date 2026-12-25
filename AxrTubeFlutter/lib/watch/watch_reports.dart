@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 
 import '../youtube/client_profile.dart';
+import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
+import '../youtube/player_info.dart';
 import '../journal/journal.dart';
 
 /// Адреса отметок о просмотре, привязанные к аккаунту.
@@ -11,10 +13,13 @@ typedef ReportLinks = ({Uri start, Uri watched});
 
 /// Отметки о просмотре: благодаря им ролик попадает в историю аккаунта с полоской прогресса.
 class WatchReports {
-  const WatchReports(this._http, this._tube);
+  WatchReports(this._http, this._tube);
 
   final http.Client _http;
   final InnerTube _tube;
+
+  /// Сайт не принимает вход по коду: до перезапуска его больше не спрашиваем.
+  bool _isRefused = false;
 
   static const _letters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-';
 
@@ -24,21 +29,26 @@ class WatchReports {
     return [for (var index = 0; index < 16; index++) _letters[random.nextInt(_letters.length)]].join();
   }
 
-  /// Адреса выдаёт только сайт и только вошедшему; `null` — отмечать некуда.
+  /// Адреса, привязанные к аккаунту, выдаёт только сайт; `null` — не дал, тогда годятся [spare].
   Future<ReportLinks?> links(String videoId) async {
     try {
       final account = await _tube.token();
-      if (account == null) return null;
+      if (account == null || _isRefused) return null;
       final answer = await _tube.playerAnswer(videoId, ClientProfile.safari, account: account);
-      final places = answer['playbackTracking'];
-      final start = places.at(['videostatsPlaybackUrl', 'baseUrl']).link;
-      final watched = places.at(['videostatsWatchtimeUrl', 'baseUrl']).link;
-      return (start: start ?? _spare('playback', videoId), watched: watched ?? _spare('watchtime', videoId));
+      return _filled(PlayerInfo.readReports(answer), videoId);
     } on Exception catch (error) {
+      _isRefused = error is HttpFailure && error.status ~/ 100 == 4 && error.status != 429;
       const AppLog('Watchtime').notice('Адресов для истории нет: $error');
       return null;
     }
   }
+
+  /// Адреса из ответа плееру: чей это просмотр, YouTube узнаёт по ключу входа.
+  static ReportLinks spare(String videoId, PlayerInfo? info) =>
+      _filled(info?.reports ?? (start: null, watched: null), videoId);
+
+  static ReportLinks _filled(({Uri? start, Uri? watched}) found, String videoId) =>
+      (start: found.start ?? _spare('playback', videoId), watched: found.watched ?? _spare('watchtime', videoId));
 
   /// На случай, когда YouTube своего адреса не прислал. Без `c` отметка не засчитывается.
   static Uri _spare(String kind, String videoId) => Uri.https('www.youtube.com', '/api/stats/$kind', {
@@ -73,9 +83,10 @@ class WatchReports {
       try {
         final account = await _tube.token();
         if (account == null) return;
-        await _http
+        final answer = await _http
             .get(link, headers: {'User-Agent': ClientProfile.safari.agent, 'Authorization': 'Bearer $account'})
             .timeout(InnerTube.patience);
+        const AppLog('Watchtime').notice('${address.pathSegments.last}: ответ ${answer.statusCode}');
         return;
       } on Exception catch (error) {
         const AppLog('Watchtime').notice('Отметка о просмотре не ушла: $error');
