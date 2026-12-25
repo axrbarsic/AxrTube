@@ -57,6 +57,7 @@ extension PlaybackViewModel {
     /// «Повторить» после ошибки: тот же ролик с места остановки.
     public func retryLoad() {
         guard let video = currentVideo else { return }
+        log.notice("[open] \(video.id) заново по нажатию «Повторить»")
         if settings.policy.keepsSource, !video.isLive {
             let position = pendingSeekTarget ?? savedPositionToRestore ?? currentTime
             if position > 0 { modeResumePosition = position }

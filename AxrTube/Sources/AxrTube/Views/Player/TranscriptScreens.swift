@@ -23,7 +23,7 @@ struct CurrentPlaybackTranscriptPanel: View {
                     captions: playerState.vm.captionsManager,
                     videoTitle: currentVideo?.title ?? "Текущее видео",
                     onSeek: { playerState.vm.seek(to: $0) },
-                    onRetry: { playerState.vm.retryLoad() },
+                    onRetry: { Task { await playerState.vm.retryTranscript() } },
                     onDismiss: onDismiss
                 )
             }
@@ -71,7 +71,10 @@ struct SavedVideoTranscriptPanel: View {
 
     var body: some View {
         PlayerTranscriptPanel(captions: transcript.captions, videoTitle: video.title,
-                              onSeek: { _ in }, onRetry: { retryID += 1 }, onDismiss: onDismiss)
+                              onSeek: { _ in }, onRetry: {
+                                  CaptionGate.shared.allowOnce()
+                                  retryID += 1
+                              }, onDismiss: onDismiss)
             .task(id: retryID) { await transcript.load(video, api: api) }
             .onDisappear { transcript.captions.reset() }
     }

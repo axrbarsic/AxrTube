@@ -6,14 +6,11 @@ import Foundation
 /// с меткой времени у каждого. Между такими блоками стоят снимки по 10 мс,
 /// которые только повторяют текст.
 public enum WebVTT {
-    public static func load(_ url: URL, session: TrafficSession = .shared) async throws -> [CaptionCue] {
+    public static func load(_ url: URL, session: TrafficSession = .shared, gate: CaptionGate = .shared) async throws -> [CaptionCue] {
         if url.isFileURL { return cues(in: try String(contentsOf: url, encoding: .utf8)) }
         var request = URLRequest(url: url)
         request.setValue("text/vtt, */*", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request, .transcript)
-        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300 ~= status) {
-            throw URLError(.badServerResponse)
-        }
+        let data = try await gate.data(for: request, session: session)
         guard let text = String(data: data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
         return cues(in: text)
     }

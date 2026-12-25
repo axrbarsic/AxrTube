@@ -72,5 +72,11 @@ extension PlaybackViewModel {
             try? await Task.sleep(for: .seconds(1))
         }
         await loadCombatTranscriptIfNeeded()
+        // YouTube просил подождать: пробуем сами, когда срок выйдет, пока открыт этот же ролик.
+        while captionsManager.transcriptState == .failed, let until = CaptionGate.shared.closedUntil {
+            try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + .random(in: 1...5)))
+            guard !Task.isCancelled, currentVideo?.id == video else { return }
+            await loadCombatTranscriptIfNeeded()
+        }
     }
 }

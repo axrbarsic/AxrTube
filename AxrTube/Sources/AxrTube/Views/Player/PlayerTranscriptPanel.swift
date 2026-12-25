@@ -251,8 +251,10 @@ struct PlayerTranscriptPanel: View {
         statusView(
             icon: "exclamationmark.triangle.fill",
             title: "Не удалось получить стенограмму",
-            detail: "Повторите загрузку субтитров или подготовку текста.",
-            retryTitle: "Пересобрать"
+            detail: CaptionGate.shared.closedUntil.map {
+                "YouTube временно не отдаёт тексты. Лучше попробовать после \($0.formatted(date: .omitted, time: .shortened))."
+            } ?? "Повторите загрузку субтитров или подготовку текста.",
+            retryTitle: "Повторить"
         ) { if captions.transcriptState == .failed { onRetry() } else { captions.rebuildTranscriptBook() } }
         }
     }

@@ -39,7 +39,7 @@ extension PlayerView {
             captions: vm.captionsManager,
             videoTitle: currentVideo.title,
             onSeek: { vm.seek(to: $0) },
-            onRetry: { vm.retryLoad() },
+            onRetry: { Task { await vm.retryTranscript() } },
             onDismiss: closePanel
         )
         .transition(.move(edge: .bottom).combined(with: .opacity))

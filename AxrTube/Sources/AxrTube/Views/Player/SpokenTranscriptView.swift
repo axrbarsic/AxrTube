@@ -188,9 +188,12 @@ struct SpokenTranscriptView: View {
     }
 
     private var note: some View {
+        let pause = CaptionGate.shared.closedUntil?.formatted(date: .omitted, time: .shortened)
         let (message, isBusy): (String, Bool) = switch vm.captionsManager.transcriptState {
         case .unavailable, .translationUnsupported: ("У этого ролика нет текста", false)
-        case .failed, .translationRetryable: ("Текст не загрузился", false)
+        case .failed:
+            (pause.map { "YouTube временно не отдаёт тексты. Попробую сам после \($0)" } ?? "Текст не загрузился", false)
+        case .translationRetryable: ("Текст не загрузился", false)
         case .loading, .ready: ("Загружаю текст", true)
         default: ("Перевожу на русский", true)
         }
@@ -198,7 +201,7 @@ struct SpokenTranscriptView: View {
             if isBusy { ProgressView().tint(YTColor.accent) }
             Text(message)
             if vm.captionsManager.transcriptState == .failed {
-                Button("Повторить") { Task { await vm.loadSpokenTranscript() } }
+                Button("Повторить") { Task { await vm.retryTranscript() } }
                     .fontWeight(.semibold)
                     .foregroundStyle(YTColor.accent)
             }

@@ -164,8 +164,20 @@ extension PlaybackViewModel {
 
     /// Текст запрашивается только при открытой стенограмме.
     func loadCombatTranscriptIfNeeded() async {
-        guard settings.policy.defersExtras, let video = currentVideo, captionsManager.captionCues.isEmpty,
+        guard settings.policy.defersExtras,
               captionsManager.transcriptSource == nil || captionsManager.transcriptState == .failed else { return }
+        await loadTranscript()
+    }
+
+    /// «Повторить» у стенограммы: заново запрашивается только текст, ролик играет дальше.
+    func retryTranscript() async {
+        AppLog(category: "Text").notice("[text] повтор по нажатию")
+        CaptionGate.shared.allowOnce()
+        await loadTranscript()
+    }
+
+    private func loadTranscript() async {
+        guard let video = currentVideo, captionsManager.captionCues.isEmpty else { return }
         let session = session
         let saved = await CaptionShelf.shared.saved(video.id)
         if saved == nil, availableCaptions.isEmpty {
