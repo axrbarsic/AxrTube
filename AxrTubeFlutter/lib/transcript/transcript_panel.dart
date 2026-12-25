@@ -77,7 +77,7 @@ abstract final class TranscriptPanel {
     final all = [...segments]..sort((a, b) => a.start.compareTo(b.start));
     final cues = <Cue>[];
     for (final (index, segment) in all.indexed) {
-      final length = segment.text.length + 1, spoken = (length * 1000 ~/ _slowest).clamp(1000, 1 << 31);
+      final length = segment.text.length + 1, spoken = (length * 1000 / _slowest).round().clamp(1000, 1 << 31);
       var span = Duration(milliseconds: spoken);
       if (all.elementAtOrNull(index + 1) case final next? when next.start - segment.start < span) {
         span = next.start - segment.start;
@@ -85,13 +85,16 @@ abstract final class TranscriptPanel {
       if (span <= Duration.zero) continue;
       var passed = 0;
       for (final text in phrases(segment.text)) {
-        final from = segment.start + span * passed ~/ length;
+        final from = segment.start + _part(span, passed, length);
         passed += text.length + 1;
-        cues.add(Cue(start: from, end: segment.start + span * passed.clamp(0, length) ~/ length, text: text));
+        cues.add(Cue(start: from, end: segment.start + _part(span, passed.clamp(0, length), length), text: text));
       }
     }
     return cues;
   }
+
+  static Duration _part(Duration span, int passed, int length) =>
+      Duration(milliseconds: (span.inMilliseconds * passed / length).round());
 
   /// Режет по знакам препинания, а где их нет, по словам.
   static List<String> phrases(String text) {

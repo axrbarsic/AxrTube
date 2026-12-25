@@ -73,6 +73,7 @@ class SoundLibrary extends ChangeNotifier {
   /// Не скачалось: ждут следующей попытки.
   final _failed = <String, Video>{};
   Timer? _again;
+  bool _isGone = false;
 
   /// Новинки из очереди: их выбрало приложение, а не человек.
   final _fresh = <String>{};
@@ -155,6 +156,7 @@ class SoundLibrary extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isGone = true;
     _again?.cancel();
     super.dispose();
   }
@@ -254,7 +256,9 @@ class SoundLibrary extends ChangeNotifier {
     }
     _isRunning = false;
     speed = 0;
+    if (_isGone) return;
     notifyListeners();
+    _again?.cancel();
     if (_failed.isNotEmpty) _again = Timer(_wait, retry);
     await _device.keepAlive(isNeeded: false);
   }

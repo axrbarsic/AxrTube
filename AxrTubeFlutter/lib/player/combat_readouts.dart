@@ -82,11 +82,14 @@ class _CombatReadoutsState extends State<CombatReadouts> {
                     children: [
                       CircleAvatar(radius: 4.5, backgroundColor: speed > 0 ? look.accent : look.divider),
                       Expanded(
-                        child: Text(
-                          speed > 0 ? 'Качается' : 'Сейчас не качает',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: look.secondary),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            speed > 0 ? 'Качается' : 'Сейчас не качает',
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: look.secondary),
+                          ),
                         ),
                       ),
                     ],
@@ -134,11 +137,14 @@ class _Card extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: look.secondary),
+          // Крупный системный шрифт сжимает подпись, а не обрезает её.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: look.secondary),
+            ),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,

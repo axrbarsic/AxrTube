@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../sense/facts.dart';
 import '../youtube/errors.dart';
 import 'feed_shelf.dart';
 import 'video.dart';
@@ -100,7 +101,7 @@ class PagedFeed extends ChangeNotifier {
     problem = null;
     notifyListeners();
     try {
-      final page = await _load();
+      final page = await Facts.timed('лента ${_name?.call() ?? 'другая'}', _load);
       if (_isClosed || round != _round) return;
       _save(page.videos, epoch);
       if (showsSaved && _isBrowsing) {

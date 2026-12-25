@@ -39,6 +39,17 @@ class StreamCache private constructor(context: Context) {
 
     fun has(video: String) = synchronized(store) { evictor.bytes(video) } > 0
 
+    /** Метка «скачан целиком» лежит со списками ролика и исчезает вместе с ним. */
+    private fun wholeMark(video: String, isSound: Boolean) = File(File(lists, video), if (isSound) "whole-sound" else "whole")
+
+    fun markWhole(video: String, isSound: Boolean) {
+        val mark = wholeMark(video, isSound)
+        mark.parentFile?.mkdirs()
+        mark.createNewFile()
+    }
+
+    fun isWholeVideo(video: String, isSound: Boolean) = has(video) && wholeMark(video, isSound).exists()
+
     /** Предел зависит от свободного места, а оно меняется. */
     fun measure() {
         evictor.limit = StreamRoom.limit(home.usableSpace, store.cacheSpace, ceiling)

@@ -8,9 +8,10 @@ import 'home/home_shell.dart';
 import 'look/look.dart';
 import 'look/toast.dart';
 import 'player/floating_picture.dart';
+import 'sense/sense_binding.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  SenseBinding.ensureInitialized();
   // Поворачивается только плеер.
   unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
   runApp(AxrTubeApp(services: await Services.start()));

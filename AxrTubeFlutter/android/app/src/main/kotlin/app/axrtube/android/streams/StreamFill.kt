@@ -184,6 +184,7 @@ class StreamFill(context: Context, private val player: ExoPlayer) : Player.Liste
             }.getOrDefault(emptyList())
             val ranges = FillPlan.joined(parts)
             val covers = ranges.singleOrNull()?.let { it.first < 0.5 && it.second > length - 1 } == true
+            if (isDone && covers) runCatching { cache.markWhole(StreamKeys.video(goal.item.mediaId), isSound = goal.tracks.isEmpty()) }
             val found = Kept(ranges.flatMap { listOf(it.first, it.second) }.toDoubleArray(), isDone && covers)
             clock.post { if (this.goal == goal) kept = found }
         }

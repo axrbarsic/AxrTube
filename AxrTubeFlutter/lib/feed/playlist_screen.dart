@@ -22,7 +22,7 @@ class PlaylistScreen extends StatefulWidget {
 
 class _PlaylistScreenState extends State<PlaylistScreen> {
   late final Services _services = Scope.of(context);
-  late final _feed = PagedFeed(({after}) => _services.feeds.playlist(widget.id, after: after));
+  late final _feed = PagedFeed(({after}) => _services.feeds.playlist(widget.id, after: after), name: () => 'playlist');
 
   @override
   void didChangeDependencies() {

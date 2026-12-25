@@ -13,6 +13,7 @@ extension PlaybackViewModel {
         // SwiftUI может попросить один ролик дважды подряд.
         if position == nil, isLoading, currentVideo?.hasSamePlaybackSource(as: video) == true { return }
         log.notice("[open] \(video.id), до него \(currentVideo?.id ?? "ничего")")
+        promises.opened()
         let old = currentVideo
         if old?.id != video.id { TrafficMeter.shared.startVideo() }
         startup = StartupReport()

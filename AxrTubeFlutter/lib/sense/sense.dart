@@ -1,0 +1,53 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../core/saved_map.dart';
+import '../player/playback.dart';
+import 'facts.dart';
+import 'playback_sense.dart';
+import 'screen_sense.dart';
+import 'touch_sense.dart';
+
+/// Самоконтроль: приложение само замечает, что ведёт себя не так, и пишет об этом в журнал. Правила общие
+/// для всех экранов, поэтому новый экран попадает под присмотр без единой строчки. Одни часы на всё: в покое
+/// стоят, в свёрнутом приложении смотрят только за звуком.
+class Sense {
+  Sense(Playback playback, SavedMap memory) : _playback = PlaybackSense(playback) {
+    Facts.shared = Facts(memory);
+    _touch.start();
+    _phases = AppLifecycleListener(onStateChange: _phase);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  static const _screenEvery = 3;
+
+  final PlaybackSense _playback;
+  final _screen = ScreenSense(), _touch = TouchSense();
+  late final AppLifecycleListener _phases;
+  late final Timer _timer;
+  bool _isOnScreen = true;
+  int _count = 0;
+
+  void _tick() {
+    final now = DateTime.now();
+    if (_playback.isNeeded) _playback.check(now, isOnScreen: _isOnScreen);
+    if (_isOnScreen && ++_count % _screenEvery == 0) _screen.check(now);
+  }
+
+  void _phase(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _isOnScreen = true;
+    if (state != AppLifecycleState.paused) return;
+    _isOnScreen = false;
+    _screen.sleep();
+    Facts.shared?.sleep();
+  }
+
+  void dispose() {
+    _timer.cancel();
+    _phases.dispose();
+    _touch.stop();
+    _playback.dispose();
+    Facts.shared = null;
+  }
+}

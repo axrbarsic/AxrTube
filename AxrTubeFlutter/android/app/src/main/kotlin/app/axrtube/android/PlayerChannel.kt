@@ -116,6 +116,17 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
         stopClock()
     }
 
+    /** Дошёл ли до экрана хоть один кадр этого ролика. */
+    private var isShown = false
+
+    override fun onRenderedFirstFrame() {
+        isShown = true
+    }
+
+    override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+        isShown = false
+    }
+
     override fun onVideoSizeChanged(size: VideoSize) = picture.resize(size.width, size.height)
 
     override fun onEvents(player: Player, events: Player.Events) = report()
@@ -130,6 +141,7 @@ class PlayerChannel(private val context: Context, textures: TextureRegistry) :
                 "ended" to (player.playbackState == Player.STATE_ENDED),
                 "video" to player.currentMediaItem?.mediaId,
                 "texture" to picture.id,
+                "shown" to isShown,
                 "width" to player.videoSize.width,
                 "height" to player.videoSize.height,
                 "buffered" to player.bufferedPosition,

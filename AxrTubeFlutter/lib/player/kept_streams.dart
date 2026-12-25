@@ -55,11 +55,16 @@ class KeptStreams {
     return null;
   }
 
+  /// Кэш замешкался — ролик открывается без него, а не ждёт вечно.
+  static const _patience = Duration(seconds: 2);
+
   /// То же, но только если ролик лежит целиком и в нужном виде: его можно играть, не дожидаясь YouTube.
   Future<PlayableSource?> whole(String videoId, {required bool audioOnly}) async {
     if (_notes[_key(videoId, audioOnly: audioOnly)] == null) return null;
     try {
-      return await _store.isWhole(videoId) ? await restore(videoId, audioOnly: audioOnly) : null;
+      return await _store.isWhole(videoId, audioOnly: audioOnly).timeout(_patience)
+          ? await restore(videoId, audioOnly: audioOnly)
+          : null;
     } on Exception {
       return null;
     }
@@ -67,7 +72,7 @@ class KeptStreams {
 
   Future<bool> _has(String videoId) async {
     try {
-      return await _store.has(videoId);
+      return await _store.has(videoId).timeout(_patience);
     } on Exception {
       return false;
     }

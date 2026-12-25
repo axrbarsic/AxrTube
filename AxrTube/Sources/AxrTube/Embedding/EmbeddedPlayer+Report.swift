@@ -132,6 +132,7 @@ extension EmbeddedPlayer {
             },
         ]
         news["video"] = source?.id
+        news["shown"] = screen.isShown
         news["error"] = problem
         if duration > 0 { news["duration"] = milliseconds(duration) }
         return news

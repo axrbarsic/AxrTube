@@ -16,9 +16,14 @@
   (стенограммы — в `effects/words`),
   рисунок в `android/app/src/main/assets/effects`. Посмотреть рисунок без телефона: `tool/effects/index.html`
   через любой локальный веб-сервер, запущенный в этой папке.
+- `lib/sense` — самоконтроль: обещания плеера, осмотр экрана, молчащие кнопки, собственные нормы времени.
 - `ios/Runner` — связь экранов с iPhone. Плеер, кэш, осциллографы и стенограммы там те же, что в приложении на Swift:
   их отдаёт пакет `../AxrTube`, папка `Embedding`.
 - Проверка: `flutter analyze && flutter test`.
+- «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
+  Сбой повторяется по номеру.
+- Сравнение с версией на Swift: `python3 ../Tools/check_parity.py` — по составу, `../Tools/pull_journal.sh` — по журналам
+  обеих версий с одного телефона.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
 - Файл для установки: `flutter build apk --release --target-platform android-arm64`.
 - Сборка для iPhone (iOS 26 или новее): `flutter build ios --release`. Команда и имя приложения берутся из

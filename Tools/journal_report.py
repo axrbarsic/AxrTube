@@ -11,6 +11,7 @@ import re
 import sys
 import zlib
 
+SEEN = ("Promise", "Sense", "Fact")
 BEFORE = 12  # сколько записей перед ошибкой показать
 
 
@@ -55,8 +56,8 @@ def main():
         if record["level"] != "notice":
             groups[kind(record)].append(place)
     counts = {key: sum(records[p].get("times") or 1 for p in places) for key, places in groups.items()}
-    # Невыполненные обещания важнее всего: это то, что заметил бы человек.
-    for key in sorted(groups, key=lambda k: (k[0] != "Promise", -counts[k])):
+    # Сначала то, что заметил бы человек: невыполненные обещания, беда на экране, необычная медлительность.
+    for key in sorted(groups, key=lambda k: (k[0] not in SEEN, -counts[k])):
         place = groups[key][-1]
         print(f"\n== {counts[key]} × {key[0]}: {key[1]}")
         for record in records[max(0, place - BEFORE):place + 1]:

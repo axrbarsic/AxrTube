@@ -12,6 +12,7 @@ extension PlaybackViewModel {
     func playbackStateChanged(from old: PlaybackState, to new: PlaybackState) {
         if !new.isPreparing { retryStatusMessage = nil }
         if old.name != new.name { log.notice("[state] \(old.name) → \(new.name) на \(Int(currentTime)) с") }
+        promises.changed(to: new)
         promises.follow(self)
         #if canImport(UIKit)
         // Экран не гаснет, пока играет или открывается ролик, а на паузе гаснет как обычно.

@@ -1,8 +1,12 @@
 /// Одна реплика субтитров.
 class Cue {
-  const Cue({required this.start, required this.end, required this.text, this.wordStarts});
+  const Cue({required this.start, required this.end, required this.text, this.wordStarts, Duration? shownAt})
+    : shownAt = shownAt ?? start;
 
   final Duration start, end;
+
+  /// Когда показать: фраза появляется, только когда почти вся прозвучала.
+  final Duration shownAt;
   final String text;
 
   /// Начало каждого слова; есть только у распознанной речи.
@@ -14,7 +18,7 @@ int cueAt(List<Cue> cues, Duration position) {
   var low = 0, high = cues.length;
   while (low < high) {
     final middle = (low + high) ~/ 2;
-    cues[middle].start <= position ? low = middle + 1 : high = middle;
+    cues[middle].shownAt <= position ? low = middle + 1 : high = middle;
   }
   return low - 1;
 }
@@ -49,7 +53,7 @@ abstract final class WebVtt {
     final cues = [
       for (final block in blocks)
         if (block.hasWordTimes)
-          ?_spoken(block)
+          ..._spoken(block)
         else if (!isRolling || block.end - block.start > _snapshot)
           if (_plain(block.lines.join('\n')).trim() case final shown when shown.isNotEmpty)
             Cue(start: block.start, end: block.end, text: shown),
@@ -60,11 +64,17 @@ abstract final class WebVtt {
       for (final (index, cue) in cues.indexed)
         Cue(
           start: cue.start,
-          end: index + 1 < cues.length ? cues[index + 1].start : cue.end,
+          end: index + 1 < cues.length ? _until(cue, cues[index + 1]) : cue.end,
           text: cue.text,
           wordStarts: cue.wordStarts,
+          shownAt: cue.shownAt,
         ),
     ];
+  }
+
+  static Duration _until(Cue cue, Cue next) {
+    final least = cue.shownAt + const Duration(milliseconds: 10);
+    return next.shownAt > least ? next.shownAt : least;
   }
 
   static List<_Block> _blocks(String text) {
@@ -94,10 +104,10 @@ abstract final class WebVtt {
     return Duration(milliseconds: (parts.fold(0.0, (sum, part) => sum * 60 + part!) * 1000).round());
   }
 
-  static Cue? _spoken(_Block block) {
+  static List<Cue> _spoken(_Block block) {
     // Прежние строки уже показаны прошлыми блоками, новые слова только в последней.
     final line = block.lines.last;
-    if (!line.contains(_wordTime)) return null;
+    if (!line.contains(_wordTime)) return const [];
     final words = <String>[], starts = <Duration>[];
     var from = 0, spokenAt = block.start;
     void add(String part) {
@@ -114,8 +124,31 @@ abstract final class WebVtt {
       spokenAt = _time(mark.group(1)) ?? spokenAt;
     }
     add(line.substring(from));
-    if (words.isEmpty) return null;
-    return Cue(start: starts.first, end: block.end, text: words.join(' '), wordStarts: starts);
+    return [
+      for (final (from, to) in _groups(starts)) _phrase(words.sublist(from, to), starts.sublist(from, to), block.end),
+    ];
+  }
+
+  /// Слова одной группы начинаются не дальше этого от первого: группа похожа на фразу и не убегает от звука.
+  static const _phraseSpan = Duration(milliseconds: 750);
+
+  /// Насколько раньше последнего слова можно показать всю группу.
+  static const _headStart = Duration(milliseconds: 200);
+
+  static Iterable<(int, int)> _groups(List<Duration> starts) sync* {
+    var from = 0;
+    for (var index = 1; index <= starts.length; index++) {
+      if (index < starts.length && starts[index] - starts[from] <= _phraseSpan) continue;
+      yield (from, index);
+      from = index;
+    }
+  }
+
+  static Cue _phrase(List<String> words, List<Duration> starts, Duration end) {
+    Duration later(Duration a, Duration b) => a > b ? a : b;
+    final first = starts.first, last = later(first, end - const Duration(milliseconds: 10));
+    final shown = later(first, starts.last - _headStart);
+    return Cue(start: first, end: end, text: words.join(' '), wordStarts: starts, shownAt: shown < last ? shown : last);
   }
 
   static const _symbols = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'", 'nbsp': ' '};

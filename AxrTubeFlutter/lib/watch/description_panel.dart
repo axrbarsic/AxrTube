@@ -77,11 +77,9 @@ class DescriptionPanel extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(value, maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ),
-        Text(
-          caption,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: look.secondary),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(caption, maxLines: 1, style: TextStyle(fontSize: 12, color: look.secondary)),
         ),
       ],
     ),

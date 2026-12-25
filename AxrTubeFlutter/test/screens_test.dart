@@ -5,19 +5,22 @@ import 'package:axrtube/app/services.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/player_screen.dart';
+import 'package:axrtube/sense/screen_sense.dart';
 import 'package:axrtube/settings/settings_screen.dart';
 import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/watch/watch_details.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_tube.dart';
 import 'fakes.dart';
+import 'fonts.dart';
 
 /// С `SCREEN_SHOTS=папка` сохраняет вид экранов, шрифты берёт из самого Flutter.
 Future<void> _shoot(WidgetTester tester, String name) async {
+  final view = ScreenSense.look()!;
+  expect(view.oddities.map((odd) => '${odd.what} ${odd.where}'), isEmpty, reason: 'экран $name: ${view.title}');
   final folder = Platform.environment['SCREEN_SHOTS'];
   if (folder == null) return;
   await tester.runAsync(() async {
@@ -28,28 +31,12 @@ Future<void> _shoot(WidgetTester tester, String name) async {
   });
 }
 
-Future<void> _loadFonts() async {
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root == null || !Platform.environment.containsKey('SCREEN_SHOTS')) return;
-  for (final (family, files) in [
-    ('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']),
-    ('MaterialIcons', ['MaterialIcons-Regular.otf']),
-  ]) {
-    final loader = FontLoader(family);
-    for (final file in files) {
-      final bytes = File('$root/bin/cache/artifacts/material_fonts/$file').readAsBytesSync();
-      loader.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
   late Directory folder;
   late FakePlayer player;
   late FakeDevice device;
   late Services services;
-  setUpAll(_loadFonts);
+  setUpAll(loadFonts);
   setUp(() {
     folder = temporaryFolder();
     (player, device) = (FakePlayer(), FakeDevice(folder));

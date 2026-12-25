@@ -25,7 +25,7 @@ class _Store implements StreamStore {
   @override
   Future<bool> has(String videoId) async => kept.contains(videoId);
   @override
-  Future<bool> isWhole(String videoId) async => whole.contains(videoId);
+  Future<bool> isWhole(String videoId, {required bool audioOnly}) async => whole.contains(videoId);
   @override
   Future<void> prepare(PlayableSource source) async => prepared.add(source.info.videoId);
   @override

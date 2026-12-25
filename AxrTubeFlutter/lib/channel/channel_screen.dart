@@ -25,7 +25,8 @@ class ChannelScreen extends StatefulWidget {
 
 class _ChannelScreenState extends State<ChannelScreen> {
   late final Services _services = Scope.of(context);
-  late final _videos = PagedFeed(_load), _shorts = PagedFeed(_loadShorts);
+  late final _videos = PagedFeed(_load, name: () => 'channel'),
+      _shorts = PagedFeed(_loadShorts, name: () => 'channel-shorts');
   Channel? _channel;
   bool _isShorts = false;
 

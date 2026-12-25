@@ -19,6 +19,10 @@ class StreamChannel(private val context: Context) : MethodChannel.MethodCallHand
         when (call.method) {
             "size" -> answer(result) { StreamCache.of(context).size }
             "has" -> answer(result) { StreamCache.of(context).has(StreamKeys.video(call.arguments as String)) }
+            "isWhole" -> {
+                val video = StreamKeys.video(call.argument<String>("id").orEmpty())
+                answer(result) { StreamCache.of(context).isWholeVideo(video, isSound = call.argument<Boolean>("sound") == true) }
+            }
             "limit" -> answer(result) { StreamCache.of(context).ceiling = (call.arguments as Number).toLong() * 1024 * 1024 }
             "clear" -> {
                 head.cancel()

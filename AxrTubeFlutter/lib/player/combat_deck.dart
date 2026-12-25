@@ -71,9 +71,15 @@ class CombatDeck extends StatelessWidget {
               spacing: 6,
               children: [
                 Icon(Icons.offline_bolt, size: 20, color: look.accent),
-                Text(
-                  'Боевой режим',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: look.accent),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Боевой режим',
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: look.accent),
+                    ),
+                  ),
                 ),
               ],
             ),

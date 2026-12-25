@@ -53,6 +53,12 @@ final class EmbeddedScreen {
         return true
     }
 
+    /// Дошёл ли кадр до экрана. `nil`, если места под видео сейчас нет или картинка ушла в окошко.
+    var isShown: Bool? {
+        guard !floating.isActive, places.allObjects.contains(where: { $0.window != nil }) else { return nil }
+        return picture.window != nil && picture.playerLayer.isReadyForDisplay && picture.bounds.width > 1 && picture.bounds.height > 1
+    }
+
     /// Через несколько секунд после начала пишет в журнал, дошла ли картинка до экрана.
     func watch(_ id: String) {
         check?.cancel()

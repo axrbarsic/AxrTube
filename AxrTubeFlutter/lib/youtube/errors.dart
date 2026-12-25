@@ -8,7 +8,26 @@ bool isOffline(Object error) =>
     error is http.ClientException || error is SocketException || error is TlsException || error is TimeoutException;
 
 /// Причина словами для экрана.
-String reasonOf(Object error) => isOffline(error) ? 'Нет связи. Проверьте интернет и повторите.' : '$error';
+String reasonOf(Object error) => isOffline(error) ? 'Нет связи. Проверьте интернет и повторите.' : _inRussian('$error');
+
+/// YouTube объясняет отказ на языке клиента, а он бывает только английским.
+String _inRussian(String reason) {
+  final low = reason.toLowerCase();
+  return _reasons.entries.where((known) => low.contains(known.key)).firstOrNull?.value ?? reason;
+}
+
+const _reasons = {
+  'members-only': 'Ролик только для спонсоров канала.',
+  'join this channel': 'Ролик только для спонсоров канала.',
+  'private video': 'Автор закрыл доступ к ролику.',
+  'video is private': 'Автор закрыл доступ к ролику.',
+  'has been removed': 'Ролик удалён.',
+  'no longer available': 'Ролик больше недоступен.',
+  'in your country': 'Ролик недоступен в вашей стране.',
+  'confirm your age': 'Ролик с возрастным ограничением: нужен вход.',
+  'video unavailable': 'Ролик недоступен.',
+  'video is unavailable': 'Ролик недоступен.',
+};
 
 /// Почему YouTube не отдал ролик или вход.
 sealed class TubeError implements Exception {

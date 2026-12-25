@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
+import '../sense/touch_sense.dart';
 import 'journal.dart';
 
 /// Единственный выход в сеть: считает принятые байты и записывает в журнал отказы и долгие ответы.
@@ -17,6 +18,7 @@ class MeteredClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    TouchSense.acted();
     final clock = Stopwatch()..start(), server = _server(request.url);
     try {
       final answer = await _inner.send(request);

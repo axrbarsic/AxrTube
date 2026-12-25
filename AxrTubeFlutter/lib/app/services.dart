@@ -33,6 +33,7 @@ import '../player/player.dart';
 import '../player/sponsors.dart';
 import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
+import '../sense/sense.dart';
 import '../settings/settings.dart';
 import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
@@ -125,6 +126,7 @@ class Services {
     Journal.shared = Journal(Directory('${folder.path}/journal'));
     final services = Services(device: device, player: SystemPlayer(), client: http.Client(), folder: folder);
     unawaited(AppWatch(device, services.memory).start());
+    services.sense = Sense(services.playback, SavedMap(File('${folder.path}/norms.json')));
     await services.account.restore();
     services._watchAccount();
     services.library.resume();
@@ -165,6 +167,7 @@ class Services {
   late final WatchTime watchTime;
   late final NextAhead nextAhead;
   late final BackgroundPause background;
+  late final Sense sense;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
 

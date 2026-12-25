@@ -4,6 +4,7 @@ import 'dart:io';
 
 import '../downloads/saved_sound.dart';
 import '../journal/journal.dart';
+import '../sense/facts.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
@@ -46,7 +47,8 @@ class Transcripts {
   Future<List<Cue>> of(String videoId) async {
     if (_recent[videoId] case final known?) return known;
     final offline = _saved(videoId)?.readCues() ?? const [];
-    final cues = _translated(videoId) ?? (offline.isNotEmpty ? offline : await _load(videoId));
+    final List<Cue> cues =
+        _translated(videoId) ?? (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));
     _remember(videoId, cues);
     if (!_isRussian(cues)) unawaited(_translateHere(videoId, cues));
     return cues;
@@ -106,7 +108,8 @@ class Transcripts {
       final texts = await translate(videoId, [for (final cue in cues) cue.text]);
       if (texts == null || texts.length != cues.length) return;
       final russian = [
-        for (final (index, cue) in cues.indexed) Cue(start: cue.start, end: cue.end, text: texts[index]),
+        for (final (index, cue) in cues.indexed)
+          Cue(start: cue.start, end: cue.end, text: texts[index], shownAt: cue.shownAt),
       ];
       _remember(videoId, russian);
       _keep(videoId, WebVtt.text(russian));

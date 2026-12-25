@@ -142,7 +142,8 @@ class WatchDetails extends StatelessWidget {
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.primary),
                     ),
                   ),
-                  if (page?.shortSubscribers case final count?)
+                  // При крупном шрифте всё не помещается, а имя канала важнее числа.
+                  if (page?.shortSubscribers case final count? when MediaQuery.textScalerOf(context).scale(10) < 12.5)
                     Text(count, style: TextStyle(fontSize: 12, color: look.secondary)),
                 ],
               ),

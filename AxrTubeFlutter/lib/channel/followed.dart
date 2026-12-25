@@ -111,6 +111,8 @@ class Followed extends ChangeNotifier {
   }
 
   Future<void> open() async {
+    // Экран зовёт отсюда, пока сам строится: сообщить ему новости можно только после этого.
+    await null;
     if (!_account.isSignedIn || !isLoaded && !isLoading) await refresh();
   }
 

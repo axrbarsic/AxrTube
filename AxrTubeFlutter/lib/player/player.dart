@@ -25,6 +25,7 @@ class PlayerState {
     this.kept = const [],
     this.isWhole = false,
     this.picture,
+    this.isShown,
     this.position = Duration.zero,
     this.duration,
     this.traffic = 0,
@@ -54,6 +55,7 @@ class PlayerState {
       ),
       _ => null,
     },
+    isShown: data['shown'] as bool?,
     position: Duration(milliseconds: data['position'] as int? ?? 0),
     duration: switch (data['duration']) {
       final int value => Duration(milliseconds: value),
@@ -107,6 +109,9 @@ class PlayerState {
 
   /// Картинка, если она есть у источника.
   final ({int texture, double aspect})? picture;
+
+  /// Дошёл ли кадр до экрана; `null`, если места под картинку сейчас нет.
+  final bool? isShown;
   final Duration? duration;
 
   /// Сколько байт пришло из сети на этот ролик.

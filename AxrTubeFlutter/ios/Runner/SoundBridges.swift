@@ -57,7 +57,9 @@ final class StreamBridge {
         switch call.method {
         case "size": return await EmbeddedStreams.size()
         case "has": return await EmbeddedStreams.has(call.arguments as? String ?? "")
-        case "isWhole": return await EmbeddedStreams.isWhole(call.arguments as? String ?? "")
+        case "isWhole": 
+            let asked = call.arguments as? [String: Any] ?? [:]
+            return await EmbeddedStreams.isWhole(asked["id"] as? String ?? "", sound: asked["sound"] as? Bool == true)
         case "limit": await EmbeddedStreams.setLimit(megabytes: (call.arguments as? NSNumber)?.intValue ?? 4096)
         case "clear": await EmbeddedStreams.clear()
         case "prepare":

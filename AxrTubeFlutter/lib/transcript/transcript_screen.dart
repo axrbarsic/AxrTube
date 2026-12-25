@@ -29,7 +29,8 @@ class TranscriptScreen extends StatefulWidget {
 }
 
 class _TranscriptScreenState extends State<TranscriptScreen> {
-  late Future<TranscriptBook> _book = _load();
+  // Экран могли закрыть раньше ответа: тогда об отказе говорить уже некому.
+  late Future<TranscriptBook> _book = _load()..ignore();
   bool _isCopied = false;
 
   Future<TranscriptBook> _load() async =>
@@ -62,7 +63,9 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             TooMany() => error.message,
             _ => 'Проверьте подключение и повторите загрузку.',
           },
-          onRetry: () => setState(() => _book = _load()),
+          onRetry: () => setState(() {
+            _book = _load()..ignore();
+          }),
         ),
       },
     ),

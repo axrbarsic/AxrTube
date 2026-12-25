@@ -19,7 +19,7 @@ class SearchModel extends ChangeNotifier {
   final Feeds _feeds;
   final Channels _channels;
   final SavedMap _memory;
-  late final results = PagedFeed(_load)..addListener(notifyListeners);
+  late final results = PagedFeed(_load, name: () => 'search')..addListener(notifyListeners);
   List<String> hints = const [];
   List<Channel> channels = const [];
   SearchFilter filter = const SearchFilter();

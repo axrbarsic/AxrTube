@@ -17,9 +17,11 @@ void main() {
         '00:00:03.000 --> 00:00:03.010\nпривет мой друг\n \n\n'
         '00:00:03.010 --> 00:00:05.000\nпривет мой друг\nкак<00:00:03.500><c> дела</c>\n';
     final cues = WebVtt.read(text);
-    expect(cues.map((cue) => cue.text), ['привет мой друг', 'как дела']);
-    expect(cues.first.wordStarts!.map((time) => time.inMilliseconds), [1000, 1500, 2000]);
-    expect(cues.first.end, cues.last.start);
+    expect(cues.map((cue) => cue.text), ['привет мой', 'друг', 'как дела']);
+    expect(cues.first.wordStarts!.map((time) => time.inMilliseconds), [1000, 1500]);
+    // Фраза появляется незадолго до последнего слова и держится до следующей.
+    expect(cues.first.shownAt, const Duration(milliseconds: 1300));
+    expect(cues.first.end, cues[1].shownAt);
   });
 
   test('мусор не роняет разбор', () {

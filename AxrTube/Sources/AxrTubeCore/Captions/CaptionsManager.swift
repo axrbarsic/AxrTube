@@ -25,7 +25,14 @@ public final class CaptionsManager {
     public internal(set) var captionCues: [CaptionCue] = []
     public internal(set) var currentCaptionCue: CaptionCue?
     public internal(set) var transcriptState = CaptionTranscriptState.loading {
-        didSet { if transcriptState != oldValue { log.notice("[text] \(oldValue) → \(transcriptState), реплик \(captionCues.count)") } }
+        didSet {
+            guard transcriptState != oldValue else { return }
+            log.notice("[text] \(oldValue) → \(transcriptState), реплик \(captionCues.count)")
+            if transcriptState == .loading { textFact = Fact("стенограмма") } else {
+                textFact?.finish(isFine: transcriptState != .failed)
+                textFact = nil
+            }
+        }
     }
     public internal(set) var transcriptSource: TranscriptSource?
     public internal(set) var transcriptBookState = TranscriptBookState.collecting
@@ -35,6 +42,7 @@ public final class CaptionsManager {
 
     // MARK: Работа
 
+    @ObservationIgnored private var textFact: Fact?
     @ObservationIgnored private(set) var captionFetchTask: Task<Void, Never>?
     @ObservationIgnored var russianTranslationTask: Task<Void, Never>?
     @ObservationIgnored var transcriptBookTask: Task<Void, Never>?

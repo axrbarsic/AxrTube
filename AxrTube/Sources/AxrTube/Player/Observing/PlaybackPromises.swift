@@ -14,6 +14,8 @@ final class PlaybackPromises {
     private var video: String?
     private var position: Double?
     private var checked: Date?
+    /// Сколько прошло от нажатия до звука.
+    private var start: Fact?
     /// Для проверок: какое обещание нарушено.
     var onBroken: ((String) -> Void)?
 
@@ -27,6 +29,14 @@ final class PlaybackPromises {
                 check(vm, at: Date())
             }
         }
+    }
+
+    func opened() { start = Fact("пуск") }
+
+    func changed(to state: PlaybackState) {
+        guard let start, state.isPlaying || state.error != nil else { return }
+        start.finish(isFine: state.error == nil)
+        self.start = nil
     }
 
     private func stop() {
