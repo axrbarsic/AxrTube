@@ -50,6 +50,7 @@ struct MainTabView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hasMiniPlayer)
+        .onChange(of: selectedTab) { old, new in AppLog(category: "Screen").notice("[tab] \(old.rawValue) → \(new.rawValue)") }
         .onChange(of: tabs) {
             selectedTab = selectedTab.resolved(hideShorts: !store.settings.showShorts, isCombat: store.settings.policy.isCombat)
         }

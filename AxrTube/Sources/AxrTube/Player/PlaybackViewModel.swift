@@ -118,6 +118,7 @@ public final class PlaybackViewModel {
     // MARK: Боевой режим
 
     @ObservationIgnored let combatRecovery = CombatRecoveryState()
+    @ObservationIgnored let promises = PlaybackPromises()
     @ObservationIgnored var combatHeadTask: Task<Void, Never>?
     @ObservationIgnored var upNextPrefetchedFor: String?
 

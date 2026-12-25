@@ -24,6 +24,7 @@ extension RouteController {
 
     func userPlay(reason: String) {
         guard let host else { return }
+        dropPendingSilenceHint()
         resumeTask?.cancel()
         cancelPauseClassification()
         endBackgroundTime()

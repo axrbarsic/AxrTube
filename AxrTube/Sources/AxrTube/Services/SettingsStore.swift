@@ -3,6 +3,8 @@ import Observation
 import SwiftUI
 import AxrTubeCore
 
+private let log = AppLog(category: "Settings")
+
 /// Настройки приложения. Любое изменение сразу записывается.
 @MainActor @Observable
 public final class SettingsStore {
@@ -12,6 +14,7 @@ public final class SettingsStore {
                 SavedStreamService.shared.autoDeleteDisabled()
             }
             if settings.combatMode != oldValue.combatMode { applyTrafficPolicy() }
+            if let changes = SettingsJournal.changes(from: oldValue, to: settings) { log.notice("[settings] \(changes)") }
             save()
         }
     }
@@ -32,6 +35,7 @@ public final class SettingsStore {
         let isOld = saved.settingsVersion < SettingsUpgrade.latest
         SettingsUpgrade.apply(to: &saved)
         settings = saved
+        log.notice("[settings] отличия от начальных: \(SettingsJournal.summary(saved))")
         if isOld { save() } else { shareAppearance() }
         applyTrafficPolicy()
     }

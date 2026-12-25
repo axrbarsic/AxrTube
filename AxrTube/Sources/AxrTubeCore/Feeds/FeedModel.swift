@@ -91,19 +91,27 @@ public final class FeedModel {
     private func load(asked: Bool) -> Task<Void, Never>? {
         guard canRead else { return nil }
         dates.stop()
-        let owner = owner, epoch = shelf?.currentEpoch ?? 0
+        let owner = owner, epoch = shelf?.currentEpoch ?? 0, began = Date()
         return loader.start(.first) { [self] in
-            if showsSaved, owner.awaitsKey { throw URLError(.notConnectedToInternet) }
-            let page = if kind == .subscriptions, !account.hasKey {
-                try await followedChannels(again: asked)
-            } else {
-                try await within(Self.firstPageLimit) { [kind, catalog] in try await Self.page(kind, after: nil, in: catalog) }
+            var answer: Result<Int, any Error> = .failure(CancellationError())
+            defer { FeedJournal.note(kind.shelfName, since: began, answer, onScreen: videos.count) }
+            do {
+                if showsSaved, owner.awaitsKey { throw URLError(.notConnectedToInternet) }
+                let page = if kind == .subscriptions, !account.hasKey {
+                    try await followedChannels(again: asked)
+                } else {
+                    try await within(Self.firstPageLimit) { [kind, catalog] in try await Self.page(kind, after: nil, in: catalog) }
+                }
+                try Task.checkCancellation()
+                (videos, showsSaved) = (inOrder(page.videos.new()), false)
+                shelf?.save(videos, as: kind.shelfName, of: owner, epoch: epoch)
+                cursor = PageCursor(startingAt: page.nextPageToken)
+                answer = .success(videos.count)
+                findDates(reordering: true)
+            } catch {
+                answer = .failure(error)
+                throw error
             }
-            try Task.checkCancellation()
-            (videos, showsSaved) = (inOrder(page.videos.new()), false)
-            shelf?.save(videos, as: kind.shelfName, of: owner, epoch: epoch)
-            cursor = PageCursor(startingAt: page.nextPageToken)
-            findDates(reordering: true)
         }
     }
 

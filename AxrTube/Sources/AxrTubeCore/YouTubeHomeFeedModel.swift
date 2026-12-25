@@ -136,13 +136,14 @@ public final class YouTubeHomeFeedModel {
         errorMessage = nil
         isLoading = true
         let chip = chip
-        let api = api, owner = owner, epoch = shelf?.currentEpoch ?? 0
+        let api = api, owner = owner, epoch = shelf?.currentEpoch ?? 0, began = Date()
         loadTask = Task { [weak self] in
             defer { completion?.finish() }
             let result = await Self.fetchFirstPage(chip: chip, api: api)
             guard let self, !Task.isCancelled, gen == self.generation else { return }
             self.pendingRefreshCompletion = nil
             self.isLoading = false
+            FeedJournal.note("home-\(chip.rawValue)", since: began, result.map(\.videos.count), onScreen: self.videos.count)
             switch result {
             case .success(let page):
                 self.shelf?.save(page.videos.new(), as: "home-\(chip.rawValue)", of: owner, epoch: epoch)

@@ -108,6 +108,17 @@ extension PlaybackState {
         }
     }
 
+    /// Для журнала.
+    var name: String {
+        switch self {
+        case .idle: "пусто"
+        case .preparing(let started): started ? "открывается" : "открывается на паузе"
+        case .playing: "играет"
+        case .paused: "пауза"
+        case .failed: "ошибка"
+        }
+    }
+
     var isPreparing: Bool { if case .preparing = self { true } else { false } }
     var error: Error? { if case .failed(let error) = self { error } else { nil } }
 }

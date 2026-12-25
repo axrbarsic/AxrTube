@@ -1,6 +1,8 @@
 import Foundation
 import Observation
 
+private let log = AppLog(category: "Text")
+
 /// Текст ролика: строка субтитров поверх видео, стенограмма и книга из неё.
 ///
 /// Русская дорожка YouTube берётся как есть, английская сначала переводится на телефоне.
@@ -22,7 +24,9 @@ public final class CaptionsManager {
     public var selectedCaption: CaptionTrack?
     public internal(set) var captionCues: [CaptionCue] = []
     public internal(set) var currentCaptionCue: CaptionCue?
-    public internal(set) var transcriptState = CaptionTranscriptState.loading
+    public internal(set) var transcriptState = CaptionTranscriptState.loading {
+        didSet { if transcriptState != oldValue { log.notice("[text] \(oldValue) → \(transcriptState), реплик \(captionCues.count)") } }
+    }
     public internal(set) var transcriptSource: TranscriptSource?
     public internal(set) var transcriptBookState = TranscriptBookState.collecting
     public internal(set) var transcriptBookResult: TranscriptBookResult?

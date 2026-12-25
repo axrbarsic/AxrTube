@@ -84,7 +84,23 @@ final class AudioDiagnostics: @unchecked Sendable {
             recoveryGeneration: recoveryGeneration
         ))
         schedulePersistence()
+        note(event, decision, session, player, effectiveError)
     }
+
+    /// То же самое в общий журнал: там события стоят по порядку с остальными и хранятся две недели.
+    private func note(_ event: String, _ decision: String?, _ session: AVAudioSession, _ player: AVPlayer?, _ error: NSError?) {
+        var parts = [event + (decision.map { " " + $0 } ?? ""), Self.outputs(session)]
+        if let player { parts.append("часы \(player.timeControlStatus.rawValue), элемент \(player.currentItem?.status.rawValue ?? -1)") }
+        if let error { parts.append("ошибка \(error.domain) \(error.code)") }
+        Self.log.notice(parts.joined(separator: " · "))
+    }
+
+    /// Вид устройства и короткая метка: наушник и машину можно различить, а имён в журнале нет.
+    private static func outputs(_ session: AVAudioSession) -> String {
+        session.currentRoute.outputs.map { "\($0.portType.rawValue)#\(hashItemID($0.uid).prefix(4))" }.joined(separator: "+")
+    }
+
+    private static let log = AppLog(category: "Audio")
 
     func snapshot() -> [AudioDiagnosticEvent] {
         ring.snapshot()

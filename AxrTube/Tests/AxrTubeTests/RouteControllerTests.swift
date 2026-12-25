@@ -137,6 +137,20 @@ struct RouteControllerTests {
         #expect(f.vm.player.currentItem === f.item)
     }
 
+    /// Нашёл хаос-тест: чужая просьба о тишине ждала своей секунды и глушила звук уже после нажатия «Пуск».
+    @Test func userPlayBeatsPendingSilenceHint() async throws {
+        let f = try await RouteFixture()
+        defer { f.close() }
+        f.route.userPause(reason: "test")
+        f.audio.send(.silenceHintBegan)
+        f.route.userPlay(reason: "test")
+        await f.settle()
+        #expect(f.vm.isPlaying && f.vm.player.rate > 0)
+        f.audio.send(.silenceHintEnded)
+        await f.settle()
+        #expect(f.vm.isPlaying && f.route.automaticResumeCount == 0)
+    }
+
     // MARK: - Диктовка и наушники
 
     @Test func microphonePauseIsNotUserPause() async throws {

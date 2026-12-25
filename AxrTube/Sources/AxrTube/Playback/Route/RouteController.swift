@@ -160,6 +160,14 @@ final class RouteController {
         }
     }
 
+    /// Просьба о тишине, пришедшая до нажатия «Пуск», уже не важна: иначе она заглушила бы звук после него.
+    func dropPendingSilenceHint() {
+        guard let pending = silenceHintTask else { return }
+        pending.cancel()
+        silenceHintTask = nil
+        record("secondaryHint.dropped", "user play")
+    }
+
     private func silenceHintEnded() {
         if let pending = silenceHintTask {
             pending.cancel()

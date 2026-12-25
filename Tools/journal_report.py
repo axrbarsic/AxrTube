@@ -11,7 +11,7 @@ import re
 import sys
 import zlib
 
-BEFORE = 6  # сколько записей перед ошибкой показать
+BEFORE = 12  # сколько записей перед ошибкой показать
 
 
 def read(folder, days):
@@ -35,7 +35,9 @@ def read(folder, days):
 
 def kind(record):
     """Одинаковые ошибки с разными числами и роликами считаются вместе."""
-    text = re.sub(r"\b(?=[\w-]*[\dA-Z_-])[\w-]{11}\b", "<ролик>", record["text"])
+    # После черты идёт снимок состояния: он каждый раз свой.
+    text = record["text"].split(" | ")[0]
+    text = re.sub(r"\b(?=[\w-]*[\dA-Z_-])[\w-]{11}\b", "<ролик>", text)
     return record["area"], re.sub(r"(?<!ответ )(?<!HTTP )\b\d+([.,]\d+)?", "N", text)
 
 
@@ -53,7 +55,8 @@ def main():
         if record["level"] != "notice":
             groups[kind(record)].append(place)
     counts = {key: sum(records[p].get("times") or 1 for p in places) for key, places in groups.items()}
-    for key in sorted(groups, key=lambda k: -counts[k]):
+    # Невыполненные обещания важнее всего: это то, что заметил бы человек.
+    for key in sorted(groups, key=lambda k: (k[0] != "Promise", -counts[k])):
         place = groups[key][-1]
         print(f"\n== {counts[key]} × {key[0]}: {key[1]}")
         for record in records[max(0, place - BEFORE):place + 1]:

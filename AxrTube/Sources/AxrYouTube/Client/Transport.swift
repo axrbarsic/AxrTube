@@ -67,11 +67,12 @@ extension InnerTubeAPI {
         body["context"] = call.context ?? client.context()
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        let began = Date()
         let (data, response) = try await session.data(for: request, call.purpose)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         let problem = JSON(answer)["error", "message"].string ?? ""
-        tubeLog.notice("/\(call.endpoint) \(client.name) \(status) \(problem)")
+        tubeLog.notice("/\(call.endpoint) \(client.name) \(status) \(Int(-began.timeIntervalSinceNow * 1000)) мс, \(data.count >> 10) КБ \(problem)")
         guard 200..<300 ~= status else { throw APIError.httpError(status) }
         guard let answer else { throw APIError.decodingError("Root JSON is not a dictionary") }
         return JSON(answer)
