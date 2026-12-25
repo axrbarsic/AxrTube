@@ -7,8 +7,6 @@ import AxrTubeCore
 /// Кусок стенограммы, набранный на одной картинке: несколько фраз до звучащей и после неё.
 /// Перебирается, только когда звучащая фраза подходит к краю куска.
 struct SheetPage: Sendable {
-    /// Сколько фраз лежит вокруг звучащей и как близко к краю она может подойти.
-    static let before = 5, reserve = 3
     static let margin: CGFloat = 18
 
     let style: SheetStyle
@@ -16,12 +14,17 @@ struct SheetPage: Sendable {
     let size: CGSize
     /// Место каждого слова: по фразам, начиная с `lines.lowerBound`.
     let words: [[CGRect]]
-    /// Непрозрачность букв, один байт на точку, строки сверху вниз.
+    /// Непрозрачность букв, строки сверху вниз. У кода за ней идёт номер краски: два байта на точку.
     let pixels: [UInt8]
-    let pixelWidth: Int, pixelHeight: Int
+    let channels: Int, pixelWidth: Int, pixelHeight: Int
+
+    init(style: SheetStyle, lines: Range<Int>, size: CGSize, words: [[CGRect]], pixels: [UInt8], channels: Int, pixelWidth: Int, pixelHeight: Int) {
+        (self.style, self.lines, self.size, self.words) = (style, lines, size, words)
+        (self.pixels, self.channels, self.pixelWidth, self.pixelHeight) = (pixels, channels, pixelWidth, pixelHeight)
+    }
 
     init?(_ transcript: SpokenTranscript, around line: Int, width: CGFloat, scale: CGFloat, style: SheetStyle = .strip) {
-        let lines = max(0, line - Self.before)..<min(transcript.lines.count, line + style.after + 1)
+        let lines = max(0, line - style.before)..<min(transcript.lines.count, line + style.after + 1)
         guard transcript.lines.indices.contains(line), width > Self.margin * 4, scale > 0 else { return nil }
         let font = Self.font(style.fontSize)
         let space = Self.width(of: Self.typeset(" ", font))
@@ -39,26 +42,32 @@ struct SheetPage: Sendable {
             top += style.rowHeight + style.lineGap
         }
         let size = CGSize(width: width, height: top)
-        (pixelWidth, pixelHeight) = (Int(width * scale), Int(top * scale))
-        guard pixelWidth > 0, pixelHeight > 0, let canvas = CGContext(
-            data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8, bytesPerRow: pixelWidth,
+        guard let ink = Self.canvas(size, scale: scale, draw: { canvas in
+            canvas.setFillColor(gray: 1, alpha: 1)
+            for (text, spot) in drawn {
+                canvas.textPosition = CGPoint(x: spot.x, y: top - spot.y)
+                CTLineDraw(text, canvas)
+            }
+        }) else { return nil }
+        self.init(style: style, lines: lines, size: size, words: placed, pixels: ink.pixels, channels: 1, pixelWidth: ink.width, pixelHeight: ink.height)
+    }
+
+    /// Рисунок в один байт на точку.
+    static func canvas(_ size: CGSize, scale: CGFloat, draw: (CGContext) -> Void) -> (pixels: [UInt8], width: Int, height: Int)? {
+        let width = Int(size.width * scale), height = Int(size.height * scale)
+        guard width > 0, height > 0, let canvas = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
         ) else { return nil }
         canvas.scaleBy(x: scale, y: scale)
-        canvas.setFillColor(gray: 1, alpha: 1)
-        for (text, spot) in drawn {
-            canvas.textPosition = CGPoint(x: spot.x, y: top - spot.y)
-            CTLineDraw(text, canvas)
-        }
-        guard let data = canvas.data else { return nil }
-        pixels = Array(UnsafeRawBufferPointer(start: data, count: pixelWidth * pixelHeight))
-        (self.style, self.lines, self.size, words) = (style, lines, size, placed)
+        draw(canvas)
+        return canvas.data.map { (Array(UnsafeRawBufferPointer(start: $0, count: width * height)), width, height) }
     }
 
     /// Хватит ли этого куска, когда звучит фраза `line`.
     func covers(_ line: Int, of count: Int) -> Bool {
-        lines.contains(line) && (lines.lowerBound == 0 || line - lines.lowerBound >= Self.reserve)
-            && (lines.upperBound == count || lines.upperBound - 1 - line >= Self.reserve)
+        lines.contains(line) && (lines.lowerBound == 0 || line - lines.lowerBound >= style.reserve)
+            && (lines.upperBound == count || lines.upperBound - 1 - line >= style.reserve)
     }
 
     func place(line: Int, word: Int) -> CGRect? {
@@ -74,9 +83,9 @@ struct SheetPage: Sendable {
     // MARK: Шрифт
 
     #if os(macOS)
-    private typealias PlatformFont = NSFont
+    typealias PlatformFont = NSFont
     #else
-    private typealias PlatformFont = UIFont
+    typealias PlatformFont = UIFont
     #endif
 
     private static func font(_ fontSize: CGFloat) -> CTFont {
@@ -86,7 +95,11 @@ struct SheetPage: Sendable {
         return (font ?? plain) as CTFont
     }
 
-    private static func typeset(_ text: String, _ font: CTFont) -> CTLine {
+    static func monospaced(_ fontSize: CGFloat, _ weight: PlatformFont.Weight) -> CTFont {
+        PlatformFont.monospacedSystemFont(ofSize: fontSize, weight: weight) as CTFont
+    }
+
+    static func typeset(_ text: String, _ font: CTFont) -> CTLine {
         let key = NSAttributedString.Key(kCTFontAttributeName as String)
         let white = NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [key: font, white: true]))

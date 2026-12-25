@@ -6,13 +6,16 @@ import Foundation
 /// с меткой времени у каждого. Между такими блоками стоят снимки по 10 мс,
 /// которые только повторяют текст.
 public enum WebVTT {
-    public static func load(_ url: URL, session: TrafficSession = .shared, gate: CaptionGate = .shared) async throws -> [CaptionCue] {
-        if url.isFileURL { return cues(in: try String(contentsOf: url, encoding: .utf8)) }
-        var request = URLRequest(url: url)
-        request.setValue("text/vtt, */*", forHTTPHeaderField: "Accept")
-        let data = try await gate.data(for: request, session: session)
-        guard let text = String(data: data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
-        return cues(in: text)
+    /// Простая запись реплик, которую читает `cues(in:)`: так текст лежит на полке телефона.
+    package static func text(_ cues: [CaptionCue]) -> String {
+        func clock(_ time: TimeInterval) -> String {
+            let total = Int((max(time, 0) * 1000).rounded())
+            return String(format: "%02d:%02d:%02d.%03d", total / 3_600_000, total / 60_000 % 60, total / 1000 % 60, total % 1000)
+        }
+        func safe(_ text: String) -> String {
+            text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
+        }
+        return "WEBVTT\n\n" + cues.map { "\(clock($0.startTime)) --> \(clock($0.endTime))\n\(safe($0.text))\n" }.joined(separator: "\n")
     }
 
     public static func cues(in text: String) -> [CaptionCue] {

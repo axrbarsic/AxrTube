@@ -12,12 +12,12 @@ struct SheetScope: UIViewRepresentable {
         let isPlaying: Bool, isVisible: Bool
     }
 
-    let transcript: SpokenTranscript
+    let script: any SheetScript
     let line: Int?
     let word: Int?
     let voice: Voice
     let style: SheetStyle
-    let jump: (SpokenLine) -> Void
+    let jump: (Int) -> Void
     /// Двумя пальцами развели (`true`) или свели.
     let pinch: (Bool) -> Void
     /// Видеочип отказался: вместо полотна покажут спокойный список.
@@ -44,7 +44,7 @@ struct SheetScope: UIViewRepresentable {
 
     func updateUIView(_ view: MTKView, context: Context) {
         (context.coordinator.jump, context.coordinator.pinch) = (jump, pinch)
-        context.coordinator.show(view, transcript: transcript, line: line, word: word, voice: voice, palette: palette)
+        context.coordinator.show(view, script: script, line: line, word: word, voice: voice, palette: palette)
     }
 
     static func dismantleUIView(_ view: MTKView, coordinator: SheetPainter) {

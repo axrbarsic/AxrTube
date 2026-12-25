@@ -251,7 +251,7 @@ struct PlayerTranscriptPanel: View {
         statusView(
             icon: "exclamationmark.triangle.fill",
             title: "Не удалось получить стенограмму",
-            detail: CaptionGate.shared.closedUntil.map {
+            detail: CaptionSource.shared.pausedUntil.map {
                 "YouTube временно не отдаёт тексты. Лучше попробовать после \($0.formatted(date: .omitted, time: .shortened))."
             } ?? "Повторите загрузку субтитров или подготовку текста.",
             retryTitle: "Повторить"

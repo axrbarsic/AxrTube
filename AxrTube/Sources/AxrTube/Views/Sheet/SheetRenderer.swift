@@ -62,13 +62,13 @@ final class SheetRenderer {
     }
 
     func show(_ page: SheetPage) {
-        let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: page.pixelWidth,
+        let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: page.channels == 2 ? .rg8Unorm : .r8Unorm, width: page.pixelWidth,
                                                             height: page.pixelHeight, mipmapped: false)
         guard let texture = device.makeTexture(descriptor: info) else { return }
         page.pixels.withUnsafeBytes { bytes in
             guard let start = bytes.baseAddress else { return }
             texture.replace(region: MTLRegionMake2D(0, 0, page.pixelWidth, page.pixelHeight), mipmapLevel: 0,
-                            withBytes: start, bytesPerRow: page.pixelWidth)
+                            withBytes: start, bytesPerRow: page.pixelWidth * page.channels)
         }
         (ink, inkSize) = (texture, SIMD2(Float(page.size.width), Float(page.size.height)))
     }

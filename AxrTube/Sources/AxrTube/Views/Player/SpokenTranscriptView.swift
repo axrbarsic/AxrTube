@@ -16,6 +16,7 @@ struct SpokenTranscriptView: View {
     let toggle: () -> Void
 
     @State private var model = SpokenTranscriptModel()
+    @State private var reader = CodeReader.shared
     @State private var isHeld = false
     @State private var release: Task<Void, Never>?
     @State private var sheetFailed = false
@@ -28,14 +29,20 @@ struct SpokenTranscriptView: View {
 
     var body: some View {
         Group {
-            if model.transcript.lines.isEmpty { note } else if isSheet { sheet.id(attempt) } else { text }
+            if showsCode { code.id(attempt) } else if model.transcript.lines.isEmpty { note } else if isSheet { sheet.id(attempt) } else { text }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(place == .strip ? YTColor.chip : YTColor.background)
         .overlay(alignment: .topTrailing) { buttons }
         .clipShape(.rect(cornerRadius: place == .strip ? 12 : 0, style: .continuous))
         // Текст загружает полоса: сцена открывается поверх неё.
-        .task(id: vm.currentVideo?.id) { if place == .strip { await vm.loadSpokenTranscript() } }
+        .task(id: Need(video: vm.currentVideo?.id, isText: needsText)) {
+            if place == .strip, needsText { await vm.loadSpokenTranscript() }
+        }
+        .task(id: Pace(isPlaying: vm.isPlaying, isOnScreen: isOnScreen && showsCode, seek: nil, lines: 0)) {
+            if showsCode { await reader.prepare() }
+            if showsCode, isOnScreen, vm.isPlaying { await reader.read() }
+        }
         .onChange(of: vm.captionsManager.captionCues, initial: true) { _, cues in model.show(cues) }
         .task(id: Pace(isPlaying: vm.isPlaying, isOnScreen: isOnScreen, seek: vm.pendingSeekTarget, lines: model.transcript.lines.count)) {
             // На заблокированном экране слова никто не видит.
@@ -54,7 +61,7 @@ struct SpokenTranscriptView: View {
 
     private var buttons: some View {
         HStack(spacing: 0) {
-            if isSheet, !model.transcript.lines.isEmpty {
+            if isSheet, showsCode || !model.transcript.lines.isEmpty {
                 button(nextIcon,
                        "Вид стенограммы: \(store.settings.transcriptStyle.displayName)", "combat.transcriptStyle") {
                     store.settings.transcriptStyle = store.settings.transcriptStyle.next
@@ -71,6 +78,7 @@ struct SpokenTranscriptView: View {
         switch store.settings.transcriptStyle.next {
         case .sea: "sparkles"
         case .wall: "text.justify"
+        case .code: "chevron.left.forwardslash.chevron.right"
         case .sheet, .calm: "water.waves"
         }
     }
@@ -92,6 +100,27 @@ struct SpokenTranscriptView: View {
         .buttonStyle(YTPressStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier(name)
+    }
+
+    private struct Need: Equatable {
+        let video: String?
+        let isText: Bool
+    }
+
+    /// Пока внизу бежит код, текст ролика никому не нужен: YouTube о нём не спрашиваем.
+    private var needsText: Bool { store.settings.transcriptStyle != .code || !isSheet || reader.isMissing }
+
+    /// Код выбран сам по себе или занимает место стенограммы, которой у ролика нет.
+    private var showsCode: Bool {
+        guard isSheet, !reader.isMissing else { return false }
+        return store.settings.transcriptStyle == .code || (model.transcript.lines.isEmpty && hasNoText)
+    }
+
+    private var hasNoText: Bool {
+        switch vm.captionsManager.transcriptState {
+        case .unavailable, .translationUnsupported, .failed, .translationRetryable: true
+        default: false
+        }
     }
 
     private struct Pace: Equatable {
@@ -119,8 +148,19 @@ struct SpokenTranscriptView: View {
             SeaScope(transcript: model.transcript, voice: voice, time: { [vm] in vm.spokenTime },
                      jump: jump, pinch: pinch, failed: retry)
         } else {
-            SheetScope(transcript: model.transcript, line: model.line, word: model.word, voice: voice,
-                       style: place == .strip ? .strip : .stage, jump: jump, pinch: pinch, failed: retry)
+            SheetScope(script: model.transcript, line: model.line, word: model.word, voice: voice, style: place == .strip ? .strip : .stage,
+                       jump: { [model] in jump(to: model.transcript.lines[$0]) }, pinch: pinch, failed: retry)
+        }
+    }
+
+    /// Код приложения на том же полотне. Перематывать по нему нечего, поэтому касание только тянет резину.
+    @ViewBuilder private var code: some View {
+        if let tape = reader.tape {
+            SheetScope(script: tape, line: reader.line, word: reader.word, voice: voice, style: place == .strip ? .codeStrip : .codeStage,
+                       jump: { _ in }, pinch: { opens in if opens == (place == .strip) { toggle() } }, failed: retry)
+                .overlay(alignment: .bottom) {
+                    if store.settings.transcriptStyle != .code { note.background(YTColor.background.opacity(0.72), in: .capsule).padding(8) }
+                }
         }
     }
 
@@ -188,7 +228,7 @@ struct SpokenTranscriptView: View {
     }
 
     private var note: some View {
-        let pause = CaptionGate.shared.closedUntil?.formatted(date: .omitted, time: .shortened)
+        let pause = CaptionSource.shared.pausedUntil?.formatted(date: .omitted, time: .shortened)
         let (message, isBusy): (String, Bool) = switch vm.captionsManager.transcriptState {
         case .unavailable, .translationUnsupported: ("У этого ролика нет текста", false)
         case .failed:
@@ -206,10 +246,11 @@ struct SpokenTranscriptView: View {
                     .foregroundStyle(YTColor.accent)
             }
         }
-        .font(.subheadline)
+        .font(showsCode ? .caption : .subheadline)
         .foregroundStyle(YTColor.secondaryText)
         .multilineTextAlignment(.center)
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, showsCode ? 8 : 16)
     }
 }
 #endif

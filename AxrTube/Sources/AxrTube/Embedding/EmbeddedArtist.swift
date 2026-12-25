@@ -57,10 +57,15 @@ final class ScopeArtist: EmbeddedArtist {
 final class SheetArtist: EmbeddedArtist {
     var onJump: ((TimeInterval) -> Void)?
     private let painter: SheetPainter
+    private var lines: [SpokenLine] = []
 
     init(_ style: SheetStyle, _ player: EmbeddedPlayer) {
         painter = SheetPainter(style: style)
-        painter.jump = { [weak self] in self?.onJump?($0.start) }
+        painter.jump = { [weak self] in self?.jump(to: $0) }
+    }
+
+    private func jump(to line: Int) {
+        if lines.indices.contains(line) { onJump?(lines[line].start) }
     }
 
     func start(_ view: MTKView, failed: @escaping () -> Void) {
@@ -74,7 +79,8 @@ final class SheetArtist: EmbeddedArtist {
     }
 
     func show(_ scene: EmbeddedScene, on view: MTKView) {
-        painter.show(view, transcript: scene.transcript, line: scene.line, word: scene.word, voice: scene.voice, palette: scene.palette)
+        lines = scene.transcript.lines
+        painter.show(view, script: scene.transcript, line: scene.line, word: scene.word, voice: scene.voice, palette: scene.palette)
     }
 
     func stop() { painter.stop() }

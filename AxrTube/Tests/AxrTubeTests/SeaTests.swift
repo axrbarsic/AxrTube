@@ -106,7 +106,7 @@ import Testing
     @Test func removedCarpetFallsBackToJelly() throws {
         let settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"transcriptStyle":"carpet"}"#.utf8))
         #expect(settings.transcriptStyle == .sheet)
-        let styles = sequence(first: AppSettings.TranscriptStyle.sheet, next: \.next).prefix(4)
-        #expect(Array(styles) == [.sheet, .sea, .wall, .sheet])
+        let styles = sequence(first: AppSettings.TranscriptStyle.sheet, next: \.next).prefix(5)
+        #expect(Array(styles) == [.sheet, .sea, .wall, .code, .sheet])
     }
 }

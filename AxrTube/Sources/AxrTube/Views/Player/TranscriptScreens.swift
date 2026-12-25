@@ -72,7 +72,7 @@ struct SavedVideoTranscriptPanel: View {
     var body: some View {
         PlayerTranscriptPanel(captions: transcript.captions, videoTitle: video.title,
                               onSeek: { _ in }, onRetry: {
-                                  CaptionGate.shared.allowOnce()
+                                  CaptionSource.shared.allowOnce()
                                   retryID += 1
                               }, onDismiss: onDismiss)
             .task(id: retryID) { await transcript.load(video, api: api) }

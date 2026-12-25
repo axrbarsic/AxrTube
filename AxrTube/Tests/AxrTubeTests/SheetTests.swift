@@ -22,18 +22,19 @@ import Testing
 
         private let size: SIMD2<Float>
 
-        init?(scale: Int = 1, style: SheetStyle = .strip, size: SIMD2<Float> = SheetTests.size) async throws {
+        init?(scale: Int = 1, style: SheetStyle = .strip, size: SIMD2<Float> = SheetTests.size,
+              script: any SheetScript = SheetTests.script, line: Int = 10) async throws {
             self.size = size
             let width = Int(size.x), height = Int(size.y)
             guard let device = MTLCreateSystemDefaultDevice() else { return nil }
             renderer = try await SheetRenderer(device: device, style: style)
-            page = try #require(SheetPage(SheetTests.script, around: 10, width: CGFloat(width), scale: CGFloat(scale), style: style))
+            page = try #require(script.page(around: line, width: CGFloat(width), scale: CGFloat(scale), style: style))
             renderer.show(page)
             let info = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: FogRenderer.pixelFormat, width: width * scale, height: height * scale, mipmapped: false)
             info.usage = .renderTarget
             info.storageMode = .shared
             texture = try #require(device.makeTexture(descriptor: info))
-            let first = try #require(page.place(line: 10, word: 0))
+            let first = try #require(page.place(line: line, word: 0))
             sheet.jump(to: first, height: CGFloat(size.y))
         }
 

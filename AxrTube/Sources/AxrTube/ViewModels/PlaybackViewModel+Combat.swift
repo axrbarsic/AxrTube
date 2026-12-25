@@ -172,7 +172,7 @@ extension PlaybackViewModel {
     /// «Повторить» у стенограммы: заново запрашивается только текст, ролик играет дальше.
     func retryTranscript() async {
         AppLog(category: "Text").notice("[text] повтор по нажатию")
-        CaptionGate.shared.allowOnce()
+        CaptionSource.shared.allowOnce()
         await loadTranscript()
     }
 

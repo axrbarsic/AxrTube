@@ -55,14 +55,14 @@ struct SheetState {
     // MARK: Слово
 
     /// Плашка переходит на новое слово, а оно толкает полотно тем сильнее, чем громче голос.
-    mutating func say(_ place: CGRect, level: Float, isSpoken: Bool = true, height: CGFloat) {
+    mutating func say(_ place: CGRect, level: Float, isSpoken: Bool = true, height: CGFloat, force: Float = 1) {
         self.isSpoken = isSpoken
         guard goal != place else { return }
         if abs(Self.scroll(to: place, height: height) - scroll) > Float(height) * 1.5 { return jump(to: place, height: height) }
         let sameRow = goal.map { abs($0.minY - place.minY) < 1 } ?? false
         if !sameRow { plate = place }
         goal = place
-        knock = 40 + 260 * level
+        knock = (40 + 260 * level) * force
         stir()
     }
 

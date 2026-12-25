@@ -42,14 +42,15 @@ public extension AppSettings {
 
     /// Вид бегущей стенограммы в боевом режиме.
     enum TranscriptStyle: String, Codable, CaseIterable, Sendable {
-        case sheet, sea, wall, calm
+        case sheet, sea, wall, code, calm
 
         /// Кнопка на стенограмме перебирает живые виды по кругу, спокойный выбирают в настройках.
         public var next: Self {
             switch self {
             case .sheet: .sea
             case .sea: .wall
-            case .wall, .calm: .sheet
+            case .wall: .code
+            case .code, .calm: .sheet
             }
         }
 
@@ -58,6 +59,7 @@ public extension AppSettings {
             case .sheet: "Желе"
             case .sea: "Море слов"
             case .wall: "Монолит"
+            case .code: "Код"
             case .calm: "Спокойный"
             }
         }

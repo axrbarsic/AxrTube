@@ -8,7 +8,7 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     /// Короче и ближе этого касание считается нажатием на фразу.
     private static let tapTime = 0.3, tapReach: CGFloat = 10
 
-    var jump: (SpokenLine) -> Void = { _ in }
+    var jump: (Int) -> Void = { _ in }
     var pinch: (Bool) -> Void = { _ in }
 
     private let style: SheetStyle
@@ -18,7 +18,7 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     private var sheet = SheetState(), fog = FogState()
     private var page: SheetPage?
     private var palette = FogPalette.dark
-    private var transcript = SpokenTranscript(cues: [])
+    private var script: any SheetScript = SpokenTranscript(cues: [])
     private var line: Int?, word: Int?
     private var voice: SheetScope.Voice?
     private var needsPage = false
@@ -58,8 +58,9 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
         typesetting?.cancel()
     }
 
-    func show(_ view: MTKView, transcript: SpokenTranscript, line: Int?, word: Int?, voice: SheetScope.Voice, palette: FogPalette) {
-        if transcript != self.transcript { (self.transcript, needsPage) = (transcript, true) }
+    func show(_ view: MTKView, script: any SheetScript, line: Int?, word: Int?, voice: SheetScope.Voice, palette: FogPalette) {
+        if !script.isSame(as: self.script) { needsPage = true }
+        self.script = script
         (self.line, self.word, self.voice, self.palette) = (line, word, voice, palette)
         view.clearColor = palette.backdrop
         driver.synchronize(videoID: voice.videoID, time: voice.time, duration: voice.duration,
@@ -113,31 +114,31 @@ final class SheetPainter: NSObject, EffectPainter, UIGestureRecognizerDelegate {
     }
 
     private func seek(to point: CGPoint) {
-        guard let line = page?.line(at: point.y + CGFloat(sheet.scroll)), transcript.lines.indices.contains(line) else { return }
-        jump(transcript.lines[line])
+        guard let line = page?.line(at: point.y + CGFloat(sheet.scroll)), 0..<script.count ~= line else { return }
+        jump(line)
     }
 
     // MARK: Текст
 
     /// Держит звучащее слово в набранном куске. Соседний кусок подменяется незаметно, далёкий открывается сразу.
     private func follow(_ size: CGSize, scale: CGFloat) {
-        let line = min(line ?? 0, transcript.lines.count - 1)
+        let line = min(line ?? 0, script.count - 1)
         guard line >= 0 else { return }
-        if needsPage || page?.size.width != size.width || page?.covers(line, of: transcript.lines.count) != true {
+        if needsPage || page?.size.width != size.width || page?.covers(line, of: script.count) != true {
             typeset(around: line, size, scale: scale)
         }
         guard let place = page?.place(line: line, word: word ?? 0) else { return }
-        sheet.say(place, level: fog.level, isSpoken: self.line != nil && word != nil, height: size.height)
+        sheet.say(place, level: fog.level, isSpoken: self.line != nil && word != nil, height: size.height, force: style.knock)
     }
 
     /// Набор занимает почти целый кадр, поэтому идёт в стороне, а полотно тем временем движется.
     private func typeset(around line: Int, _ size: CGSize, scale: CGFloat) {
         guard typesetting == nil else { return }
         needsPage = false
-        let transcript = transcript, style = style
+        let script = script, style = style
         typesetting = Task { [weak self] in
             let fresh = await Task.detached(priority: .userInitiated) {
-                SheetPage(transcript, around: line, width: size.width, scale: scale, style: style)
+                script.page(around: line, width: size.width, scale: scale, style: style)
             }.value
             guard let self, !Task.isCancelled else { return }
             typesetting = nil

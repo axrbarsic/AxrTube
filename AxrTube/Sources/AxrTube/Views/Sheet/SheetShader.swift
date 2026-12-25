@@ -14,6 +14,8 @@ enum SheetShader {
     struct Node { float4 shift, speed; };
     constexpr sampler inkSampler(filter::linear, address::clamp_to_zero);
     constexpr sampler airSampler(filter::linear, address::clamp_to_edge);
+    constant bool isCode = \(style.isCode);
+    constexpr sampler dyeSampler(filter::nearest, address::clamp_to_edge);
     constant int columns = \(style.columns), rows = \(style.rows);
 
     /// Полотно шире окна: когда его тянут, голых краёв не видно.
@@ -148,6 +150,15 @@ enum SheetShader {
         return mix(s.colors[low].rgb, s.colors[low + 1].rgb, at - float(low));
     }
 
+    /// Краска слова: оттенок и насколько оно светлее или темнее соседей. Порядок тот же, что у `CodeInk`.
+    static float4 dye(texture2d<float> page, constant Sheet &s, float2 at) {
+        const float4 dyes[9] = {
+            float4(1, 1, 1, 0), float4(1, 1, 1, 0), float4(1.25, 1.0, 1.05, 0.14), float4(0.55, 0.96, 1.5, 0.03), float4(1.05, 1.0, 0.62, 0.03),
+            float4(1.35, 1.0, 0.3, -0.04), float4(1.3, 0.96, 0.5, 0.02), float4(0.9, 0.85, 1.0, -0.2), float4(1, 1, 1, -0.12)
+        };
+        return dyes[clamp(int(page.sample(dyeSampler, (at + float2(0, s.scroll)) / s.page).y * 8.0 + 0.5), 0, 8)];
+    }
+
     fragment float4 sheetColor(Point in [[stage_in]], constant Sheet &s [[buffer(0)]],
                                texture2d<float> page [[texture(0)]], texture2d<float> air [[texture(1)]]) {
         float2 at = in.at;
@@ -182,10 +193,18 @@ enum SheetShader {
         color = mix(color, tone(s, 0.62), halo * (1.0 - plate));
 
         bool said = at.y < s.plate.y || (at.y < s.plate.y + s.plate.w && at.x < s.plate.x);
-        float3 word = tone(s, (said ? 0.86 : 0.50) + 0.35 * shine);
+        float4 paint = isCode ? dye(page, s, at) : float4(1, 1, 1, 0);
+        float3 word = min(tone(s, (said ? 0.86 : isCode ? 0.62 : 0.50) + paint.a + 0.35 * shine) * paint.rgb, 1.0);
         color = mix(color, mix(word, word * s.colors[1].rgb, 0.3 * shade), letters * (1.0 - plate) * mix(1.0, 0.8, t));
         float3 lit = mix(tone(s, 0.75 + 0.2 * shine), s.colors[0].rgb, clear);
         color = mix(color, lit, plate);
+        // Курсор стоит за читаемым словом и вспыхивает на громком звуке.
+        if (isCode) {
+            float2 caret = abs(at - float2(s.plate.x + s.plate.z + 7.0, middle(s).y)) - float2(1.1, s.plate.w * 0.5 + 1.0);
+            float reach = max(caret.x, caret.y);
+            color = mix(color, tone(s, 1.0), smoothstep(0.6, -0.4, reach) * s.glow);
+            color += tone(s, 0.75) * exp(-max(reach, 0.0) / 5.0) * (0.12 + 0.3 * s.hit) * s.glow * (1.0 - plate);
+        }
 
         // Дым от сказанных слов: плотные клубы светлее, края прозрачны.
         float2 drift = (float2(noise(at / 11.0 + s.time * 0.3), noise(at / 11.0 + 9.0 - s.time * 0.3)) - 0.5) * 5.0;

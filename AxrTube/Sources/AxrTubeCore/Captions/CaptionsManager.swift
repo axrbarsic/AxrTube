@@ -55,7 +55,7 @@ public final class CaptionsManager {
     let transcriptBookLoader: TranscriptBookLoader?
 
     public init(
-        cueLoader: @escaping CueLoader = { try await WebVTT.load($0) },
+        cueLoader: @escaping CueLoader = { try await CaptionSource.shared.cues($0) },
         russianTranscriptLoader: RussianTranscriptLoader? = nil,
         russianTranscriptPriorityUpdater: RussianTranscriptPriorityUpdater? = nil,
         transcriptBookLoader: TranscriptBookLoader? = nil
