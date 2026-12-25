@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../youtube/errors.dart';
 import '../journal/journal.dart';
 
 import 'channel.dart';
@@ -51,7 +52,7 @@ class RelationModel extends ChangeNotifier {
     } on Exception catch (error) {
       if (video == _videoId) {
         relation = before;
-        problem = '$error';
+        problem = reasonOf(error);
       }
     }
     _isBusy = false;

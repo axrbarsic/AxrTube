@@ -76,7 +76,7 @@ class Account extends ChangeNotifier {
       if (session != _session) return;
       code = null;
       isStarting = false;
-      problem = '$error';
+      problem = reasonOf(error);
       notifyListeners();
     }
   }

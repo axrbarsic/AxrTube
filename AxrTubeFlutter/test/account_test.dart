@@ -26,6 +26,7 @@ import 'fakes.dart';
       default:
         asked[0]++;
         final (status, body) = answers.removeAt(0);
+        if (status == 0) throw http.ClientException('Failed host lookup', request.url);
         return http.Response(jsonEncode(body), status);
     }
   });
@@ -42,6 +43,23 @@ void main() {
     expect(device.secrets, {'refresh': 'r'});
     await account_.signOut();
     expect((account_.isSignedIn, await account_.token(), device.secrets.isEmpty), (false, null, true));
+  });
+
+  test('пока код вводят в браузере, сеть может пропадать', () async {
+    final (account_, device, asked) = account([
+      (0, {}),
+      (400, {'error': 'authorization_pending'}),
+      (0, {}),
+      granted,
+    ]);
+    await account_.signIn();
+    expect((account_.isSignedIn, account_.problem, asked.single), (true, null, 4));
+    expect(device.secrets, {'refresh': 'r'});
+  });
+
+  test('обрыв связи на экране назван словами', () {
+    expect(reasonOf(http.ClientException('Failed host lookup')), startsWith('Нет связи'));
+    expect(reasonOf(const SignInRequired('Вход отклонён')), 'Вход отклонён');
   });
 
   test('после перезапуска ключ продлевается один раз на все запросы', () async {

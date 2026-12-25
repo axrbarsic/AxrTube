@@ -203,7 +203,7 @@ class Playback extends ChangeNotifier {
       if (speed != 1) await player.setSpeed(speed);
     } on Exception catch (error) {
       if (opening != _opening) return;
-      problem = '$error';
+      problem = reasonOf(error);
       const AppLog('Player').error('${video.id}: $error');
       needsSignIn = error is SignInRequired;
     }

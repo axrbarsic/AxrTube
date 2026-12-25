@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../youtube/errors.dart';
 import '../account/account.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
@@ -132,7 +133,7 @@ class Followed extends ChangeNotifier {
       isLoaded = true;
     } on Exception catch (error) {
       if (round != _round) return;
-      problem = '$error';
+      problem = reasonOf(error);
     }
     isLoading = false;
     notifyListeners();

@@ -24,6 +24,8 @@ class DeviceSignIn {
       'openid http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content '
       'https://www.googleapis.com/auth/youtube';
 
+  static const _patience = Duration(seconds: 15);
+
   final http.Client _http;
   final Future<void> Function(Duration) pause;
   TvKeys? _keys;
@@ -49,10 +51,18 @@ class DeviceSignIn {
     while (DateTime.now().isBefore(code.expires)) {
       await pause(interval);
       if (isCancelled?.call() ?? false) return null;
-      final (status, answer) = await _token({
-        'code': code.device,
-        'grant_type': 'http://oauth.net/grant_type/device/1.0',
-      });
+      final int status;
+      final Json answer;
+      try {
+        (status, answer) = await _token({
+          'code': code.device,
+          'grant_type': 'http://oauth.net/grant_type/device/1.0',
+        }).timeout(_patience);
+      } on Exception catch (error) {
+        // Код вводят в браузере, а свёрнутому приложению Android отключает сеть. Вернутся — спросим снова.
+        if (isOffline(error)) continue;
+        rethrow;
+      }
       switch (answer['error'].string) {
         case 'authorization_pending':
           continue;

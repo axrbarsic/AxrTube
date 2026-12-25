@@ -1,3 +1,15 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+/// Связь пропала или сервер молчит: вопрос стоит повторить.
+bool isOffline(Object error) =>
+    error is http.ClientException || error is SocketException || error is TlsException || error is TimeoutException;
+
+/// Причина словами для экрана.
+String reasonOf(Object error) => isOffline(error) ? 'Нет связи. Проверьте интернет и повторите.' : '$error';
+
 /// Почему YouTube не отдал ролик или вход.
 sealed class TubeError implements Exception {
   const TubeError(this.message);

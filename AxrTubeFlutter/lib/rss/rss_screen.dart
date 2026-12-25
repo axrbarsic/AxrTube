@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../youtube/errors.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../feed/feed_view.dart';
@@ -116,7 +117,7 @@ class _EditorState extends State<_Editor> {
       await widget.feeds.add(_link.text);
       _link.clear();
     } on Exception catch (error) {
-      problem = '$error';
+      problem = reasonOf(error);
     }
     if (!mounted) return;
     setState(() {
