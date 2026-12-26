@@ -23,7 +23,7 @@ class DownloadOverview {
     final waiting = library.waiting;
     if (waiting.isEmpty) return null;
     final ready = library.saved.length, speed = library.speed, problems = library.problems.values.toSet();
-    final done = waiting.fold<double>(ready * 1.0, (sum, video) => sum + (library.progress(video.id) ?? 0));
+    final done = ready + library.started;
     final status = switch (problems) {
       _ when library.isMoving => 'Качается: ${library.running}${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
       // Одна причина на всех: например, на телефоне кончилось место.
@@ -60,7 +60,10 @@ class DownloadLine extends StatelessWidget {
   final SoundLibrary library;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: library.ticks, builder: (context, _) => _line(context));
+
+  Widget _line(BuildContext context) {
     final overview = DownloadOverview.of(library);
     if (overview == null) return const SizedBox(height: height);
     return Opacity(
@@ -117,7 +120,10 @@ class DownloadStatusRow extends StatelessWidget {
   final SoundLibrary library;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: library.ticks, builder: (context, _) => _row(context));
+
+  Widget _row(BuildContext context) {
     final overview = DownloadOverview.of(library), look = Look.of(context);
     if (overview == null) return const SizedBox.shrink();
     const bold = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]);

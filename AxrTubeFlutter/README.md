@@ -35,6 +35,7 @@
 - Живая проверка лент и субтитров: `dart run tool/check_feeds.dart <запрос>`.
 - Вид экранов без телефона: `SCREEN_SHOTS=папка FLUTTER_ROOT=… flutter test test/screens_test.dart`.
 - Живая проверка стенограммы: `dart run tool/check_transcript.dart <id ролика>`.
+- Мешает ли закачка экрану: `dart run tool/check_lag.dart`, для сравнения с ключом `--here`.
 - Живой замер скорости закачки: `dart run tool/check_speed.dart <id ролика>`.
 - Живая проверка источника: `dart run tool/check_source.dart <id ролика>`.
 

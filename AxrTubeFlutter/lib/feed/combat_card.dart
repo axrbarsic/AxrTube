@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/open_video.dart';
 import '../app/services.dart';
+import '../downloads/live_part.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import 'marks.dart';
@@ -114,7 +115,7 @@ class CombatCard extends StatelessWidget {
             ),
           Padding(padding: const EdgeInsets.fromLTRB(16, 14, 10, 12), child: text),
           if (part == 1) const Positioned.fill(child: _SavedFrame()),
-          Positioned(left: 0, right: 0, bottom: 0, child: _bars(services, look, part)),
+          Positioned(left: 0, right: 0, bottom: 0, child: _bars(services, look)),
         ],
       ),
     );
@@ -168,9 +169,13 @@ class CombatCard extends StatelessWidget {
   );
 
   /// Полоса просмотра идёт от края до края и заодно отделяет ролики друг от друга.
-  Widget _bars(Services services, Look look, double? part) => Column(
+  Widget _bars(Services services, Look look) => Column(
     children: [
-      if (part != null && part > 0 && part < 1) SavingBar(part: part),
+      LivePart(
+        library: services.library,
+        videoId: video.id,
+        builder: (_, part) => part != null && part > 0 && part < 1 ? SavingBar(part: part) : const SizedBox.shrink(),
+      ),
       if (playing != null)
         PlayingBar(playback: services.playback, track: look.track, height: 5)
       else if (watched case final watched?)

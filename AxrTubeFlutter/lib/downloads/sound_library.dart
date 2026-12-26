@@ -12,9 +12,11 @@ import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../youtube/errors.dart';
 import '../youtube/player_info.dart';
+import 'live_part.dart';
 import 'pace.dart';
 import 'saved_sound.dart';
 import 'sound_download.dart';
+import 'track_pull.dart';
 
 export 'sound_download.dart' show FindSound, NoSpace, TextOf;
 
@@ -28,8 +30,9 @@ class SoundLibrary extends ChangeNotifier {
     FindSound find, {
     Future<void> Function(Duration) pause = Future<void>.delayed,
     TextOf textOf = _noText,
+    PullTrack? pull,
   }) : _pause = pause,
-       _loader = SoundDownload(_folder, _device, client, find, pause, textOf) {
+       _loader = SoundDownload(_folder, _device, client, find, pause, textOf, pull ?? TrackPull.here(client)) {
     _folder.createSync(recursive: true);
     for (final note in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.json'))) {
       final sound = SavedSound.read(note);
@@ -116,6 +119,13 @@ class SoundLibrary extends ChangeNotifier {
   /// Срабатывает, когда освободилось место или появилась новая просьба.
   Completer<void>? _moved;
 
+  /// Проценты и скорость. Сама библиотека сообщает только об изменениях в списке.
+  final ticks = DownloadTicks();
+  bool isActive(String videoId) => _active.containsKey(videoId);
+
+  /// Сколько роликов накачано частями.
+  double get started => _active.values.fold(0, (sum, loading) => sum + loading.part);
+
   /// Байт в секунду на всех сразу.
   int get speed => _active.values.fold(0, (sum, loading) => sum + loading.speed);
   int get running => _active.length;
@@ -128,9 +138,11 @@ class SoundLibrary extends ChangeNotifier {
     final ids = {for (final video in waiting) video.id};
     _fresh.retainAll(ids);
     _films.retainAll(ids);
-    _plan['films'] = _films.toList();
-    _plan['fresh'] = _fresh.toList();
-    _plan['videos'] = [for (final video in waiting) video.toMap()];
+    _plan.addAll({
+      'films': _films.toList(),
+      'fresh': _fresh.toList(),
+      'videos': [for (final video in waiting) video.toMap()],
+    });
   }
 
   /// Последние скачанные сверху.
@@ -187,6 +199,7 @@ class SoundLibrary extends ChangeNotifier {
   void dispose() {
     _isGone = true;
     _again?.cancel();
+    ticks.dispose();
     super.dispose();
   }
 
@@ -307,11 +320,15 @@ class SoundLibrary extends ChangeNotifier {
           onProgress: (part, speed) {
             loading.part = part;
             loading.speed = speed;
-            notifyListeners();
+            ticks.tick();
           },
         ),
       );
-      if (sound != null) _saved[id] = sound;
+      if (sound != null) {
+        _saved[id] = sound;
+        // Отменили, пока дописывался конец.
+        if (_active[id] != loading) remove(id);
+      }
       _attempts.remove(id);
       _isOffline = false;
       _refusals = 0;

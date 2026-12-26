@@ -13,6 +13,7 @@ class WatchModel extends ChangeNotifier {
     for (final source in _sources) {
       source.addListener(_changed);
     }
+    _services.library.ticks.addListener(_ticked);
     // Модель создаётся посреди построения экрана, а запрос тут же будит другие экраны.
     scheduleMicrotask(_changed);
   }
@@ -29,6 +30,11 @@ class WatchModel extends ChangeNotifier {
     _services.settings,
     _services.account,
   ];
+
+  /// Проценты на кнопке «Сохранить»; остальному до них дела нет.
+  void _ticked() {
+    if (!_isClosed && (saved ?? 1) < 1) notifyListeners();
+  }
 
   void _changed() {
     if (_isClosed) return;
@@ -100,6 +106,7 @@ class WatchModel extends ChangeNotifier {
   @override
   void dispose() {
     _isClosed = true;
+    _services.library.ticks.removeListener(_ticked);
     for (final source in _sources) {
       source.removeListener(_changed);
     }

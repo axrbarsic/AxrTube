@@ -15,6 +15,7 @@ import '../downloads/fresh_sounds.dart';
 import '../downloads/heard.dart';
 import '../downloads/saves.dart';
 import '../downloads/sound_library.dart';
+import '../downloads/track_pull.dart';
 import '../downloads/warnings.dart';
 import '../feed/feed_shelf.dart';
 import '../feed/feeds.dart';
@@ -55,9 +56,10 @@ class Services {
     required http.Client client,
     required Directory folder,
     StreamStore streams = const SystemStreams(),
-  }) : this._(device, player, MeteredClient(client), folder, streams);
+    bool isApart = false,
+  }) : this._(device, player, MeteredClient(client), folder, streams, isApart);
 
-  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams)
+  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams, bool isApart)
     : memory = SavedMap(File('${folder.path}/settings.json')),
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
@@ -89,6 +91,8 @@ class Services {
       // Для офлайна берём самый лёгкий звук: он быстрее качается и меньше занимает.
       (id) => resolver.resolve(id, audioOnly: true, lightest: true, forSaving: true),
       textOf: transcripts.textOf,
+      // На телефоне закачка живёт в своём потоке.
+      pull: isApart ? TrackPull.apart((bytes) => client.onBytes?.call(bytes)) : null,
     );
     library
       ..filmSide = (() => settings.filmSide)
@@ -138,7 +142,13 @@ class Services {
     final device = SystemDevice();
     final folder = Directory(await device.folder());
     Journal.shared = Journal(Directory('${folder.path}/journal'));
-    final services = Services(device: device, player: SystemPlayer(), client: http.Client(), folder: folder);
+    final services = Services(
+      device: device,
+      player: SystemPlayer(),
+      client: http.Client(),
+      folder: folder,
+      isApart: true,
+    );
     unawaited(AppWatch(device, services.memory).start());
     services.sense = Sense(services.playback, SavedMap(File('${folder.path}/norms.json')));
     await services.account.restore();

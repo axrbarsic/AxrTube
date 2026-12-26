@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:axrtube/downloads/hls_download.dart';
 import 'package:axrtube/downloads/hls_text.dart';
 import 'package:axrtube/downloads/media_samples.dart';
 import 'package:axrtube/downloads/mp4_file.dart';
+import 'package:axrtube/downloads/live_part.dart';
 import 'package:axrtube/downloads/sound_library.dart';
+import 'package:axrtube/downloads/track_pull.dart';
 import 'package:axrtube/journal/app_watch.dart';
 import 'package:axrtube/journal/journal.dart';
 import 'package:axrtube/core/saved_map.dart';
@@ -139,12 +140,15 @@ void main() {
       final one = sourceOf(id, size: 9);
       return PlayableSource(info: one.info, url: Uri.parse('https://s.test/m'), agent: one.agent, isHls: true);
     }, pause: (_) async {});
-    final usual = HlsDownload.step;
+    final usual = (TrackPull.step, DownloadTicks.step);
     setUp(() {
       (broken, asked) = (0, []);
-      HlsDownload.step = Duration.zero;
+      TrackPull.step = DownloadTicks.step = Duration.zero;
     });
-    tearDown(() => HlsDownload.step = usual);
+    tearDown(() {
+      TrackPull.step = usual.$1;
+      DownloadTicks.step = usual.$2;
+    });
 
     Future<void> settle(SoundLibrary library) async {
       for (var turn = 0; turn < 600 && library.isMoving; turn++) {
@@ -156,7 +160,7 @@ void main() {
       broken = 1;
       final sounds = library(), parts = <double>[];
       sounds
-        ..addListener(() => parts.add(sounds.progress('a') ?? 0))
+        ..ticks.addListener(() => parts.add(sounds.progress('a') ?? 0))
         ..download(video('a'), withPicture: true);
       await settle(sounds);
       expect(sounds.problems, isEmpty);
@@ -171,7 +175,7 @@ void main() {
 
     test('отмена не оставляет ни файла, ни описи', () async {
       final sounds = library();
-      sounds.addListener(() {
+      sounds.ticks.addListener(() {
         if ((sounds.progress('a') ?? 0) > 0.3 && sounds['a'] == null) sounds.cancel('a');
       });
       sounds.download(video('a'));

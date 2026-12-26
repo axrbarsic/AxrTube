@@ -14,6 +14,7 @@ import '../player/playback.dart';
 import '../settings/storage_screen.dart';
 import 'clear_downloads.dart';
 import 'downloads_tab.dart';
+import 'live_part.dart';
 import 'overview.dart';
 import 'saved_list.dart';
 import 'saved_row.dart';
@@ -144,10 +145,12 @@ class _SavedScreenState extends State<SavedScreen> {
                   ),
                 SliverList.builder(
                   itemCount: items.length,
-                  itemBuilder: (_, index) => SavedRow(
+                  itemBuilder: (_, index) => LivePart(
                     key: ValueKey(items[index].video.id),
-                    item: items[index],
-                    onDelete: () => unawaited(_delete(items[index])),
+                    library: library,
+                    videoId: items[index].video.id,
+                    builder: (_, part) =>
+                        SavedRow(item: items[index].at(part), onDelete: () => unawaited(_delete(items[index]))),
                   ),
                 ),
               ],

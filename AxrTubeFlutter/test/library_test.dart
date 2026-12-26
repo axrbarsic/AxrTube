@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:axrtube/downloads/live_part.dart';
 import 'package:axrtube/downloads/sound_library.dart';
 import 'package:axrtube/youtube/player_info.dart';
 import 'package:axrtube/youtube/source_resolver.dart';
@@ -41,6 +42,9 @@ Future<void> settle(SoundLibrary library) async {
 
 void main() {
   const size = SoundLibrary.chunk * 2 + 500;
+  final usual = DownloadTicks.step;
+  setUpAll(() => DownloadTicks.step = Duration.zero);
+  tearDownAll(() => DownloadTicks.step = usual);
   late Directory folder;
   late FakeDevice device;
   setUp(() => (folder, device) = (temporaryFolder(), FakeDevice()));
@@ -105,9 +109,20 @@ void main() {
     expect((server.ranges.isEmpty, sounds['a']), (true, null));
   });
 
+  test('отмена, пока дописывается конец, тоже отмена', () async {
+    final server = SoundServer(size), sounds = library(server);
+    sounds.ticks.addListener(() {
+      if (sounds.progress('a') == 1 && sounds['a'] == null) sounds.cancel('a');
+    });
+    sounds.download(video('a'));
+    await settle(sounds);
+    expect(sounds['a'], isNull);
+    expect(folder.listSync().map((file) => file.uri.pathSegments.last), ['queue.plan']);
+  });
+
   test('отмена и удаление не оставляют файлов', () async {
     final server = SoundServer(size), sounds = library(server);
-    sounds.addListener(() {
+    sounds.ticks.addListener(() {
       if ((sounds.progress('a') ?? 0) > 0.3 && sounds['a'] == null) sounds.cancel('a');
     });
     sounds.download(video('a'));
@@ -199,7 +214,7 @@ void main() {
       final server = SoundServer(size)..failures = {5}, parts = <double>[];
       final films = library(server, find: (id) async => film(id));
       films
-        ..addListener(() => parts.add(films.progress('a') ?? 0))
+        ..ticks.addListener(() => parts.add(films.progress('a') ?? 0))
         ..download(video('a'), withPicture: true);
       expect(films.hasFilm('a'), isTrue);
       await settle(films);

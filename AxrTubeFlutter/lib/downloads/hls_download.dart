@@ -1,34 +1,29 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../youtube/source_resolver.dart';
 import 'hls_text.dart';
-import 'media_samples.dart';
-import 'mp4_file.dart';
-import 'piece_stream.dart';
+import 'track_pull.dart';
 
 /// Качает дорожку потока HLS кусками и собирает из неё mp4. Прямые файлы YouTube теперь
 /// обрывает на середине отказом 403, а куски потока отдаёт целиком.
 class HlsDownload {
-  const HlsDownload(this._folder, this._http, this._find, this._pause);
+  const HlsDownload(this._folder, this._http, this._find, this._pause, this._pull);
 
-  static const _attempts = 4, _pictureHands = 4;
-
-  /// Как часто двигать полоску и проверять, можно ли продолжать.
-  static Duration step = const Duration(milliseconds: 500);
+  static const _attempts = 4;
 
   final Directory _folder;
   final http.Client _http;
   final Future<PlayableSource> Function(String videoId) _find;
   final Future<void> Function(Duration) _pause;
+  final PullTrack _pull;
 
-  Future<HlsMaster> master(PlayableSource source) async =>
-      HlsMaster.read(_text(await fetchHls(_http, source.url, source.agent)), source.url);
+  Future<HlsMaster> master(PlayableSource source) async {
+    final answer = await fetchHls(_http, source.url, source.agent);
+    return HlsMaster.read(utf8.decode(answer.bodyBytes, allowMalformed: true), source.url);
+  }
 
   /// Собранный файл или `null`, если закачку отменили. [mayGoOn] знает об отмене, сети и месте на телефоне.
   Future<File?> save(
@@ -44,7 +39,13 @@ class HlsDownload {
     while (true) {
       try {
         final track = pick(now) ?? (throw const HttpException('YouTube не отдал дорожку'));
-        return await _track(videoId, track, from.agent, mayGoOn, onProgress, hands: hands, onPiece: () => failures = 0);
+        final job = TrackJob(folder: _folder.path, videoId: videoId, track: track, agent: from.agent);
+        final path = await _pull(job, (step) async {
+          if (step.bytes > 0) failures = 0;
+          if (step.part case final part?) onProgress(part, step.speed);
+          return step.part == 1 || await mayGoOn(step.left) ? hands() : 0;
+        });
+        return path == null ? null : File(path);
       } on Exception catch (error) {
         if (error is! http.ClientException && error is! IOException && error is! FormatException) rethrow;
         if (++failures >= _attempts) rethrow;
@@ -56,57 +57,4 @@ class HlsDownload {
       }
     }
   }
-
-  Future<File?> _track(
-    String videoId,
-    HlsTrack track,
-    String agent,
-    Future<bool> Function(int left) mayGoOn,
-    void Function(double part, int speed) onProgress, {
-    required int Function() hands,
-    required void Function() onPiece,
-  }) async {
-    final pieces = HlsMaster.pieces(_text(await fetchHls(_http, track.list, agent)), track.list);
-    if (pieces.isEmpty) throw const FormatException('Поток пуст');
-    // Дорожка и число кусков стоят в имени: чужое продолжение к начатому не приклеится.
-    final part = File('${_folder.path}/$videoId.hls-${track.name}-${pieces.length}.part');
-    final film = Mp4File(part), clock = Stopwatch()..start();
-    final isPicture = track.isPicture, isWide = track.codec == 'mp4a.40.5';
-    Future<bool> check() {
-      final average = film.count == 0 ? track.bandwidth : film.size ~/ film.count;
-      return mayGoOn(average * (pieces.length - film.count));
-    }
-
-    if (film.count < pieces.length && !await check()) return null;
-    final stream = PieceStream(
-      pieces.sublist(film.count),
-      (link) => fetchHls(_http, link, agent),
-      // Куски картинки тяжёлые: четырёх рук хватает, и память не забивается.
-      hands: isPicture ? () => _pictureHands : hands,
-    );
-    var bytes = 0;
-    try {
-      while (!stream.isEmpty) {
-        final data = (await stream.take()).bodyBytes;
-        film.add(isPicture ? await _read(data) : AacPiece.read(data, isWide: isWide));
-        onPiece();
-        bytes += data.length;
-        // Двигать полоску и спрашивать телефон на каждом крошечном куске незачем.
-        if (clock.elapsed < step && !stream.isEmpty) continue;
-        onProgress(film.count / pieces.length, bytes * 1000 ~/ max(1, clock.elapsedMilliseconds));
-        bytes = 0;
-        clock.reset();
-        if (!stream.isEmpty && !await check()) return null;
-      }
-    } finally {
-      stream.stop();
-    }
-    film.finish(width: track.width, height: track.height);
-    return part;
-  }
-
-  /// Разбор кадров тяжёлый: экран его ждать не должен.
-  static Future<MediaPiece> _read(Uint8List data) => Isolate.run(() => FilmPiece.read(data));
-
-  static String _text(http.Response answer) => utf8.decode(answer.bodyBytes, allowMalformed: true);
 }

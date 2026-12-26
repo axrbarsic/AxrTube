@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../downloads/live_part.dart';
 import '../downloads/sound_library.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
@@ -108,8 +109,9 @@ class SavedBadge extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final part = library.progress(videoId);
+  Widget build(BuildContext context) => LivePart(library: library, videoId: videoId, builder: _badge);
+
+  Widget _badge(BuildContext context, double? part) {
     if (part == null) return const SizedBox.shrink();
     final percent = (part * 100).floor(), isWaiting = percent == 0;
     final (icon, text) = switch (part) {

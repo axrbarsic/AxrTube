@@ -16,6 +16,10 @@ class SavedItem {
   /// Сохранено или качается вместе с картинкой.
   final bool hasFilm;
 
+  /// Тот же ролик, но скачано уже больше.
+  SavedItem at(double? part) =>
+      part == this.part ? this : SavedItem(video, part: part, size: size, isWatched: isWatched, hasFilm: hasFilm);
+
   String get status => switch (part) {
     null => 'Смотреть позже · не скачано',
     1 => [hasFilm ? 'Видео' : 'Аудио', if (size > 0) Wording.bytes(size), if (isWatched) 'просмотрено'].join(' · '),

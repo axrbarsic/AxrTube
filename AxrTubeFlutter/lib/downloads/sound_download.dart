@@ -11,6 +11,7 @@ import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
 import 'hls_download.dart';
 import 'saved_sound.dart';
+import 'track_pull.dart';
 
 typedef FindSound = Future<PlayableSource> Function(String videoId);
 
@@ -74,7 +75,7 @@ class DownloadOrder {
 
 /// Закачка звука, а по просьбе и картинки, кусками: обрыв сети начатого не теряет.
 class SoundDownload {
-  const SoundDownload(this._folder, this._device, this._http, this._find, this._pause, this._textOf);
+  const SoundDownload(this._folder, this._device, this._http, this._find, this._pause, this._textOf, this._pull);
 
   /// Столько всегда оставляем телефону.
   static const reserve = 512 << 20;
@@ -86,6 +87,7 @@ class SoundDownload {
   final http.Client _http;
   final FindSound _find;
   final TextOf _textOf;
+  final PullTrack _pull;
   final Future<void> Function(Duration) _pause;
 
   /// `null` — закачку отменили.
@@ -95,7 +97,7 @@ class SoundDownload {
   }
 
   Future<SavedSound?> _saveStream(DownloadOrder order, PlayableSource first) async {
-    final stream = HlsDownload(_folder, _http, _find, _pause), master = await stream.master(first);
+    final stream = HlsDownload(_folder, _http, _find, _pause, _pull), master = await stream.master(first);
     final id = order.video.id, side = order.pictureSide, picture = side == null ? null : master.picture(side: side);
     if (side != null && picture == null) throw const HttpException('YouTube не отдал картинку');
     final voice = master.sound(lightest: side == null);
@@ -183,7 +185,7 @@ class SoundDownload {
           ..start();
         final (bytes, size) = await _piece(url, agent, have);
         final spent = clock.elapsedMilliseconds.clamp(1, 1 << 30);
-        part.writeAsBytesSync(bytes, mode: FileMode.append, flush: true);
+        await part.writeAsBytes(bytes, mode: FileMode.append);
         have += bytes.length;
         total = size;
         failures = 0;
@@ -228,9 +230,8 @@ class SoundDownload {
       'fresh': order.isFresh(),
       'savedAt': DateTime.now().millisecondsSinceEpoch,
     };
-    File('${note.path}.new')
-      ..writeAsStringSync(jsonEncode(about), flush: true)
-      ..renameSync(note.path);
+    final fresh = await File('${note.path}.new').writeAsString(jsonEncode(about), flush: true);
+    fresh.renameSync(note.path);
     return SavedSound.read(note) ?? (throw FileSystemException('Файл не сохранился', note.path));
   }
 
