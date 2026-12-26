@@ -1,5 +1,6 @@
 import '../player/playback.dart';
 import '../settings/settings.dart';
+import 'uploaded_film.dart';
 import 'video.dart';
 import 'wording.dart';
 
@@ -13,6 +14,10 @@ class FeedVisibility {
 
   bool shows(Video video) =>
       (_settings.showMovies || !video.isMovie) && !(_settings.hideWatched && _playback.isFinished(video.id));
+
+  /// Для ленты, которую составляет YouTube: там прячем и фильмы, выложенные обычными каналами.
+  /// На канал из подписок человек подписался сам, его ролики остаются.
+  bool showsPicked(Video video) => shows(video) && (_settings.showMovies || !UploadedFilm.matches(video));
 }
 
 /// Фильтры вкладки «Подписки».

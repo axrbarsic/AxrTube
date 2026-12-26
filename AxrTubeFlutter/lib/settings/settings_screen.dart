@@ -97,8 +97,8 @@ class SettingsScreen extends StatelessWidget {
           onChanged: (isOn) => settings.showShorts = isOn,
         ),
         SwitchRow(
-          title: 'Показывать фильмы YouTube',
-          note: 'Платные, по подписке и бесплатные с рекламой. Обычные ролики видны всегда.',
+          title: 'Показывать фильмы',
+          note: 'И из каталога YouTube, и целые фильмы от обычных каналов на Главной. Каналы из подписок видны всегда.',
           value: settings.showMovies,
           onChanged: (isOn) => settings.showMovies = isOn,
         ),

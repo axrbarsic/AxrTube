@@ -147,7 +147,11 @@ abstract final class VideoReader {
       channelPicture: info['image'].first('avatarViewModel')['image'].picture,
       isLive: badges.any((badge) => (badge['badgeStyle'].string ?? '').contains('LIVE')),
       isShort: reel.exists,
-      isMovie: card['contentType'].string == 'LOCKUP_CONTENT_TYPE_MOVIE',
+      isMovie:
+          card['contentType'].string == 'LOCKUP_CONTENT_TYPE_MOVIE' ||
+          info
+              .all('badgeViewModel')
+              .any((badge) => const {'BADGE_COMMERCE', 'BADGE_MEDIA'}.contains(badge['badgeStyle'].string)),
       progress: watched == null ? null : watched / 100,
     );
   }

@@ -103,7 +103,7 @@ class _HomeTabState extends State<HomeTab> with TabScroll, WidgetsBindingObserve
     builder: (context, insets) => ListenableBuilder(
       listenable: Listenable.merge([_feed, _services.settings]),
       builder: (_, _) {
-        final shown = _feed.videos.where(_services.visibility.shows);
+        final shown = _feed.videos.where(_services.visibility.showsPicked);
         final shorts = _services.settings.showShorts ? [...shown.where((video) => video.isShort)] : const <Never>[];
         return FeedList(
           feed: _feed,
