@@ -180,7 +180,7 @@ struct YTHomeFeedView: View {
     // MARK: Filtering
 
     private var regularVideos: [Video] {
-        visibility.apply(to: FeedCatalogPolicy.visibleVideos(model.regularVideos, showShorts: store.settings.showShorts))
+        visibility.apply(to: FeedCatalogPolicy.visibleVideos(model.regularVideos, showShorts: store.settings.showShorts), isPicked: true)
     }
 
     private var shortsShelf: [Video] {

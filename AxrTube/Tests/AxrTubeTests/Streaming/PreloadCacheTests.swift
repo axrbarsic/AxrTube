@@ -13,9 +13,9 @@ import Testing
 
     private let folder = URL.temporaryDirectory.appending(path: "preload-\(UUID().uuidString)")
 
-    private func cache(_ replay: YouTubeReplay = YouTubeReplay { _ in nil }) -> VideoPreloadCache {
+    private func cache(_ replay: YouTubeReplay = YouTubeReplay { _ in nil }, disk: VideoDiskCache? = nil) -> VideoPreloadCache {
         VideoPreloadCache(api: InnerTubeAPI(authToken: nil, session: replay.session),
-                          sponsorBlock: SponsorBlockService(session: replay.session), disk: VideoDiskCache(folder: folder))
+                          sponsorBlock: SponsorBlockService(session: replay.session), disk: disk ?? VideoDiskCache(folder: folder))
     }
 
     private func signedIn(_ generation: UInt64) -> AuthSessionSnapshot {
@@ -35,11 +35,11 @@ import Testing
     }
 
     /// После перезапуска сведения показываются сразу, но помечены устаревшими.
-    @Test func diskAnswersAreStale() async throws {
-        let first = cache()
+    @Test func diskAnswersAreStale() async {
+        // Ждать надо очередь того же экземпляра, который пишет: у нового она своя и пустая.
+        let disk = VideoDiskCache(folder: folder), first = cache(disk: disk)
         await first.save([SponsorSegment(start: 1, end: 2, category: .sponsor)], for: "a")
-        VideoDiskCache(folder: folder).finishWriting()
-        try await Task.sleep(for: .milliseconds(50))
+        disk.finishWriting()
         let ready = await cache().prepared("a")
         #expect(ready.segments?.isStale == true && ready.segments?.value.first?.end == 2)
         #expect(ready.player == nil)

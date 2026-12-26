@@ -17,6 +17,30 @@ struct FeedVisibilityTests {
         #expect(shown([movie, long]) { $0.showMovies = true } == ["movie", "long"])
     }
 
+    /// Целые фильмы от обычных каналов YouTube никак не помечает.
+    @Test(arguments: [
+        ("Movie Lab", "КИЛЛИАН МЁРФИ В ЛЕДЕНЯЩЕМ КРОВЬ ТРИЛЛЕРЕ! Побег", 86, true),
+        ("Грань закона", "Батлер и Фокс в топовом боевике", 108, true),
+        ("Кинотеатр", "Каменный ручей", 95, true),
+        ("Канал", "ФИЛЬМ ПРО ОГРАБЛЕНИЕ БАНКА В ИСТОРИИ | Триллер", 87, true),
+        ("Movie Lab", "Трейлер: триллер года", 3, false),
+        ("TERRA CORE", "Австралия | Документальный фильм | 4K", 66, false),
+        ("Школа", "История кино. Занятие №1", 150, false),
+        ("Канал", "Подкаст: лучшие триллеры года", 120, false),
+        ("Популярная политика", "Закрытый эфир. Декабрь", 82, false),
+        ("Канал", "Чернобыль, самая полная версия", 564, false),
+    ])
+    func uploadedFilms(channel: String, title: String, minutes: Double, isFilm: Bool) {
+        let video = Video(id: "v", title: title, channelTitle: channel, duration: minutes * 60)
+        func isShown(isPicked: Bool, showMovies: Bool = false) -> Bool {
+            var settings = AppSettings()
+            settings.showMovies = showMovies
+            return !FeedVisibility(settings: settings).apply(to: [video], isPicked: isPicked).isEmpty
+        }
+        #expect(isShown(isPicked: true) == !isFilm)
+        #expect(isShown(isPicked: false) && isShown(isPicked: true, showMovies: true))
+    }
+
     @Test func watchedStayUntilAsked() {
         let videos = [("new", nil), ("half", 0.5), ("elsewhere", 1.0), ("phone", nil), ("again", 1.0)].map {
             Video(id: $0.0, title: $0.0, channelTitle: "Канал", watchProgress: $0.1)

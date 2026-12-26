@@ -45,7 +45,7 @@ struct YTSettingsView: View {
                 }
                 Toggle("Показывать Shorts", isOn: $store.settings.showShorts)
                 Toggle(isOn: $store.settings.showMovies) {
-                    caption("Показывать фильмы YouTube", "Платные, по подписке и бесплатные с рекламой. Обычные ролики видны всегда.")
+                    caption("Показывать фильмы", "И из каталога YouTube, и целые фильмы от обычных каналов на Главной. Каналы из подписок видны всегда.")
                 }
                 .accessibilityIdentifier("settings.showMovies")
                 Toggle(isOn: $store.settings.hideWatched) {
