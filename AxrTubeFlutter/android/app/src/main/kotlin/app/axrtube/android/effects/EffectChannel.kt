@@ -6,14 +6,15 @@ import android.view.Display
 import app.axrtube.android.FastScreen
 import app.axrtube.android.SoundTap
 import app.axrtube.android.effects.code.CodeShelf
+import io.flutter.embedding.engine.renderer.FlutterRenderer
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.view.TextureRegistry
 import java.io.File
 
 /** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
-class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: TextureRegistry, private val fast: FastScreen) :
+class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: FlutterRenderer, private val fast: FastScreen) :
     MethodChannel.MethodCallHandler, EffectStage.Events {
     private val channel = MethodChannel(messenger, "axrtube/effects").also { it.setMethodCallHandler(this) }
     private val stages = HashMap<Long, EffectStage>()
@@ -34,6 +35,8 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
             val isDirect = call.argument("isDirect") ?: false && WindowScreen.isPossible
+            // До первого кадра просить у Flutter поверхность нельзя: движок оборвёт приложение.
+            if (!isDirect && !textures.isDisplayingFlutterUi) return whenShown { onMethodCall(call, result) }
             val stage = EffectStage(context, kind, files, code, SoundTap, density, SoundTap::place, { screen.refreshRate }, this) { owner ->
                 if (isDirect) WindowScreen(--windows, fast, owner) else TextureScreen(textures, owner)
             }
@@ -58,6 +61,15 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
         }
         result.success(null)
     }
+
+    private fun whenShown(work: () -> Unit) = textures.addIsDisplayingFlutterUiListener(object : FlutterUiDisplayListener {
+        override fun onFlutterUiDisplayed() {
+            textures.removeIsDisplayingFlutterUiListener(this)
+            work()
+        }
+
+        override fun onFlutterUiNoLongerDisplayed() = Unit
+    })
 
     override fun failed(stage: EffectStage) = channel.invokeMethod("failed", mapOf("id" to stage.id))
 

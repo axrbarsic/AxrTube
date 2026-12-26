@@ -16,22 +16,23 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import app.axrtube.android.streams.StreamFill
+import io.flutter.embedding.engine.renderer.FlutterRenderer
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.view.TextureRegistry
 
 /** Команды экрана плееру и обратно: что играет и на каком месте. */
-class PlayerChannel(private val context: Context, textures: TextureRegistry) :
+class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler, Player.Listener {
     private val clock = Handler(Looper.getMainLooper())
     private var connection: ListenableFuture<MediaController>? = null
     private var player: MediaController? = null
     private var sink: EventChannel.EventSink? = null
     private var tick: Runnable? = null
-    private val picture = VideoTexture(textures)
+    private val picture = VideoTexture(renderer, ::report)
 
     fun connect() {
+        picture.start()
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val connection = MediaController.Builder(context, token).buildAsync()
         this.connection = connection
