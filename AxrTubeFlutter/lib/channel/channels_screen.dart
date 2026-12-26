@@ -8,6 +8,7 @@ import '../feed/feed_view.dart';
 import '../home/chrome.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'channel.dart';
 
 /// Все подписки списком, закреплённые сверху. Гость видит каналы этого устройства.
@@ -115,6 +116,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
             size: 27,
             side: 48,
             color: isPinned ? const Color(0xFFFFCC00) : look.primary,
+            touch: Touch.choice,
             onTap: () => _followed.togglePin(channel),
           ),
         ],

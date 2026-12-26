@@ -12,7 +12,18 @@ typedef LoadPage = Future<VideoPage> Function({String? after});
 class PagedFeed extends ChangeNotifier {
   /// Со [shelf] лента сначала показывает то, что было в прошлый раз под этим именем. С [onlyOffline]
   /// прошлая лента появляется, лишь когда новая не пришла: ролик Shorts под пальцем меняться не должен.
-  PagedFeed(this._load, {this._shelf, this._name, this._onlyOffline = false});
+  PagedFeed(this._load, {this._shelf, this._name, this._onlyOffline = false}) {
+    _alive.add(this);
+  }
+
+  static final _alive = <PagedFeed>{};
+
+  /// «Не интересует»: ролик исчезает из всех открытых лент сразу.
+  static void hide(String videoId) {
+    for (final feed in [..._alive]) {
+      feed.remove(videoId);
+    }
+  }
 
   final FeedShelf? _shelf;
   final String Function()? _name;
@@ -154,6 +165,7 @@ class PagedFeed extends ChangeNotifier {
   }
 
   void remove(String videoId) {
+    if (!videos.any((video) => video.id == videoId)) return;
     videos = [...videos.where((video) => video.id != videoId)];
     _save(videos, _shelf?.epoch ?? 0);
     notifyListeners();
@@ -162,6 +174,7 @@ class PagedFeed extends ChangeNotifier {
   @override
   void dispose() {
     _isClosed = true;
+    _alive.remove(this);
     super.dispose();
   }
 }

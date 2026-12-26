@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../look/look.dart';
+import '../look/touch.dart';
 import 'account.dart';
 
 void openSignIn(BuildContext context) =>
@@ -36,7 +37,9 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   void _changed() {
-    if (mounted && _account.isSignedIn && _account.code == null && !_account.isStarting) Navigator.of(context).pop();
+    if (!mounted || !_account.isSignedIn || _account.code != null || _account.isStarting) return;
+    Touch.success();
+    Navigator.of(context).pop();
   }
 
   @override

@@ -11,6 +11,7 @@ import '../feed/video.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../watch/comments_sheet.dart';
 import '../player/player.dart';
 import '../look/native_view.dart';
@@ -99,7 +100,12 @@ class _ShortPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final playback = Scope.of(context).playback;
     return GestureDetector(
-      onTap: isActive ? playback.player.toggle : null,
+      onTap: isActive
+          ? () {
+              Touch.act();
+              playback.player.toggle();
+            }
+          : null,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -266,6 +272,7 @@ class _ActionsState extends State<_Actions> {
   );
 
   Widget _button(IconData icon, String title, VoidCallback action) => Press(
+    touch: Touch.act,
     onTap: action,
     child: ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 56),

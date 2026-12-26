@@ -5,6 +5,7 @@ import '../channel/channel.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'playback.dart';
 import 'seek_bar.dart';
 import 'skip_button.dart';
@@ -69,7 +70,7 @@ class PlayerControls extends StatelessWidget {
 
   Widget _icon(IconData icon, String label, VoidCallback? action, {double size = 22, double opacity = 1}) => Opacity(
     opacity: opacity,
-    child: IconPress(icon, label: label, onTap: action, color: Colors.white, size: size),
+    child: IconPress(icon, label: label, touch: Touch.act, onTap: action, color: Colors.white, size: size),
   );
 
   Widget _top(BuildContext context) => Row(
@@ -124,6 +125,7 @@ class PlayerControls extends StatelessWidget {
           child: Press(
             label: playLabel(isPlaying: state.isPlaying, isEnded: state.isEnded),
             squeezes: false,
+            touch: Touch.act,
             onTap: isBusy ? null : playback.toggle,
             child: Container(
               width: 64,
@@ -221,6 +223,7 @@ class PlayerControls extends StatelessWidget {
     Widget pill(IconData icon, String label, VoidCallback action, {String? title}) => Press(
       label: label,
       squeezes: false,
+      touch: Touch.act,
       onTap: action,
       child: Container(
         height: 32,
@@ -292,6 +295,7 @@ class _AutoplaySwitch extends StatelessWidget {
     return Press(
       label: label,
       squeezes: false,
+      touch: Touch.choice,
       onTap: () {
         settings.autoplay = !isOn;
         services.toasts.show(isOn ? 'Автовоспроизведение выключено' : 'Автовоспроизведение включено');

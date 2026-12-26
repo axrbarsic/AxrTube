@@ -11,6 +11,8 @@ import '../look/glass.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
+import '../shorts/shorts_pager.dart';
 import '../youtube/video_link.dart';
 import 'search_filters.dart';
 import 'search_model.dart';
@@ -48,6 +50,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _text.text = query;
     unawaited(_model.search(query));
   }
+
+  /// Shorts из выдачи листаются во весь экран, как в ленте.
+  void _open(Video video) => video.isShort
+      ? openShorts(context, [..._model.results.videos.where((other) => other.isShort)], video)
+      : openCard(context, video);
 
   void _type(String text) {
     _text.value = TextEditingValue(
@@ -104,7 +111,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 isDense: true,
               ),
               onChanged: _model.typed,
-              onSubmitted: _search,
+              onSubmitted: (text) {
+                Touch.act();
+                _search(text);
+              },
             ),
           ),
           ListenableBuilder(
@@ -141,6 +151,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Text('Недавние', style: TextStyle(fontSize: 13, color: look.secondary)),
                 ),
                 Press(
+                  touch: Touch.drop,
                   onTap: _model.forgetAll,
                   squeezes: false,
                   child: Text('Очистить', style: TextStyle(fontSize: 13, color: look.accent)),
@@ -164,6 +175,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Expanded(
           child: Press(
             squeezes: false,
+            touch: Touch.choice,
             onTap: () => _search(text),
             child: Container(
               constraints: const BoxConstraints(minHeight: 46),
@@ -185,7 +197,15 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ),
-        IconPress(extra, label: extraTitle, size: 18, side: 46, color: look.secondary, onTap: action),
+        IconPress(
+          extra,
+          label: extraTitle,
+          size: 18,
+          side: 46,
+          color: look.secondary,
+          touch: extra == Icons.close ? Touch.drop : Touch.choice,
+          onTap: action,
+        ),
       ],
     );
   }
@@ -193,6 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _results(BuildContext context) => ListenableBuilder(
     listenable: _services.settings,
     builder: (context, _) => FeedList(
+      onSelect: _open,
       feed: _model.results,
       insets: EdgeInsets.only(bottom: TabBarHeight.of(context)),
       header: [for (final channel in _model.channels) _ChannelRow(channel)],

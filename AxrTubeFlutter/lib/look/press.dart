@@ -1,5 +1,6 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+import 'touch.dart';
 
 /// Касание с лёгким сжатием, как у карточек на iPhone.
 class Press extends StatefulWidget {
@@ -9,6 +10,7 @@ class Press extends StatefulWidget {
     this.onLongPress,
     this.label,
     this.squeezes = true,
+    this.touch = Touch.open,
     super.key,
   });
 
@@ -19,6 +21,9 @@ class Press extends StatefulWidget {
 
   /// Мелкие кнопки не сжимаются.
   final bool squeezes;
+
+  /// Чем телефон отзовётся на касание.
+  final Touch touch;
   final Widget child;
 
   @override
@@ -33,7 +38,7 @@ class _PressState extends State<Press> {
   }
 
   void _tap() {
-    HapticFeedback.selectionClick();
+    widget.touch();
     widget.onTap!();
   }
 
@@ -74,6 +79,7 @@ class IconPress extends StatelessWidget {
     required this.color,
     this.size = 22,
     this.side = 44,
+    this.touch = Touch.open,
     super.key,
   });
 
@@ -82,12 +88,14 @@ class IconPress extends StatelessWidget {
   final VoidCallback? onTap;
   final Color color;
   final double size, side;
+  final Touch touch;
 
   @override
   Widget build(BuildContext context) => Press(
     onTap: onTap,
     label: label,
     squeezes: false,
+    touch: touch,
     child: SizedBox.square(
       dimension: side,
       child: Icon(icon, size: size, color: color),

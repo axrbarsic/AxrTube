@@ -86,7 +86,8 @@ class _StageState extends State<Stage> {
                 onSwipe: ({required isDown}) => isDown ? widget.actions.minimize() : widget.actions.expand(),
               ),
               if (isCombat) CombatDeck(playback: playback, hands: hands, isCovered: widget.isCovered),
-              if (isBusy && !isCombat && playback.problem == null) const LoadingNote(),
+              if (isBusy && !isCombat && playback.problem == null)
+                LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),
               if (hands.isHurrying) const HurryBadge(),
               if (caption != null) CaptionLine(caption, isRaised: hands.areControlsVisible),
               IgnorePointer(

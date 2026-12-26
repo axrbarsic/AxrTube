@@ -8,6 +8,7 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../transcript/transcript_screen.dart';
 import 'comments_sheet.dart';
 import 'linked_text.dart';
@@ -157,6 +158,7 @@ class _Chapters extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, index) => Press(
               squeezes: false,
+              touch: Touch.act,
               onTap: () => unawaited(playback.player.seek(chapters[index].start)),
               child: Container(
                 width: 160,

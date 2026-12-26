@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../feed/wording.dart';
 import '../look/glow.dart';
 import '../look/look.dart';
+import '../look/touch.dart';
 import 'playback.dart';
 import 'touch.dart';
 
@@ -57,7 +57,7 @@ class _SeekBarState extends State<SeekBar> {
   void _begin(double finger, double width) {
     if (_length <= Duration.zero) return;
     _grip = ScrubGrip(finger: finger, knob: _x(width));
-    HapticFeedback.selectionClick();
+    Touch.open();
     _follow(finger, width);
   }
 
@@ -65,7 +65,7 @@ class _SeekBarState extends State<SeekBar> {
     final place = _hands.scrub;
     _grip = null;
     if (place == null) return;
-    HapticFeedback.lightImpact();
+    Touch.act();
     _wanted = place;
     _hands.setScrub(null);
     await widget.playback.player.seek(place);

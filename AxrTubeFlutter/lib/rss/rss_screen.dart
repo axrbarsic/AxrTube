@@ -47,9 +47,10 @@ class _RssScreenState extends State<RssScreen> {
     builder: (context, insets) => RefreshIndicator(
       onRefresh: _feeds.load,
       child: ListenableBuilder(
-        listenable: _feeds,
+        listenable: Listenable.merge([_feeds, _services.settings]),
         builder: (context, _) {
-          final videos = _feeds.videos;
+          final showsShorts = _services.settings.showShorts;
+          final videos = [..._feeds.videos.where((video) => showsShorts || !video.isShort)];
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: insets,

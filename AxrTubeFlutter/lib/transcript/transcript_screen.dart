@@ -7,6 +7,7 @@ import '../app/services.dart';
 import '../feed/video.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../youtube/errors.dart';
 import 'transcript_book.dart';
 
@@ -106,6 +107,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
                 title: _isCopied ? 'Скопировано' : 'Копировать всё',
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: book.text(at: DateTime.now())));
+                  Touch.success();
                   if (mounted) setState(() => _isCopied = true);
                 },
               ),

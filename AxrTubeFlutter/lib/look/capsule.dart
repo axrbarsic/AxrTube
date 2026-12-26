@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'look.dart';
 import 'press.dart';
+import 'touch.dart';
 
 /// Кнопка подписки. Пока состояние неизвестно, она ничего не утверждает.
 class SubscribeButton extends StatelessWidget {
@@ -20,6 +21,7 @@ class SubscribeButton extends StatelessWidget {
       false => 'Подписаться',
     };
     return Press(
+      touch: Touch.act,
       onTap: onTap,
       child: Container(
         height: 36,

@@ -76,7 +76,8 @@ class Playback extends ChangeNotifier {
   String? problem;
 
   /// YouTube не отдаёт этот ролик без входа.
-  bool needsSignIn = false;
+  /// С заблокированной сети повторы только продлевают запрет.
+  bool needsSignIn = false, isBlocked = false;
 
   /// Место и загрузка меняются дважды в секунду, экраны слушают их отдельно.
   final state = ValueNotifier(const PlayerState());
@@ -190,7 +191,7 @@ class Playback extends ChangeNotifier {
     current = video;
     source = null;
     problem = null;
-    needsSignIn = false;
+    needsSignIn = isBlocked = false;
     isOpening = true;
     isShort = asShort;
     _isFinished = false;
@@ -227,6 +228,7 @@ class Playback extends ChangeNotifier {
       problem = reasonOf(error);
       const AppLog('Player').error('${video.id}: $error');
       needsSignIn = error is SignInRequired;
+      isBlocked = error is Suspected;
     }
     if (opening != _opening) return;
     isOpening = false;

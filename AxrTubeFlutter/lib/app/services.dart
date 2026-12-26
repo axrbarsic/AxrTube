@@ -112,7 +112,12 @@ class Services {
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);
     visibility = FeedVisibility(settings, playback);
-    newsCheck = NewsCheck(feeds, news, account);
+    newsCheck = NewsCheck(
+      feeds,
+      news,
+      account,
+      isAllowed: () async => !settings.combatMode || await device.isUnmetered(),
+    );
     fresh = FreshSounds(
       feed: feeds.subscriptions,
       library: library,

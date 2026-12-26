@@ -6,6 +6,7 @@ import '../app/services.dart';
 import '../look/capsule.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
+import '../look/touch.dart';
 import 'channel.dart';
 
 /// Шапка канала: картинка, имя, подписчики, описание и кнопка подписки во всю ширину.
@@ -127,7 +128,10 @@ class ChannelTabs extends StatelessWidget {
     final look = Look.of(context);
     Widget tab(String title, {required bool isOn, required bool value}) => GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => onSelect(value),
+      onTap: () {
+        Touch.choice();
+        onSelect(value);
+      },
       child: Container(
         padding: const EdgeInsets.only(top: 4, bottom: 8),
         decoration: BoxDecoration(

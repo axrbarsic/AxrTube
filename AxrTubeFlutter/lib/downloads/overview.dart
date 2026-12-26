@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'sound_library.dart';
 
 /// Общий ход закачек: сколько готово, сколько ждёт и что сейчас происходит.
@@ -149,6 +152,7 @@ class DownloadStatusRow extends StatelessWidget {
           ),
           if (!overview.isMoving)
             Press(
+              touch: Touch.act,
               onTap: library.retry,
               squeezes: false,
               child: Container(
@@ -166,8 +170,12 @@ class DownloadStatusRow extends StatelessWidget {
             ),
           Text(
             overview.isMoving
-                ? 'Приложение можно свернуть: ход загрузки виден в уведомлении.'
-                : 'Загрузка продолжится, даже если свернуть приложение.',
+                ? (Platform.isIOS
+                      ? 'Свёрнутому приложению iPhone даёт докачивать около полминуты, остальное продолжится здесь.'
+                      : 'Приложение можно свернуть: ход загрузки виден в уведомлении.')
+                : (Platform.isIOS
+                      ? 'Не закрывайте приложение, пока ролики докачиваются.'
+                      : 'Загрузка продолжится, даже если свернуть приложение.'),
             style: TextStyle(fontSize: 13, height: 18 / 13, color: look.secondary),
           ),
         ],

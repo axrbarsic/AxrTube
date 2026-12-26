@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../feed/search_filter.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../settings/rows.dart';
 import 'search_model.dart';
 
@@ -39,6 +40,7 @@ class ChosenFilters extends StatelessWidget {
               child: Press(
                 label: 'Снять фильтр: ${option.title}',
                 squeezes: false,
+                touch: Touch.choice,
                 onTap: () => unawaited(model.apply(model.filter.without(option))),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -96,7 +98,13 @@ class _SheetState extends State<_Sheet> {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
             ),
-            TextButton(onPressed: () => Navigator.of(context).pop(_filter), child: const Text('Применить')),
+            TextButton(
+              onPressed: () {
+                Touch.act();
+                Navigator.of(context).pop(_filter);
+              },
+              child: const Text('Применить'),
+            ),
           ],
         ),
         SettingsSection(

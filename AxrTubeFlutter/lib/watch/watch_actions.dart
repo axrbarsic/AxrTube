@@ -8,6 +8,7 @@ import '../look/dialogs.dart';
 import '../look/glow.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../transcript/transcript_screen.dart';
 import 'share_video.dart';
 import 'watch_model.dart';
@@ -60,11 +61,17 @@ class WatchActions extends StatelessWidget {
   Widget _save(BuildContext context, Services services) {
     final video = model.video!;
     return switch (model.saved) {
-      null => _button(Icons.bookmark_outline, 'Сохранить', () => unawaited(services.saves.save(video))),
+      null => _button(
+        Icons.bookmark_outline,
+        'Сохранить',
+        () => unawaited(services.saves.save(video)),
+        onHold: () => unawaited(_askForSound(context)),
+      ),
       1 => _button(Icons.bookmark, 'Сохранено', () => unawaited(_askToRemove(context, isReady: true)), isOn: true),
       final part => Expanded(
         child: Press(
           label: part >= 0.01 ? 'Сохранено ${(part * 100).floor()} процентов, ещё не готово' : 'Сохранение в очереди',
+          touch: Touch.act,
           onTap: () => unawaited(_askToRemove(context, isReady: false)),
           child: _Label(
             title: part >= 0.01 ? '${(part * 100).floor()}%' : 'В очереди',
@@ -84,6 +91,14 @@ class WatchActions extends StatelessWidget {
     };
   }
 
+  /// Долгое нажатие предлагает сохранить только звук.
+  Future<void> _askForSound(BuildContext context) async {
+    final services = Scope.of(context), video = model.video!;
+    Touch.act();
+    final isWanted = await askBelow<bool>(context, title: video.title, choices: [('Сохранить только звук', true)]);
+    if (isWanted ?? false) await services.saves.save(video, isSoundOnly: true);
+  }
+
   Future<void> _askToRemove(BuildContext context, {required bool isReady}) async {
     final services = Scope.of(context), id = model.video!.id;
     final isSure = await askBelow<bool>(
@@ -97,18 +112,27 @@ class WatchActions extends StatelessWidget {
     await services.saves.remove(id);
   }
 
-  Widget _button(IconData icon, String title, VoidCallback action, {String? label, bool isOn = false, Color? glow}) =>
-      Expanded(
-        child: GlowFlash(
-          tint: glow ?? Glow.white,
-          isOn: glow != null,
-          child: Press(
-            label: label,
-            onTap: action,
-            child: _Label(title: title, isOn: isOn, iconData: icon),
-          ),
-        ),
-      );
+  Widget _button(
+    IconData icon,
+    String title,
+    VoidCallback action, {
+    VoidCallback? onHold,
+    String? label,
+    bool isOn = false,
+    Color? glow,
+  }) => Expanded(
+    child: GlowFlash(
+      tint: glow ?? Glow.white,
+      isOn: glow != null,
+      child: Press(
+        label: label,
+        touch: Touch.act,
+        onTap: action,
+        onLongPress: onHold,
+        child: _Label(title: title, isOn: isOn, iconData: icon),
+      ),
+    ),
+  );
 }
 
 /// Значок над подписью. Подпись сжимается, а не обрезается, если экран узкий.

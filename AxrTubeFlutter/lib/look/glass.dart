@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'look.dart';
+import 'touch.dart';
 
 /// Матовое стекло верхней и нижней панелей: лента уходит под него и размыто просвечивает.
 class Glass extends StatelessWidget {
@@ -58,7 +59,10 @@ class ChipRow<T> extends StatelessWidget {
             selected: isOn,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => onSelect(item),
+              onTap: () {
+                Touch.choice();
+                onSelect(item);
+              },
               child: Container(
                 height: 32,
                 alignment: Alignment.center,

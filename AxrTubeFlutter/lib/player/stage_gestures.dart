@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../look/touch.dart';
 import 'playback.dart';
 import 'touch.dart';
 
@@ -39,7 +39,7 @@ class _StageGesturesState extends State<StageGestures> {
 
   void _jump() {
     final isForward = _place.dx >= (context.size?.width ?? 0) / 2;
-    HapticFeedback.lightImpact();
+    Touch.act();
     unawaited(widget.playback.skip(Duration(seconds: isForward ? TapSeek.step : -TapSeek.step)));
     // Появившиеся кнопки перехватили бы следующее касание.
     widget.hands.hide();
@@ -78,7 +78,7 @@ class _StageGesturesState extends State<StageGestures> {
     onTapDown: (touch) => _place = touch.localPosition,
     onTap: () {
       if (_seek.isRunning(_clock.elapsed)) return _jump();
-      HapticFeedback.selectionClick();
+      Touch.act();
       widget.hands.toggle();
     },
     onDoubleTapDown: _seek.isRunning(_clock.elapsed) ? null : (touch) => _place = touch.localPosition,

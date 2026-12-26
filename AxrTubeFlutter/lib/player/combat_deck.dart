@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'combat_readouts.dart';
 import 'combat_scope.dart';
 import 'playback.dart';
@@ -148,6 +149,7 @@ class CombatDeck extends StatelessWidget {
             opacity: isBusy ? 0.35 : 1,
             child: Press(
               label: playLabel(isPlaying: state.isPlaying, isEnded: state.isEnded),
+              touch: Touch.act,
               onTap: isBusy && !playback.isRepairing ? null : playback.toggle,
               child: CircleAvatar(
                 radius: 28,

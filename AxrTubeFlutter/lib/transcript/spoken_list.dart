@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import '../look/touch.dart';
 import '../player/playback.dart';
 import 'spoken_line.dart';
 import 'spoken_transcript.dart';
@@ -101,7 +101,7 @@ class _SpokenListState extends State<SpokenList> with SingleTickerProviderStateM
   }
 
   void _jump(SpokenLine line) {
-    HapticFeedback.lightImpact();
+    Touch.act();
     _release?.cancel();
     _release = null;
     unawaited(widget.playback.player.seek(line.start));

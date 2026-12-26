@@ -16,14 +16,7 @@ import 'wording.dart';
 
 /// Карточка ролика как в YouTube: крупная или строкой, а в боевом режиме своя.
 class VideoCard extends StatelessWidget {
-  const VideoCard({
-    required this.video,
-    required this.onSelect,
-    this.isRow = false,
-    this.playlistId,
-    this.onHide,
-    super.key,
-  });
+  const VideoCard({required this.video, required this.onSelect, this.isRow = false, this.playlistId, super.key});
 
   final Video video;
   final VoidCallback onSelect;
@@ -32,9 +25,6 @@ class VideoCard extends StatelessWidget {
   /// Плейлист, в котором стоит карточка.
   final String? playlistId;
 
-  /// Убирает карточку из ленты после «Не интересует».
-  final VoidCallback? onHide;
-
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context);
@@ -42,7 +32,7 @@ class VideoCard extends StatelessWidget {
       listenable: Listenable.merge([services.library, services.playback, services.settings, services.news]),
       builder: (context, _) {
         final playing = NowPlaying.of(video, services.playback), watched = services.playback.watched(video);
-        final menu = VideoMenu(video: video, playlistId: playlistId, onHide: onHide);
+        final menu = VideoMenu(video: video, playlistId: playlistId);
         if (services.settings.combatMode) {
           return CardSwipe(
             video: video,

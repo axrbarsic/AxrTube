@@ -6,15 +6,15 @@ import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
 import '../journal/journal.dart';
+import 'paged_feed.dart';
 import 'video.dart';
 
 /// Кнопка «⋮» на карточке с действиями YouTube.
 class VideoMenu extends StatelessWidget {
-  const VideoMenu({required this.video, this.playlistId, this.onHide, super.key});
+  const VideoMenu({required this.video, this.playlistId, super.key});
 
   final Video video;
   final String? playlistId;
-  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -84,7 +84,7 @@ class VideoMenu extends StatelessWidget {
 
   /// Ролик исчезает из ленты сразу, даже если отзыв до YouTube не дошёл.
   Future<void> _dislike(Services services) async {
-    onHide?.call();
+    PagedFeed.hide(video.id);
     try {
       await services.feeds.dislikeTopic(video.id);
     } on Exception catch (error) {

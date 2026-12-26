@@ -99,7 +99,6 @@ class FeedList extends StatelessWidget {
         isRow: isRow,
         playlistId: playlistId,
         onSelect: () => onSelect == null ? openCard(context, video) : onSelect!(video),
-        onHide: () => feed.remove(video.id),
       );
       return wrap?.call(video, card) ?? card;
     },

@@ -6,18 +6,29 @@ import '../account/sign_in_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'playback.dart';
 
 /// Крутилка, пока ролик открывается.
 class LoadingNote extends StatelessWidget {
-  const LoadingNote({super.key});
+  const LoadingNote({this.text, super.key});
+
+  /// Пояснение, если ролик открывается долго.
+  final String? text;
 
   @override
-  Widget build(BuildContext context) => const IgnorePointer(
+  Widget build(BuildContext context) => IgnorePointer(
     child: Center(
-      child: SizedBox.square(
-        dimension: 36,
-        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3, semanticsLabel: 'Загрузка'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          const SizedBox.square(
+            dimension: 36,
+            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3, semanticsLabel: 'Загрузка'),
+          ),
+          if (text case final text?) Text(text, style: const TextStyle(fontSize: 12, color: Color(0xBFFFFFFF))),
+        ],
       ),
     ),
   );
@@ -84,18 +95,20 @@ class ProblemNote extends StatelessWidget {
                 ),
               ],
             ),
-            Press(
-              squeezes: false,
-              onTap: () => needsAccount ? openSignIn(context) : unawaited(playback.retry()),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                child: Text(
-                  needsAccount ? 'Войти' : 'Попробовать снова',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black),
+            if (!playback.isBlocked)
+              Press(
+                squeezes: false,
+                touch: needsAccount ? Touch.act : Touch.warning,
+                onTap: () => needsAccount ? openSignIn(context) : unawaited(playback.retry()),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    needsAccount ? 'Войти' : 'Попробовать снова',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -121,6 +134,7 @@ class SponsorOffer extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Press(
+            touch: Touch.act,
             onTap: playback.skipOffer,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 14),
@@ -180,6 +194,7 @@ class PicturePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Press(
     squeezes: false,
+    touch: Touch.act,
     onTap: onTap,
     child: Container(
       height: 32,

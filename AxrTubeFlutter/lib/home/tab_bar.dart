@@ -6,6 +6,7 @@ import '../downloads/overview.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../player/mini_player.dart';
 
 /// Нижняя панель на стекле: свёрнутый ролик, полоса закачки и вкладки.
@@ -62,6 +63,7 @@ class _Button extends StatelessWidget {
       selected: isOn,
       child: Press(
         squeezes: false,
+        touch: Touch.choice,
         onTap: () => services.pages.select(tab),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

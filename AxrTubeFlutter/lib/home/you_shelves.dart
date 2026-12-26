@@ -253,6 +253,8 @@ class _SectionScreenState extends State<SectionScreen> {
   late final Services _services = Scope.of(context);
   late final _feed = PagedFeed(
     widget.section == YouSection.history ? _services.feeds.history : _services.feeds.playlists,
+    shelf: _services.shelf,
+    name: () => widget.section.name,
   );
 
   @override

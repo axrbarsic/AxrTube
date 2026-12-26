@@ -5,6 +5,7 @@ import '../effects/beam_view.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
 import '../player/playback.dart';
 import '../player/player.dart';
 import '../player/seek_bar.dart';
@@ -30,6 +31,7 @@ class NowPlayingStrip extends StatelessWidget {
             children: [
               Press(
                 label: state.isEnded ? 'Повторить' : (state.isPlaying ? 'Пауза' : 'Воспроизвести'),
+                touch: Touch.act,
                 onTap: playback.toggle,
                 child: CircleAvatar(
                   radius: 20,

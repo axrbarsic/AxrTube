@@ -11,6 +11,7 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../look/native_view.dart';
+import '../look/touch.dart';
 import 'playback.dart';
 import 'player.dart';
 
@@ -159,9 +160,18 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 size: 26,
                 side: 48,
                 color: look.primary,
+                touch: Touch.act,
                 onTap: _playback.isOpening && !_playback.isRepairing ? null : _playback.toggle,
               ),
-              IconPress(Icons.close, label: 'Закрыть', size: 23, side: 48, color: look.primary, onTap: _close),
+              IconPress(
+                Icons.close,
+                label: 'Закрыть',
+                size: 23,
+                side: 48,
+                color: look.primary,
+                touch: Touch.act,
+                onTap: _close,
+              ),
               const SizedBox(width: 4),
             ],
           ),

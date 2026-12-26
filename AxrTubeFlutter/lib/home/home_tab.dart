@@ -52,6 +52,7 @@ class _HomeTabState extends State<HomeTab> with TabScroll, WidgetsBindingObserve
     super.didChangeDependencies();
     if (_feed.loadedAt != null || _feed.isLoading) return;
     _services.account.addListener(_accountChanged);
+    _services.pages.addListener(_tabChanged);
     _feed.addListener(_feedChanged);
     unawaited(_feed.refresh());
   }
@@ -72,16 +73,30 @@ class _HomeTabState extends State<HomeTab> with TabScroll, WidgetsBindingObserve
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _isSelected) _refreshStale();
+  }
+
+  bool _isSelected = true;
+
+  void _tabChanged() {
+    final isSelected = _services.pages.tab == tab;
+    if (isSelected == _isSelected) return;
+    _isSelected = isSelected;
+    if (isSelected) _refreshStale();
+  }
+
+  /// В боевом режиме лента обновляется только по жесту человека.
+  void _refreshStale() {
     final loaded = _feed.loadedAt;
-    // В боевом режиме лента обновляется только по жесту человека.
-    if (state != AppLifecycleState.resumed || _services.settings.combatMode || !isAtTop || loaded == null) return;
-    if (!_feed.isLoading && DateTime.now().difference(loaded) > _stale) unawaited(_feed.refresh());
+    if (_services.settings.combatMode || !isAtTop || _feed.isLoading || _feed.isLoadingMore) return;
+    if (loaded == null ? _feed.showsSaved : DateTime.now().difference(loaded) > _stale) unawaited(_feed.refresh());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _services.account.removeListener(_accountChanged);
+    _services.pages.removeListener(_tabChanged);
     _feed.dispose();
     super.dispose();
   }

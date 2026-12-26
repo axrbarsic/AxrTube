@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../effects/effect_channel.dart';
 import '../effects/effect_view.dart';
+import '../look/touch.dart';
 import '../player/playback.dart';
 import 'spoken_transcript.dart';
 import 'transcript_style.dart';
@@ -106,7 +106,7 @@ class _LivingWordsState extends State<LivingWords> {
   });
 
   void _jump(Duration place) {
-    HapticFeedback.lightImpact();
+    Touch.act();
     unawaited(widget.playback.player.seek(place));
   }
 

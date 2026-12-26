@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../look/press.dart';
+import '../look/touch.dart';
 import 'playback.dart';
 import 'touch.dart';
 
@@ -30,6 +31,7 @@ class SkipButton extends StatelessWidget {
       opacity: isAvailable ? 1 : 0.35,
       child: Press(
         label: isForward ? 'Вперёд на 10 секунд' : 'Назад на 10 секунд',
+        touch: Touch.act,
         onTap: isAvailable
             ? () {
                 playback.skip(Duration(seconds: isForward ? TapSeek.step : -TapSeek.step));

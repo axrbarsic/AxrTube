@@ -9,6 +9,7 @@ import '../home/chrome.dart';
 import '../look/dialogs.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
+import '../look/touch.dart';
 import '../player/playback.dart';
 import '../settings/storage_screen.dart';
 import 'clear_downloads.dart';
@@ -40,7 +41,10 @@ class _SavedScreenState extends State<SavedScreen> {
 
   Future<void> _delete(SavedItem item) async {
     final isSure = await askBelow<bool>(context, title: 'Удалить «${item.video.title}»?', choices: [('Удалить', true)]);
-    if (isSure ?? false) await _services.saves.remove(item.video.id);
+    if (!(isSure ?? false)) return;
+    Touch.drop();
+    _stop(item.video.id);
+    await _services.saves.remove(item.video.id);
   }
 
   Future<void> _deleteAll() async {
@@ -55,8 +59,15 @@ class _SavedScreenState extends State<SavedScreen> {
       for (final video in library.waiting) video.id,
       for (final sound in library.saved) sound.video.id,
     }) {
-      if (id != _services.playback.current?.id) _services.saves.removeLocal(id);
+      _stop(id);
+      _services.saves.removeLocal(id);
     }
+    Touch.drop();
+  }
+
+  /// Стираемый с телефона ролик доиграть уже не сможет.
+  void _stop(String id) {
+    if (_services.playback.current?.id == id && _services.library.progress(id) == 1) _services.playback.close();
   }
 
   @override

@@ -1,10 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../look/look.dart';
+import '../look/touch.dart';
 import '../transcript/transcript_screen.dart';
 import 'video.dart';
 
@@ -46,7 +46,7 @@ class _CardSwipeState extends State<CardSwipe> with SingleTickerProviderStateMix
     // Дальше порога карточка идёт туже: видно, что тянуть больше незачем.
     final size = _distance.abs(), extra = (size - _threshold).clamp(0, double.infinity);
     final isArmed = size >= _threshold;
-    if (isArmed && !_isArmed) HapticFeedback.selectionClick();
+    if (isArmed && !_isArmed) Touch.open();
     setState(() {
       _shift = (size.clamp(0, _threshold) + extra * 0.25) * _distance.sign;
       _isArmed = isArmed;
