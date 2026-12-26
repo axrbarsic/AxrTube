@@ -1,5 +1,6 @@
 import '../feed/feed_reader.dart';
 import '../feed/video.dart';
+import '../journal/journal.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
@@ -25,10 +26,15 @@ class Channels {
     return (Channel.read(page, id), FeedReader.page(page));
   }
 
-  /// Подписки аккаунта вместе с картинками: боковое меню телевизора.
+  /// Подписки аккаунта: боковое меню телевизора, а если YouTube отдал его пустым — авторы из ленты подписок.
   Future<List<Channel>> followed() async {
     final account = await _account();
-    return Channel.guide(await _tube.send('guide', ClientProfile.tv, const {}, account: account));
+    final guide = Channel.guide(await _tube.send('guide', ClientProfile.tv, const {}, account: account));
+    if (guide.isNotEmpty) return guide;
+    final feed = await _tube.send('browse', ClientProfile.tv, {'browseId': 'FEsubscriptions'}, account: account);
+    final authors = Channel.authors(feed);
+    const AppLog('Channels').notice('меню подписок пустое, каналов из ленты: ${authors.length}');
+    return authors;
   }
 
   /// Только картинка: ответ в сотню раз легче целой страницы.

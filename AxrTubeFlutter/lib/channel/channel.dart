@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../feed/video_reader.dart';
 
 /// Шапка страницы канала.
 class Channel {
@@ -34,8 +35,28 @@ class Channel {
         () => Channel(id: id, title: entry['formattedTitle'].text ?? entry['title'].text ?? '', picture: picture),
       );
     }
-    return found.values.toList()..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return _byName(found.values);
   }
+
+  /// Запасной путь: авторы роликов из ленты подписок. Картинок там нет, за ними нужен отдельный запрос.
+  static List<Channel> authors(Json response) {
+    final found = <String, Channel>{};
+    for (final card in response.all('tileRenderer')) {
+      final id = VideoReader.tileChannelId(card) ?? '';
+      if (card['contentType'].string != 'TILE_CONTENT_TYPE_VIDEO') continue;
+      if (!id.startsWith('UC') && !id.startsWith('@')) continue;
+      final owner = VideoReader.tileOwner(card);
+      // У совместного ролика берём только того автора, на которого подписаны.
+      final name = owner['runs'].list
+          .where((run) => run.at(['navigationEndpoint', 'browseEndpoint', 'browseId']).string == id)
+          .firstOrNull;
+      found.putIfAbsent(id, () => Channel(id: id, title: name?['text'].string ?? owner.text ?? ''));
+    }
+    return _byName(found.values);
+  }
+
+  static List<Channel> _byName(Iterable<Channel> channels) =>
+      [...channels]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 
   /// Каналы из результатов поиска.
   static List<Channel> found(Json response) {

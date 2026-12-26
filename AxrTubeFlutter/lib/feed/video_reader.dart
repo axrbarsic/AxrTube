@@ -51,13 +51,7 @@ abstract final class VideoReader {
 
   static Video? tile(Json card) {
     if (!const {'TILE_CONTENT_TYPE_VIDEO', 'TILE_CONTENT_TYPE_REEL'}.contains(card['contentType'].string)) return null;
-    // Действие по нажатию YouTube кладёт в одно из четырёх мест.
-    final actions = [
-      for (final place in [card['onSelectCommand'], card['navigationEndpoint']]) ...[place, place['innertubeCommand']],
-    ];
-    Json action(String name) =>
-        actions.map((place) => place[name]).where((found) => found.exists).firstOrNull ?? const Json(null);
-    final watch = action('watchEndpoint'), reel = action('reelWatchEndpoint');
+    final watch = _action(card, 'watchEndpoint'), reel = _action(card, 'reelWatchEndpoint');
     final id = reel['videoId'].string ?? watch['videoId'].string ?? card['contentId'].string;
     if (id == null) return null;
 
@@ -68,16 +62,7 @@ abstract final class VideoReader {
       id: id,
       title: info['title'].text ?? '',
       channel: details.channel,
-      // Если канала нет в самой ссылке, его имя «@…» есть в подписи к меню.
-      channelId:
-          watch['channelId'].string ??
-          action('browseEndpoint')['browseId'].string ??
-          card
-              .at(['onLongPressCommand', 'showMenuCommand', 'subtitle'])
-              .text
-              ?.split(RegExp(r'\s+'))
-              .where((word) => word.startsWith('@'))
-              .firstOrNull,
+      channelId: tileChannelId(card),
       duration: marks.duration,
       views: details.views,
       published: details.published,
@@ -88,6 +73,39 @@ abstract final class VideoReader {
       progress: marks.progress,
     );
   }
+
+  /// Действие по нажатию YouTube кладёт в одно из четырёх мест.
+  static Json _action(Json card, String name) =>
+      [
+        for (final place in [card['onSelectCommand'], card['navigationEndpoint']]) ...[
+          place[name],
+          place['innertubeCommand'][name],
+        ],
+      ].where((found) => found.exists).firstOrNull ??
+      const Json(null);
+
+  /// Если канала нет в самой ссылке, его имя «@…» есть в подписи к меню.
+  static String? tileChannelId(Json card) =>
+      _action(card, 'watchEndpoint')['channelId'].string ??
+      _action(card, 'browseEndpoint')['browseId'].string ??
+      card
+          .at(['onLongPressCommand', 'showMenuCommand', 'subtitle'])
+          .text
+          ?.split(RegExp(r'\s+'))
+          .where((word) => word.startsWith('@'))
+          .firstOrNull;
+
+  /// Подпись автора на карточке телевизора.
+  static Json tileOwner(Json card) =>
+      card
+          .at(['metadata', 'tileMetadataRenderer', 'lines'])
+          .list
+          .firstOrNull
+          ?.at(['lineRenderer', 'items'])
+          .list
+          .firstOrNull
+          ?.at(['lineItemRenderer', 'text']) ??
+      const Json(null);
 
   /// У фильма из каталога есть ценник, возрастной рейтинг или своя страница `MV…`.
   static bool _isMovie(Json card) =>
