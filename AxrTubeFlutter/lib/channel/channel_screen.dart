@@ -77,7 +77,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
         final showsShorts = _services.settings.showShorts, isShorts = _isShorts && showsShorts;
         final header = [
           if (_channel case final channel?) ...[
-            ChannelHeader(channel: channel),
+            ChannelHeader(channel: channel, video: _videos.videos.firstOrNull?.id),
             if (showsShorts) ChannelTabs(isShorts: isShorts, onSelect: _select),
           ],
         ];

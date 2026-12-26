@@ -59,7 +59,7 @@ class Services {
     : memory = SavedMap(File('${folder.path}/settings.json')),
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
-    tube = InnerTube(client, token: account.token);
+    tube = InnerTube(client, token: account.token, networkName: device.network);
     final resolver = SourceResolver(tube, client);
     settings = Settings(memory);
     pictures = PictureStore(Directory('${folder.path}/pictures'), client);
@@ -69,6 +69,7 @@ class Services {
       tube,
       saved: (id) => library[id],
       folder: Directory('${folder.path}/transcripts'),
+      memory: memory,
       translate: Platform.isIOS ? PhoneTranslator.translate : null,
     );
     channels = Channels(tube);

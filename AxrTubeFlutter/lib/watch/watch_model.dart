@@ -36,7 +36,7 @@ class WatchModel extends ChangeNotifier {
     final isCombat = _services.settings.combatMode, isSignedIn = _services.account.isSignedIn;
     if (!isCombat) unawaited(_relation.show(isSignedIn ? video?.id : null));
     // Подписки гостя лежат на телефоне, сети они не просят.
-    if (!isCombat || !isSignedIn) {
+    if (!isSignedIn) {
       if (!_services.followed.isLoaded && !_services.followed.isLoading && _services.followed.problem == null) {
         unawaited(_services.followed.open());
       }
@@ -74,7 +74,7 @@ class WatchModel extends ChangeNotifier {
     _isBusy = true;
     final followed = _services.followed, picture = _services.playback.page?.picture;
     try {
-      if (followed.contains(id) == null) await followed.refresh();
+      if (followed.contains(id) == null) await (video == null ? followed.refresh() : followed.ask(id, video!.id));
       final isOn = followed.contains(id);
       if (isOn == null) {
         _services.toasts.show('Не удалось узнать о подписке');

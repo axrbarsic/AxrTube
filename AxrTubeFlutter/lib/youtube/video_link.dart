@@ -9,7 +9,7 @@ String? videoIdFrom(String input) {
   final parts = link.pathSegments;
   final found = switch (host) {
     'youtu.be' => parts.firstOrNull,
-    'youtube.com' when parts.length > 1 && const {'shorts', 'live', 'embed'}.contains(parts.first) => parts[1],
+    'youtube.com' when parts.length > 1 && const {'shorts', 'live', 'embed', 'v'}.contains(parts.first) => parts[1],
     'youtube.com' => link.queryParameters['v'],
     _ => null,
   };

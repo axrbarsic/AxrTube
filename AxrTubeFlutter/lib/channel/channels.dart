@@ -55,8 +55,24 @@ class Channels {
     if (!name.startsWith('@')) return name;
     final answer = await _tube.send('navigation/resolve_url', ClientProfile.search, {
       'url': 'https://www.youtube.com/$name',
+    }, fields: 'endpoint/browseEndpoint/browseId');
+    final id = answer.at(['endpoint', 'browseEndpoint', 'browseId']).string ?? '';
+    return id.isNotEmpty ? id : await _findId(name) ?? (throw const Unavailable('Канал не найден'));
+  }
+
+  /// YouTube не узнал имя: ищем среди каналов тот, чей адрес совпал с ним точно.
+  Future<String?> _findId(String name) async {
+    const onlyChannels = 'EgIQAg==';
+    final found = await _tube.send('search', ClientProfile.search, {
+      'query': name.substring(1),
+      'params': onlyChannels,
     });
-    return answer.at(['endpoint', 'browseEndpoint', 'browseId']).string ?? (throw const Unavailable('Канал не найден'));
+    for (final card in found.all('channelRenderer')) {
+      final link = card.at(['longBylineText', 'runs']).list.firstOrNull;
+      final address = link?.at(['navigationEndpoint', 'browseEndpoint', 'canonicalBaseUrl']).string;
+      if (address?.toLowerCase() == '/${name.toLowerCase()}') return card['channelId'].string;
+    }
+    return null;
   }
 
   /// Подписку и лайк знает только телевизионный клиент: вход действует для него.

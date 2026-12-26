@@ -20,6 +20,7 @@ class FreshSounds {
 
   static const _interval = Duration(minutes: 30), _minute = Duration(minutes: 1);
   static const _youngest = Duration(days: 3), _oldest = Duration(days: 7);
+  static const _perChannel = 10, _longest = Duration(hours: 4);
   static const _pages = 6, _limit = 150, _remembered = 3000;
 
   /// Меньше этого свободно — новинки подождут.
@@ -98,12 +99,17 @@ class FreshSounds {
   };
 
   Future<List<Video>> _choose() async {
-    final handled = _handled, chosen = <Video>[];
+    final handled = _handled, chosen = <Video>[], channels = <String, int>{};
     final room = _limit - _library.saved.where((sound) => sound.isFresh).length;
     String? next;
     for (var number = 0; number < _pages && chosen.length < room; number++) {
       final page = await _feed(after: next);
-      chosen.addAll(page.videos.where((video) => isWanted(video) && !handled.contains(video.id)));
+      for (final video in page.videos.where((video) => isWanted(video) && !handled.contains(video.id))) {
+        final channel = video.channelId ?? video.channel, taken = channels[channel] ?? 0;
+        if (taken >= _perChannel || chosen.any((other) => other.id == video.id)) continue;
+        channels[channel] = taken + 1;
+        chosen.add(video);
+      }
       next = page.next;
       // Лента идёт от новых к старым.
       if (next == null || !page.videos.any(isFresh)) break;
@@ -116,13 +122,20 @@ class FreshSounds {
     return age != null && age <= _youngest;
   }
 
+  /// У эфиров и премьер длительности нет: качать там пока нечего.
+  static bool _hasGoodLength(Video video) => switch (video.duration) {
+    final length? => length > Duration.zero && length <= _longest,
+    _ => false,
+  };
+
   bool isWanted(Video video) =>
       isFresh(video) &&
+      _hasGoodLength(video) &&
       !video.isShort &&
       !video.isLive &&
       !video.isUpcoming &&
       !isSkipped(video.channelId ?? '') &&
-      (video.progress ?? 0) == 0 &&
+      (video.progress ?? 0) < 0.5 &&
       _playback.place(video.id) == Duration.zero &&
       _library.progress(video.id) == null;
 

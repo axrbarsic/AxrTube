@@ -70,4 +70,15 @@ void main() {
     expect((await service.renew('r')).refresh, 'r');
     await expectLater(service.renew('r'), throwsA(isA<SignInRequired>()));
   });
+
+  test('страница телевизора не открылась: вход идёт с известной парой', () async {
+    final sent = <String>[];
+    final client = MockClient((request) async {
+      if (request.method == 'GET') return http.Response('', 500);
+      sent.add(request.bodyFields['client_id'] ?? '');
+      return http.Response(jsonEncode(granted), 200);
+    });
+    expect((await DeviceSignIn(client).renew('r')).access, 'a');
+    expect(sent.single, endsWith('.apps.googleusercontent.com'));
+  });
 }

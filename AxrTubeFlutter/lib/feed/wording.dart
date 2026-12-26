@@ -1,3 +1,4 @@
+import '../core/json.dart';
 import 'video.dart';
 
 /// Смысл коротких надписей YouTube: числа, длительность, давность.
@@ -32,6 +33,19 @@ abstract final class Wording {
     'today', 'yesterday', ' ago', 'streamed ', 'premiered ', 'started ', //
     'сегодня', 'вчера', ' назад', 'трансляция ', 'премьера ', 'началось ',
   ]);
+
+  /// Подпись о дате выхода в карточке незнакомого вида. Название ролика не смотрим: в нём «вчера» ничего не значит.
+  static String? ageIn(Json card) {
+    String? found;
+    card.walk((name, value) {
+      if (found != null || name == 'title' || name == 'headline') return true;
+      if (name.endsWith('Text') || name == 'content' || name == 'text') {
+        found = [value.string, value.text].nonNulls.where(isAge).firstOrNull;
+      }
+      return found != null;
+    }, depth: 10);
+    return found;
+  }
 
   static final _age = RegExp(r'(\d+)\s*([a-zа-я]+)', caseSensitive: false);
 

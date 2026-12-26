@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../core/saved_map.dart';
 import '../downloads/saved_sound.dart';
 import '../journal/journal.dart';
 import '../sense/facts.dart';
@@ -18,10 +19,19 @@ typedef TranslateCues = Future<List<String>?> Function(String videoId, List<Stri
 
 /// Стенограмма ролика: с телефона, если звук скачан, иначе с YouTube. Чужой язык переводится на русский.
 class Transcripts {
-  Transcripts(this._tube, {required this._saved, this._folder, this._translate, DateTime Function() now = DateTime.now})
-    : _source = CaptionSource(_tube, now: now);
+  Transcripts(
+    this._tube, {
+    required this._saved,
+    this._folder,
+    this._translate,
+    DateTime Function() now = DateTime.now,
+    SavedMap? memory,
+  }) : _source = CaptionSource(_tube, now: now, memory: memory);
 
   static const _remembered = 10, _keptTranslations = 100;
+
+  /// Дорожки у всех клиентов одни и те же: дальше спрашивать незачем.
+  static const _clients = 3;
   static const _log = AppLog('Captions');
 
   final InnerTube _tube;
@@ -43,6 +53,9 @@ class Transcripts {
   /// Ролики, чей текст за это время стал русским.
   final _renewed = StreamController<String>.broadcast();
   Stream<String> get renewed => _renewed.stream;
+
+  /// Человек нажал «Повторить»: одна попытка разрешена раньше срока.
+  void allowOnce() => _source.allowOnce();
 
   Future<List<Cue>> of(String videoId) async {
     if (_recent[videoId] case final known?) return known;
@@ -73,7 +86,7 @@ class Transcripts {
 
   Future<List<Cue>> _load(String videoId) async {
     Object? reason;
-    for (final ClientProfile client in SourceResolver.ladder) {
+    for (final ClientProfile client in SourceResolver.ladder.take(_clients)) {
       try {
         final track = (await _tube.player(videoId, client)).bestCaptions;
         if (track == null) continue;

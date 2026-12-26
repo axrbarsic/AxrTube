@@ -10,9 +10,12 @@ import 'channel.dart';
 
 /// Шапка канала: картинка, имя, подписчики, описание и кнопка подписки во всю ширину.
 class ChannelHeader extends StatefulWidget {
-  const ChannelHeader({required this.channel, super.key});
+  const ChannelHeader({required this.channel, this.video, super.key});
 
   final Channel channel;
+
+  /// Любой ролик канала: о подписке YouTube сообщает в ответе о ролике.
+  final String? video;
 
   @override
   State<ChannelHeader> createState() => _ChannelHeaderState();
@@ -27,6 +30,17 @@ class _ChannelHeaderState extends State<ChannelHeader> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_services.followed.isLoaded) unawaited(_services.followed.open());
+    unawaited(_ask());
+  }
+
+  @override
+  void didUpdateWidget(ChannelHeader old) {
+    super.didUpdateWidget(old);
+    if (old.video != widget.video || old.channel.id != widget.channel.id) unawaited(_ask());
+  }
+
+  Future<void> _ask() async {
+    if (widget.video case final video?) await _services.followed.ask(widget.channel.id, video);
   }
 
   Future<void> _toggle() async {
@@ -39,8 +53,8 @@ class _ChannelHeaderState extends State<ChannelHeader> {
     final isOn = _services.followed.contains(widget.channel.id);
     try {
       if (isOn == null) {
-        await _services.followed.refresh();
-        if (!_services.followed.isLoaded) problem = 'Не удалось узнать о подписке';
+        await (widget.video == null ? _services.followed.refresh() : _ask());
+        if (_services.followed.contains(widget.channel.id) == null) problem = 'Не удалось узнать о подписке';
       } else {
         await _services.followed.setFollowed(widget.channel, isOn: !isOn);
       }

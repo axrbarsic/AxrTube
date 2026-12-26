@@ -1,3 +1,4 @@
+import '../core/saved_map.dart';
 import '../journal/journal.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
@@ -8,28 +9,55 @@ import 'web_vtt.dart';
 const _log = AppLog('Captions');
 
 /// Пауза после просьбы YouTube не частить. Отказ действует на всю сеть, а повторы его продлевают,
-/// поэтому каждая следующая пауза вдвое длиннее.
+/// поэтому каждая следующая пауза вдвое длиннее. Перезапуск приложения её не отменяет.
 class CaptionGate {
-  CaptionGate(this._name, this._now);
+  CaptionGate(this._name, this._now, [this._memory]) {
+    if (_memory?[_key] case {'until': final int until, 'pause': final int pause}) {
+      _closed = DateTime.fromMillisecondsSinceEpoch(until);
+      _pause = Duration(minutes: pause);
+    }
+  }
 
-  static const _first = Duration(minutes: 15), _longest = Duration(hours: 2);
+  static const _first = Duration(minutes: 5), _longest = Duration(hours: 1);
+
+  /// Чаще этого и нажатие «Повторить» не спрашивает YouTube.
+  static const _tapInterval = Duration(seconds: 30);
 
   final String _name;
   final DateTime Function() _now;
-  DateTime? _closed;
+  final SavedMap? _memory;
+  DateTime? _closed, _asked;
   Duration _pause = _first;
+
+  String get _key => 'captions $_name';
+
+  /// Человек сам просит повторить: одна попытка разрешена раньше срока.
+  void allowOnce() {
+    if (_asked case final asked? when _now().difference(asked) < _tapInterval) return;
+    _closed = null;
+  }
 
   Future<T> run<T>(Future<T> Function() ask) async {
     if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
+    final began = _asked = _now();
     try {
       final answer = await ask();
-      _pause = _first;
+      // Успех, начатый до чужого отказа, дверь не открывает.
+      final isClosedSince = _closed?.isAfter(began) ?? false;
+      if (!isClosedSince && (_closed != null || _pause != _first)) {
+        _closed = null;
+        _pause = _first;
+        _memory?[_key] = null;
+      }
       return answer;
     } on HttpFailure catch (error) {
       if (error.status != 429) rethrow;
+      // Два запроса шли вместе: пауза считается один раз.
+      if (_closed case final until? when _now().isBefore(until)) throw TooMany(until);
       final until = _closed = _now().add(_pause);
       _log.error('$_name: YouTube просит не частить, пауза ${_pause.inMinutes} мин');
       _pause = _pause * 2 > _longest ? _longest : _pause * 2;
+      _memory?[_key] = {'until': until.millisecondsSinceEpoch, 'pause': _pause.inMinutes};
       throw TooMany(until);
     }
   }
@@ -38,13 +66,18 @@ class CaptionGate {
 /// Откуда брать текст ролика. Сначала панель стенограммы сайта; прямой адрес субтитров нужен,
 /// только если в панели пусто, и спрашивается со своей паузой: лишние запросы к нему продлевают запрет.
 class CaptionSource {
-  CaptionSource(this._tube, {DateTime Function() now = DateTime.now})
-    : _panel = CaptionGate('панель', now),
-      _direct = CaptionGate('прямой адрес', now),
-      _translation = CaptionGate('перевод', now);
+  CaptionSource(this._tube, {DateTime Function() now = DateTime.now, SavedMap? memory})
+    : _panel = CaptionGate('панель', now, memory),
+      _direct = CaptionGate('прямой адрес', now, memory),
+      _translation = CaptionGate('перевод', now, memory);
 
   final InnerTube _tube;
   final CaptionGate _panel, _direct, _translation;
+
+  void allowOnce() {
+    _panel.allowOnce();
+    _direct.allowOnce();
+  }
 
   /// Текст в виде WebVTT: так он и ложится на телефон.
   Future<String> text(Uri link) async {

@@ -6,7 +6,7 @@ import '../feed/watched.dart';
 class Places {
   const Places(this._memory);
 
-  static const _remembered = 300;
+  static const _remembered = 1000;
 
   final SavedMap _memory;
 

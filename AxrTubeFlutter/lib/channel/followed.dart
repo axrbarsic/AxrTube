@@ -93,22 +93,38 @@ class Followed extends ChangeNotifier {
     ];
   }
 
-  /// `null`, пока список аккаунта не получен.
-  bool? contains(String id) => isLoaded ? _found.any((channel) => channel.id == id) : _known[id];
+  /// `null` — неизвестно: список YouTube бывает неполным, и кого в нём нет, тот не обязательно отписан.
+  bool? contains(String id) {
+    if (_known[id] case final known?) return known;
+    if (_found.any((channel) => channel.id == id)) return true;
+    return _account.isSignedIn || !isLoaded ? null : false;
+  }
 
-  final _known = <String, bool>{}, _asked = <String>{};
+  /// Что YouTube уже говорил о подписках аккаунта: верная кнопка видна сразу и без сети.
+  late final _known = <String, bool>{
+    if (_memory['known'] case final Map<String, Object?> saved)
+      for (final MapEntry(:key, :value) in saved.entries)
+        if (value is bool) key: value,
+  };
+  final _asked = <String>{};
+
+  void _learn(Map<String, bool> news) {
+    if (news.entries.every((one) => _known[one.key] == one.value)) return;
+    _known.addAll(news);
+    _memory['known'] = _known;
+  }
 
   /// Узнаёт об одном канале, не загружая весь список. `video` — любой его ролик.
   Future<void> ask(String channel, String video) async {
-    if (contains(channel) != null || !_asked.add(video)) return;
+    if (!_account.isSignedIn || !_asked.add(video)) return;
     try {
       final found = await _channels.subscription(video);
       // У совместного ролика кнопка может относиться к другому автору.
       if (found == null || found.channelId != channel || !_account.isSignedIn) return;
-      _known[channel] = found.isOn;
+      _learn({channel: found.isOn});
       notifyListeners();
     } on Exception {
-      // Кнопка останется без ответа, а нажатие на неё спросит ещё раз.
+      _asked.remove(video); // нажатие на кнопку спросит ещё раз
     }
   }
 
@@ -123,6 +139,7 @@ class Followed extends ChangeNotifier {
     _wasSignedIn = _account.isSignedIn;
     _found = const [];
     _known.clear();
+    _memory['known'] = null;
     _asked.clear();
     isLoaded = false;
     unawaited(refresh());
@@ -150,6 +167,7 @@ class Followed extends ChangeNotifier {
       final found = await _channels.followed();
       if (round != _round) return;
       _found = found;
+      _learn({for (final channel in found) channel.id: true});
       isLoaded = true;
     } on Exception catch (error) {
       if (round != _round) return;
@@ -166,7 +184,7 @@ class Followed extends ChangeNotifier {
     } else {
       _keep('followed', [..._saved('followed').where((other) => other.id != channel.id), if (isOn) channel]);
     }
-    _known[channel.id] = isOn;
+    if (_account.isSignedIn) _learn({channel.id: isOn});
     _found = [..._found.where((other) => other.id != channel.id), if (isOn) channel]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     notifyListeners();

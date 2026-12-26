@@ -66,6 +66,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             _ => 'Повторите загрузку субтитров или подготовку текста.',
           },
           onRetry: () => setState(() {
+            Scope.of(context).transcripts.allowOnce();
             _book = _load()..ignore();
           }),
         ),

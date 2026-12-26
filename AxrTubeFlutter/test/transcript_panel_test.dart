@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/core/json.dart';
 import 'package:axrtube/transcript/transcript_panel.dart';
 import 'package:axrtube/transcript/transcripts.dart';
@@ -113,6 +114,27 @@ void main() {
     await expectLater(all.of('a'), throwsA(isA<TooMany>()));
     await expectLater(all.of('b'), throwsA(isA<TooMany>()));
     expect((asked.length, direct.length), (1, 0));
+  });
+
+  test('пауза переживает перезапуск, а «Повторить» разрешает одну попытку', () async {
+    status = 429;
+    var now = DateTime(2026, 12, 26, 10);
+    Transcripts launch() => Transcripts(
+      InnerTube(client),
+      saved: (_) => null,
+      now: () => now,
+      memory: SavedMap(File('${folder.path}/memory.json')),
+    );
+    await expectLater(launch().of('a'), throwsA(isA<TooMany>()));
+    final again = launch();
+    await expectLater(again.of('a'), throwsA(isA<TooMany>()));
+    expect(asked.length, 1);
+    now = now.add(const Duration(minutes: 1));
+    again.allowOnce();
+    await expectLater(again.of('a'), throwsA(isA<TooMany>()));
+    again.allowOnce(); // сразу второй раз не считается
+    await expectLater(again.of('a'), throwsA(isA<TooMany>()));
+    expect(asked.length, 2);
   });
 
   test('панель пуста или сломалась: выручает прямой адрес', () async {

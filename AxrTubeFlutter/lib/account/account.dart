@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/device.dart';
 import '../youtube/errors.dart';
+import '../youtube/retry.dart';
 import 'device_sign_in.dart';
 
 /// Вход в аккаунт: показывает код, хранит ключ и вовремя его продлевает.
@@ -43,7 +44,11 @@ class Account extends ChangeNotifier {
     if (now != null && now.expires.isAfter(DateTime.now())) return now.access;
     final session = _session;
     try {
-      final fresh = await (_renewal ??= _google.renew(refresh).whenComplete(() => _renewal = null));
+      final fresh = await (_renewal ??= Retry.run(
+        'продление входа',
+        () => _google.renew(refresh),
+        attempts: 2,
+      ).whenComplete(() => _renewal = null));
       if (session != _session) return null;
       _tokens = fresh;
       return fresh.access;
@@ -60,7 +65,7 @@ class Account extends ChangeNotifier {
     problem = null;
     notifyListeners();
     try {
-      final fresh = await _google.requestCode();
+      final fresh = await Retry.run('код входа', _google.requestCode);
       if (session != _session) return;
       code = fresh;
       isStarting = false;

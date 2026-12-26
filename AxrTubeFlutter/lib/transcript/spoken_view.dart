@@ -115,7 +115,7 @@ class _SpokenViewState extends State<SpokenView> {
       _canRetry = false;
     } on Exception catch (error) {
       if (!mounted || id != _videoId) return;
-      _canRetry = error is! Unavailable && error is! TooMany;
+      _canRetry = error is! Unavailable;
       if (error is TooMany) _again = Timer(error.wait, _askAgain);
       _problem = switch (error) {
         TooMany() => error.message,

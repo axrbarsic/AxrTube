@@ -26,6 +26,12 @@ class DeviceSignIn {
 
   static const _patience = Duration(seconds: 15);
 
+  /// Пара общая для всех телевизоров и открыто лежит в скрипте страницы.
+  static const TvKeys _known = (
+    id: '861556708454-d6dlm3lh05idd8npek18k6be8ba3oc68.apps.googleusercontent.com',
+    secret: 'SboVhoG9s0rNafixCSGGKXAT', // gitleaks:allow
+  );
+
   final http.Client _http;
   final Future<void> Function(Duration) pause;
   TvKeys? _keys;
@@ -108,7 +114,7 @@ class DeviceSignIn {
   }
 
   Future<(int, Json)> _post(String path, Map<String, String> fields) async {
-    final answer = await _http.post(Uri.parse('https://oauth2.googleapis.com/$path'), body: fields);
+    final answer = await _http.post(Uri.parse('https://oauth2.googleapis.com/$path'), body: fields).timeout(_patience);
     try {
       return (answer.statusCode, Json(jsonDecode(answer.body)));
     } on FormatException {
@@ -116,12 +122,16 @@ class DeviceSignIn {
     }
   }
 
+  /// Свежая пара со страницы, а если она не открылась или изменилась — известная.
   Future<TvKeys> _tvKeys() async {
-    if (_keys case final known?) return known;
-    final page = await _http.get(_tv, headers: {'User-Agent': _television});
-    final address = RegExp('id="base-js" src="([^"]+)"').firstMatch(page.body)?.group(1);
-    if (address == null) throw const BadAnswer();
-    final script = await _http.get(_tv.resolve(address));
-    return _keys = keysIn(script.body) ?? (throw const BadAnswer());
+    if (_keys case final fresh?) return fresh;
+    try {
+      final page = await _http.get(_tv, headers: {'User-Agent': _television}).timeout(_patience);
+      final address = RegExp('id="base-js" src="([^"]+)"').firstMatch(page.body)?.group(1);
+      if (address != null) _keys = keysIn((await _http.get(_tv.resolve(address)).timeout(_patience)).body);
+    } on Exception {
+      // без страницы хватит известной пары
+    }
+    return _keys ?? _known;
   }
 }

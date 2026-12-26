@@ -50,7 +50,13 @@ class PlayableSource {
 class SourceResolver {
   SourceResolver(this._tube, this._http);
 
-  static const ladder = [ClientProfile.vision, ClientProfile.quest, ClientProfile.android];
+  static const ladder = [
+    ClientProfile.vision,
+    ClientProfile.quest,
+    ClientProfile.iOS,
+    ClientProfile.mobileWeb,
+    ClientProfile.android,
+  ];
   static const _patience = Duration(seconds: 8);
 
   final InnerTube _tube;
@@ -76,6 +82,9 @@ class SourceResolver {
         }
         reason ??= const Unavailable('YouTube отклонил все адреса ролика');
       } on Exception catch (error) {
+        // Лишние запросы с заблокированного адреса продлевают блокировку. Верим только основному клиенту:
+        // запасные просят «доказать, что вы не бот» и без неё.
+        if (error is Suspected && client == ladder.first) rethrow;
         // Причину называет первый клиент, у запасных она случайна.
         reason ??= error;
       }

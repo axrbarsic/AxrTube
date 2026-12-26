@@ -96,11 +96,11 @@ void main() {
       final all = Transcripts(InnerTube(client), saved: (_) => null, folder: folder, now: () => now);
       Matcher closedUntil(int hour, int minute) =>
           throwsA(isA<TooMany>().having((error) => error.until, 'срок', DateTime(2026, 12, 25, hour, minute)));
-      await expectLater(all.of('a'), closedUntil(10, 15));
-      await expectLater(all.of('b'), closedUntil(10, 15));
+      await expectLater(all.of('a'), closedUntil(10, 5));
+      await expectLater(all.of('b'), closedUntil(10, 5));
       expect(texts, 1);
-      now = DateTime(2026, 12, 25, 10, 16);
-      await expectLater(all.of('a'), closedUntil(10, 46));
+      now = DateTime(2026, 12, 25, 10, 6);
+      await expectLater(all.of('a'), closedUntil(10, 16));
       (now, isClosed) = (DateTime(2026, 12, 25, 11), false);
       expect((await all.of('a')).single.text, 'Hello');
       // Русский текст остался на телефоне.

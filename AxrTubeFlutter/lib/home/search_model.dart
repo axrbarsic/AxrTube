@@ -14,7 +14,7 @@ import '../feed/video.dart';
 class SearchModel extends ChangeNotifier {
   SearchModel(this._feeds, this._channels, this._memory);
 
-  static const _pause = Duration(milliseconds: 300), _remembered = 20;
+  static const _pause = Duration(milliseconds: 300), _remembered = 50;
 
   final Feeds _feeds;
   final Channels _channels;
@@ -30,12 +30,21 @@ class SearchModel extends ChangeNotifier {
   int _question = 0;
   bool _isClosed = false;
 
-  List<String> get recent => switch (_memory['searches']) {
+  List<String> get _saved => switch (_memory['searches']) {
     final List<Object?> list => [...list.whereType<String>()],
     _ => const [],
   };
 
-  void forget(String text) => _keep([...recent.where((other) => other != text)]);
+  /// То, что сейчас набрано в строке.
+  String _typed = '';
+
+  /// Прошлые запросы, похожие на набранное.
+  List<String> get recent => [..._saved.where((text) => text.toLowerCase().contains(_typed.trim().toLowerCase()))];
+
+  /// Повторный запрос поднимается наверх и берёт новое написание.
+  List<String> _others(String text) => [..._saved.where((other) => other.toLowerCase() != text.toLowerCase())];
+
+  void forget(String text) => _keep(_others(text));
   void forgetAll() => _keep(const []);
 
   void _keep(List<String> list) {
@@ -45,6 +54,7 @@ class SearchModel extends ChangeNotifier {
 
   void typed(String text) {
     _typing?.cancel();
+    _typed = text;
     if (text.trim().isEmpty) {
       _question++;
       hints = const [];
@@ -52,6 +62,7 @@ class SearchModel extends ChangeNotifier {
       return notifyListeners();
     }
     _typing = Timer(_pause, () => unawaited(_ask(text)));
+    notifyListeners();
   }
 
   Future<void> _ask(String text) async {
@@ -66,12 +77,15 @@ class SearchModel extends ChangeNotifier {
     }
   }
 
-  Future<void> search(String text) async {
+  Future<void> search(String wanted) async {
+    final text = wanted.trim();
+    if (text.isEmpty) return;
     _typing?.cancel();
+    _typed = text;
     _question++;
     query = text;
     if (_memory['keepsHistory'] != false) {
-      _keep([text, ...recent.where((other) => other != text).take(_remembered - 1)]);
+      _keep([text, ..._others(text).take(_remembered - 1)]);
     }
     await _start();
   }

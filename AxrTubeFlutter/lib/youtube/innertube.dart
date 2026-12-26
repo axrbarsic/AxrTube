@@ -10,7 +10,9 @@ import 'player_info.dart';
 
 /// Обращения к YouTube от имени одного зрителя.
 class InnerTube {
-  InnerTube(this._http, {this.token = _noAccount});
+  InnerTube(this._http, {this.token = _noAccount, this._networkName = _unknownNetwork});
+
+  final Future<String> Function() _networkName;
 
   static const patience = Duration(seconds: 30);
 
@@ -40,7 +42,25 @@ class InnerTube {
     return answer;
   }
 
+  /// Сеть, в которой получен код посетителя: имена её интерфейсов.
+  String? _network;
+
+  static Future<String> _unknownNetwork() async => '';
+
+  /// Включили VPN или перешли с Wi-Fi на сотовую: старый код посетителя приведёт к отказам.
+  Future<void> _noticeNetwork() async {
+    try {
+      final now = await _networkName();
+      if (now.isEmpty) return;
+      if (_network != null && _network != now) forgetVisitor();
+      _network = now;
+    } on Exception {
+      // система не говорит: останется прежний код
+    }
+  }
+
   Future<PlayerInfo> _player(String videoId, ClientProfile client) async {
+    await _noticeNetwork();
     final wasKnown = _visitor != null;
     try {
       return PlayerInfo.read(await playerAnswer(videoId, client), videoId);

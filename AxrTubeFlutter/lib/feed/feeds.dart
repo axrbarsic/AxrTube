@@ -4,6 +4,7 @@ import '../core/json.dart';
 import '../youtube/client_profile.dart';
 import '../youtube/errors.dart';
 import '../youtube/innertube.dart';
+import '../youtube/retry.dart';
 import 'feed_reader.dart';
 import 'playlist_reader.dart';
 import 'search_filter.dart';
@@ -66,7 +67,16 @@ class Feeds {
 
   Future<VideoPage> subscriptions({String? after}) => _personal('FEsubscriptions', after);
   Future<VideoPage> history({String? after}) => _personal('FEhistory', after);
-  Future<VideoPage> playlist(String id, {String? after}) => _personal('VL$id', after);
+
+  /// Открытый плейлист видит и гость: ему отвечает сайт.
+  Future<VideoPage> playlist(String id, {String? after}) => _first(after, () async {
+    final isOwn = const {'WL', 'LL'}.contains(id) || await _tube.token() != null;
+    return isOwn ? _personal('VL$id', after) : _site(after == null ? {'browseId': 'VL$id'} : {'continuation': after});
+  });
+
+  /// Первую страницу при сбое сети просим ещё раз; следующие повторяет сама лента.
+  Future<VideoPage> _first(String? after, Future<VideoPage> Function() ask) =>
+      after == null ? Retry.run('лента', ask) : ask();
 
   Future<VideoPage> playlists({String? after}) async =>
       VideoPage(PlaylistReader.playlists(await _browse('FElibrary', null)));
@@ -98,7 +108,7 @@ class Feeds {
 
   Future<VideoPage> search(String query, {String? after, SearchFilter filter = const SearchFilter()}) async {
     final body = after == null ? {'query': query, 'params': ?filter.code} : {'continuation': after};
-    return FeedReader.page(await _tube.send('search', ClientProfile.search, body));
+    return _first(after, () async => FeedReader.page(await _tube.send('search', ClientProfile.search, body)));
   }
 
   Future<void> setWatchLater(String videoId, {required bool isOn}) async {

@@ -138,6 +138,36 @@ class ClientProfile {
     },
   );
 
+  /// iPhone: звук и картинка отдельными файлами. Проверено 26.12.2026: адреса открытые.
+  static const iOS = ClientProfile(
+    name: 'iOS',
+    id: '5',
+    version: '21.02.3',
+    agent: 'com.google.ios.youtube/21.02.3 (iPhone16,2; U; CPU iOS 27_2 like Mac OS X;)',
+    host: api,
+    fields: {
+      'clientScreen': 'WATCH',
+      'deviceMake': 'Apple',
+      'deviceModel': 'iPhone16,2',
+      'osName': 'iPhone',
+      'osVersion': '27.2',
+    },
+  );
+
+  /// Мобильный сайт на iPad: один файл со звуком и картинкой.
+  static const mobileWeb = ClientProfile(
+    name: 'MWEB',
+    id: '2',
+    version: '2.20260115.01.00',
+    agent:
+        'Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)',
+    html5: true,
+    timestamp: true,
+    visitor: true,
+    fields: {'clientScreen': 'WATCH'},
+  );
+
   static const android = ClientProfile(
     name: 'ANDROID',
     id: '3',

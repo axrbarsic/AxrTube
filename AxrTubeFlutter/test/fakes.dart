@@ -47,6 +47,8 @@ class FakePlayer implements Player {
 }
 
 class FakeDevice implements Device {
+  @override
+  Future<String> network() async => 'en0';
   FakeDevice([this._folder]);
 
   final Directory? _folder;

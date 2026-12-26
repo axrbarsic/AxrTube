@@ -1,5 +1,6 @@
 import '../core/json.dart';
 import 'video.dart';
+import 'wording.dart';
 
 /// Плейлисты из библиотеки. Каждый становится карточкой с пометкой «это плейлист».
 abstract final class PlaylistReader {
@@ -9,6 +10,7 @@ abstract final class PlaylistReader {
       final playlist = switch (name) {
         'playlistRenderer' || 'gridPlaylistRenderer' || 'compactPlaylistRenderer' => _card(value),
         'tileRenderer' => _tile(value),
+        'specialCollectionRenderer' => _special(value),
         _ => null,
       };
       if (playlist != null) found.putIfAbsent(playlist.id, () => playlist);
@@ -24,8 +26,27 @@ abstract final class PlaylistReader {
   static Video? _card(Json card) {
     final id = card['playlistId'].string, title = card['title'].text;
     if (id == null || title == null) return null;
-    final count = card['videoCount'].string ?? RegExp(r'\d+').firstMatch(card['videoCountText'].text ?? '')?.group(0);
-    return _make(id, title, count, card['thumbnails'].list.firstOrNull?.picture ?? card['thumbnail'].picture);
+    return _make(id, title, _count(card), card['thumbnails'].list.firstOrNull?.picture ?? card['thumbnail'].picture);
+  }
+
+  static String? _count(Json card) {
+    if (card['videoCount'].integer case final count?) return '$count';
+    for (final name in const ['videoCountText', 'totalCountText', 'videoCountShortText']) {
+      if (Wording.number(card[name].text ?? '') case final count?) return '$count';
+    }
+    return null;
+  }
+
+  /// Встроенные списки: «Смотреть позже» и «Понравившиеся».
+  static Video? _special(Json card) {
+    final id = card['collectionId'].string;
+    if (id == null) return null;
+    final picture =
+        card['thumbnail'].picture ??
+        card.at(['thumbnail', 'collectionThumbnailRenderer', 'details']).list.firstOrNull?.picture ??
+        card['thumbnailRenderer'].picture ??
+        card.at(['header', 'specialCollectionHeaderRenderer', 'thumbnail']).picture;
+    return _make(id, card['title'].text ?? id, _count(card), picture);
   }
 
   /// Плитка плейлиста ведёт на страницу «VL» и его номер.

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../core/json.dart';
+import '../youtube/errors.dart';
+import '../youtube/retry.dart';
 
 /// Что делать со вставкой.
 enum SponsorAction {
@@ -49,7 +51,11 @@ class Sponsors {
       final link = Uri.https('sponsor.ajay.app', '/api/skipSegments/$hash', {
         'categories': jsonEncode([for (final kind in kinds) kind.code]),
       });
-      final answer = await _http.get(link).timeout(const Duration(seconds: 10));
+      final answer = await Retry.run('вставки', () async {
+        final answer = await _http.get(link).timeout(const Duration(seconds: 10));
+        // 404 — обычный ответ «для этого ролика отметок нет».
+        return answer.statusCode >= 500 ? throw HttpFailure(answer.statusCode) : answer;
+      }, attempts: 2);
       return answer.statusCode == 200 ? read(utf8.decode(answer.bodyBytes), videoId) : const [];
     } on Exception {
       return const []; // без вставок ролик всё равно играет

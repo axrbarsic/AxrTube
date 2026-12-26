@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../sense/facts.dart';
 import '../youtube/errors.dart';
+import '../youtube/retry.dart';
 import 'feed_shelf.dart';
 import 'video.dart';
 
@@ -136,7 +137,7 @@ class PagedFeed extends ChangeNotifier {
     try {
       final ids = {for (final video in videos) video.id};
       for (var step = 0; step < _pagesInRow && _next != null; step++) {
-        final asked = _next, page = await _load(after: asked);
+        final asked = _next, page = await Retry.run('лента', () => _load(after: asked));
         if (_isClosed || round != _round) return;
         final fresh = [...page.videos.where((video) => ids.add(video.id))];
         videos = [...videos, ...fresh];

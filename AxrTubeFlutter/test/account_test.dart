@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:axrtube/account/account.dart';
 import 'package:axrtube/account/device_sign_in.dart';
 import 'package:axrtube/youtube/errors.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:axrtube/youtube/retry.dart';
+import 'package:flutter_test/flutter_test.dart' hide Retry;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -73,8 +74,10 @@ void main() {
   });
 
   test('отозванный вход выходит из аккаунта, сбой сервера — нет', () async {
+    Retry.pause = Duration.zero;
     final (account_, device, _) = account([
       (503, {}),
+      (503, {}), // продление пробует дважды
       (400, {'error': 'invalid_grant'}),
     ]);
     device.secrets['refresh'] = 'r';

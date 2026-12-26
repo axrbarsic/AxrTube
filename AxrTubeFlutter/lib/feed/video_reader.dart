@@ -35,7 +35,7 @@ abstract final class VideoReader {
       channelId: owner['runs'].list.firstOrNull?.at(['navigationEndpoint', 'browseEndpoint', 'browseId']).string,
       duration: duration,
       views: views == null ? null : Wording.number(views),
-      published: card['publishedTimeText'].text ?? card['dateText'].text,
+      published: card['publishedTimeText'].text ?? card['dateText'].text ?? Wording.ageIn(card),
       isLive: card['badges'].list.any(
         (badge) => badge.at(['metadataBadgeRenderer', 'style']).string == 'BADGE_STYLE_TYPE_LIVE_NOW',
       ),
@@ -161,7 +161,7 @@ abstract final class VideoReader {
           .firstOrNull,
       duration: badges.map((badge) => Wording.duration(badge['text'].string ?? '')).nonNulls.firstOrNull,
       views: details.views,
-      published: details.published ?? card.first('publishedDateText').text,
+      published: details.published ?? Wording.ageIn(info) ?? card.first('publishedDateText').text,
       channelPicture: info['image'].first('avatarViewModel')['image'].picture,
       isLive: badges.any((badge) => (badge['badgeStyle'].string ?? '').contains('LIVE')),
       isShort: reel.exists,
