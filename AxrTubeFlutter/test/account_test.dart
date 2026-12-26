@@ -46,6 +46,20 @@ void main() {
     expect((account_.isSignedIn, await account_.token(), device.secrets.isEmpty), (false, null, true));
   });
 
+  test('истёкший код меняется на новый сам, код уже вписан в адрес страницы', () async {
+    final (account_, _, _) = account([
+      (400, {'error': 'expired_token'}),
+      granted,
+    ]);
+    final pages = <Uri>[];
+    account_.addListener(() {
+      if (account_.code case final code?) pages.add(code.page);
+    });
+    await account_.signIn();
+    expect((account_.isSignedIn, account_.problem, pages.length), (true, null, 2));
+    expect(pages.first.queryParameters['user_code'], 'AB');
+  });
+
   test('пока код вводят в браузере, сеть может пропадать', () async {
     final (account_, device, asked) = account([
       (0, {}),

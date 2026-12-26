@@ -50,12 +50,20 @@ class DownloadOrder {
     required this.isCancelled,
     required this.isFresh,
     required this.onProgress,
+    required this.hands,
+    this.mustYield = _never,
     this.pictureSide,
     this.isWifiOnly = _never,
   });
 
   final Video video;
   final bool Function() isCancelled, isFresh, isWifiOnly;
+
+  /// Ролик, который слушают сейчас, ещё набирает запас: сеть нужнее ему.
+  final bool Function() mustYield;
+
+  /// Сколько запросов сразу можно этому ролику.
+  final int Function() hands;
   final void Function(double part, int speed) onProgress;
 
   /// Наибольшая меньшая сторона картинки; `null` — нужен только звук.
@@ -100,6 +108,7 @@ class SoundDownload {
       master,
       pick: (master) => master.sound(lightest: side == null),
       mayGoOn: (left) => _mayGoOn(order, left),
+      hands: order.hands,
       onProgress: (part, speed) => order.onProgress(part * share, speed),
     );
     if (sound == null || side == null) return sound == null ? null : _finish(order, first, sound, null);
@@ -109,6 +118,7 @@ class SoundDownload {
       master,
       pick: (master) => master.picture(side: side),
       mayGoOn: (left) => _mayGoOn(order, left),
+      hands: order.hands,
       onProgress: (part, speed) => order.onProgress(share + part * (1 - share), speed),
     );
     return film == null ? null : _finish(order, first, sound, film);
@@ -116,6 +126,9 @@ class SoundDownload {
 
   /// Можно ли качать дальше: `false` — отменили, а нехватка места и неподходящая сеть останавливают исключением.
   Future<bool> _mayGoOn(DownloadOrder order, int left) async {
+    while (order.mustYield() && !order.isCancelled()) {
+      await _pause(const Duration(seconds: 1));
+    }
     if (order.isCancelled()) {
       dropParts(order.video.id);
       return false;

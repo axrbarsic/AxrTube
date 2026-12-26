@@ -107,6 +107,7 @@ class Services {
       isMetered: () async => !await device.isUnmetered(),
       isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
     );
+    library.mustYield = () => playback.needsNetwork;
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
     watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());

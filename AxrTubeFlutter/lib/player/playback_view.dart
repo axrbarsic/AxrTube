@@ -49,6 +49,10 @@ extension PlaybackView on Playback {
     return end > now.position ? end - now.position : Duration.zero;
   }
 
+  /// Ролик играет из сети и вот-вот останется без запаса: закачкам пора уступить ему канал.
+  bool get needsNetwork =>
+      state.value.isPlaying && source?.info.isLive == false && !isFullyLoaded && supply < const Duration(seconds: 15);
+
   Future<void> pause() async {
     if (isRepairing) return stopRepair();
     if (state.value.isPlaying) await player.toggle();

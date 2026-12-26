@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:axrtube/downloads/hls_download.dart';
 import 'package:axrtube/downloads/hls_text.dart';
 import 'package:axrtube/downloads/media_samples.dart';
 import 'package:axrtube/downloads/mp4_file.dart';
@@ -138,7 +139,12 @@ void main() {
       final one = sourceOf(id, size: 9);
       return PlayableSource(info: one.info, url: Uri.parse('https://s.test/m'), agent: one.agent, isHls: true);
     }, pause: (_) async {});
-    setUp(() => (broken, asked) = (0, []));
+    final usual = HlsDownload.step;
+    setUp(() {
+      (broken, asked) = (0, []);
+      HlsDownload.step = Duration.zero;
+    });
+    tearDown(() => HlsDownload.step = usual);
 
     Future<void> settle(SoundLibrary library) async {
       for (var turn = 0; turn < 600 && library.isMoving; turn++) {

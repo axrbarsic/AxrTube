@@ -27,7 +27,7 @@ jobs:
         run: python3 Tools/check_architecture.py
 
       - name: Check Flutter parity with Swift
-        run: python3 Tools/check_parity.py
+        run: python3 Tools/check_parity.py && python3 Tools/audit/audit.py --check
 
       - name: Tests
         run: swift test --package-path AxrTube

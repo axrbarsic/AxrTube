@@ -33,3 +33,4 @@ GoogleService-Info.plist
 Tools/.phone/
 experiments/
 Tools/twin/donor/.work/
+__pycache__/

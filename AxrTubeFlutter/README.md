@@ -23,6 +23,7 @@
 - «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
   Сбой повторяется по номеру.
 - Сравнение с версией на Swift: `python3 ../Tools/check_parity.py` — по составу, `../Tools/pull_journal.sh` — по журналам
+- Сплошная сверка с кодом на Swift: `python3 ../Tools/audit/audit.py` — у каждого файла записано, есть ли то же самое на iPhone и на Android
 - Сверка экранов со Swift на Mac: `../Tools/twin/compare.sh` — обе версии проходят одни шаги с одними ответами YouTube, а отчёт с
   картинками называет разницу в словах, шрифтах, цветах, отступах и кнопках. Другой размер экрана расхождением не считается
   обеих версий с одного телефона.
@@ -34,6 +35,7 @@
 - Живая проверка лент и субтитров: `dart run tool/check_feeds.dart <запрос>`.
 - Вид экранов без телефона: `SCREEN_SHOTS=папка FLUTTER_ROOT=… flutter test test/screens_test.dart`.
 - Живая проверка стенограммы: `dart run tool/check_transcript.dart <id ролика>`.
+- Живой замер скорости закачки: `dart run tool/check_speed.dart <id ролика>`.
 - Живая проверка источника: `dart run tool/check_source.dart <id ролика>`.
 
 Собирается и проходит тесты. На телефоне с Android проверены только установка и запуск. Версия для iPhone стоит

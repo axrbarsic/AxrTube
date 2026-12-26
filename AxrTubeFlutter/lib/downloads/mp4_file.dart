@@ -41,10 +41,11 @@ class Mp4File {
   }
 
   void add(MediaPiece piece) {
-    file.writeAsBytesSync(piece.bytes, mode: FileMode.append, flush: true);
+    // Сбрасывать на диск каждый кусок долго, а обрыв приложения записанного не теряет: длину проверит `_restore`.
+    file.writeAsBytesSync(piece.bytes, mode: FileMode.append);
     final note = _Piece(size, size + piece.bytes.length, piece.rate, piece.setup, piece.samples);
     _pieces.add(note);
-    _notes.writeAsStringSync('${note.line}\n', mode: FileMode.append, flush: true);
+    _notes.writeAsStringSync('${note.line}\n', mode: FileMode.append);
   }
 
   /// Дописывает оглавление. [width] и [height] нужны только картинке.

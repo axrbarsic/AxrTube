@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -9,6 +10,11 @@ import '../youtube/errors.dart';
 typedef TvKeys = ({String id, String secret});
 
 typedef DeviceCode = ({String device, String user, Uri page, Duration interval, DateTime expires});
+
+/// Код истёк раньше, чем его подтвердили: нужен новый, это не отказ.
+class CodeExpired implements Exception {
+  const CodeExpired();
+}
 
 typedef Tokens = ({String access, String? refresh, DateTime expires});
 
@@ -35,6 +41,12 @@ class DeviceSignIn {
   final http.Client _http;
   final Future<void> Function(Duration) pause;
   TvKeys? _keys;
+  Completer<void> _back = Completer();
+
+  /// Человек вернулся в приложение: спросить Google сразу, не дожидаясь конца паузы.
+  void hurry() {
+    if (!_back.isCompleted) _back.complete();
+  }
 
   Future<DeviceCode> requestCode() async {
     final keys = await _tvKeys();
@@ -45,7 +57,8 @@ class DeviceSignIn {
     return (
       device: device,
       user: user,
-      page: page,
+      // С кодом в адресе вводить его на странице не придётся.
+      page: page.replace(queryParameters: {...page.queryParameters, 'user_code': user}),
       interval: Duration(seconds: answer['interval'].integer ?? 5),
       expires: DateTime.now().add(Duration(seconds: answer['expires_in'].integer ?? 900)),
     );
@@ -55,7 +68,8 @@ class DeviceSignIn {
   Future<Tokens?> waitForApproval(DeviceCode code, {bool Function()? isCancelled}) async {
     var interval = code.interval;
     while (DateTime.now().isBefore(code.expires)) {
-      await pause(interval);
+      if (_back.isCompleted) _back = Completer();
+      await Future.any([pause(interval), _back.future]);
       if (isCancelled?.call() ?? false) return null;
       final int status;
       final Json answer;
@@ -77,14 +91,14 @@ class DeviceSignIn {
         case 'access_denied':
           throw const SignInRequired('Вход отклонён');
         case 'expired_token':
-          throw const SignInRequired('Код устарел, запросите новый');
+          throw const CodeExpired();
         case _:
           // Сбой сервера не повод просить новый код.
           if (status >= 500) continue;
           return _read(status, answer);
       }
     }
-    throw const SignInRequired('Код устарел, запросите новый');
+    throw const CodeExpired();
   }
 
   Future<Tokens> renew(String refresh) async {

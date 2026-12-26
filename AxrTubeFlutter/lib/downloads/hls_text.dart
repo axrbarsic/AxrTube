@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../youtube/errors.dart';
+
 /// Дорожка потока HLS: список её кусков.
 class HlsTrack {
   const HlsTrack({required this.list, required this.codec, this.width = 0, this.height = 0, this.bandwidth = 0});
@@ -112,6 +114,8 @@ class HlsMaster {
 /// Ответ сервера с проверкой кода.
 Future<http.Response> fetchHls(http.Client web, Uri link, String agent) async {
   final answer = await web.get(link, headers: {'User-Agent': agent}).timeout(const Duration(seconds: 40));
+  // Просьба не частить: дело не в куске, притормозить должны все закачки.
+  if (answer.statusCode == 429) throw HttpFailure(answer.statusCode);
   if (answer.statusCode != 200 || answer.bodyBytes.isEmpty) {
     throw HttpException('Сервер не отдал кусок (${answer.statusCode})');
   }

@@ -1,0 +1,467 @@
+AxrTube/Sources/AxrModels/AppEnvironment.swift	4b38747ec48f	есть	есть	
+AxrTube/Sources/AxrModels/AppSettings+Choices.swift	09a5286e1438	есть	есть	
+AxrTube/Sources/AxrModels/AppSettings+Storage.swift	e469734079e0	ненужно	ненужно	Способ хранения; лишние поля без переключателей в настройках донора не переносятся
+AxrTube/Sources/AxrModels/AppSettings.swift	73766759e245	есть	есть	
+AxrTube/Sources/AxrModels/AppVersion.swift	5206bfd57c27	есть	есть	
+AxrTube/Sources/AxrModels/AudioTrack.swift	a3c73d050ff5	есть	есть	
+AxrTube/Sources/AxrModels/AuthSessionSnapshot.swift	c4d078731b53	есть	есть	
+AxrTube/Sources/AxrModels/Channel.swift	494e87fbaba1	есть	есть	
+AxrTube/Sources/AxrModels/Chapter.swift	5d603fa7d1ab	есть	есть	
+AxrTube/Sources/AxrModels/Journal/AppLog.swift	6bb96e96b30f	есть	есть	
+AxrTube/Sources/AxrModels/Journal/Fact.swift	f401a2e2c0e5	есть	есть	
+AxrTube/Sources/AxrModels/Journal/Journal.swift	034260b6c1f5	есть	есть	
+AxrTube/Sources/AxrModels/Journal/JournalMirror.swift	e065bde79f56	частично	частично	Нет копии журнала в iCloud: журнал передаётся через «Поделиться»
+AxrTube/Sources/AxrModels/Journal/JournalRecord.swift	7341b93686c7	есть	есть	
+AxrTube/Sources/AxrModels/Journal/JournalScrubber.swift	bf60224b8736	есть	есть	
+AxrTube/Sources/AxrModels/Journal/LaunchMark.swift	6233e5e45803	есть	есть	
+AxrTube/Sources/AxrModels/Journal/Promise.swift	bab4257029ac	есть	есть	
+AxrTube/Sources/AxrModels/Journal/SettingsJournal.swift	ee9d9ed156a4	есть	есть	
+AxrTube/Sources/AxrModels/MobileAppTab.swift	f17ae6ec142d	есть	есть	
+AxrTube/Sources/AxrModels/OfflineMediaKind.swift	4afe11a09b98	есть	есть	
+AxrTube/Sources/AxrModels/PlaybackLiveActivity.swift	4a2e1bc55dd7	ненужно	ненужно	Карточка плеера в Dynamic Island у донора выключена: работает обычная карточка системы
+AxrTube/Sources/AxrModels/PlaybackPositionPolicy.swift	cd723fd1b4ca	есть	есть	
+AxrTube/Sources/AxrModels/RSSFeedInfo.swift	7412fe619e49	есть	есть	
+AxrTube/Sources/AxrModels/SavedValue.swift	2ee2ff3e148f	есть	есть	
+AxrTube/Sources/AxrModels/SearchFilter.swift	4386c17f8e2a	есть	есть	
+AxrTube/Sources/AxrModels/SearchHistoryEntry.swift	b045add30341	есть	есть	
+AxrTube/Sources/AxrModels/ShareIntentInbox.swift	c80ddceb53dd	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTube/Sources/AxrModels/SponsorSegment.swift	05761b5c8b24	есть	есть	
+AxrTube/Sources/AxrModels/TimeFormatting.swift	6ee69d60ea6a	есть	есть	
+AxrTube/Sources/AxrModels/Video.swift	df7610767a47	есть	есть	
+AxrTube/Sources/AxrModels/VideoFormat.swift	1a2e8220e471	есть	есть	
+AxrTube/Sources/AxrModels/VideoGroup.swift	4b29a51da753	есть	есть	
+AxrTube/Sources/AxrModels/VideoStateStore.swift	4d2f5eed5799	есть	есть	
+AxrTube/Sources/AxrModels/YouTubeLinkHandler.swift	0067e87ce05f	частично	частично	Не понимает ссылки вида vnd.youtube:, обычные понимает
+AxrTube/Sources/AxrModels/YouTubeMetaFormatter.swift	642caced2b0b	есть	есть	
+AxrTube/Sources/AxrNetwork/Modules.swift	b24709ca19b3	ненужно	ненужно	Служебное: связывает модули Swift
+AxrTube/Sources/AxrNetwork/PlaybackPolicy.swift	20760a764b6c	есть	есть	
+AxrTube/Sources/AxrNetwork/TrafficJournal.swift	f18b610d4b03	есть	есть	
+AxrTube/Sources/AxrNetwork/TrafficMeter.swift	6dfc713cb2aa	есть	есть	
+AxrTube/Sources/AxrNetwork/TrafficPurpose.swift	945386dbb667	есть	есть	
+AxrTube/Sources/AxrNetwork/TrafficSession.swift	ba2fccd1af85	есть	есть	
+AxrTube/Sources/AxrStreaming/HLSAudioExtraction.swift	9fcd495dd869	есть	есть	
+AxrTube/Sources/AxrStreaming/HLSVariants.swift	9c3779fc550e	есть	есть	
+AxrTube/Sources/AxrStreaming/Library/PinnedStreamLibrary+Files.swift	afeec9710bf6	есть	есть	
+AxrTube/Sources/AxrStreaming/Library/SavedFile.swift	c6d00ce4ae25	есть	есть	
+AxrTube/Sources/AxrStreaming/MobilePathSettler.swift	f038d83e15f5	есть	есть	
+AxrTube/Sources/AxrStreaming/Modules.swift	ae2f8ad83e29	ненужно	ненужно	Служебное: связывает модули Swift
+AxrTube/Sources/AxrStreaming/NetworkPathObserver.swift	82807c0b5a45	есть	есть	
+AxrTube/Sources/AxrStreaming/PlaybackBufferPolicy.swift	5f7f9910230a	есть	есть	
+AxrTube/Sources/AxrStreaming/PlaybackURLDiagnostics.swift	92d7f2573003	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
+AxrTube/Sources/AxrStreaming/Preload/PreparedVideo.swift	770f2fd0339c	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/Preload/VideoDiskCache.swift	4eebbcd6b793	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache+Queue.swift	bffa54fd5f38	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache.swift	fdb287ebbc56	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/QualityRecovery.swift	f0f6637c081d	есть	есть	
+AxrTube/Sources/AxrStreaming/StartupPlayerInfoRace.swift	231d4c239f2d	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/StreamCache/AudioSpectrum.swift	959dae73eed8	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DirectFileHLS.swift	54fce0766d43	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DownloadActivity.swift	900cc86e5daf	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DownloadLibraryList.swift	f3d0ddb80d1f	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DownloadPace.swift	46840fa210bc	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DownloadPatience.swift	901482f38fa7	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/FragmentedAAC.swift	16efcd773eef	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSAudioVoice.swift	7026ce535f4e	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Combat.swift	b70228d8fe71	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Live.swift	973f87fb113c	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Prefetch.swift	4196947029be	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Routes.swift	d35e9b82a4b3	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Segments.swift	790c2c9f87cc	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy+Server.swift	d125770534f7	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy.swift	c6fa5d4ecadc	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/HLSPlaylistText.swift	9d916d73ce88	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/LoopbackHTTPServer.swift	33e2eb37e6c3	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter+Light.swift	015581568afa	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter+Queue.swift	ace803107b99	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter.swift	8f467d9fd547	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamLibrary+News.swift	63d1d3bbfbf0	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamLibrary.swift	236fc2047fa4	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamManifest.swift	983bb3c72460	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/SavedOnPhone.swift	d79ab85ff147	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/SkippedParts.swift	32e890b647c6	частично	частично	Вставки спонсоров пропускаются, но в боевом режиме всё равно скачиваются
+AxrTube/Sources/AxrStreaming/StreamCache/StreamCacheCoverage.swift	3f9d726f663c	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/StreamPrefetchPolicy.swift	3d09403bd8d8	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/StreamSegmentCache.swift	010372401384	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/StreamSource.swift	d5734f0fa56c	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/TSAudioEnvelope.swift	0f1206be31bd	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamSources/ResolvedStream.swift	113a4ae26f93	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamSources/SourceResolver.swift	704f2a5bf001	частично	частично	Нет запасных клиентов с отдельным кодом подтверждения (телевизор, студия, сайт с аккаунтом)
+AxrTube/Sources/AxrStreaming/StreamSources/StreamAttempts.swift	eabb2083bdd0	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamSources/StreamProbe.swift	cba37a18965f	есть	есть	
+AxrTube/Sources/AxrStreaming/WatchtimeTracker.swift	88efb5206ed4	есть	есть	
+AxrTube/Sources/AxrTube/Account/AuthError.swift	ceda6afd7114	есть	есть	
+AxrTube/Sources/AxrTube/Account/AuthService+SignIn.swift	b391078a4e5a	есть	есть	
+AxrTube/Sources/AxrTube/Account/AuthService.swift	1643b38924a3	есть	есть	
+AxrTube/Sources/AxrTube/Account/GoogleAccountAPI.swift	505ac52449d4	есть	есть	
+AxrTube/Sources/AxrTube/Account/SignInView.swift	60041ebba4fd	есть	есть	
+AxrTube/Sources/AxrTube/Account/SiteCookie.swift	7c4d3f77d5c0	нет	нет	Нет отдельного входа для комментариев
+AxrTube/Sources/AxrTube/AppNotifications.swift	5ef25fe7c3dd	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Embedding/EmbeddedArtist.swift	4d1a73e270b4	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedEffect.swift	85bba7b4e9a0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPicture.swift	3cf6e6c99ec6	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Opening.swift	47a7d86744e5	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Report.swift	887abb75dbd6	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Revival.swift	032e787cb31b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	b69cfc02c473	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer.swift	3ebdbb9c154d	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedScreen.swift	74a62fd292d0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedServices.swift	862d57a4650a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedSource.swift	cbadde34a73e	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedTranslator.swift	487f271f6bce	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Playback/NowPlaying/NowPlayingController.swift	f1b05814f37a	есть	есть	
+AxrTube/Sources/AxrTube/Playback/NowPlaying/RemoteCommands.swift	04fdf75dbd74	есть	есть	
+AxrTube/Sources/AxrTube/Playback/PlaybackEngine.swift	e78fadca11de	есть	есть	
+AxrTube/Sources/AxrTube/Playback/PlaybackSession.swift	b874e98a71bf	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/AudioSystem.swift	a5a194279b09	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/DeviceAudioSystem.swift	06f7e674f777	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/RouteController+LocalServer.swift	37cac75cee00	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/RouteController+Resume.swift	3ed3e633afac	частично	нет	iPhone: на приёмник уходит звук без видео. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/Playback/Route/RouteController+Transport.swift	b3020689adac	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/RouteController.swift	91bf1c102450	есть	есть	
+AxrTube/Sources/AxrTube/Playback/Route/RouteHost.swift	7836b55530d6	есть	есть	
+AxrTube/Sources/AxrTube/Player/Controls/PlaybackViewModel+Lifecycle.swift	f7b81c05164e	есть	есть	
+AxrTube/Sources/AxrTube/Player/Controls/PlaybackViewModel+Seeking.swift	13187b2fe3aa	есть	есть	
+AxrTube/Sources/AxrTube/Player/Controls/PlaybackViewModel+Transport.swift	ae9dc31a3d11	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/AVPlayerItem+Events.swift	02778a8eba4a	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackPromises.swift	94d31719d70d	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackStats.swift	bedf63ba3100	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+Clock.swift	89f335b21acc	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+ItemEvents.swift	2d484d55e2f1	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+Silence.swift	60536afd3924	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+State.swift	84003cba03b5	есть	есть	
+AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Extras.swift	66081fb71bb1	есть	есть	
+AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Next.swift	be41981f2e45	есть	есть	
+AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Open.swift	d734cfeef05f	есть	есть	
+AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+SourceInstall.swift	37219e9c1329	есть	есть	
+AxrTube/Sources/AxrTube/Player/Opening/StartupReport.swift	87b2a513cc41	есть	есть	
+AxrTube/Sources/AxrTube/Player/PlaybackViewModel+Choices.swift	d2aff71a26d8	есть	есть	
+AxrTube/Sources/AxrTube/Player/PlaybackViewModel+Settings.swift	57090263dc90	есть	есть	
+AxrTube/Sources/AxrTube/Player/PlaybackViewModel.swift	2b829149c37e	есть	есть	
+AxrTube/Sources/AxrTube/Player/Quality/PlaybackViewModel+Quality.swift	7f24174c4f06	есть	есть	
+AxrTube/Sources/AxrTube/Player/Quality/QualityLimits.swift	fbd20dce71bb	есть	есть	
+AxrTube/Sources/AxrTube/Player/Quality/QualitySwitcher.swift	97af9d1701c5	есть	есть	
+AxrTube/Sources/AxrTube/Player/SleepTimer.swift	7c2c45e030db	есть	есть	
+AxrTube/Sources/AxrTube/Player/Sound/AudioTrackChoice.swift	8399d808d993	есть	есть	
+AxrTube/Sources/AxrTube/Player/Sound/AudioTrackModel.swift	28e18c28049a	есть	есть	
+AxrTube/Sources/AxrTube/Player/VideoRating.swift	0cab9402807b	есть	есть	
+AxrTube/Sources/AxrTube/PlayerRouter.swift	03b4eb2019ab	есть	есть	
+AxrTube/Sources/AxrTube/Services/AppWatch.swift	50ab823b4807	есть	есть	
+AxrTube/Sources/AxrTube/Services/AudioDiagnostics.swift	0c05844024cf	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
+AxrTube/Sources/AxrTube/Services/AudioScopeAttachment.swift	3a3572087bd3	есть	есть	
+AxrTube/Sources/AxrTube/Services/CatalogEnvironment.swift	4b1c67aac0c9	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Services/ChannelAvatarCache+Video.swift	a5ac645090a8	есть	есть	
+AxrTube/Sources/AxrTube/Services/DownloadGrace.swift	0c97eb79f896	есть	есть	
+AxrTube/Sources/AxrTube/Services/DownloadMarathon.swift	8d2b9c889c74	частично	есть	iPhone: «Докачать всё» не продолжает загрузку свёрнутого приложения с карточкой системы
+AxrTube/Sources/AxrTube/Services/DownloadWarnings.swift	254d43da04f8	есть	есть	
+AxrTube/Sources/AxrTube/Services/FeedFeedbackService.swift	9c6e9396b9b8	частично	частично	«Не интересует» убирает ролик всегда, но сообщает YouTube, только если лента дала код отзыва
+AxrTube/Sources/AxrTube/Services/FreshDownloads.swift	4d7a1a24d616	частично	частично	Новинки качаются для вошедшего в аккаунт, для гостя нет
+AxrTube/Sources/AxrTube/Services/HangWatch.swift	31b84724335d	есть	есть	
+AxrTube/Sources/AxrTube/Services/JournalCloud.swift	0d68c1720dc8	частично	частично	Нет копии журнала в iCloud: журнал передаётся через «Поделиться»
+AxrTube/Sources/AxrTube/Services/LocalSaveResult.swift	96dd7d4058b1	есть	есть	
+AxrTube/Sources/AxrTube/Services/NewsDownloadWork.swift	01ca07ae4c45	нет	нет	Новинки качаются, только пока приложение открыто или играет: само в фоне оно не просыпается
+AxrTube/Sources/AxrTube/Services/PlaybackLiveActivityController.swift	2199d046923b	ненужно	ненужно	Карточка плеера в Dynamic Island у донора выключена: работает обычная карточка системы
+AxrTube/Sources/AxrTube/Services/PlaybackMetricsMonitor.swift	1eee1aaaaa77	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
+AxrTube/Sources/AxrTube/Services/RealtimeAudioScopeCapture.swift	3e4522ce3583	есть	есть	
+AxrTube/Sources/AxrTube/Services/RemoteImageLoader.swift	32d254ebe7cf	частично	частично	Нет ограничения картинок в боевом режиме уровнем сети: крупных обложек там просто не просят
+AxrTube/Sources/AxrTube/Services/RussianTranscriptTranslationService.swift	06b7a6209fa8	частично	частично	iPhone: перевод появляется целиком, а не по частям от места воспроизведения. Android: переводит YouTube, на самом телефоне перевода нет
+AxrTube/Sources/AxrTube/Services/SavedStreamService+Clear.swift	1330072eee9d	есть	есть	
+AxrTube/Sources/AxrTube/Services/SavedStreamService.swift	604245ab4f84	есть	есть	
+AxrTube/Sources/AxrTube/Services/SavedWatchLaterState+Mutations.swift	c7f57cf7ba51	есть	есть	
+AxrTube/Sources/AxrTube/Services/SavedWatchLaterState.swift	f0583e58ed75	есть	есть	
+AxrTube/Sources/AxrTube/Services/SavedWatchedCoverage.swift	bc2651745179	есть	есть	
+AxrTube/Sources/AxrTube/Services/SettingsStore.swift	93e36ef48f6b	есть	есть	
+AxrTube/Sources/AxrTube/Services/SettingsUpgrade.swift	6d042a7be636	ненужно	ненужно	Перевод настроек старых версий Swift: у Flutter таких нет
+AxrTube/Sources/AxrTube/Services/ShareIntentCoordinator.swift	8be4191dec2e	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTube/Sources/AxrTube/Services/StreamAudioScope.swift	e12b1aa3b02b	есть	есть	
+AxrTube/Sources/AxrTube/Services/TranscriptBookExportPolicy.swift	8566857b7873	есть	есть	
+AxrTube/Sources/AxrTube/Services/TranscriptBookFileFormat+Type.swift	00a50f954f49	ненужно	ненужно	PDF и HTML приложение больше не предлагает: на экране только копирование и Markdown
+AxrTube/Sources/AxrTube/Services/TranscriptBookPDFRenderer.swift	d7114b740746	ненужно	ненужно	PDF и HTML приложение больше не предлагает: на экране только копирование и Markdown
+AxrTube/Sources/AxrTube/Services/TranscriptBookPalette.swift	140084134e09	ненужно	ненужно	PDF и HTML приложение больше не предлагает: на экране только копирование и Markdown
+AxrTube/Sources/AxrTube/Services/TranscriptBookService.swift	8f9298f760d0	есть	есть	
+AxrTube/Sources/AxrTube/Services/WebCommentAuth.swift	6402b4d3754f	нет	нет	Нет отдельного входа для комментариев
+AxrTube/Sources/AxrTube/Theme/AxrEDRPressEffect.swift	57f14eb93bac	есть	есть	
+AxrTube/Sources/AxrTube/Theme/HorizontalPan.swift	f28692c0a083	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Theme/ScreenSurface.swift	e967144902a2	частично	частично	Нет сетки и свечения «Матрицы» под стенограммой и входом: фон ровный
+AxrTube/Sources/AxrTube/Theme/ThemePalette.swift	5b030e7499ff	есть	есть	
+AxrTube/Sources/AxrTube/Theme/TouchDownObserver.swift	3f7b9a4574d1	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Theme/VisualTokens.swift	956fa8c65ad0	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/AirPlayReturnCoordinator.swift	1a63153c0aa2	частично	нет	iPhone: на приёмник уходит звук без видео. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/ViewModels/ChannelSearchModel.swift	9c404b50d663	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/CommentsModel.swift	b938a5287324	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+AirPlay.swift	b1d4d8d066f7	частично	нет	iPhone: на приёмник уходит звук без видео. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+AirPlayResume.swift	6190653d0682	частично	нет	iPhone: на приёмник уходит звук без видео. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+AudioScope.swift	89c654f9af06	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+Combat.swift	d763e15c49a8	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+CombatRecovery.swift	9da27e2d0ff1	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+CombatSkips.swift	4d7d790788e5	частично	частично	Вставки спонсоров пропускаются, но в боевом режиме всё равно скачиваются
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+ItemTimeline.swift	f22392326afa	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+LocalItem.swift	d503c046a09d	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+NowPlaying.swift	9fa1785abbff	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+PlaybackAuthority.swift	47123e0d9b03	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+RouteHost.swift	cfe3f8aa635b	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+SourceSearch.swift	5d03bed87c5d	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+StallRecovery.swift	55eb6f976c93	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+StreamCache.swift	42ad05e774f2	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+WatchLater.swift	5d51b1d78ac1	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/PlaybackViewModel+WatchedMedia.swift	bc5a96a71e59	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/SavedTranscriptModel.swift	102ab0d048a3	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/SpokenTranscriptModel.swift	fee5a5850098	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/Video+PlaybackSource.swift	f21dc480ed56	есть	есть	
+AxrTube/Sources/AxrTube/ViewModels/YTWatchOwnerModel.swift	3252708ada77	есть	есть	
+AxrTube/Sources/AxrTube/Views/Browse/PlaylistView.swift	b0d00774fbe8	есть	есть	
+AxrTube/Sources/AxrTube/Views/Browse/ThumbnailFillView.swift	8cf62ddb93a6	есть	есть	
+AxrTube/Sources/AxrTube/Views/Browse/VideoGridSection.swift	ede4987de0a7	есть	есть	
+AxrTube/Sources/AxrTube/Views/Channel/ChannelView.swift	95b9f7577c77	есть	есть	
+AxrTube/Sources/AxrTube/Views/Code/CodePage.swift	0f98a406c080	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Code/CodeReader.swift	fd82670f3cbb	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/CombatDeck.swift	90c1a29d8b02	есть	есть	
+AxrTube/Sources/AxrTube/Views/Combat/CombatReadouts.swift	787441ca6c80	есть	есть	
+AxrTube/Sources/AxrTube/Views/Combat/CombatScope.swift	80b3b5a5d803	есть	есть	
+AxrTube/Sources/AxrTube/Views/Combat/EffectCost.swift	e0a498e40a6b	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/EffectSharpness.swift	f7c14a4837df	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/EffectWatch.swift	7544e7b69f56	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/FogAir.swift	460704f29714	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/FogAirShader.swift	7fdf89f98a47	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/FogRenderer.swift	b1bac623af27	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/FogShader.swift	d97edcfef848	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/FogState.swift	d6d85e04ffd8	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Combat/LiveScope.swift	f36e7315e3b4	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Comments/YTWebSignInView.swift	d8f4d6195817	нет	нет	Нет отдельного входа для комментариев
+AxrTube/Sources/AxrTube/Views/Common/AirPlayButton.swift	1e00537d57fb	частично	нет	iPhone: на приёмник уходит звук без видео. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/Views/Common/AudioWaveformView.swift	c174bd7dc944	есть	есть	
+AxrTube/Sources/AxrTube/Views/Common/EffectClock.swift	0ce2ea43b3df	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Common/EffectFrames.swift	2d230e170190	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Common/GatedAsyncImage.swift	7cd7d5401867	есть	есть	
+AxrTube/Sources/AxrTube/Views/Common/PlaybackTimeFormat.swift	ae757e964417	есть	есть	
+AxrTube/Sources/AxrTube/Views/Common/SponsorCategoryStyle.swift	5b6ea30fe7a3	есть	есть	
+AxrTube/Sources/AxrTube/Views/Common/Toast.swift	ed8f7e36272b	есть	есть	
+AxrTube/Sources/AxrTube/Views/Common/WaveformFrameDriver.swift	061b825e21a3	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Views/MainTabView.swift	f06976c36ba9	есть	есть	
+AxrTube/Sources/AxrTube/Views/Navigation/AppScreen.swift	6056a45f1b87	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/EndCardsLayer.swift	95827e2d0623	частично	частично	Метка «просмотрено» есть только у досмотренных: длительность ролика на заставке неизвестна
+AxrTube/Sources/AxrTube/Views/Player/MiniPlayerView.swift	b2cca5635e8a	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PictureInPicture.swift	9b456317a890	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlaybackStatsView.swift	95ca6fd0a739	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerCover.swift	d878dfef528a	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerGestures.swift	57ec260a052c	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerNotes.swift	104b044353fd	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerPictureHost.swift	d769b1439507	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Views/Player/PlayerPictureView.swift	819a10db6a2b	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerSheet.swift	21001d89e213	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerStateStore.swift	248ac5a394c6	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerTranscriptPanel.swift	0958d2ac0df3	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerView+Panels.swift	c3cad31e3e68	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerView+Stage.swift	ef97fd9bc1b5	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerView+Watch.swift	fca2ae2e6f1b	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerView+YTDescription.swift	9025cc191498	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerView.swift	a3a55b875221	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/ScreenRotation.swift	fd146d829637	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/ShareSheet.swift	5d813e5cda8c	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Views/Player/SkipButton.swift	71c12fdebf25	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/SpokenLineText.swift	116d6eec465a	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/SpokenTranscriptView.swift	63d10d1c103f	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/TimeLink.swift	22f0cd728089	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/TranscriptBookFileDocument.swift	d796d797de4d	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
+AxrTube/Sources/AxrTube/Views/Player/TranscriptScreens.swift	b460ba0a5ea6	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/TranscriptStyle.swift	0d7708d3a293	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/YTPlayerControls.swift	3957f301daba	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/YTProgressBars.swift	f3cc684ad5c6	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/YTScrubber.swift	8a3c6d9de991	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/YTUpNextPanel.swift	e284ed1e0bfa	есть	есть	
+AxrTube/Sources/AxrTube/Views/RSS/RSSFeedsView.swift	17f7f6ba5364	есть	есть	
+AxrTube/Sources/AxrTube/Views/RootView.swift	97ef5c7ad9cb	есть	есть	
+AxrTube/Sources/AxrTube/Views/Sea/SeaCue.swift	23bfb7e79ae2	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaDust.swift	7ed7997e1d09	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaPainter.swift	22295a45deb6	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaRenderer.swift	58e2ab33fa69	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaScope.swift	3f6c4b18bc5a	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaShader.swift	a160cd2381d4	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaState.swift	a1edc8f4d72f	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sea/SeaText.swift	9c0ae325c046	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Search/SearchBar.swift	9092d8125293	есть	есть	
+AxrTube/Sources/AxrTube/Views/Search/SearchHints.swift	e50a7aa95b03	есть	есть	
+AxrTube/Sources/AxrTube/Views/Search/SearchView.swift	9570c5e67d40	есть	есть	
+AxrTube/Sources/AxrTube/Views/Search/YTVoiceSearch.swift	9c53a30b2233	есть	есть	
+AxrTube/Sources/AxrTube/Views/Settings/JournalView.swift	e3a9a2dbd326	частично	частично	Нет копии журнала в iCloud: журнал передаётся через «Поделиться»
+AxrTube/Sources/AxrTube/Views/Settings/SponsorBlockExcludedChannelsView.swift	551bfa51c4ab	есть	есть	
+AxrTube/Sources/AxrTube/Views/Settings/YTSettingsView.swift	12fca8b0cf27	есть	есть	
+AxrTube/Sources/AxrTube/Views/Settings/YTStorageSettingsView.swift	b86ef070f2d1	есть	есть	
+AxrTube/Sources/AxrTube/Views/Sheet/SheetPage.swift	a8f00469726d	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetPainter.swift	42d801e01c90	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetRenderer.swift	2b4b5d87c43d	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetScope.swift	2a10bc3196d9	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetScript.swift	26b1d0928b94	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetShader.swift	4402bc386474	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetState.swift	d917877bf33e	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Sheet/SheetStyle.swift	dc97fcb9a60a	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/PulseShader.swift	71e57b1cb303	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmDirector.swift	469dbe8998eb	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmFigure.swift	f604c2c4226c	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmRenderer.swift	a2af3ef29fca	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmShader.swift	159b77239c6b	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmShapes.swift	ceb5ea69261a	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmSolids.swift	cb475cdd694e	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmSpace.swift	7eb757b61c4e	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Swarm/SwarmTemper.swift	4dd20a6320d4	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallInk.swift	fa497b5bf79a	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallPainter.swift	ab23d93dd226	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallPlan.swift	a56f78337b08	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallRenderer.swift	82f07b983a12	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallScope.swift	eeaf9be707ba	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallShader.swift	6247b57c5187	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Wall/WallState.swift	cfb7721ff208	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/CanyonFlight.swift	300e997a56c0	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/CanyonGround.swift	b74123674559	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/FlightPath.swift	c293e377e15a	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/WavesRenderer.swift	cfc2c340fb91	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/WavesShader.swift	e95de3678984	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/Waves/WavesState.swift	416ecf50e7b7	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTube/Views/YouTube/ChromeGlass.swift	2d172d094fed	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/ClearDownloadsButton.swift	54c6109d6923	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/DownloadProgress.swift	6946025d8691	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/NewVideoMark.swift	a88a19ba58a7	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/NowPlayingBadge.swift	4d302402a610	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/NowPlayingMark.swift	d62e9ea17fe9	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/SavedOnPhoneMark.swift	74838fb8bffb	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/WatchedMark.swift	24b8bbbcb653	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTChannelHeader.swift	2e668ed88af8	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTChannelStrip.swift	dc10be3ab73d	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTChannelsView.swift	68eeadcebb19	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTColor.swift	7eb2a158ad0b	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCombatCard.swift	e5d838c72575	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCombatCover.swift	34b58cc9745a	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCombatDownloadsView.swift	5ee1c829e463	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCombatShelves.swift	ae0e8f6672b9	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCombatSwipe.swift	c58b99fb2cab	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTCommentRow.swift	fd45bf9367bd	частично	частично	Нет признака «вы отметили этот комментарий»
+AxrTube/Sources/AxrTube/Views/YouTube/YTCommentsSheet.swift	294d5ef942b6	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTDownloadNowPlaying.swift	c79918d88e85	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTDownloadRow.swift	f8bd3c7837a8	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTDownloadsView.swift	f6a1b7c129d4	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTFeedView.swift	ad36aa0ed343	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTHomeFeedView.swift	4e1132820b14	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTShortsPager.swift	5b032f2c38f0	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTShortsShelf.swift	2296488f5e3c	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTSubscribeLabel.swift	c83d8d6cf160	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTSubscriptionsView.swift	e1f3fbc08c56	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTTab.swift	bbfb2543117c	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTTopBar.swift	3599373c2a33	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTVideoCard.swift	ef32d16f16ff	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTVideoMenu.swift	1868d860019a	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTWatchActions.swift	b670025aca9e	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTWatchDetails.swift	1c638972c10a	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTYouView.swift	bc69cf195e86	есть	есть	
+AxrTube/Sources/AxrTubeCore/AdFreePlaybackPolicy.swift	ef5d29c59705	есть	есть	
+AxrTube/Sources/AxrTubeCore/AppLink.swift	b3582bb120bf	есть	есть	
+AxrTube/Sources/AxrTubeCore/AudioDiagnosticRingBuffer.swift	51fda0ca6a16	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
+AxrTube/Sources/AxrTubeCore/AudioInterruptionStateMachine.swift	10aa33ffe9a9	есть	есть	
+AxrTube/Sources/AxrTubeCore/AxrPressPulseEnvelope.swift	bf24fc30dfda	есть	есть	
+AxrTube/Sources/AxrTubeCore/CaptionTranscriptPolicy.swift	81eb9f1d2aac	есть	есть	
+AxrTube/Sources/AxrTubeCore/Captions/CaptionShelf.swift	c3fce6d7b83d	есть	есть	
+AxrTube/Sources/AxrTubeCore/Captions/CaptionsManager+Translation.swift	9a1b49590657	частично	частично	iPhone: перевод появляется целиком, а не по частям от места воспроизведения. Android: переводит YouTube, на самом телефоне перевода нет
+AxrTube/Sources/AxrTubeCore/Captions/CaptionsManager.swift	3e3a28079ceb	есть	есть	
+AxrTube/Sources/AxrTubeCore/Captions/SpokenTranscript.swift	1fccd587570b	есть	есть	
+AxrTube/Sources/AxrTubeCore/Channels/ChannelPageModel.swift	45bf82bae89e	есть	есть	
+AxrTube/Sources/AxrTubeCore/Channels/KnownSubscriptions.swift	3672092b8aa0	есть	есть	
+AxrTube/Sources/AxrTubeCore/Channels/SubscriptionModel.swift	df0e86d8f7c9	есть	есть	
+AxrTube/Sources/AxrTubeCore/Code/CodeLexer.swift	657ab62d0a45	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTubeCore/Code/CodeLibrary.swift	179443846989	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTubeCore/Code/CodeTape.swift	2cf60d851fda	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
+AxrTube/Sources/AxrTubeCore/CombatSupply.swift	436a3114c5e1	есть	есть	
+AxrTube/Sources/AxrTubeCore/CurrentQueueStore.swift	73f9dccc865a	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/AccountWatch.swift	4ce04fc7f53c	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/FeedJournal.swift	059af81284d0	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/FeedModel.swift	fd87f37a7def	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/FeedShelf.swift	1238dfbd2d46	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/FollowedChannelsModel.swift	e28ca864ce03	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/FreshVideoPick.swift	9238ad8b05a6	частично	частично	Новинки качаются для вошедшего в аккаунт, для гостя нет
+AxrTube/Sources/AxrTubeCore/Feeds/RSSFeedStore.swift	9873e8b7356e	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/RSSFeedsModel.swift	ca7644c31419	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/SubscriptionNews.swift	7fcab14d2d35	есть	есть	
+AxrTube/Sources/AxrTubeCore/Feeds/SubscriptionNewsCheck.swift	895d9e924287	есть	есть	
+AxrTube/Sources/AxrTubeCore/HapticFeedback.swift	a340a884bc3e	есть	есть	
+AxrTube/Sources/AxrTubeCore/Lists/ListLoader.swift	756562fc9c72	есть	есть	
+AxrTube/Sources/AxrTubeCore/Lists/PageCursor.swift	7e0459305982	есть	есть	
+AxrTube/Sources/AxrTubeCore/Lists/VideoList.swift	8485def121d7	есть	есть	
+AxrTube/Sources/AxrTubeCore/LocalSubscriptionFeedCache.swift	ea8d0521862a	частично	частично	Подписки гостя читаются с каналов каждый раз: нет запаса на 15 минут и загрузки новинок для гостя
+AxrTube/Sources/AxrTubeCore/LocalSubscriptionFeedService.swift	6f1dcbf2d0b1	частично	частично	Подписки гостя читаются с каналов каждый раз: нет запаса на 15 минут и загрузки новинок для гостя
+AxrTube/Sources/AxrTubeCore/LocalSubscriptionStore.swift	a9cc24951be0	есть	есть	
+AxrTube/Sources/AxrTubeCore/Modules.swift	d5d8c546e907	ненужно	ненужно	Служебное: связывает модули Swift
+AxrTube/Sources/AxrTubeCore/NowPlayingSourceState.swift	2be806d081ee	есть	есть	
+AxrTube/Sources/AxrTubeCore/PinnedChannelStore.swift	fd5922a27705	есть	есть	
+AxrTube/Sources/AxrTubeCore/PlaybackSceneState.swift	10a7782511e9	есть	есть	
+AxrTube/Sources/AxrTubeCore/Playlists/PlaylistModel.swift	ed55ff900e43	частично	частично	Ролик, стоящий в плейлисте дважды, показан один раз
+AxrTube/Sources/AxrTubeCore/RussianTranscript.swift	c2d9e590e783	частично	частично	iPhone: перевод появляется целиком, а не по частям от места воспроизведения. Android: переводит YouTube, на самом телефоне перевода нет
+AxrTube/Sources/AxrTubeCore/RussianTranscriptCache.swift	b574e5c1e9a7	частично	частично	iPhone: перевод появляется целиком, а не по частям от места воспроизведения. Android: переводит YouTube, на самом телефоне перевода нет
+AxrTube/Sources/AxrTubeCore/ScrubGrip.swift	531ceb718d55	есть	есть	
+AxrTube/Sources/AxrTubeCore/Search/SearchModel.swift	8363658a9c5b	есть	есть	
+AxrTube/Sources/AxrTubeCore/SearchHistoryStore.swift	7964fa0fb536	есть	есть	
+AxrTube/Sources/AxrTubeCore/Sponsors/SponsorSkipper.swift	029c46347bfb	есть	есть	
+AxrTube/Sources/AxrTubeCore/SubscriptionFeedFilter.swift	845cebd4c997	есть	есть	
+AxrTube/Sources/AxrTubeCore/TapSeek.swift	8fb7a7a688d9	есть	есть	
+AxrTube/Sources/AxrTubeCore/TranscriptBook.swift	3b957672668d	есть	есть	
+AxrTube/Sources/AxrTubeCore/TranscriptBookFormats.swift	1d59b0ca454e	ненужно	ненужно	PDF и HTML приложение больше не предлагает: на экране только копирование и Markdown
+AxrTube/Sources/AxrTubeCore/TranscriptBookPolicy.swift	3853454fd1ba	есть	есть	
+AxrTube/Sources/AxrTubeCore/TranscriptExportPolicy.swift	bf29e7c493df	есть	есть	
+AxrTube/Sources/AxrTubeCore/WatchedLibrary.swift	11ba08965ba6	есть	есть	
+AxrTube/Sources/AxrTubeCore/WaveformInteractionPolicy.swift	5f5f9697f36d	есть	есть	
+AxrTube/Sources/AxrTubeCore/YouTubeHomeFeedModel.swift	d0166fb79ea7	есть	есть	
+AxrTube/Sources/AxrYouTube/Account/ClientCredentials.swift	2edc7e579bc9	есть	есть	
+AxrTube/Sources/AxrYouTube/Account/SecretStore.swift	b4e5dea036ac	есть	есть	
+AxrTube/Sources/AxrYouTube/Account/TokenManager.swift	47e8c1fd286a	есть	есть	
+AxrTube/Sources/AxrYouTube/Answers/APIError.swift	59bab242006b	есть	есть	
+AxrTube/Sources/AxrYouTube/Answers/NextInfo.swift	71427d5a0e15	есть	есть	
+AxrTube/Sources/AxrYouTube/Answers/PlayerInfo.swift	62e6bd958304	есть	есть	
+AxrTube/Sources/AxrYouTube/Captions/CaptionGate.swift	1a9f3f199060	есть	есть	
+AxrTube/Sources/AxrYouTube/Captions/CaptionSource.swift	21a76de5f2be	есть	есть	
+AxrTube/Sources/AxrYouTube/Captions/CaptionTrack.swift	b77d56ce9411	есть	есть	
+AxrTube/Sources/AxrYouTube/Captions/TranscriptPanel.swift	55742bfe5548	есть	есть	
+AxrTube/Sources/AxrYouTube/Captions/WebVTT.swift	6072075e8e65	есть	есть	
+AxrTube/Sources/AxrYouTube/ChannelAvatarCache.swift	65b58b482289	есть	есть	
+AxrTube/Sources/AxrYouTube/Channels/ChannelFeed.swift	be6acaef5d6f	есть	есть	
+AxrTube/Sources/AxrYouTube/Client/ClientProfile.swift	e731ee31fe64	частично	частично	Нет запасных клиентов с отдельным кодом подтверждения (телевизор, студия, сайт с аккаунтом)
+AxrTube/Sources/AxrYouTube/Client/InnerTubeAPI.swift	ac75544e56e8	есть	есть	
+AxrTube/Sources/AxrYouTube/Client/Retry.swift	9f9436cd6f94	есть	есть	
+AxrTube/Sources/AxrYouTube/Client/Transport.swift	ae5b3c2998c4	есть	есть	
+AxrTube/Sources/AxrYouTube/Client/YouTubeCatalog.swift	aec0ff697826	есть	есть	
+AxrTube/Sources/AxrYouTube/Comments/YouTubeWebClient.swift	d283957d9182	нет	нет	Нет отдельного входа для комментариев
+AxrTube/Sources/AxrYouTube/Comments/YouTubeWebSession.swift	3b1be5213a99	нет	нет	Нет отдельного входа для комментариев
+AxrTube/Sources/AxrYouTube/FeedCatalogPolicy.swift	4eeb29f7fb5e	есть	есть	
+AxrTube/Sources/AxrYouTube/FeedVisibility.swift	48afad236848	есть	есть	
+AxrTube/Sources/AxrYouTube/LanguageCode.swift	ec407a553466	есть	есть	
+AxrTube/Sources/AxrYouTube/Links/PageLinkFinder.swift	6effd82fa9fe	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTube/Sources/AxrYouTube/Links/URLVideoResolver.swift	5df85ca30968	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTube/Sources/AxrYouTube/LocalSubscriptionFeedIssue.swift	9274179681d0	частично	частично	Подписки гостя читаются с каналов каждый раз: нет запаса на 15 минут и загрузки новинок для гостя
+AxrTube/Sources/AxrYouTube/Modules.swift	f5120d127b60	ненужно	ненужно	Служебное: связывает модули Swift
+AxrTube/Sources/AxrYouTube/Reading/CardDetails.swift	ec4af1462db5	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/ChannelReader.swift	ceddfa03aaea	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/CommentsReader.swift	b56aaf3da196	частично	частично	Нет признака «вы отметили этот комментарий»
+AxrTube/Sources/AxrYouTube/Reading/FeedReader.swift	6e5d5afed41e	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/JSON.swift	942ade3dfcae	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/PlayerReader.swift	230e1c778315	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/PlaylistReader.swift	9db01ea5a7bb	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/SuggestionReader.swift	04894acb6fb6	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/VideoReader.swift	9833051c4f73	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/WatchOwnerInfo.swift	756c2431e1c8	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/WatchPageReader.swift	3007f84a31c1	есть	есть	
+AxrTube/Sources/AxrYouTube/Reading/Wording.swift	508f9c2a691c	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/Actions.swift	055a6f83b6fe	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/Channels.swift	10bf6afd6ae2	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/Feeds.swift	f298267e70c4	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/Library.swift	9879a7cee8dc	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/Player.swift	1b90cbfe21f8	частично	частично	Нет запасных клиентов с отдельным кодом подтверждения (телевизор, студия, сайт с аккаунтом)
+AxrTube/Sources/AxrYouTube/Requests/WatchPage.swift	c41d7be46054	есть	есть	
+AxrTube/Sources/AxrYouTube/Requests/WatchReports.swift	2a38b7547f4c	есть	есть	
+AxrTube/Sources/AxrYouTube/SponsorBlockService.swift	456543d4f13f	есть	есть	
+AxrTube/Sources/AxrYouTube/UploadedFilm.swift	3085f192f864	есть	есть	
+AxrTube/Sources/AxrYouTube/VideoPublicationFormatter.swift	8704bd70214a	частично	частично	Точные даты роликов отдельно не уточняются, показана дата от YouTube
+AxrTube/Sources/AxrYouTube/VideoPublicationPolicy.swift	0f597d539de2	частично	частично	Точные даты роликов отдельно не уточняются, показана дата от YouTube
+AxrTube/Sources/AxrYouTube/WatchedProgress.swift	1e521a7f00fb	есть	есть	
+AxrTubeApp/SafariExtension/SafariWebExtensionHandler.swift	8aebc337cb13	нет	ненужно	Нет расширения Safari; на Android его и не бывает
+AxrTubeApp/ShareExtension/ShareModel.swift	1aa7ebc0484f	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTubeApp/ShareExtension/ShareViewController.swift	458bd1d50f3f	нет	частично	iPhone: ссылки через «Поделиться» не принимаются. Android: принимается ссылка YouTube, но не страница сайта с роликом внутри
+AxrTubeApp/Sources/AppDelegate.swift	76ea5be4a326	есть	есть	
+AxrTubeApp/Sources/AppEntry.swift	992f7688155a	есть	есть	
+AxrTubeApp/Sources/NewsWakeups.swift	f09bc1e7036d	нет	нет	Новинки качаются, только пока приложение открыто или играет: само в фоне оно не просыпается
+AxrTubeApp/Sources/SiriShortcuts.swift	507631658b78	нет	ненужно	Нет действия «Открыть видео» для Siri и «Команд»; на Android его и не бывает
+AxrTubeApp/Widget/PlaybackWidgets.swift	c800e6c0cf69	нет	нет	Нет виджета, который открывает приложение

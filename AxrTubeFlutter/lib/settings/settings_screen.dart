@@ -6,7 +6,6 @@ import '../account/sign_in_screen.dart';
 import '../app/services.dart';
 import '../app/version.dart';
 import '../downloads/saves.dart';
-import '../feed/wording.dart';
 import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
@@ -194,11 +193,7 @@ class SettingsScreen extends StatelessWidget {
               title: 'Снова качать все каналы (пропускаются: $skipped)',
               onTap: () => setState(services.fresh.skipNone),
             ),
-          LinkRow(
-            title: 'Хранилище',
-            value: Wording.bytes(services.library.size),
-            onTap: () => services.pages.open(const StorageScreen()),
-          ),
+          const StorageRow(),
         ],
       ),
     );

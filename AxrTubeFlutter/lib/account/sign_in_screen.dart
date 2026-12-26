@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../look/look.dart';
+import '../look/qr_code.dart';
 import '../look/touch.dart';
 import 'account.dart';
 
@@ -21,6 +22,7 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   late final Account _account = Scope.of(context).account;
+  late final _life = AppLifecycleListener(onResume: _account.returned);
   bool _isStarted = false;
 
   @override
@@ -28,6 +30,7 @@ class _SignInScreenState extends State<SignInScreen> {
     super.didChangeDependencies();
     if (_isStarted) return;
     _isStarted = true;
+    _life;
     // Первый кадр уже рисуется, менять состояние можно только после него.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -44,16 +47,18 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   void dispose() {
+    _life.dispose();
     _account.removeListener(_changed);
     // Экран уже разбирают: оповещать остальных можно только после кадра.
     scheduleMicrotask(_account.cancelSignIn);
     super.dispose();
   }
 
-  Future<void> _openPage(Uri page, String code) async {
-    final device = Scope.of(context).device;
+  Future<void> _openPage(Uri page) => Scope.of(context).device.openPage(page);
+
+  Future<void> _copy(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
-    await device.openPage(page);
+    Touch.success();
   }
 
   @override
@@ -61,41 +66,80 @@ class _SignInScreenState extends State<SignInScreen> {
     appBar: AppBar(title: const Text('Вход в аккаунт')),
     body: ListenableBuilder(
       listenable: _account,
-      builder: (context, _) => Padding(
+      builder: (context, _) => SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 20,
+          spacing: 22,
           children: [
             if (_account.code case final code?) ...[
+              const Text(
+                'Откройте страницу Google и подтвердите вход. Код уже будет вписан.',
+                textAlign: TextAlign.center,
+              ),
+              FilledButton(onPressed: () => _openPage(code.page), child: const Text('Открыть страницу Google')),
+              const Divider(height: 1),
               Text(
-                'Откройте ${code.page.host}${code.page.path} и введите код',
+                'Или подтвердите на другом устройстве',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Look.of(context).secondary),
               ),
-              SelectableText(
-                code.user,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, letterSpacing: 2),
+              Center(child: QrView('${code.page}')),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () => _copy(code.user),
+                  icon: const Icon(Icons.copy),
+                  label: Text(code.user, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                ),
               ),
-              FilledButton(
-                onPressed: () => _openPage(code.page, code.user),
-                child: const Text('Скопировать код и открыть сайт'),
-              ),
-              Text(
-                'После подтверждения этот экран закроется сам',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Look.of(context).secondary),
-              ),
+              CodeLifetime(expires: code.expires),
             ] else if (_account.problem case final problem?) ...[
               Text(problem, textAlign: TextAlign.center),
               FilledButton(onPressed: _account.signIn, child: const Text('Получить новый код')),
             ] else
-              const Center(child: CircularProgressIndicator()),
+              const Padding(
+                padding: EdgeInsets.only(top: 80),
+                child: Center(child: CircularProgressIndicator()),
+              ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// Сколько ещё действует код.
+class CodeLifetime extends StatefulWidget {
+  const CodeLifetime({super.key, required this.expires});
+
+  final DateTime expires;
+
+  @override
+  State<CodeLifetime> createState() => _CodeLifetimeState();
+}
+
+class _CodeLifetimeState extends State<CodeLifetime> {
+  late final _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _tick;
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.expires.difference(DateTime.now()), seconds = left.isNegative ? 0 : left.inSeconds;
+    return Text(
+      'Ждём подтверждения. Код действует ещё ${seconds ~/ 60}:${'${seconds % 60}'.padLeft(2, '0')}',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
+    );
+  }
 }

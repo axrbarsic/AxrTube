@@ -65,12 +65,7 @@ class Account extends ChangeNotifier {
     problem = null;
     notifyListeners();
     try {
-      final fresh = await Retry.run('код входа', _google.requestCode);
-      if (session != _session) return;
-      code = fresh;
-      isStarting = false;
-      notifyListeners();
-      final tokens = await _google.waitForApproval(fresh, isCancelled: () => session != _session);
+      final tokens = await _approved(session);
       if (tokens == null || session != _session) return;
       _tokens = tokens;
       _refresh = tokens.refresh;
@@ -85,6 +80,25 @@ class Account extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Истёкший код меняется на новый сам, пока открыт экран входа. `null`: вход отменили.
+  Future<Tokens?> _approved(int session) async {
+    while (true) {
+      final fresh = await Retry.run('код входа', _google.requestCode);
+      if (session != _session) return null;
+      code = fresh;
+      isStarting = false;
+      notifyListeners();
+      try {
+        return await _google.waitForApproval(fresh, isCancelled: () => session != _session);
+      } on CodeExpired {
+        if (session != _session) return null;
+      }
+    }
+  }
+
+  /// Приложение снова на экране: возможно, код уже подтвердили.
+  void returned() => _google.hurry();
 
   /// Закрыт экран с кодом. Прежний вход, если он был, остаётся.
   void cancelSignIn() {

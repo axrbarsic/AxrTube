@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -96,6 +97,13 @@ class SoundLibrary extends ChangeNotifier {
   /// Качество картинки и сеть для неё задаются в настройках.
   int Function() filmSide = () => 1080;
   bool Function() filmsNeedWifi = () => false;
+
+  /// Играющему ролику не хватает запаса: закачки уступают ему сеть.
+  bool Function() mustYield = () => false;
+
+  /// Соединений на все ролики вместе: четыре ролика по четыре или один с восемью.
+  static const _connections = 16;
+  int get _hands => (_connections ~/ max(1, _busy.length)).clamp(4, 8);
 
   /// Что качается сейчас.
   final _active = <String, _Loading>{};
@@ -293,6 +301,8 @@ class SoundLibrary extends ChangeNotifier {
           pictureSide: _films.contains(id) ? filmSide() : null,
           isCancelled: () => _active[id] != loading,
           isFresh: () => _fresh.contains(id),
+          mustYield: () => mustYield(),
+          hands: () => _hands,
           isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),
           onProgress: (part, speed) {
             loading.part = part;
