@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private val voice = VoiceChannel(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        screens++
         super.onCreate(savedInstanceState)
         // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
         if (savedInstanceState == null) links.receive(intent)
@@ -37,6 +38,16 @@ class MainActivity : FlutterActivity() {
     override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
         super.onFlutterSurfaceViewCreated(flutterSurfaceView)
         fastScreen.follow(flutterSurfaceView.holder)
+    }
+
+    /**
+     * Последний экран закрыт насовсем, а не пересоздан системой: звук останавливаем и отсюда.
+     * Служба узнаёт о закрытии не всегда, а без экрана выключить её было бы нечем.
+     */
+    override fun onDestroy() {
+        screens--
+        super.onDestroy()
+        if (isFinishing && screens == 0) PlaybackService.shutDown()
     }
 
     /** Кнопка «назад» на первой странице сворачивает, а не закрывает: иначе звук остался бы без хозяина. */
@@ -95,5 +106,10 @@ class MainActivity : FlutterActivity() {
         player?.disconnect()
         player = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private companion object {
+        /** Сколько экранов живо: из «Поделиться» открывается ещё один. */
+        var screens = 0
     }
 }

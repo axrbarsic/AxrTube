@@ -1,11 +1,13 @@
 package app.axrtube.android
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -16,6 +18,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.axrtube.android.streams.StreamFill
@@ -23,7 +26,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.nio.ByteBuffer
 
-/** Плеер живёт в службе: экран можно погасить или закрыть, а звук и кнопки на блокировке остаются. */
+/** Плеер живёт в службе: экран можно погасить или свернуть приложение, а звук и кнопки на блокировке остаются. */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -31,6 +34,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        running = this
+    }
+
+    private fun open(): MediaSession {
         val player = ExoPlayer.Builder(this, SoundTapRenderers(this))
             .setMediaSourceFactory(OpeningSources(this))
             // Второй аргумент: уступать звонкам и навигатору.
@@ -54,28 +61,54 @@ class PlaybackService : MediaSessionService() {
         val screen = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, QueuePlayer(player)).setCallback(Opening).setSessionActivity(screen).build()
+        return MediaSession.Builder(this, QueuePlayer(player)).setCallback(Opening).setSessionActivity(screen).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+    /** Плеер заводит только само приложение. Системе и наушникам после закрытия оживлять его незачем. */
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        session ?: if (controllerInfo.uid == Process.myUid()) open().also { session = it } else null
+
+    /** Приложение смахнули из списка запущенных: звук замолкает вместе с ним, как на iPhone. */
+    override fun onTaskRemoved(rootIntent: Intent?) = close()
 
     /**
-     * Приложение смахнули из списка запущенных: звук замолкает вместе с ним, как на iPhone.
-     * Без этого служба играла бы дальше, а остановить её было бы нечем.
+     * Убирает всё сразу: звук, докачку и карточку плеера в шторке. Штатный `pauseAllPlayersAndStopSelf` только ставит
+     * на паузу, а следующее обновление карточки снова поднимает службу, и она висит ещё десять минут.
      */
-    override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
+    private fun close() {
+        release()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        stopSelf()
+    }
 
     override fun onDestroy() {
+        if (running === this) running = null
+        release()
+        super.onDestroy()
+    }
+
+    private fun release() {
         SoundTap.heard = null
         SoundTap.pace = null
         fill?.stop()
         fill = null
-        session?.run {
-            player.release()
-            release()
+        session?.let {
+            // Сначала отвязать: иначе библиотека успела бы ещё раз показать карточку.
+            if (isSessionAdded(it)) removeSession(it)
+            it.player.release()
+            it.release()
         }
         session = null
-        super.onDestroy()
+    }
+
+    companion object {
+        private var running: PlaybackService? = null
+
+        /** Приложение закрыто насовсем. Звать из главного потока. */
+        fun shutDown() {
+            running?.close()
+        }
     }
 
     /** Адрес ролика доходит до службы только в `requestMetadata`, поэтому собираем запись заново. */
