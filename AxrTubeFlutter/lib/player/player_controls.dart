@@ -105,7 +105,7 @@ class PlayerControls extends StatelessWidget {
   );
 
   Widget _centre() {
-    final state = playback.state.value, isBusy = playback.isOpening;
+    final state = playback.state.value, isBusy = playback.isOpening && !playback.isRepairing;
     final hasPrevious = playback.hasPrevious && !isBusy;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,

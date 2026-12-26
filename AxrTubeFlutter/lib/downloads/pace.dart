@@ -14,6 +14,15 @@ class DownloadPace {
   int _strikes = 0, _inRow = 0;
   DateTime _next = DateTime(0);
 
+  static const _together = 3;
+
+  /// Сколько загрузок может идти вместе с новой. Просьбе человека всегда есть место сверх новинок.
+  int limit({required bool isFresh, required bool isFree}) {
+    if (quiet != null) return isFresh ? 0 : 1;
+    if (!isFree || _strikes > 0) return 1;
+    return isFresh ? _together : _together + 1;
+  }
+
   /// Сколько ещё молчать; `null` — можно качать.
   Duration? get quiet {
     final left = _quietUntil?.difference(_now());

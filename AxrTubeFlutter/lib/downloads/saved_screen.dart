@@ -9,6 +9,7 @@ import '../home/chrome.dart';
 import '../look/dialogs.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
+import '../player/playback.dart';
 import '../settings/storage_screen.dart';
 import 'clear_downloads.dart';
 import 'downloads_tab.dart';

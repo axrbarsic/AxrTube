@@ -159,7 +159,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 size: 26,
                 side: 48,
                 color: look.primary,
-                onTap: _playback.isOpening ? null : _playback.toggle,
+                onTap: _playback.isOpening && !_playback.isRepairing ? null : _playback.toggle,
               ),
               IconPress(Icons.close, label: 'Закрыть', size: 23, side: 48, color: look.primary, onTap: _close),
               const SizedBox(width: 4),

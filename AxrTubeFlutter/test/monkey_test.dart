@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:axrtube/app/services.dart';
 import 'package:axrtube/home/home_shell.dart';
 import 'package:axrtube/main.dart';
+import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/sense/screen_sense.dart';
 import 'package:axrtube/sense/touch_sense.dart';

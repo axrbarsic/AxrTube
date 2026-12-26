@@ -148,7 +148,7 @@ class CombatDeck extends StatelessWidget {
             opacity: isBusy ? 0.35 : 1,
             child: Press(
               label: playLabel(isPlaying: state.isPlaying, isEnded: state.isEnded),
-              onTap: isBusy ? null : playback.toggle,
+              onTap: isBusy && !playback.isRepairing ? null : playback.toggle,
               child: CircleAvatar(
                 radius: 28,
                 backgroundColor: look.chipSelected,

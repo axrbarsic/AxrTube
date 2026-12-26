@@ -27,6 +27,19 @@ class WatchPage {
     this.published,
   });
 
+  WatchPage withRelated(List<Video> related) => WatchPage(
+    related: related,
+    chapters: chapters,
+    channelId: channelId,
+    channel: channel,
+    picture: picture,
+    subscribers: subscribers,
+    likes: likes,
+    description: description,
+    views: views,
+    published: published,
+  );
+
   /// Сколько похожих роликов показываем под плеером.
   static const _limit = 25;
 

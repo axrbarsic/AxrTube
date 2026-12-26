@@ -41,7 +41,7 @@ void main() {
     playback = Playback(
       player: player,
       settings: settings,
-      resolve: (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => sourceOf(id),
       saved: (_) => null,
       pageOf: (_) async => const WatchPage(),
       sponsorsOf: (_, _) async => const [],

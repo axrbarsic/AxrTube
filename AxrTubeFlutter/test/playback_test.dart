@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/downloads/saved_sound.dart';
+import 'package:axrtube/player/picture_choice.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
+import 'package:axrtube/player/repairs.dart';
 import 'package:axrtube/player/sponsors.dart';
 import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/watch/watch_page.dart';
@@ -32,10 +34,11 @@ void main() {
       player: player,
       settings: settings,
       pageOf: (_) async => page,
-      resolve: resolve ?? (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
+      resolve: resolve ?? (id, {audioOnly = false, lightest = false, excluded = const {}}) async => sourceOf(id),
       saved: (_) => saved,
       sponsorsOf: (_, _) async => sponsors,
       memory: memory,
+      repairs: Repairs(step: Duration.zero),
     );
   }
 
@@ -50,7 +53,7 @@ void main() {
   test('опоздавший ответ не перебивает новый ролик', () async {
     final waiting = <String, Completer<void>>{};
     final model = playback(
-      resolve: (id, {audioOnly = false, lightest = false}) async {
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
         await (waiting[id] = Completer()).future;
         return sourceOf(id);
       },
@@ -72,7 +75,7 @@ void main() {
     var refuses = true;
     final model = playback(
       saved: saved,
-      resolve: (id, {audioOnly = false, lightest = false}) async {
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
         if (refuses) throw const SocketException('нет сети');
         final found = sourceOf(id);
         return PlayableSource(info: found.info, url: Uri.parse('https://media.test/a.m3u8'), agent: 'a', isHls: true);
@@ -132,7 +135,8 @@ void main() {
   test('скачанный звук играет без сети', () async {
     final file = File('${folder.path}/a.m4a')..writeAsStringSync('звук');
     final model = playback(
-      resolve: (id, {audioOnly = false, lightest = false}) => throw const SocketException('нет сети'),
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) =>
+          throw const SocketException('нет сети'),
       saved: SavedSound(video: video('a'), file: file, size: 4, savedAt: DateTime(2026)),
     );
     await model.open(video('a'));
@@ -156,8 +160,75 @@ void main() {
     final model = playback();
     await model.open(video('a', title: ''));
     expect(model.current?.title, 'Название a');
-    player.say(const PlayerState(videoId: 'a', error: 'ERROR_IO'));
+    for (var attempt = 0; attempt <= 8; attempt++) {
+      expect(model.problem, isNull);
+      player.say(const PlayerState(videoId: 'a', error: 'ERROR_IO'));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
     expect(model.problem, contains('ERROR_IO'));
+    expect(player.opened, hasLength(9));
+  });
+
+  test('обрыв посреди ролика: другой источник с той же секунды, без сети ждём её', () async {
+    final asked = <Set<String>>[];
+    var isOffline = false;
+    final model = playback(
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
+        asked.add(excluded);
+        if (isOffline) {
+          isOffline = false;
+          throw const SocketException('нет сети');
+        }
+        return sourceOf(id);
+      },
+    );
+    Future<void> breakAt(int seconds) async {
+      player
+        ..say(at('a', seconds))
+        ..say(
+          PlayerState(
+            videoId: 'a',
+            position: Duration(seconds: seconds),
+            error: 'ERROR_IO',
+          ),
+        );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+
+    await model.open(video('a'));
+    await breakAt(100);
+    isOffline = true;
+    await breakAt(101);
+    expect(player.starts.map((time) => time.inSeconds), [0, 100, 101]);
+    expect(asked.map((keys) => keys.length), [0, 0, 1, 1]);
+    expect((model.problem, model.isOpening), (null, false));
+    // На паузе обрыв не заставляет ролик заиграть.
+    player.say(at('a', 102, isPlaying: false));
+    player.say(const PlayerState(videoId: 'a', position: Duration(seconds: 102), error: 'ERROR_IO'));
+    expect(model.isRepairing, isFalse);
+    expect(model.problem, contains('ERROR_IO'));
+  });
+
+  test('сеть сменилась посреди ролика: короткий скачок не считается', () async {
+    final settings = Settings(SavedMap(File('${folder.path}/s.json')))..dataSaver = DataSaver.cellular;
+    var isCostly = false, isOnScreen = true;
+    final choice = PictureChoice(settings, isMetered: () async => isCostly, isOnScreen: () => isOnScreen);
+    final start = DateTime(2026);
+    Future<bool> see(int second, {required bool costly}) {
+      isCostly = costly;
+      return choice.hasChanged(start.add(Duration(seconds: second)));
+    }
+
+    await choice.settle();
+    for (final (second, costly) in [(0, true), (9, false), (13, true), (20, true)]) {
+      expect(await see(second, costly: costly), isFalse);
+    }
+    expect((await see(29, costly: true), choice.isSoundOnly('a')), (true, true));
+    await see(33, costly: false);
+    isOnScreen = false;
+    expect(await see(50, costly: false), isFalse);
+    isOnScreen = true;
+    expect((await see(54, costly: false), choice.isSoundOnly('a')), (true, false));
   });
 
   test('без очереди дальше идут рекомендации, но не по кругу', () async {
@@ -184,7 +255,7 @@ void main() {
   test('боевой режим включает звук, выбор человека не перебивает его', () async {
     final kinds = <bool>[];
     final model = playback(
-      resolve: (id, {audioOnly = false, lightest = false}) async {
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
         kinds.add(audioOnly);
         return sourceOf(id);
       },

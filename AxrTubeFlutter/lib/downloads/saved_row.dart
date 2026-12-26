@@ -9,6 +9,7 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../player/playback.dart';
 import '../transcript/transcript_screen.dart';
 import 'now_playing_strip.dart';
 import 'saved_list.dart';

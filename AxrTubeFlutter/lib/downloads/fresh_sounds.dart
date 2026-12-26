@@ -16,7 +16,10 @@ class FreshSounds {
     required this._device,
     required this._memory,
     this.isSignedIn = _always,
+    this.onNoRoom,
   });
+
+  final void Function()? onNoRoom;
 
   static const _interval = Duration(minutes: 30), _minute = Duration(minutes: 1);
   static const _youngest = Duration(days: 3), _oldest = Duration(days: 7);
@@ -77,7 +80,8 @@ class FreshSounds {
       _dropStale(now);
       final last = _checkedAt;
       if (!isOn || !isSignedIn() || (last != null && now.difference(last) < _interval)) return;
-      if (!await _device.isUnmetered() || await _device.freeSpace() < _room) return;
+      if (!await _device.isUnmetered()) return;
+      if (await _device.freeSpace() < _room) return onNoRoom?.call();
       final chosen = await _choose();
       _checkedAt = now;
       for (final video in chosen) {

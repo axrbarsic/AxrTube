@@ -36,6 +36,9 @@ class PlayableSource {
   bool get isSound =>
       sound == null && !isHls && (url.isScheme('file') || (url.queryParameters['mime'] ?? '').startsWith('audio/'));
 
+  /// Способ получить поток: по нему отличаем подведшие источники.
+  String get key => '$agent ${isHls ? 'поток' : 'файл'}';
+
   /// Для журнала.
   String get kind =>
       '${isSound ? 'звук' : 'видео'} ${url.isScheme('file')
@@ -68,12 +71,14 @@ class SourceResolver {
     bool audioOnly = false,
     bool lightest = false,
     bool forSaving = false,
+    Set<String> excluded = const {},
   }) async {
     Object? reason;
     for (final client in ladder) {
       try {
         final info = await _tube.player(videoId, client);
-        final sources = candidates(info, client, audioOnly: audioOnly, lightest: lightest);
+        final sources = candidates(info, client, audioOnly: audioOnly, lightest: lightest)
+          ..removeWhere((source) => excluded.contains(source.key));
         for (final source in [
           if (forSaving) ...sources.where((one) => one.isHls),
           ...sources.where((one) => !forSaving || !one.isHls),

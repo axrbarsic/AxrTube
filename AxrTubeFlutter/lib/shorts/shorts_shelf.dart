@@ -7,6 +7,7 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../player/playback.dart';
 import 'shorts_pager.dart';
 
 /// Полка Shorts внутри ленты.

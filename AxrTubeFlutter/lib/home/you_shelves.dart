@@ -11,6 +11,7 @@ import '../feed/video_card.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../player/playback.dart';
 import 'chrome.dart';
 
 /// Полка на вкладке «Вы»: заголовок, «Все» и первые карточки. В боевом режиме — без обложек.

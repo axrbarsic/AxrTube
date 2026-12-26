@@ -42,7 +42,7 @@ void main() {
     }, pause: (_) async {});
     playback = Playback(
       player: player,
-      resolve: (id, {audioOnly = false, lightest = false}) async => sourceOf(id),
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => sourceOf(id),
       saved: (id) => library[id],
       sponsorsOf: (_, _) async => const [],
       memory: memory,

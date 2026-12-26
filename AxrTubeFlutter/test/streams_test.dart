@@ -71,7 +71,7 @@ void main() {
     playback = Playback(
       player: player,
       settings: settings,
-      resolve: (id, {audioOnly = false, lightest = false}) async =>
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async =>
           isOffline ? throw const Unavailable('нет сети') : slow?.future ?? _source(id),
       saved: (_) => null,
       sponsorsOf: (_, _) async => const [],
@@ -137,7 +137,12 @@ void main() {
   });
 
   test('следующий ролик готовится один раз и только когда текущему хватает запаса', () async {
-    NextAhead(playback, settings, (id, {audioOnly = false, lightest = false}) async => _source(id), store);
+    NextAhead(
+      playback,
+      settings,
+      (id, {audioOnly = false, lightest = false, excluded = const {}}) async => _source(id),
+      store,
+    );
     await playback.open(video('a'), from: [video('a'), video('b')]);
     player.say(at('a', isWhole: true));
     await pumpEventQueue();

@@ -22,7 +22,7 @@ class DownloadOverview {
     final ready = library.saved.length, speed = library.speed, problems = library.problems.values.toSet();
     final done = waiting.fold<double>(ready * 1.0, (sum, video) => sum + (library.progress(video.id) ?? 0));
     final status = switch (problems) {
-      _ when library.isMoving => 'Качается: 1${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
+      _ when library.isMoving => 'Качается: ${library.running}${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
       // Одна причина на всех: например, на телефоне кончилось место.
       _
           when problems.length == 1 &&

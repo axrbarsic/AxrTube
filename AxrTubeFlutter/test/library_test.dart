@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -128,6 +129,37 @@ void main() {
     final next = library(server)..resume();
     await settle(next);
     expect(next.saved.map((sound) => sound.video.id).toSet(), {'a', 'b'});
+  });
+
+  test('звук качается по три, просьбе человека есть место сверх них, на платной сети по одному', () async {
+    Future<int> most({required bool unmetered}) async {
+      device.unmetered = unmetered;
+      final gate = Completer<void>(), server = SoundServer(size);
+      final sounds = library(
+        server,
+        find: (id) async {
+          await gate.future;
+          return sourceOf(id, size: size);
+        },
+      );
+      for (final id in ['a', 'b', 'c', 'd', 'e']) {
+        sounds.download(video(id), isFresh: true);
+      }
+      await pumpEventQueue();
+      expect(sounds.running, unmetered ? 3 : 1);
+      sounds.download(video('mine'));
+      await pumpEventQueue();
+      final running = sounds.running;
+      gate.complete();
+      await settle(sounds);
+      if (unmetered) expect(sounds.saved, hasLength(6));
+      sounds.dispose();
+      return running;
+    }
+
+    expect(await most(unmetered: true), 4);
+    folder.listSync().forEach((file) => file.deleteSync());
+    expect(await most(unmetered: false), 1);
   });
 
   group('с картинкой', () {

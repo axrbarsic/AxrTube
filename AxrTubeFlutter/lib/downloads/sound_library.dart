@@ -9,6 +9,7 @@ import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
+import '../youtube/errors.dart';
 import '../youtube/player_info.dart';
 import 'pace.dart';
 import 'saved_sound.dart';
@@ -16,8 +17,8 @@ import 'sound_download.dart';
 
 export 'sound_download.dart' show FindSound, NoSpace, TextOf;
 
-/// Звук и видео на телефоне: очередь закачки и готовые файлы. Качает по одному ролику,
-/// кусками с докачкой, поэтому обрыв сети начатого не теряет.
+/// Звук и видео на телефоне: очередь закачки и готовые файлы. Звук качает по нескольку роликов сразу,
+/// видео по одному, кусками с докачкой, поэтому обрыв сети начатого не теряет.
 class SoundLibrary extends ChangeNotifier {
   SoundLibrary(
     this._folder,
@@ -61,6 +62,9 @@ class SoundLibrary extends ChangeNotifier {
   /// После стольких неудач подряд новинки больше не просим: частые запросы кончаются запретом.
   static const _patience = 3;
 
+  /// Связь пропала: YouTube ни при чём, поэтому ждём недолго.
+  static const _soon = Duration(seconds: 20);
+
   final Directory _folder;
   final Device _device;
   final SoundDownload _loader;
@@ -70,6 +74,13 @@ class SoundLibrary extends ChangeNotifier {
   final _saved = <String, SavedSound>{};
   final _queue = Queue<Video>();
   final _problems = <String, String>{};
+
+  /// Сколько раз подряд ролик не скачался, и нет ли сейчас связи вовсе.
+  final _attempts = <String, int>{};
+  bool _isOffline = false;
+
+  /// Роликов, которые не даются уже третий раз.
+  int get failing => _attempts.values.where((count) => count >= 3).length;
 
   /// Не скачалось: ждут следующей попытки.
   final _failed = <String, Video>{};
@@ -85,12 +96,21 @@ class SoundLibrary extends ChangeNotifier {
   /// Качество картинки и сеть для неё задаются в настройках.
   int Function() filmSide = () => 1080;
   bool Function() filmsNeedWifi = () => false;
-  Video? _current;
-  double _progress = 0;
-  bool _isRunning = false;
 
-  /// Байт в секунду на последнем куске.
-  int speed = 0;
+  /// Что качается сейчас.
+  final _active = <String, _Loading>{};
+
+  /// Отменённое ещё дописывает последний кусок: до этого заново за ролик не берёмся.
+  final _busy = <String>{};
+  bool _isRunning = false;
+  int _refusals = 0;
+
+  /// Срабатывает, когда освободилось место или появилась новая просьба.
+  Completer<void>? _moved;
+
+  /// Байт в секунду на всех сразу.
+  int get speed => _active.values.fold(0, (sum, loading) => sum + loading.speed);
+  int get running => _active.length;
   bool get isMoving => _isRunning;
 
   /// Очередь на диске.
@@ -109,7 +129,7 @@ class SoundLibrary extends ChangeNotifier {
   List<SavedSound> get saved => _saved.values.toList()..sort((a, b) => b.savedAt.compareTo(a.savedAt));
   int get size => _saved.values.fold(0, (sum, sound) => sum + sound.size);
   SavedSound? operator [](String videoId) => _saved[videoId];
-  List<Video> get waiting => [?_current, ..._queue, ..._failed.values];
+  List<Video> get waiting => [for (final loading in _active.values) loading.video, ..._queue, ..._failed.values];
   Map<String, String> get problems => Map.unmodifiable(_problems);
 
   /// Скачан или стоит в очереди по просьбе человека, а не сам как новинка.
@@ -126,7 +146,7 @@ class SoundLibrary extends ChangeNotifier {
   /// Доля скачанного: 0…1, `null` — ролик не в очереди.
   double? progress(String videoId) {
     if (_saved.containsKey(videoId)) return 1;
-    if (_current?.id == videoId) return _progress;
+    if (_active[videoId] case final loading?) return loading.part;
     return _failed.containsKey(videoId) || _queue.any((video) => video.id == videoId) ? 0 : null;
   }
 
@@ -152,7 +172,7 @@ class SoundLibrary extends ChangeNotifier {
     }
     _keepQueue();
     notifyListeners();
-    if (!_isRunning) unawaited(_run());
+    _wake();
   }
 
   @override
@@ -183,13 +203,14 @@ class SoundLibrary extends ChangeNotifier {
     _problems.clear();
     _queue.addAll(waiting);
     notifyListeners();
-    if (!_isRunning && _queue.isNotEmpty) unawaited(_run());
+    if (_queue.isNotEmpty) _wake();
   }
 
   void cancel(String videoId) {
     _queue.removeWhere((video) => video.id == videoId);
-    if (_current?.id == videoId) _current = null;
+    _active.remove(videoId);
     _failed.remove(videoId);
+    _attempts.remove(videoId);
     if (_failed.isEmpty) _again?.cancel();
     _problems.remove(videoId);
     _keepQueue();
@@ -215,55 +236,101 @@ class SoundLibrary extends ChangeNotifier {
     }
   }
 
+  void _wake() {
+    if (_isRunning) {
+      if (_moved case final moved? when !moved.isCompleted) moved.complete();
+    } else {
+      unawaited(_run());
+    }
+  }
+
   Future<void> _run() async {
     _isRunning = true;
     await _device.keepAlive(isNeeded: true);
-    var refusals = 0;
-    while (_queue.isNotEmpty) {
-      final video = _current = _queue.removeFirst();
-      _progress = 0;
-      notifyListeners();
-      try {
-        await _pause(_pace.turn());
-        final sound = await _loader.save(
-          DownloadOrder(
-            video: video,
-            pictureSide: _films.contains(video.id) ? filmSide() : null,
-            isCancelled: () => _current?.id != video.id,
-            isFresh: () => _fresh.contains(video.id),
-            isWifiOnly: () => _films.contains(video.id) && filmsNeedWifi(),
-            onProgress: (part, pace) {
-              _progress = part;
-              speed = pace;
-              notifyListeners();
-            },
-          ),
-        );
-        if (sound != null) _saved[video.id] = sound;
-        refusals = 0;
-        _pace.succeeded();
-      } on Metered {
-        _dropFresh();
-      } on WaitsForWifi catch (error) {
-        _problems[video.id] = '$error';
-        _failed[video.id] = video;
-      } on Object catch (error) {
-        _problems[video.id] = '$error';
-        const AppLog('Downloads').error('${video.id}: $error');
-        _failed[video.id] = video;
-        _pace.failed(error);
-        if (++refusals >= _patience) _dropFresh();
+    while (!_isGone) {
+      final moved = _moved = Completer();
+      final isFree = await _device.isUnmetered();
+      for (var video = _next(isFree: isFree); video != null; video = _next(isFree: isFree)) {
+        unawaited(_load(video));
       }
-      _current = null;
-      _keepQueue();
+      if (_busy.isEmpty) break;
       notifyListeners();
+      await moved.future;
     }
     _isRunning = false;
-    speed = 0;
     if (_isGone) return;
     notifyListeners();
     _again?.cancel();
-    if (_failed.isNotEmpty) _again = Timer(_pace.retryIn, retry);
+    if (_failed.isNotEmpty || _queue.isNotEmpty) _again = Timer(_isOffline ? _soon : _pace.retryIn, retry);
     await _device.keepAlive(isNeeded: false);
   }
+
+  /// Просьбы людей стоят в очереди раньше новинок. Видео тяжёлое, поэтому двух сразу не бывает.
+  Video? _next({required bool isFree}) {
+    final hasFilm = _active.keys.any(_films.contains);
+    for (final video in _queue) {
+      if (_busy.length >= _pace.limit(isFresh: _fresh.contains(video.id), isFree: isFree)) return null;
+      if (_busy.contains(video.id) || hasFilm && _films.contains(video.id)) continue;
+      _queue.remove(video);
+      return video;
+    }
+    return null;
+  }
+
+  void _postpone(Video video, Object error) {
+    _problems[video.id] = '$error';
+    _failed[video.id] = video;
+  }
+
+  Future<void> _load(Video video) async {
+    final id = video.id, loading = _active[id] = _Loading(video);
+    _busy.add(id);
+    try {
+      await _pause(_pace.turn());
+      final sound = await _loader.save(
+        DownloadOrder(
+          video: video,
+          pictureSide: _films.contains(id) ? filmSide() : null,
+          isCancelled: () => _active[id] != loading,
+          isFresh: () => _fresh.contains(id),
+          isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),
+          onProgress: (part, speed) {
+            loading.part = part;
+            loading.speed = speed;
+            notifyListeners();
+          },
+        ),
+      );
+      if (sound != null) _saved[id] = sound;
+      _attempts.remove(id);
+      _isOffline = false;
+      _refusals = 0;
+      _pace.succeeded();
+    } on Metered {
+      _dropFresh();
+    } on WaitsForWifi catch (error) {
+      if (_active[id] == loading) _postpone(video, error);
+    } on Object catch (error) {
+      const AppLog('Downloads').error('$id: $error');
+      if (_active[id] == loading) _postpone(video, error);
+      _isOffline = isOffline(error);
+      if (!_isOffline) _attempts.update(id, (count) => count + 1, ifAbsent: () => 1);
+      _pace.failed(error);
+      if (++_refusals >= _patience) _dropFresh();
+    }
+    if (_active[id] == loading) _active.remove(id);
+    _busy.remove(id);
+    if (_isGone) return;
+    _keepQueue();
+    notifyListeners();
+    _wake();
+  }
+}
+
+class _Loading {
+  _Loading(this.video);
+
+  final Video video;
+  double part = 0;
+  int speed = 0;
 }

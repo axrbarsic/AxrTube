@@ -23,6 +23,20 @@ class PlayQueue {
     _ => null,
   };
 
+  /// Что играет, помнится и после закрытия экрана: служба системы живёт дольше него.
+  void keep(Video? video, {bool isShort = false}) =>
+      _memory['playing'] = video == null ? null : {'video': video.toMap(), 'place': place, if (isShort) 'short': true};
+
+  /// Ролик, который служба играет без экрана. Shorts не возвращаем.
+  Video? restore(String id) {
+    if (_memory['playing'] case {'video': final Map<String, Object?> video} && final Map<String, Object?> last
+        when video['id'] == id && last['short'] != true) {
+      place = last['place'] as int?;
+      return Video.fromMap(video);
+    }
+    return null;
+  }
+
   void _set(List<Video> videos) {
     _videos = videos;
     _memory['queue'] = videos.isEmpty ? null : [for (final video in videos) video.toMap()];
@@ -50,5 +64,24 @@ class PlayQueue {
   void clear() {
     _set(const []);
     place = null;
+  }
+
+  /// Просмотренное за этот запуск, от старого к новому, и место в очереди.
+  final _past = <(Video, int?)>[];
+
+  bool get hasPast => _past.isNotEmpty;
+  void remember(Video video) => _past.add((video, place));
+
+  Video? goBack() {
+    if (_past.isEmpty) return null;
+    final (video, at) = _past.removeLast();
+    place = at != null && videos.elementAtOrNull(at)?.id == video.id ? at : null;
+    return video;
+  }
+
+  /// YouTube часто советует ролик, с которого только что ушли: без проверки два ролика играли бы по кругу.
+  Video? advice(List<Video> related, {required Video after}) {
+    final seen = {after.id, for (final (video, _) in _past) video.id};
+    return related.where((video) => !seen.contains(video.id)).firstOrNull ?? related.firstOrNull;
   }
 }

@@ -1,8 +1,26 @@
+import '../feed/video.dart';
+import '../feed/watched.dart';
 import '../watch/watch_page.dart';
 import 'playback.dart';
+import 'sponsor_skipper.dart';
 
 /// Простые вопросы и просьбы к играющему ролику.
 extension PlaybackView on Playback {
+  bool get withPicture => !isSoundOnly;
+  bool get hasNext =>
+      queue.next != null || (page?.related.isNotEmpty ?? false) || current != null && settings.combatMode;
+  double get speed => settings.speed;
+
+  Duration place(String videoId) => places[videoId];
+  bool isFinished(String videoId) => places.isFinished(videoId);
+  Watched? watched(Video video) => places.watched(video);
+
+  Future<void> skipOffer() async {
+    if (sponsors.accept() case final end?) await leap(end);
+  }
+
+  Future<void> leap(Duration to) => player.seek(SponsorSkipper.reachesEnd(to, length) ? length : to);
+
   /// Картинка нужна и уже пришла. Без неё на её месте обложка, а не чернота.
   bool get showsPicture => withPicture && state.value.picture != null;
 
@@ -32,6 +50,7 @@ extension PlaybackView on Playback {
   }
 
   Future<void> pause() async {
+    if (isRepairing) return stopRepair();
     if (state.value.isPlaying) await player.toggle();
   }
 

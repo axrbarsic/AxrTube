@@ -12,8 +12,10 @@ import '../channel/followed.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../downloads/fresh_sounds.dart';
+import '../downloads/heard.dart';
 import '../downloads/saves.dart';
 import '../downloads/sound_library.dart';
+import '../downloads/warnings.dart';
 import '../feed/feed_shelf.dart';
 import '../feed/feeds.dart';
 import '../feed/news.dart';
@@ -101,9 +103,10 @@ class Services {
       memory: memory,
       streams: KeptStreams(streams, file('streams')),
       settings: settings,
-      pageOf: watchPages.of,
+      pageOf: _pageOf,
       isMetered: () async => !await device.isUnmetered(),
-    )..onFinished = _finished;
+      isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
+    );
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
     watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
@@ -117,7 +120,9 @@ class Services {
       device: device,
       memory: memory,
       isSignedIn: () => account.isSignedIn,
+      onNoRoom: DownloadWarnings(library, memory, toasts).newsPaused,
     );
+    Heard(playback, file('heard'), isSaved: (id) => library[id] != null, onHeard: _heard);
     playback.addListener(_played);
     _wasCombat = settings.combatMode;
     settings.addListener(_modeChanged);
@@ -187,8 +192,20 @@ class Services {
     });
   }
 
-  void _finished(String id) {
-    if (settings.deletesWatched && library[id] != null) saves.removeLocal(id);
+  void _heard(String id) {
+    if (settings.deletesWatched) saves.removeLocal(id);
+  }
+
+  /// YouTube не дал похожих роликов: ищем их по названию.
+  Future<WatchPage> _pageOf(String id) async {
+    final page = await watchPages.of(id), title = playback.current?.title ?? '';
+    if (page.related.isNotEmpty || title.isEmpty || playback.current?.id != id) return page;
+    try {
+      final found = await feeds.search(title);
+      return page.withRelated([...found.videos.where((video) => video.id != id).take(20)]);
+    } on Exception {
+      return page;
+    }
   }
 
   late bool _wasCombat;

@@ -178,7 +178,7 @@ void main() {
       playback = Playback(
         player: player,
         settings: Settings(memory),
-        resolve: (id, {audioOnly = false, lightest = false}) async => isRefused
+        resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => isRefused
             ? throw const Unavailable('Playback is blocked today')
             : PlayableSource(
                 info: PlayerInfo(
