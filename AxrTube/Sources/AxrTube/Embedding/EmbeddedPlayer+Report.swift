@@ -80,6 +80,9 @@ extension EmbeddedPlayer {
         if isStalled, player.timeControlStatus == .paused, item.isPlaybackLikelyToKeepUp { route.startAudible(reason: "stall") }
         let waits = isStalled || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         guard waits, NetworkPathObserver.shared.isAvailable else { return waitingSince = nil }
+        // На слабой сети данные идут медленно, но идут: повторное открытие выбросило бы недокачанный кусок.
+        let end = PlaybackViewModel.bufferedEnd(of: item, at: time)
+        if abs(end - loadedEnd) > 0.05 { (loadedEnd, waitingSince) = (end, nil) }
         let since = waitingSince ?? Date()
         waitingSince = since
         if Date().timeIntervalSince(since) > Self.patience { fail(URLError(.timedOut)) }

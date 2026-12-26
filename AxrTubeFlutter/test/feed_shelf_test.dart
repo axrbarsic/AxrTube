@@ -73,4 +73,18 @@ void main() {
     final found = shelf.videos('home').single;
     expect((found.isPlaylist, found.picture, found.progress), (true, list.picture, 0.5));
   });
+
+  test('«Не интересует» убирает ролик из всех открытых лент', () async {
+    Future<VideoPage> load({String? after}) async =>
+        const VideoPage([Video(id: 'a', title: ''), Video(id: 'b', title: '')]);
+    final feeds = [PagedFeed(load), PagedFeed(load)];
+    for (final feed in feeds) {
+      await feed.refresh();
+    }
+    PagedFeed.hide('a');
+    expect([for (final feed in feeds) feed.videos.map((video) => video.id).join()], ['b', 'b']);
+    for (final feed in feeds) {
+      feed.dispose();
+    }
+  });
 }

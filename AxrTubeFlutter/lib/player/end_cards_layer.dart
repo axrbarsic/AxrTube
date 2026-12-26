@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../app/services.dart';
+import '../feed/marks.dart';
 import '../feed/video.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../watch/end_cards.dart';
+import 'playback_view.dart';
 
 /// Заставки поверх картинки, там, где их поставил автор.
 class EndCardsLayer extends StatelessWidget {
@@ -19,20 +22,21 @@ class EndCardsLayer extends StatelessWidget {
       child: Stack(
         key: ValueKey(cards.map((card) => card.videoId).join()),
         fit: StackFit.expand,
-        children: [for (final card in cards) _place(card, area.biggest)],
+        children: [for (final card in cards) _place(context, card, area.biggest)],
       ),
     ),
   );
 
-  Widget _place(EndCard card, Size area) {
-    final width = area.width * card.width / 100;
+  Widget _place(BuildContext context, EndCard card, Size area) {
+    final width = area.width * card.width / 100, video = Video(id: card.videoId, title: card.title);
+    final watched = Scope.of(context).playback.watched(video);
     return Positioned(
       left: area.width * card.left / 100,
       top: area.height * card.top / 100,
       width: width,
       height: width / card.aspect,
       child: Press(
-        onTap: () => onOpen(Video(id: card.videoId, title: card.title)),
+        onTap: () => onOpen(video),
         child: Semantics(
           label: 'Следующее видео: ${card.title}',
           child: Container(
@@ -60,6 +64,11 @@ class EndCardsLayer extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (watched != null)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: WatchedBar(part: watched.fraction),
+                  ),
               ],
             ),
           ),

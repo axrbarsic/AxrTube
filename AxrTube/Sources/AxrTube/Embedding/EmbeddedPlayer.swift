@@ -35,6 +35,8 @@ public final class EmbeddedPlayer {
     var progress: Task<Void, Never>?
     /// С какого времени плеер ждёт данных.
     var waitingSince: Date?
+    /// Докуда было загружено, когда смотрели прошлый раз.
+    var loadedEnd: TimeInterval = 0
     /// Когда плеер последний раз сам подключался заново.
     var revived = Date.distantPast
     /// Место, с которого откроется ещё не готовый ролик.

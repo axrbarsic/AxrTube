@@ -13,6 +13,7 @@ class FakePlayer implements Player {
   final opened = <String>[], starts = <Duration>[], seeks = <Duration>[], urls = <Uri>[];
   final speeds = <double>[];
   final qualities = <int?>[], sounds = <String?>[];
+  final covers = <bool>[];
   int stops = 0, toggles = 0;
   final _states = StreamController<PlayerState>.broadcast(sync: true);
   final turning = StreamController<bool>.broadcast(sync: true);
@@ -26,7 +27,8 @@ class FakePlayer implements Player {
   @override
   Stream<List<double>> get scope => const Stream.empty();
   @override
-  Future<void> open(PlayableSource source, {Duration start = Duration.zero}) async {
+  Future<void> open(PlayableSource source, {Duration start = Duration.zero, bool hasCover = true}) async {
+    covers.add(hasCover);
     opened.add(source.info.videoId);
     urls.add(source.url);
     starts.add(start);

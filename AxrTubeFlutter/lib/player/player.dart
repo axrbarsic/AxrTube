@@ -134,7 +134,8 @@ abstract interface class Player {
   /// Нажаты «следующий» (`true`) или «прошлый» на блокировке либо наушниках.
   Stream<bool> get turns;
 
-  Future<void> open(PlayableSource source, {Duration start = Duration.zero});
+  /// [hasCover] — показывать ли обложку на экране блокировки: она стоит трафика.
+  Future<void> open(PlayableSource source, {Duration start = Duration.zero, bool hasCover = true});
   Future<void> toggle();
   Future<void> stop();
   Future<void> seek(Duration position);
@@ -170,20 +171,21 @@ class SystemPlayer implements Player {
   }
 
   @override
-  Future<void> open(PlayableSource source, {Duration start = Duration.zero}) => _commands.invokeMethod('open', {
-    'id': source.info.videoId,
-    'start': start.inMilliseconds,
-    'duration': source.info.duration.inMilliseconds,
-    'url': '${source.url}',
-    'sound': source.sound?.toString(),
-    'agent': source.agent,
-    'keep': source.canKeep,
-    'offline': source.isKept,
-    'mime': source.isHls ? 'application/x-mpegURL' : null,
-    'title': source.info.title,
-    'artist': source.info.channel,
-    'artwork': 'https://i.ytimg.com/vi/${source.info.videoId}/hqdefault.jpg',
-  });
+  Future<void> open(PlayableSource source, {Duration start = Duration.zero, bool hasCover = true}) =>
+      _commands.invokeMethod('open', {
+        'id': source.info.videoId,
+        'start': start.inMilliseconds,
+        'duration': source.info.duration.inMilliseconds,
+        'url': '${source.url}',
+        'sound': source.sound?.toString(),
+        'agent': source.agent,
+        'keep': source.canKeep,
+        'offline': source.isKept,
+        'mime': source.isHls ? 'application/x-mpegURL' : null,
+        'title': source.info.title,
+        'artist': source.info.channel,
+        'artwork': hasCover ? 'https://i.ytimg.com/vi/${source.info.videoId}/hqdefault.jpg' : null,
+      });
 
   @override
   Future<void> toggle() => _commands.invokeMethod('toggle');

@@ -10,6 +10,7 @@ import 'package:axrtube/player/repairs.dart';
 import 'package:axrtube/player/sponsors.dart';
 import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/watch/watch_page.dart';
+import 'package:axrtube/youtube/errors.dart';
 import 'package:axrtube/youtube/source_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -267,6 +268,16 @@ void main() {
     model.settings.combatMode = false;
     await pumpEventQueue();
     expect(kinds, [false, true, false]);
+    // Обложка на экране блокировки стоит трафика.
+    expect(player.covers, [true, false, true]);
+  });
+
+  test('с заблокированного адреса повторять не предлагают', () async {
+    final model = playback(
+      resolve: (_, {audioOnly = false, lightest = false, excluded = const {}}) => throw const Suspected(),
+    );
+    await model.open(video('a'));
+    expect((model.isBlocked, model.needsSignIn, model.problem != null), (true, false, true));
   });
 
   test('таймер сна и пауза не включают то, что уже стоит', () async {

@@ -221,7 +221,7 @@ class Playback extends ChangeNotifier {
       queue.keep(current!, isShort: isShort);
       _kept = _from = from ?? (asShort ? Duration.zero : places[video.id]);
       unawaited(player.applyChoice(settings));
-      await player.open(found, start: _kept);
+      await player.open(found, start: _kept, hasCover: !settings.combatMode);
       if (speed != 1) await player.setSpeed(speed);
     } on Exception catch (error) {
       if (opening != _opening || from != null && _repairAfter(_repairs.refused(error), from)) return;
