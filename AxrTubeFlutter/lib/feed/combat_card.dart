@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../downloads/live_part.dart';
+import '../look/halo.dart';
 import '../look/look.dart';
-import '../look/pictures.dart';
+import 'combat_cover.dart';
 import 'marks.dart';
 import 'video.dart';
 import 'watched.dart';
@@ -55,10 +56,12 @@ class CombatCard extends StatelessWidget {
                       spacing: 8,
                       children: [
                         Flexible(
-                          child: Text(
-                            video.channel.isEmpty ? ' ' : video.channel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Halo(
+                            child: Text(
+                              video.channel.isEmpty ? ' ' : video.channel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                         if (part != null)
@@ -77,7 +80,7 @@ class CombatCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (details.isNotEmpty) Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (details.isNotEmpty) Halo(child: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 ],
               ),
             ),
@@ -93,17 +96,10 @@ class CombatCard extends StatelessWidget {
       ],
     );
     return DefaultTextStyle.merge(
-      style: TextStyle(
-        fontSize: 13,
-        color: look.secondary,
-        // Ореол цвета фона отделяет буквы от пёстрой обложки.
-        shadows: hasCover
-            ? [Shadow(color: look.background, blurRadius: 6), Shadow(color: look.background, blurRadius: 3)]
-            : null,
-      ),
+      style: TextStyle(fontSize: 13, color: look.secondary),
       child: Stack(
         children: [
-          if (hasCover) Positioned.fill(child: _Cover(links: video.lightCovers)),
+          if (hasCover) Positioned.fill(child: CombatCover(links: video.lightCovers)),
           if (playing != null)
             Positioned.fill(
               child: DecoratedBox(
@@ -113,7 +109,12 @@ class CombatCard extends StatelessWidget {
                 ),
               ),
             ),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 10, 12), child: text),
+          HaloStyle(
+            shades: hasCover
+                ? [Shadow(color: look.background, blurRadius: 6), Shadow(color: look.background, blurRadius: 3)]
+                : const [],
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 10, 12), child: text),
+          ),
           if (part == 1) const Positioned.fill(child: _SavedFrame()),
           Positioned(left: 0, right: 0, bottom: 0, child: _bars(services, look)),
         ],
@@ -135,7 +136,9 @@ class CombatCard extends StatelessWidget {
     return Stack(
       children: [
         Text('\n', maxLines: 2, style: style),
-        Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+        Halo(
+          child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+        ),
       ],
     );
   }
@@ -146,25 +149,31 @@ class CombatCard extends StatelessWidget {
         spacing: 4,
         children: [
           PlayingBars(state: state, color: look.accent, height: 11),
-          Text(
-            state.short,
-            style: TextStyle(color: look.accent, fontWeight: FontWeight.bold),
+          Halo(
+            child: Text(
+              state.short,
+              style: TextStyle(color: look.accent, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       );
     }
-    if (watched == null && services.news.isNew(video.id)) return Text.rich(newMark(look));
-    return Text(watched?.label ?? ' ', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
+    if (watched == null && services.news.isNew(video.id)) return Halo(child: Text.rich(newMark(look)));
+    return Halo(
+      child: Text(watched?.label ?? ' ', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+    );
   }
 
-  Widget _time(Look look, bool isFinished) => Text(
-    video.isLive ? 'ЭФИР' : (video.duration == null ? ' ' : Wording.clock(video.duration!)),
-    style: TextStyle(
-      fontSize: 22,
-      height: 1.27,
-      fontWeight: FontWeight.bold,
-      fontFeatures: const [FontFeature.tabularFigures()],
-      color: isFinished && playing == null ? look.secondary : look.accent,
+  Widget _time(Look look, bool isFinished) => Halo(
+    child: Text(
+      video.isLive ? 'ЭФИР' : (video.duration == null ? ' ' : Wording.clock(video.duration!)),
+      style: TextStyle(
+        fontSize: 22,
+        height: 1.27,
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: isFinished && playing == null ? look.secondary : look.accent,
+      ),
     ),
   );
 
@@ -204,44 +213,4 @@ class _SavedFrame extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Обложка слева уходит в фон темы, чтобы текст читался, справа проступает.
-class _Cover extends StatelessWidget {
-  const _Cover({required this.links});
-
-  final List<Uri> links;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context), shade = look.background;
-    Color veil(double opacity) => shade.withValues(alpha: opacity);
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Picture(links, isCover: true, placeholder: const SizedBox.expand()),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [veil(0.86), veil(0.68), veil(0.34)], stops: const [0, 0.45, 1]),
-              ),
-            ),
-            // Под длительностью темнее: она стоит на самой яркой части картинки.
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: const Alignment(0, -0.4),
-                  end: Alignment.bottomCenter,
-                  colors: [veil(0), veil(0.62)],
-                ),
-              ),
-            ),
-            // Зелёное на зелёном: без лишней темноты буквы сливаются с картинкой.
-            if (look.hasGreenCovers) ColoredBox(color: veil(0.27)),
-          ],
-        ),
-      ),
-    );
-  }
 }

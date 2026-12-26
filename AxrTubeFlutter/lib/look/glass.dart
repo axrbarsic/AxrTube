@@ -1,23 +1,69 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../app/services.dart';
 import 'look.dart';
 import 'touch.dart';
 
 /// Матовое стекло верхней и нижней панелей: лента уходит под него и размыто просвечивает.
-class Glass extends StatelessWidget {
+/// На Android, пока листают, стекло густеет, а размытие отдыхает: иначе телефон считает его заново каждый кадр.
+class Glass extends StatefulWidget {
   const Glass({required this.child, super.key});
 
   final Widget child;
 
+  static bool rests = Platform.isAndroid;
+
   @override
-  Widget build(BuildContext context) => ClipRect(
-    child: BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-      child: ColoredBox(color: Look.of(context).background.withValues(alpha: 0.72), child: child),
-    ),
-  );
+  State<Glass> createState() => _GlassState();
+}
+
+class _GlassState extends State<Glass> with SingleTickerProviderStateMixin {
+  static const _clear = 0.72, _dense = 0.95;
+
+  late final _calm = Scope.of(context).calm;
+  late final _density = AnimationController(vsync: this, duration: const Duration(milliseconds: 140));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _calm
+      ..removeListener(_follow)
+      ..addListener(_follow);
+  }
+
+  void _follow() {
+    if (Glass.rests) unawaited(_calm.isBusy ? _density.forward() : _density.reverse());
+  }
+
+  @override
+  void dispose() {
+    _calm.removeListener(_follow);
+    _density.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Look.of(context).background;
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _density,
+        builder: (_, child) => BackdropFilter(
+          enabled: !_density.isCompleted,
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: ColoredBox(
+            color: color.withValues(alpha: lerpDouble(_clear, _dense, _density.value)),
+            child: child,
+          ),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// Сколько места снизу занимают вкладки вместе со свёрнутым роликом.

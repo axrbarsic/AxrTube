@@ -4,6 +4,7 @@ import '../app/services.dart';
 import '../feed/marks.dart';
 import '../feed/video.dart';
 import '../feed/wording.dart';
+import '../look/halo.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
@@ -89,29 +90,32 @@ class ShortTile extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.all(isSmall ? 6 : 8),
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(
-                      color: isSmall ? Colors.white : look.previewTitle,
-                      fontWeight: FontWeight.w600,
-                      shadows: const [Shadow(color: Color(0xB3000000), blurRadius: 6)],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        if (!isSmall)
-                          Text(
-                            video.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        if (views != null)
-                          Text(
-                            Wording.views(views),
-                            style: TextStyle(fontSize: 12, fontWeight: isSmall ? null : FontWeight.w400),
-                          ),
-                      ],
+                    style: TextStyle(color: isSmall ? Colors.white : look.previewTitle, fontWeight: FontWeight.w600),
+                    child: HaloStyle(
+                      shades: const [Shadow(color: Color(0xB3000000), blurRadius: 6)],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          if (!isSmall)
+                            Halo(
+                              child: Text(
+                                video.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                            ),
+                          if (views != null)
+                            Halo(
+                              child: Text(
+                                Wording.views(views),
+                                style: TextStyle(fontSize: 12, fontWeight: isSmall ? null : FontWeight.w400),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -80,7 +81,8 @@ class _PictureState extends State<Picture> implements SeenPicture {
           width: size.maxWidth.isFinite ? size.maxWidth : null,
           height: size.maxHeight.isFinite ? size.maxHeight : null,
           gaplessPlayback: true,
-          color: null,
+          // Описание у карточки своё, картинке оно не нужно.
+          excludeFromSemantics: true,
           frameBuilder: (_, child, frame, wasReady) {
             _isShown = frame != null;
             final shown = widget.isCover && Look.of(context).hasGreenCovers ? _Green(child: child) : child;
@@ -119,7 +121,34 @@ class _Green extends StatelessWidget {
   static final _filter = ColorFilter.matrix([..._row(0.76), ..._row(1), ..._row(0.82), 0, 0, 0, 1, 0]);
 
   @override
-  Widget build(BuildContext context) => ColorFiltered(colorFilter: _filter, child: child);
+  Widget build(BuildContext context) => switch (child) {
+    // Сразу зелёной картинка рисуется за один проход, а [ColorFiltered] каждый кадр заводит для неё отдельный слой.
+    RawImage(:final image?, :final width?, :final height?, :final filterQuality) => CustomPaint(
+      size: Size(width, height),
+      painter: _GreenPainter(image, filterQuality),
+    ),
+    _ => ColorFiltered(colorFilter: _filter, child: child),
+  };
+}
+
+class _GreenPainter extends CustomPainter {
+  const _GreenPainter(this.image, this.quality);
+
+  final ui.Image image;
+  final FilterQuality quality;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintImage(
+    canvas: canvas,
+    rect: Offset.zero & size,
+    image: image,
+    fit: BoxFit.cover,
+    colorFilter: _Green._filter,
+    filterQuality: quality,
+  );
+
+  @override
+  bool shouldRepaint(_GreenPainter old) => old.image != image || old.quality != quality;
 }
 
 /// Круглая картинка канала, а пока её нет — первая буква на цветном круге.

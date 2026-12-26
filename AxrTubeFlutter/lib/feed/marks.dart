@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app/services.dart';
 import '../downloads/live_part.dart';
 import '../downloads/sound_library.dart';
+import '../look/halo.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../player/playback.dart';
@@ -125,9 +126,11 @@ class SavedBadge extends StatelessWidget {
       spacing: 3,
       children: [
         Icon(icon, size: 14, color: color),
-        Text(
-          text,
-          style: TextStyle(color: color, fontWeight: isWaiting ? null : FontWeight.bold),
+        Halo(
+          child: Text(
+            text,
+            style: TextStyle(color: color, fontWeight: isWaiting ? null : FontWeight.bold),
+          ),
         ),
       ],
     );

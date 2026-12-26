@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
+import '../look/picked.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
@@ -28,8 +29,10 @@ class VideoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([services.library, services.playback, services.settings, services.news]),
+    // Источники сообщают обо всём подряд, а карточке важно только своё: из-за чужого она не строится заново.
+    return Picked(
+      source: Listenable.merge([services.library, services.playback, services.settings, services.news]),
+      pick: () => _state(services),
       builder: (context, _) {
         final playing = NowPlaying.of(video, services.playback), watched = services.playback.watched(video);
         final menu = VideoMenu(video: video, playlistId: playlistId);
@@ -48,6 +51,21 @@ class VideoCard extends StatelessWidget {
           child: _PlayingFrame(isOn: playing != null, child: body),
         );
       },
+    );
+  }
+
+  /// Всё, от чего зависит вид карточки.
+  Object _state(Services services) {
+    final library = services.library, settings = services.settings, watched = services.playback.watched(video);
+    final part = library.progress(video.id);
+    return (
+      NowPlaying.of(video, services.playback),
+      watched?.fraction,
+      watched?.length,
+      services.news.isNew(video.id),
+      // Проценты карточка узнаёт отдельно, здесь важны начало и конец закачки.
+      (part == null, part == 1, library.isActive(video.id), library[video.id]?.size),
+      (settings.combatMode, settings.combatCovers),
     );
   }
 
