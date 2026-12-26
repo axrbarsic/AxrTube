@@ -7,6 +7,12 @@ import '../journal/journal.dart';
 /// Следит за плавностью самого интерфейса: сколько кадров даёт экран и сколько из них приложение успевает
 /// показать. Считает только сплошное движение: в покое кадров и не должно быть.
 class FrameSense {
+  FrameSense([this._about = _nothing]);
+
+  /// Чем ещё занят телефон: без этого по журналу не понять, что мешало.
+  final String Function() _about;
+  static String _nothing() => '';
+
   static const _log = AppLog('Sense'), _window = 180, _pause = 100000, _quiet = Duration(minutes: 1);
 
   final _gaps = <int>[];
@@ -25,7 +31,7 @@ class FrameSense {
         raster: one.rasterDuration.inMicroseconds,
         now: DateTime.now(),
       );
-      if (news != null) _log.notice('[frames] $news');
+      if (news != null) _log.notice('[frames] $news${_about()}');
     }
   }
 

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -10,7 +12,17 @@ import 'player_info.dart';
 
 /// Обращения к YouTube от имени одного зрителя.
 class InnerTube {
-  InnerTube(this._http, {this.token = _noAccount, this._networkName = _unknownNetwork});
+  InnerTube(this._http, {this.token = _noAccount, this._networkName = _unknownNetwork, this._isApart = false});
+
+  /// Разбирать большие ответы в стороне от экрана: лента приходит как раз посреди прокрутки.
+  final bool _isApart;
+  static const _big = 40 << 10;
+
+  Future<Json> _read(Uint8List bytes) async =>
+      Json(_isApart && bytes.length > _big ? await _readApart(bytes) : _decode(bytes));
+
+  static Future<Object?> _readApart(Uint8List bytes) => Isolate.run(() => _decode(bytes));
+  static Object? _decode(Uint8List bytes) => jsonDecode(utf8.decode(bytes));
 
   final Future<String> Function() _networkName;
 
@@ -122,7 +134,7 @@ class InnerTube {
         .timeout(patience);
     if (answer.statusCode ~/ 100 != 2) throw HttpFailure(answer.statusCode);
     try {
-      final json = Json(jsonDecode(utf8.decode(answer.bodyBytes)));
+      final json = await _read(answer.bodyBytes);
       _visitor ??= json.at(['responseContext', 'visitorData']).string;
       return json;
     } on FormatException {
@@ -153,7 +165,7 @@ class InnerTube {
         .timeout(patience);
     if (answer.statusCode ~/ 100 != 2) throw HttpFailure(answer.statusCode);
     try {
-      return Json(jsonDecode(utf8.decode(answer.bodyBytes)));
+      return await _read(answer.bodyBytes);
     } on FormatException {
       throw const BadAnswer();
     }

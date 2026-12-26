@@ -55,6 +55,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_services.newsCheck.run());
+    // Отложенные записи не должны пропасть вместе с приложением.
+    if (state != AppLifecycleState.resumed) _services.calm.flush();
     if (state == AppLifecycleState.paused) unawaited(_services.watchTime.checkpoint());
   }
 
@@ -90,7 +92,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ..add(tab)
           ..retainAll(tabs);
         final bottom = MediaQuery.paddingOf(context).bottom;
-        final hasLine = DownloadOverview.of(_services.library) != null;
+        final hasLine = _services.library.waiting.isNotEmpty;
         final playback = _services.playback, hasVideo = playback.current != null && !playback.isShort;
         final height =
             bottom + BottomTabs.height + (hasLine ? DownloadLine.height : 0) + (hasVideo ? MiniPlayer.height : 0);

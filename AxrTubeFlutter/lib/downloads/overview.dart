@@ -22,7 +22,7 @@ class DownloadOverview {
   static DownloadOverview? of(SoundLibrary library) {
     final waiting = library.waiting;
     if (waiting.isEmpty) return null;
-    final ready = library.saved.length, speed = library.speed, problems = library.problems.values.toSet();
+    final ready = library.count, speed = library.speed, problems = library.problems.values.toSet();
     final done = ready + library.started;
     final status = switch (problems) {
       _ when library.isMoving => 'Качается: ${library.running}${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
@@ -66,18 +66,21 @@ class DownloadLine extends StatelessWidget {
   Widget _line(BuildContext context) {
     final overview = DownloadOverview.of(library);
     if (overview == null) return const SizedBox(height: height);
-    return Opacity(
-      opacity: overview.isMoving ? 1 : 0.45,
-      child: ColoredBox(
-        color: Look.of(context).track,
-        child: SizedBox(
-          height: height,
-          child: AnimatedFractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeOut,
-            widthFactor: overview.fraction.clamp(0.02, 1),
-            child: const ColoredBox(color: Look.cached),
+    // Своя картинка: из-за полосы не перерисовываются соседи.
+    return RepaintBoundary(
+      child: Opacity(
+        opacity: overview.isMoving ? 1 : 0.45,
+        child: ColoredBox(
+          color: Look.of(context).track,
+          child: SizedBox(
+            height: height,
+            child: AnimatedFractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOut,
+              widthFactor: overview.fraction.clamp(0.02, 1),
+              child: const ColoredBox(color: Look.cached),
+            ),
           ),
         ),
       ),

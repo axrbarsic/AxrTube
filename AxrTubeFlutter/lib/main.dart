@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'app/services.dart';
 import 'home/home_shell.dart';
+import 'look/calm_scroll.dart';
 import 'look/look.dart';
 import 'look/toast.dart';
 import 'player/floating_picture.dart';
@@ -33,7 +34,10 @@ class AxrTubeApp extends StatelessWidget {
         themeAnimationDuration: Duration.zero,
         debugShowCheckedModeBanner: false,
         builder: (_, child) => FloatingPicture(
-          child: ToastLayer(toasts: services.toasts, child: child!),
+          child: ToastLayer(
+            toasts: services.toasts,
+            child: CalmScroll(calm: services.calm, child: child!),
+          ),
         ),
         home: const HomeShell(),
       ),

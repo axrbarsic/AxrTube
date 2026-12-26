@@ -9,6 +9,7 @@ import '../account/device_sign_in.dart';
 import '../account/profile.dart';
 import '../channel/channels.dart';
 import '../channel/followed.dart';
+import '../core/calm.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../downloads/fresh_sounds.dart';
@@ -57,13 +58,13 @@ class Services {
     required Directory folder,
     StreamStore streams = const SystemStreams(),
     bool isApart = false,
-  }) : this._(device, player, MeteredClient(client), folder, streams, isApart);
+  }) : this._(device, player, MeteredClient(client), folder, streams, Calm(onFail: _notDone), isApart);
 
-  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams, bool isApart)
-    : memory = SavedMap(File('${folder.path}/settings.json')),
+  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams, this.calm, bool isApart)
+    : memory = SavedMap(File('${folder.path}/settings.json'), calm: calm),
       account = Account(DeviceSignIn(client), device) {
-    SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'));
-    tube = InnerTube(client, token: account.token, networkName: device.network);
+    SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'), calm: calm);
+    tube = InnerTube(client, token: account.token, networkName: device.network, isApart: isApart);
     final resolver = SourceResolver(tube, client);
     settings = Settings(memory);
     pictures = PictureStore(Directory('${folder.path}/pictures'), client);
@@ -92,7 +93,8 @@ class Services {
       (id) => resolver.resolve(id, audioOnly: true, lightest: true, forSaving: true),
       textOf: transcripts.textOf,
       // На телефоне закачка живёт в своём потоке.
-      pull: isApart ? TrackPull.apart((bytes) => client.onBytes?.call(bytes)) : null,
+      pull: isApart ? TrackPull.apart((bytes) => client.onBytes?.call(bytes), calm) : null,
+      calm: calm,
     );
     library
       ..filmSide = (() => settings.filmSide)
@@ -138,6 +140,8 @@ class Services {
     settings.addListener(_modeChanged);
   }
 
+  static void _notDone(Object error) => const AppLog('Calm').error('отложенное не сделано: $error');
+
   static Future<Services> start() async {
     final device = SystemDevice();
     final folder = Directory(await device.folder());
@@ -150,7 +154,12 @@ class Services {
       isApart: true,
     );
     unawaited(AppWatch(device, services.memory).start());
-    services.sense = Sense(services.playback, SavedMap(File('${folder.path}/norms.json')));
+    services.sense = Sense(
+      services.playback,
+      SavedMap(File('${folder.path}/norms.json'), calm: services.calm),
+      services.calm,
+      about: () => services.library.running == 0 ? '' : ', качается ${services.library.running}',
+    );
     await services.account.restore();
     services._watchAccount();
     services.library.resume();
@@ -165,6 +174,9 @@ class Services {
 
   final Device device;
   final StreamStore streams;
+
+  /// Знает, что экран листают, и придерживает остальную работу.
+  final Calm calm;
   late final InnerTube tube;
   final SavedMap memory;
   final Account account;

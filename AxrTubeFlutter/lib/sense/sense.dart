@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../core/calm.dart';
 import '../core/saved_map.dart';
 import '../player/playback.dart';
 import 'facts.dart';
@@ -14,7 +15,9 @@ import 'touch_sense.dart';
 /// для всех экранов, поэтому новый экран попадает под присмотр без единой строчки. Одни часы на всё: в покое
 /// стоят, в свёрнутом приложении смотрят только за звуком.
 class Sense {
-  Sense(Playback playback, SavedMap memory) : _playback = PlaybackSense(playback) {
+  Sense(Playback playback, SavedMap memory, this._calm, {required String Function() about})
+    : _frames = FrameSense(about),
+      _playback = PlaybackSense(playback) {
     Facts.shared = Facts(memory);
     _touch.start();
     _frames.start();
@@ -22,10 +25,13 @@ class Sense {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
+  final Calm _calm;
+
   static const _screenEvery = 3;
 
   final PlaybackSense _playback;
-  final _screen = ScreenSense(), _touch = TouchSense(), _frames = FrameSense();
+  final _screen = ScreenSense(), _touch = TouchSense();
+  final FrameSense _frames;
   late final AppLifecycleListener _phases;
   late final Timer _timer;
   bool _isOnScreen = true;
@@ -34,7 +40,8 @@ class Sense {
   void _tick() {
     final now = DateTime.now();
     if (_playback.isNeeded) _playback.check(now, isOnScreen: _isOnScreen);
-    if (_isOnScreen && ++_count % _screenEvery == 0) _screen.check(now);
+    // Осмотр обходит весь экран: посреди прокрутки он стоил бы кадра.
+    if (_isOnScreen && !_calm.isBusy && ++_count % _screenEvery == 0) _screen.check(now);
   }
 
   void _phase(AppLifecycleState state) {

@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:axrtube/core/calm.dart';
 import 'package:axrtube/downloads/hls_text.dart';
 import 'package:axrtube/downloads/live_part.dart';
 import 'package:axrtube/downloads/sound_library.dart';
@@ -23,14 +25,16 @@ void main() {
 
   group('в отдельном потоке', () {
     late HttpServer server;
-    var refused = false;
+    var refused = false, working = 0, most = 0;
     late List<int> counted;
     late PullTrack pull;
     late TrackJob job;
+    late Calm calm;
     setUp(() async {
       refused = false;
+      working = most = 0;
       counted = [];
-      pull = TrackPull.apart(counted.add);
+      pull = TrackPull.apart(counted.add, calm = Calm());
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         final path = request.uri.path, answer = request.response;
@@ -39,6 +43,9 @@ void main() {
         } else if (refused && path == '/5') {
           answer.statusCode = 429;
         } else {
+          most = max(most, ++working);
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          working--;
           answer.add(_sound);
         }
         await answer.close();
@@ -62,6 +69,17 @@ void main() {
       expect(File(path!).lengthSync(), greaterThan(200));
       expect((parts.first, parts.last), (null, 1));
       expect(counted.fold(0, (sum, bytes) => sum + bytes), 20 * _sound.length);
+    });
+
+    test('пока листают, качает в одну руку, а потом во все', () async {
+      calm.follow(isBusy: true);
+      Future<int> hands(PullStep step) async => 4;
+      expect(await pull(job, hands), isNotNull);
+      expect(most, 1);
+      calm.follow(isBusy: false);
+      File('${folder.path}/a.hls-${job.track.name}-20.part').deleteSync();
+      await pull(job, hands);
+      expect(most, 4);
     });
 
     test('остановка сразу, файла нет', () async {

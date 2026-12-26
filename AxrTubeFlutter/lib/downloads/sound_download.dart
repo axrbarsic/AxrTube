@@ -53,6 +53,7 @@ class DownloadOrder {
     required this.onProgress,
     required this.hands,
     this.mustYield = _never,
+    this.rest = _noRest,
     this.pictureSide,
     this.isWifiOnly = _never,
   });
@@ -65,12 +66,16 @@ class DownloadOrder {
 
   /// Сколько запросов сразу можно этому ролику.
   final int Function() hands;
+
+  /// Ждёт, пока человек долистает.
+  final Future<void> Function() rest;
   final void Function(double part, int speed) onProgress;
 
   /// Наибольшая меньшая сторона картинки; `null` — нужен только звук.
   final int? pictureSide;
 
   static bool _never() => false;
+  static Future<void> _noRest() async {}
 }
 
 /// Закачка звука, а по просьбе и картинки, кусками: обрыв сети начатого не теряет.
@@ -208,6 +213,7 @@ class SoundDownload {
 
   /// Запись о ролике появляется последней: без неё файлы готовыми не считаются.
   Future<SavedSound> _finish(DownloadOrder order, PlayableSource source, File sound, File? film) async {
+    await order.rest();
     final video = order.video, base = '${_folder.path}/${video.id}';
     // Дорожку видно по имени начатого файла: после обрыва она могла смениться.
     final isMp4 = !sound.uri.pathSegments.last.contains('.webm-');

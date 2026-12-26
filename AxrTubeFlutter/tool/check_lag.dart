@@ -1,11 +1,13 @@
 // Замер: насколько закачка занимает поток экрана. Куски отдаёт свой сервер в соседнем потоке.
 //   dart run tool/check_lag.dart [--here]   — с ключом работает в самом потоке экрана, для сравнения
+//   dart run tool/check_lag.dart --scroll   — экран листают, закачка уступает
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:axrtube/core/calm.dart';
 import 'package:axrtube/downloads/hls_download.dart';
 import 'package:axrtube/downloads/hls_text.dart';
 import 'package:axrtube/downloads/track_pull.dart';
@@ -51,7 +53,9 @@ Future<void> main(List<String> arguments) async {
     formats: [],
   );
   final source = PlayableSource(info: info, url: Uri.parse('http://127.0.0.1:$port/m'), agent: 'x', isHls: true);
-  final pull = arguments.contains('--here') ? TrackPull.here(client) : TrackPull.apart((_) {});
+  // Как будто экран листают без остановки.
+  final calm = Calm()..follow(isBusy: arguments.contains('--scroll'));
+  final pull = arguments.contains('--here') ? TrackPull.here(client) : TrackPull.apart((_) {}, calm);
   final gaps = <int>[], clock = Stopwatch()..start();
   var last = 0;
   // Как экран на 120 Гц: просим слово каждые восемь миллисекунд и смотрим, на сколько опоздали.

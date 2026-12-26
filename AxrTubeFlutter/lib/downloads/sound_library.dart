@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/calm.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
@@ -31,7 +32,9 @@ class SoundLibrary extends ChangeNotifier {
     Future<void> Function(Duration) pause = Future<void>.delayed,
     TextOf textOf = _noText,
     PullTrack? pull,
+    Calm? calm,
   }) : _pause = pause,
+       _calm = calm ?? Calm(),
        _loader = SoundDownload(_folder, _device, client, find, pause, textOf, pull ?? TrackPull.here(client)) {
     _folder.createSync(recursive: true);
     for (final note in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.json'))) {
@@ -73,6 +76,7 @@ class SoundLibrary extends ChangeNotifier {
   final Device _device;
   final SoundDownload _loader;
   final Future<void> Function(Duration) _pause;
+  final Calm _calm;
   final _pace = DownloadPace();
 
   final _saved = <String, SavedSound>{};
@@ -106,7 +110,7 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Соединений на все ролики вместе: четыре ролика по четыре или один с восемью.
   static const _connections = 16;
-  int get _hands => (_connections ~/ max(1, _busy.length)).clamp(4, 8);
+  int get _hands => _calm.isBusy ? 1 : (_connections ~/ max(1, _busy.length)).clamp(4, 8);
 
   /// Что качается сейчас.
   final _active = <String, _Loading>{};
@@ -120,7 +124,7 @@ class SoundLibrary extends ChangeNotifier {
   Completer<void>? _moved;
 
   /// Проценты и скорость. Сама библиотека сообщает только об изменениях в списке.
-  final ticks = DownloadTicks();
+  late final ticks = DownloadTicks(_calm);
   bool isActive(String videoId) => _active.containsKey(videoId);
 
   /// Сколько роликов накачано частями.
@@ -132,7 +136,12 @@ class SoundLibrary extends ChangeNotifier {
   bool get isMoving => _isRunning;
 
   /// Очередь на диске.
-  late final _plan = SavedMap(File('${_folder.path}/queue.plan'));
+  late final _plan = SavedMap(File('${_folder.path}/queue.plan'), calm: _calm);
+
+  /// Новости самой закачки подождут, пока листают; на нажатие человека экран отвечает сразу.
+  void _tell() => _calm.later(this, () {
+    if (!_isGone) notifyListeners();
+  });
 
   void _keepQueue() {
     final ids = {for (final video in waiting) video.id};
@@ -147,6 +156,7 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Последние скачанные сверху.
   List<SavedSound> get saved => _saved.values.toList()..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+  int get count => _saved.length;
   int get size => _saved.values.fold(0, (sum, sound) => sum + sound.size);
   SavedSound? operator [](String videoId) => _saved[videoId];
   List<Video> get waiting => [for (final loading in _active.values) loading.video, ..._queue, ..._failed.values];
@@ -275,12 +285,12 @@ class SoundLibrary extends ChangeNotifier {
         unawaited(_load(video));
       }
       if (_busy.isEmpty) break;
-      notifyListeners();
+      _tell();
       await moved.future;
     }
     _isRunning = false;
     if (_isGone) return;
-    notifyListeners();
+    _tell();
     _again?.cancel();
     if (_failed.isNotEmpty || _queue.isNotEmpty) _again = Timer(_isOffline ? _soon : _pace.retryIn, retry);
     await _device.keepAlive(isNeeded: false);
@@ -308,6 +318,7 @@ class SoundLibrary extends ChangeNotifier {
     _busy.add(id);
     try {
       await _pause(_pace.turn());
+      await _calm.rest();
       final sound = await _loader.save(
         DownloadOrder(
           video: video,
@@ -316,6 +327,7 @@ class SoundLibrary extends ChangeNotifier {
           isFresh: () => _fresh.contains(id),
           mustYield: () => mustYield(),
           hands: () => _hands,
+          rest: _calm.rest,
           isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),
           onProgress: (part, speed) {
             loading.part = part;
@@ -349,7 +361,7 @@ class SoundLibrary extends ChangeNotifier {
     _busy.remove(id);
     if (_isGone) return;
     _keepQueue();
-    notifyListeners();
+    _tell();
     _wake();
   }
 }

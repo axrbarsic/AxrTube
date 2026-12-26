@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import '../core/calm.dart';
 import '../youtube/errors.dart';
 import 'hls_text.dart';
 import 'media_samples.dart';
@@ -36,17 +37,18 @@ abstract final class TrackPull {
 
   /// Прямо здесь, этим же клиентом: так удобно проверять.
   static PullTrack here(http.Client client) =>
-      (job, ask) => _pull(client, job, ask);
+      (job, ask) => _pull(client, job, ask, Calm());
 
   /// В отдельном потоке со своей сетью: сотни мелких кусков, их разбор и запись экрану не мешают.
   /// Его трафик общий счётчик не видит, поэтому байты отдаются в [count].
-  static PullTrack apart(void Function(int bytes) count) =>
-      (job, ask) => _pullApart(job, (step) {
+  /// Пока [calm] занят, дорожка тянется в одну руку: память и сборщик мусора у потоков общие.
+  static PullTrack apart(void Function(int bytes) count, Calm calm) =>
+      (job, ask) => _pullApart(job, calm, (step) {
         count(step.bytes);
         return ask(step);
       });
 
-  static Future<String?> _pull(http.Client client, TrackJob job, AskHands ask) async {
+  static Future<String?> _pull(http.Client client, TrackJob job, AskHands ask, Calm calm) async {
     final track = job.track, isPicture = track.isPicture, isWide = track.codec == 'mp4a.40.5';
     final list = await fetchHls(client, track.list, job.agent);
     final pieces = HlsMaster.pieces(utf8.decode(list.bodyBytes, allowMalformed: true), track.list);
@@ -74,7 +76,7 @@ abstract final class TrackPull {
       pieces.sublist(film.count),
       (link) => fetchHls(client, link, job.agent),
       // Куски картинки тяжёлые: четырёх рук хватает, и память не забивается.
-      hands: () => isPicture ? _pictureHands : hands,
+      hands: () => calm.isBusy ? 1 : (isPicture ? _pictureHands : hands),
     );
     try {
       while (!stream.isEmpty) {
@@ -92,13 +94,17 @@ abstract final class TrackPull {
     } finally {
       stream.stop();
     }
+    await calm.rest();
     film.finish(width: track.width, height: track.height);
     return part.path;
   }
 
-  static Future<String?> _pullApart(TrackJob job, AskHands ask) async {
+  static Future<String?> _pullApart(TrackJob job, Calm calm, AskHands ask) async {
     final port = ReceivePort();
     Isolate? worker;
+    SendPort? ear;
+    void tell() => ear?.send(calm.isBusy);
+    calm.addListener(tell);
     try {
       worker = await Isolate.spawn(
         _work,
@@ -109,6 +115,9 @@ abstract final class TrackPull {
       );
       await for (final message in port) {
         switch (message) {
+          case final SendPort found:
+            ear = found;
+            tell();
           case (final SendPort answer, final PullStep step):
             answer.send(await ask(step));
           case _Ready(:final path):
@@ -123,6 +132,7 @@ abstract final class TrackPull {
       }
       return null;
     } finally {
+      calm.removeListener(tell);
       port.close();
       worker?.kill(priority: Isolate.immediate);
     }
@@ -130,17 +140,21 @@ abstract final class TrackPull {
 
   static Future<void> _work((SendPort, TrackJob) order) async {
     final (port, job) = order;
-    final client = http.Client();
+    final client = http.Client(), calm = Calm(), ear = ReceivePort();
+    ear.listen((isBusy) => calm.follow(isBusy: isBusy as bool));
+    port.send(ear.sendPort);
     try {
       final path = await _pull(client, job, (step) async {
         final answer = ReceivePort();
         port.send((answer.sendPort, step));
         return await answer.first as int;
-      });
+      }, calm);
       port.send(_Ready(path));
     } on Exception catch (error) {
       port.send(_Failed(_plain(error)));
     } finally {
+      ear.close();
+      calm.dispose();
       client.close();
     }
   }

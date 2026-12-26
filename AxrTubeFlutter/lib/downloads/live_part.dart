@@ -1,20 +1,35 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/calm.dart';
 import 'sound_library.dart';
 
 /// Проценты закачки. О них узнают только те, кто их показывает: список и карточки целиком из-за них не строятся.
 class DownloadTicks extends ChangeNotifier {
+  DownloadTicks(this._calm);
+
+  final Calm _calm;
+  bool _isGone = false;
+
   /// Чаще глаз не заметит, а экран устанет.
   static Duration step = const Duration(milliseconds: 500);
 
   final _clock = Stopwatch();
 
-  void tick() {
-    if (_clock.isRunning && _clock.elapsed < step) return;
+  /// Пока листают, проценты стоят.
+  void tick() => _calm.later(this, _tell);
+
+  void _tell() {
+    if (_isGone || _clock.isRunning && _clock.elapsed < step) return;
     _clock
       ..reset()
       ..start();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isGone = true;
+    super.dispose();
   }
 }
 

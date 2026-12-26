@@ -145,17 +145,31 @@ class SavingBar extends StatefulWidget {
 }
 
 class _SavingBarState extends State<SavingBar> with SingleTickerProviderStateMixin {
+  late final _calm = Scope.of(context).calm;
   late final _blink = AnimationController(vsync: this, duration: const Duration(milliseconds: 700), lowerBound: 0.55)
     ..value = 1;
 
   @override
+  void initState() {
+    super.initState();
+    _calm.addListener(_follow);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context) ? _blink.stop() : unawaited(_blink.repeat(reverse: true));
+    _follow();
+  }
+
+  /// Мигание перерисовывает экран каждый кадр, поэтому во время прокрутки оно замирает.
+  void _follow() {
+    final isStill = _calm.isBusy || MediaQuery.disableAnimationsOf(context);
+    isStill ? _blink.stop() : unawaited(_blink.repeat(reverse: true));
   }
 
   @override
   void dispose() {
+    _calm.removeListener(_follow);
     _blink.dispose();
     super.dispose();
   }
@@ -163,16 +177,19 @@ class _SavingBarState extends State<SavingBar> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 6,
-    child: ColoredBox(
-      color: Look.of(context).track,
-      child: AnimatedFractionallySizedBox(
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeOut,
-        alignment: Alignment.centerLeft,
-        widthFactor: max(widget.part, 0.06),
-        child: FadeTransition(
-          opacity: _blink,
-          child: const ColoredBox(color: Look.cached),
+    // Без своей картинки мигание заставляло бы рисовать заново всю карточку с обложкой.
+    child: RepaintBoundary(
+      child: ColoredBox(
+        color: Look.of(context).track,
+        child: AnimatedFractionallySizedBox(
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOut,
+          alignment: Alignment.centerLeft,
+          widthFactor: max(widget.part, 0.06),
+          child: FadeTransition(
+            opacity: _blink,
+            child: const ColoredBox(color: Look.cached),
+          ),
         ),
       ),
     ),
