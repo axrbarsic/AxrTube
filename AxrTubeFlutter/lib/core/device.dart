@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 enum VoiceState { listening, denied, finished, failed }
@@ -21,6 +23,9 @@ abstract interface class Device {
 
   /// Сбой, которым кончился прошлый запуск; `null` — всё было хорошо.
   Future<List<({int at, String reason})>> exits({required int after});
+
+  /// Как приложение закрывали: шаги, записанные без интерфейса. Прочитанное больше не вернётся.
+  Future<List<String>> farewells();
   Future<void> shareFiles(List<String> paths);
 
   /// Системное окно «Поделиться».
@@ -72,6 +77,9 @@ class SystemDevice implements Device {
     for (final exit in await _channel.invokeListMethod<Object?>('exits', after) ?? const [])
       if (exit case {'at': final int at, 'reason': final String reason}) (at: at, reason: reason),
   ];
+  @override
+  Future<List<String>> farewells() async =>
+      Platform.isAndroid ? await _channel.invokeListMethod<String>('farewells') ?? const [] : const [];
   @override
   Future<void> shareFiles(List<String> paths) => _channel.invokeMethod('shareFiles', paths);
   @override

@@ -37,6 +37,7 @@ class DeviceChannel(private val context: Context, private val floating: Floating
             "float" -> result.success(floating.enter())
             "openPage" -> result.success(open(call.arguments as String))
             "exits" -> result.success(LastExit.read(context, (call.arguments as? Number)?.toLong() ?: 0))
+            "farewells" -> result.success(Farewell.take(context))
             "shareFiles" -> {
                 shareFiles(call.arguments as List<*>)
                 result.success(null)

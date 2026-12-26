@@ -189,4 +189,17 @@ void main() {
     Journal.shared = null;
     expect(journal.problems().map((record) => record.text.split(': ').last), ['второй', 'первый\nlibEGL.so']);
   });
+
+  testWidgets('шаги прошлого закрытия попадают в журнал и в выдержку для сообщения', (tester) async {
+    final device = FakeDevice()..goodbyes = ['0 система: смахнули из списка; плеер играл', 'обрывок'];
+    final memory = SavedMap(File('${folder.path}/memory')), before = FlutterError.onError;
+    final journal = Journal.shared = Journal(folder), watch = AppWatch(device, memory);
+    await tester.runAsync(watch.start);
+    watch.didChangeAppLifecycleState(AppLifecycleState.paused);
+    WidgetsBinding.instance.removeObserver(watch);
+    FlutterError.onError = before;
+    Journal.shared = null;
+    expect(journal.problems().single.text, '[close] 1970-01-01T00:00:00.000Z система: смахнули из списка; плеер играл');
+    expect(journal.digest(), contains('смахнули'));
+  });
 }

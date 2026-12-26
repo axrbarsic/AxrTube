@@ -4,6 +4,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -31,6 +33,7 @@ import java.nio.ByteBuffer
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var fill: StreamFill? = null
+    private val clock = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -38,6 +41,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun open(): MediaSession {
+        clock.removeCallbacks(watch)
+        clock.postDelayed(watch, 1000)
         val player = ExoPlayer.Builder(this, SoundTapRenderers(this))
             .setMediaSourceFactory(OpeningSources(this))
             // Второй аргумент: уступать звонкам и навигатору.
@@ -69,17 +74,36 @@ class PlaybackService : MediaSessionService() {
         session ?: if (controllerInfo.uid == Process.myUid()) open().also { session = it } else null
 
     /** Приложение смахнули из списка запущенных: звук замолкает вместе с ним, как на iPhone. */
-    override fun onTaskRemoved(rootIntent: Intent?) = close()
+    override fun onTaskRemoved(rootIntent: Intent?) = close("система: смахнули из списка")
+
+    /** После закрытия система не должна поднимать службу сама. */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_NOT_STICKY
+    }
+
+    /** Раз в секунду смотрит, есть ли ещё приложение: сообщение о закрытии от системы приходит не всегда. */
+    private val watch = object : Runnable {
+        private var missing = 0
+
+        override fun run() {
+            missing = if (Farewell.isGone(this@PlaybackService)) missing + 1 else 0
+            if (missing >= 2) close("сторож: приложения больше нет") else clock.postDelayed(this, 1000)
+        }
+    }
 
     /**
      * Убирает всё сразу: звук, докачку и карточку плеера в шторке. Штатный `pauseAllPlayersAndStopSelf` только ставит
      * на паузу, а следующее обновление карточки снова поднимает службу, и она висит ещё десять минут.
      */
-    private fun close() {
-        release()
+    private fun close(reason: String) {
+        val player = session?.player
+        Farewell.note(this, "$reason; плеер ${if (player == null) "уже выключен" else if (player.isPlaying) "играл" else "молчал"}")
+        runCatching(::release).onFailure { Farewell.note(this, "плеер не выключился: $it") }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         getSystemService(NotificationManager::class.java).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
         stopSelf()
+        Farewell.finish(applicationContext)
     }
 
     override fun onDestroy() {
@@ -89,6 +113,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun release() {
+        clock.removeCallbacks(watch)
         SoundTap.heard = null
         SoundTap.pace = null
         fill?.stop()
@@ -107,7 +132,7 @@ class PlaybackService : MediaSessionService() {
 
         /** Приложение закрыто насовсем. Звать из главного потока. */
         fun shutDown() {
-            running?.close()
+            running?.close("экран закрыт насовсем")
         }
     }
 

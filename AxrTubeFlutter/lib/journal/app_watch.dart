@@ -32,6 +32,7 @@ class AppWatch with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _setPulse(isOn: true);
     await _reportExits();
+    await _reportFarewells();
     _log.notice('[launch] версия $appVersion, ${await _space()}');
   }
 
@@ -45,6 +46,17 @@ class AppWatch with WidgetsBindingObserver {
       _memory['exitsSeen'] = exit.at;
       final at = DateTime.fromMillisecondsSinceEpoch(exit.at).toUtc().toIso8601String();
       _log.error('[launch] Прошлый запуск оборвался в $at: ${exit.reason}');
+    }
+  }
+
+  /// Как приложение закрывали в прошлый раз и замолчал ли при этом звук.
+  Future<void> _reportFarewells() async {
+    for (final line in await _device.farewells()) {
+      final gap = line.indexOf(' '), at = int.tryParse(gap < 0 ? '' : line.substring(0, gap));
+      if (at == null) continue;
+      final time = DateTime.fromMillisecondsSinceEpoch(at).toUtc().toIso8601String();
+      // Ошибкой помечено нарочно: только ошибки попадают в короткую выдержку для сообщения.
+      _log.error('[close] $time ${line.substring(gap + 1)}');
     }
   }
 

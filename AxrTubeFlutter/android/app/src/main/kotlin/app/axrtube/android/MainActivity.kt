@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private var effects: EffectChannel? = null
+    private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
     private val floating = FloatingWindow(this)
@@ -25,8 +26,20 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         screens++
         super.onCreate(savedInstanceState)
+        isGuest = !isTaskRoot
+        if (isGuest) Farewell.guests++
         // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
         if (savedInstanceState == null) links.receive(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Farewell.visible++
+    }
+
+    override fun onStop() {
+        Farewell.visible--
+        super.onStop()
     }
 
     override fun onResume() {
@@ -46,7 +59,9 @@ class MainActivity : FlutterActivity() {
      */
     override fun onDestroy() {
         screens--
+        if (isGuest) Farewell.guests--
         super.onDestroy()
+        Farewell.note(this, "экран закрыт, ${if (isFinishing) "насовсем" else "система может вернуть его"}, осталось экранов: $screens")
         if (isFinishing && screens == 0) PlaybackService.shutDown()
     }
 

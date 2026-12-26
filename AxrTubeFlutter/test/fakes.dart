@@ -82,6 +82,9 @@ class FakeDevice implements Device {
   ];
   List<({int at, String reason})> fallen = [];
   @override
+  Future<List<String>> farewells() async => goodbyes;
+  List<String> goodbyes = [];
+  @override
   Future<void> shareFiles(List<String> paths) async {}
   @override
   Future<void> share(String text) async => shared.add(text);
