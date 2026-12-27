@@ -98,6 +98,42 @@ import Testing
         #expect(!replay.requested.contains { $0.absoluteString.contains("PL123") })
     }
 
+    /// Карточке хватает одного вопроса, а ролику, который точно будет следующим, готовится всё.
+    @Test func cardCostsOneQuestion() async throws {
+        let body = try YouTubeReplay.fixture("plain-player-visionOS.json")
+        let replay = YouTubeReplay { $0.url?.lastPathComponent == "player" ? .init(body: body) : .init(body: Data("{}".utf8)) }
+        let cache = cache(replay)
+        func questions(_ id: String, _ priority: PrefetchPriority) async throws -> Int {
+            let before = replay.requested.filter { $0.path().contains("youtubei") }.count
+            await cache.prefetch(id, categories: [], priority: priority)
+            for _ in 0..<200 {
+                try await Task.sleep(for: .milliseconds(20))
+                if await cache.running.isEmpty, await cache.waiting.isEmpty { break }
+            }
+            #expect(await cache.prepared(id).player != nil)
+            return replay.requested.filter { $0.path().contains("youtubei") }.count - before
+        }
+        #expect(try await questions("a", .visible) == 1)
+        #expect(try await questions("b", .nextInQueue) > 1)
+    }
+
+    /// Заподозрил робота — ни очередь, ни новые карточки его больше не спрашивают.
+    @Test func refusalSilencesPreload() async throws {
+        let replay = YouTubeReplay { _ in .init(status: 429) }
+        let cache = cache(replay)
+        for number in 0..<6 { await cache.prefetch("\(number)", categories: []) }
+        for _ in 0..<200 {
+            try await Task.sleep(for: .milliseconds(20))
+            if await cache.running.isEmpty { break }
+        }
+        let asked = replay.requested.filter { $0.path().contains("youtubei") }.count
+        #expect(asked >= 1 && asked <= 2)
+        #expect(await cache.waiting.isEmpty)
+        await cache.prefetch("новый", categories: [])
+        #expect(await cache.running.isEmpty)
+        #expect(await cache.waiting.isEmpty)
+    }
+
     @Test func offlineQueueKeepsOrder() async {
         let cache = cache()
         await cache.connectionChanged(.none)
@@ -113,7 +149,7 @@ import Testing
     }
 
     @Test func metersConnection() {
-        #expect([VideoPreloadCache.Connection.none, .metered, .fast].map(\.workers) == [0, 2, 5])
+        #expect([VideoPreloadCache.Connection.none, .metered, .fast].map(\.workers) == [0, 1, 2])
     }
 }
 

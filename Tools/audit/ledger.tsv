@@ -50,15 +50,15 @@ AxrTube/Sources/AxrStreaming/PlaybackBufferPolicy.swift	5f7f9910230a	есть	е
 AxrTube/Sources/AxrStreaming/PlaybackURLDiagnostics.swift	92d7f2573003	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
 AxrTube/Sources/AxrStreaming/Preload/PreparedVideo.swift	770f2fd0339c	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
 AxrTube/Sources/AxrStreaming/Preload/VideoDiskCache.swift	4eebbcd6b793	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
-AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache+Queue.swift	bffa54fd5f38	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
-AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache.swift	fdb287ebbc56	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache+Queue.swift	95f15908982d	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/Preload/VideoPreloadCache.swift	933a06673070	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
 AxrTube/Sources/AxrStreaming/QualityRecovery.swift	f0f6637c081d	есть	есть	
-AxrTube/Sources/AxrStreaming/StartupPlayerInfoRace.swift	231d4c239f2d	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
+AxrTube/Sources/AxrStreaming/StartupPlayerInfoRace.swift	ae302c4c9d35	частично	частично	Заранее готовится только следующий ролик, видимые карточки нет: так меньше запросов к YouTube
 AxrTube/Sources/AxrStreaming/StreamCache/AudioSpectrum.swift	959dae73eed8	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/DirectFileHLS.swift	54fce0766d43	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/DownloadActivity.swift	900cc86e5daf	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/DownloadLibraryList.swift	f3d0ddb80d1f	есть	есть	
-AxrTube/Sources/AxrStreaming/StreamCache/DownloadPace.swift	46840fa210bc	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/DownloadPace.swift	23c799f9030e	есть	есть	После отказа молчит вся очередь; на Flutter проверяет нажатие человека, на Swift один ролик раз в десять минут
 AxrTube/Sources/AxrStreaming/StreamCache/DownloadPatience.swift	901482f38fa7	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/FragmentedAAC.swift	16efcd773eef	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/HLSAudioVoice.swift	7026ce535f4e	есть	есть	
@@ -72,7 +72,7 @@ AxrTube/Sources/AxrStreaming/StreamCache/HLSCachingProxy.swift	c6fa5d4ecadc	ес
 AxrTube/Sources/AxrStreaming/StreamCache/HLSPlaylistText.swift	9d916d73ce88	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/LoopbackHTTPServer.swift	33e2eb37e6c3	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter+Light.swift	015581568afa	есть	есть	
-AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter+Queue.swift	ace803107b99	есть	есть	
+AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter+Queue.swift	026a1818a7bd	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamCompleter.swift	8f467d9fd547	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamLibrary+News.swift	63d1d3bbfbf0	есть	есть	
 AxrTube/Sources/AxrStreaming/StreamCache/PinnedStreamLibrary.swift	236fc2047fa4	есть	есть	
@@ -149,7 +149,7 @@ AxrTube/Sources/AxrTube/Services/AppWatch.swift	50ab823b4807	есть	есть
 AxrTube/Sources/AxrTube/Services/AudioDiagnostics.swift	0c05844024cf	ненужно	ненужно	Внутренняя диагностика Swift; у Flutter свой журнал
 AxrTube/Sources/AxrTube/Services/AudioScopeAttachment.swift	3a3572087bd3	есть	есть	
 AxrTube/Sources/AxrTube/Services/CatalogEnvironment.swift	4b1c67aac0c9	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
-AxrTube/Sources/AxrTube/Services/ChannelAvatarCache+Video.swift	a5ac645090a8	есть	есть	
+AxrTube/Sources/AxrTube/Services/ChannelAvatarCache+Video.swift	985d1722b50b	есть	есть	
 AxrTube/Sources/AxrTube/Services/DownloadGrace.swift	0c97eb79f896	есть	есть	
 AxrTube/Sources/AxrTube/Services/DownloadMarathon.swift	8d2b9c889c74	частично	есть	iPhone: «Докачать всё» не продолжает загрузку свёрнутого приложения с карточкой системы
 AxrTube/Sources/AxrTube/Services/DownloadWarnings.swift	254d43da04f8	есть	есть	
@@ -346,7 +346,7 @@ AxrTube/Sources/AxrTube/Views/YouTube/YTSubscribeLabel.swift	c83d8d6cf160	ест
 AxrTube/Sources/AxrTube/Views/YouTube/YTSubscriptionsView.swift	e1f3fbc08c56	есть	есть	
 AxrTube/Sources/AxrTube/Views/YouTube/YTTab.swift	bbfb2543117c	есть	есть	
 AxrTube/Sources/AxrTube/Views/YouTube/YTTopBar.swift	3599373c2a33	есть	есть	
-AxrTube/Sources/AxrTube/Views/YouTube/YTVideoCard.swift	ef32d16f16ff	есть	есть	
+AxrTube/Sources/AxrTube/Views/YouTube/YTVideoCard.swift	f8386adfebe4	есть	есть	
 AxrTube/Sources/AxrTube/Views/YouTube/YTVideoMenu.swift	1868d860019a	есть	есть	
 AxrTube/Sources/AxrTube/Views/YouTube/YTWatchActions.swift	b670025aca9e	есть	есть	
 AxrTube/Sources/AxrTube/Views/YouTube/YTWatchDetails.swift	1c638972c10a	есть	есть	
@@ -417,7 +417,7 @@ AxrTube/Sources/AxrYouTube/Captions/CaptionSource.swift	21a76de5f2be	есть	е
 AxrTube/Sources/AxrYouTube/Captions/CaptionTrack.swift	b77d56ce9411	есть	есть	
 AxrTube/Sources/AxrYouTube/Captions/TranscriptPanel.swift	55742bfe5548	есть	есть	
 AxrTube/Sources/AxrYouTube/Captions/WebVTT.swift	6072075e8e65	есть	есть	
-AxrTube/Sources/AxrYouTube/ChannelAvatarCache.swift	65b58b482289	есть	есть	
+AxrTube/Sources/AxrYouTube/ChannelAvatarCache.swift	3d906fffc2a7	есть	есть	
 AxrTube/Sources/AxrYouTube/Channels/ChannelFeed.swift	be6acaef5d6f	есть	есть	
 AxrTube/Sources/AxrYouTube/Client/ClientProfile.swift	e731ee31fe64	частично	частично	Нет запасных клиентов с отдельным кодом подтверждения (телевизор, студия, сайт с аккаунтом)
 AxrTube/Sources/AxrYouTube/Client/InnerTubeAPI.swift	ac75544e56e8	есть	есть	

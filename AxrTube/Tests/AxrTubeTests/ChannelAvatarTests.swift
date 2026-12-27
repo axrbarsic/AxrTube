@@ -52,6 +52,18 @@ struct ChannelAvatarTests {
         #expect(await counter.value == 1)
     }
 
+    /// После перезапуска канал не спрашивается заново, после выхода из аккаунта не остаётся ничего.
+    @Test func avatarsSurviveRestart() async {
+        let file = URL.temporaryDirectory.appending(path: "avatars-\(UUID().uuidString).json")
+        let url = URL(string: "https://yt3.ggpht.com/c"), first = ChannelAvatarCache(file: file)
+        _ = await first.avatar(for: "UC1") { url }
+        await first.save()
+        let second = ChannelAvatarCache(file: file)
+        #expect(await second.known("UC1") == url)
+        await second.forgetAll()
+        #expect(await ChannelAvatarCache(file: file).known("UC1") == nil)
+    }
+
     @Test func avatarSurvivesCodableCache() throws {
         var video = Video(id: "v", title: "t", channelTitle: "c")
         video.channelAvatarURL = URL(string: "https://yt3.ggpht.com/z")

@@ -55,6 +55,23 @@ extension InnerTubeAPI {
         )
     }
 
+    /// То же заранее, пока человек только смотрит на карточку: спешить некуда, поэтому клиенты спрашиваются по
+    /// очереди, и второй нужен, только если первый не прислал поток. Отказ YouTube второму не передаётся.
+    func fetchPlayerInfoAhead(videoId: String) async throws -> PlayerInfo {
+        var first: PlayerInfo?
+        do {
+            let info = try await fetchPlayerInfo(videoId: videoId, as: .visionOS)
+            if info.hlsURL != nil { return info }
+            first = info
+        } catch where DownloadPace.isRefusal(error) || error is CancellationError || error is URLError {
+            throw error
+        } catch {}
+        do { return try await fetchPlayerInfo(videoId: videoId) } catch {
+            if let first, !DownloadPace.isRefusal(error) { return first }
+            throw error
+        }
+    }
+
     /// Ответ для запуска одного звука: в 20 раз легче обычного. На медленной сети
     /// полные ответы двух клиентов (около 100 КБ) загружались дольше самого звука.
     ///

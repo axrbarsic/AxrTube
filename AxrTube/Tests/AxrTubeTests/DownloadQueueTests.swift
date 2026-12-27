@@ -73,6 +73,12 @@ import Testing
         #expect(await probe.asked.count <= DownloadPace.together)
     }
 
+    /// «Докачать всё» после отказа не перебирает остальные ролики по одному.
+    @Test func refusalStopsAskedToo() async {
+        let probe = await run(news: 0, asked: (0..<10).map { "a\($0)" }, count: 10, limit: .seconds(2), error: .ipBlocked("not a bot"))
+        #expect(await probe.asked.count <= DownloadPace.together + 1)
+    }
+
     @Test func paceBacksOffAndRecovers() {
         var pace = DownloadPace()
         let now = Date()
@@ -80,11 +86,14 @@ import Testing
         #expect(pace.limit(isNews: true, isFree: false, now: now) == 1)
         for _ in 0..<3 { pace.refused(now: now) } // три соседних отказа — один повод остановиться
         #expect(pace.pausedUntil == now.addingTimeInterval(600))
-        #expect(pace.limit(isNews: true, isFree: true, now: now) == 0 && pace.limit(isNews: false, isFree: true, now: now) == 1)
+        #expect(pace.limit(isNews: true, isFree: true, now: now) == 0 && pace.limit(isNews: false, isFree: true, now: now) == 0)
         let later = now.addingTimeInterval(601)
         #expect(pace.limit(isNews: true, isFree: true, now: later) == 1)
         pace.refused(now: later)
         #expect(pace.pausedUntil == later.addingTimeInterval(1200))
+        // Просьбы человека тоже ждут, но раз в десять минут одна проверяет, не отпустило ли.
+        #expect(pace.limit(isNews: false, isFree: true, now: later.addingTimeInterval(599)) == 0)
+        #expect(pace.limit(isNews: false, isFree: true, now: later.addingTimeInterval(601)) == 1)
         pace.succeeded(); pace.succeeded()
         #expect(pace.limit(isNews: true, isFree: true, now: later.addingTimeInterval(1201)) == 3)
     }

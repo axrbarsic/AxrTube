@@ -62,6 +62,7 @@ public actor VideoPreloadCache {
     var running: [String: Task<Void, Never>] = [:]
     var workers = 0
     var connection: Connection = .fast
+    var pace = DownloadPace(addressGap: 0.5)
     private var requests: [String: Task<PlayerInfo?, Never>] = [:]
 
     package init(api: InnerTubeAPI = InnerTubeAPI(), sponsorBlock: SponsorBlockService = SponsorBlockService(),
@@ -98,7 +99,8 @@ public actor VideoPreloadCache {
     func requestPlayer(_ id: String) -> Task<PlayerInfo?, Never> {
         if let pending = requests[id] { return pending }
         let request = Task(priority: .userInitiated) { () -> PlayerInfo? in
-            let info = try? await api.fetchStartupPlayerInfo(videoId: id)
+            var info: PlayerInfo?
+            do { info = try await api.fetchPlayerInfoAhead(videoId: id) } catch { noteRefusal(error) }
             // После выхода из аккаунта здесь может стоять уже новый запрос.
             if !Task.isCancelled { requests[id] = nil }
             return info
@@ -171,6 +173,7 @@ public actor VideoPreloadCache {
             change(id) { ($0.player, $0.tracking, $0.next) = (nil, nil, nil) }
         }
         disk.removeAll()
+        Task { await ChannelAvatarCache.shared.forgetAll() }
     }
 
     private func change(_ id: String, _ edit: (inout Record) -> Void) {

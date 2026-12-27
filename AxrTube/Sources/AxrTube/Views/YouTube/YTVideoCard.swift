@@ -54,7 +54,9 @@ struct YTVideoCard: View {
         .buttonStyle(YTPressStyle())
         .task(id: "\(video.id)-\(store.settings.combatMode)") {
             guard !store.settings.combatMode else { return }
-            // Warm stream data while the card is on screen so the tap starts instantly.
+            // Готовим, только если на карточке задержались: пролистанные мимо YouTube не беспокоят.
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled else { return }
             await VideoPreloadCache.shared.prefetch(video.id, categories: store.settings.activeSponsorCategories)
         }
         .accessibilityIdentifier("video.card.\(video.id)")
