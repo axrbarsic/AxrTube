@@ -229,6 +229,36 @@ void main() {
     await phone.close();
   });
 
+  testWidgets('на телевизоре только полный экран: ни окошка, ни звука без картинки', (tester) async {
+    final tv = Room(isTv: true), playback = tv.services.playback;
+    void go(List<AppLifecycleState> states) => states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    playback.current = video('a');
+    await tester.pumpWidget(AxrTubeApp(services: tv.services));
+    void play({bool isPlaying = true}) =>
+        tv.player.say(PlayerState(videoId: 'a', isPlaying: isPlaying, picture: (texture: 1, aspect: 1.8)));
+    play();
+    expect(tv.device.allowed.nonNulls, isEmpty);
+
+    go([AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]);
+    play(isPlaying: false);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tv.device.forwards, 0, reason: 'ушли сами: не мешаем');
+
+    play();
+    await tester.pump(const Duration(seconds: 3));
+    expect(tv.device.forwards, 1);
+    final toggles = tv.player.toggles;
+    await tester.pump(const Duration(seconds: 5));
+    expect(tv.player.toggles, toggles + 1, reason: 'на экран не пустили');
+
+    play(isPlaying: false);
+    await tv.services.tvHost.obey({'do': 'play', 'hand': 'телефон'});
+    expect(tv.device.forwards, 2);
+    go([AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 31));
+  });
+
   testWidgets('пульт телевизора: пауза, перемотка, «назад» закрывает ролик', (tester) async {
     final tv = Room(isTv: true), playback = tv.services.playback;
     await tester.runAsync(() async {

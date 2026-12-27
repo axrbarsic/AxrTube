@@ -33,10 +33,10 @@ class _FloatingPictureState extends State<FloatingPicture> {
     _services.playback.addListener(_tell);
   }
 
-  /// Окошко нужно, только пока видео играет: иначе приложение просто сворачивается.
+  /// Окошко нужно, только пока видео играет: иначе приложение просто сворачивается. На телевизоре его нет вовсе.
   void _tell() {
     final playback = _services.playback, state = playback.state.value;
-    final aspect = playback.withPicture && state.isPlaying && playback.settings.allowsFloating
+    final aspect = !_services.isTv && playback.withPicture && state.isPlaying && playback.settings.allowsFloating
         ? state.picture?.aspect
         : null;
     if (aspect == _told) return;

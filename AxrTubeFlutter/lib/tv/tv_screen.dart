@@ -9,6 +9,7 @@ import '../look/native_view.dart';
 import '../player/playback.dart';
 import '../player/stage_notes.dart';
 import 'axr_mark.dart';
+import 'full_screen.dart';
 import 'tv_welcome.dart';
 
 /// Всё приложение на телевизоре: ролик во весь экран, а без него — как им пользоваться. Управляют пультом.
@@ -28,15 +29,14 @@ class _TvScreenState extends State<TvScreen> {
   static const _patience = Duration(minutes: 30);
 
   late final Playback _playback = widget.services.playback;
-  late final AppLifecycleListener _life;
+  late final FullScreen _full;
   Timer? _hiding, _waiting;
   bool _isAwake = false, _hasBar = false;
 
   @override
   void initState() {
     super.initState();
-    // Ушли на главный экран телевизора: ролик без картинки там никому не нужен.
-    _life = AppLifecycleListener(onHide: () => unawaited(_playback.pause()));
+    _full = FullScreen(_playback, widget.services.device);
     _playback.addListener(_changed);
     _playback.state.addListener(_changed);
     _changed();
@@ -46,7 +46,7 @@ class _TvScreenState extends State<TvScreen> {
   void dispose() {
     _hiding?.cancel();
     _waiting?.cancel();
-    _life.dispose();
+    _full.dispose();
     _playback.removeListener(_changed);
     _playback.state.removeListener(_changed);
     super.dispose();

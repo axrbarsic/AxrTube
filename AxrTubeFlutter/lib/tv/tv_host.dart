@@ -91,6 +91,7 @@ class TvHost {
             if (one case final Map<String, Object?> map when map['id'] is String) Video.fromMap(map),
         ]);
       case {'do': 'play'}:
+        await _comeForward?.call();
         if (_playback.problem != null) {
           unawaited(_playback.retry());
         } else if (!news.isPlaying && !news.isLoading) {
