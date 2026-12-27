@@ -4,6 +4,7 @@ import '../app/services.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../player/receiver_button.dart';
 import '../settings/settings_screen.dart';
 import 'search_screen.dart';
 
@@ -85,6 +86,7 @@ class TopBar extends StatelessWidget {
                 onTap: () => settings.combatMode = !settings.combatMode,
               ),
             ),
+            const ReceiverIcon(),
             IconPress(
               Icons.search,
               label: 'Поиск',

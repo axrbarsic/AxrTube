@@ -15,6 +15,10 @@ final class DeviceAudioSystem: AudioSystem {
     private var session: AVAudioSession { .sharedInstance() }
 
     var airPlayPort: String? { session.currentRoute.outputs.first { $0.portType == .airPlay }?.uid }
+    /// Имя телевизора или колонки, как его видит человек.
+    static var receiverName: String? {
+        AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
+    }
     var hasOutput: Bool { !session.currentRoute.outputs.isEmpty }
     var usesDefaultRouteSharing: Bool { session.routeSharingPolicy == .default }
     var usesIndependentRouteSharing: Bool { session.routeSharingPolicy == .independent }

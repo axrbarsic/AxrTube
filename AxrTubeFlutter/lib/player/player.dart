@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../youtube/source_resolver.dart';
 import 'playback_stats.dart';
+import 'receiver.dart';
 
 /// Высота кадра и привычная подпись к ней.
 typedef PictureSize = ({int height, int label});
@@ -33,6 +34,7 @@ class PlayerState {
     this.pictures = const [],
     this.sounds = const [],
     this.error,
+    this.receiver,
   });
 
   factory PlayerState.read(Map<Object?, Object?> data) => PlayerState(
@@ -93,6 +95,7 @@ class PlayerState {
           (language: language, name: name, isOriginal: map['original'] == true, isSelected: map['selected'] == true),
     ],
     error: data['error'] as String?,
+    receiver: Receiver.read(data['tv']),
   );
 
   static Duration _time(double seconds) => Duration(milliseconds: (seconds * 1000).round());
@@ -122,6 +125,9 @@ class PlayerState {
   final List<PictureSize> pictures;
   final List<SoundTrack> sounds;
   final String? error;
+
+  /// Телевизор или колонка, если выбраны.
+  final Receiver? receiver;
 }
 
 /// Плеер, каким его видят экраны. Сам он живёт в службе системы.
@@ -144,6 +150,12 @@ abstract interface class Player {
   /// Предел высоты кадра и язык звука; `null` — на усмотрение плеера.
   Future<void> setQuality(int? height);
   Future<void> setSound(String? language);
+
+  /// Предложить ролик телевизору ещё раз.
+  Future<void> retryReceiver();
+
+  /// Системный список телевизоров; `false` — система его не открыла.
+  Future<bool> chooseReceiver();
 }
 
 class SystemPlayer implements Player {
@@ -201,6 +213,12 @@ class SystemPlayer implements Player {
 
   @override
   Future<void> setSound(String? language) => _commands.invokeMethod('sound', language);
+
+  @override
+  Future<void> retryReceiver() => _commands.invokeMethod('receiver');
+
+  @override
+  Future<bool> chooseReceiver() async => await _commands.invokeMethod<bool>('receivers') ?? false;
 
   @override
   Future<void> seek(Duration position) => _commands.invokeMethod('seek', position.inMilliseconds);

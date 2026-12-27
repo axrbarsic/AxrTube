@@ -46,6 +46,11 @@ class FakePlayer implements Player {
   Future<void> setQuality(int? height) async => qualities.add(height);
   @override
   Future<void> setSound(String? language) async => sounds.add(language);
+  int receiverRetries = 0;
+  @override
+  Future<bool> chooseReceiver() async => true;
+  @override
+  Future<void> retryReceiver() async => receiverRetries++;
 }
 
 class FakeDevice implements Device {

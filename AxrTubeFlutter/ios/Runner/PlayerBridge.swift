@@ -22,6 +22,7 @@ final class PlayerBridge {
             MainActor.assumeIsolated { Self.obey(call, player, result) }
         }
         registrar.register(PictureFactory(player), withId: "axrtube/video")
+        registrar.register(ReceiverFactory(player), withId: "axrtube/receivers")
     }
 
     private static func obey(_ call: FlutterMethodCall, _ player: EmbeddedPlayer, _ result: FlutterResult) {
@@ -37,6 +38,8 @@ final class PlayerBridge {
         case "seek": player.seek(to: (value?.doubleValue ?? 0) / 1000)
         case "speed": player.setSpeed(value?.doubleValue ?? 1)
         case "quality": player.setQuality(value?.intValue)
+        case "receiver": player.retryReceiver()
+        case "receivers": return result(EmbeddedRoutePicker.present(for: player))
         case "sound": player.setSound(call.arguments as? String)
         default: return result(FlutterMethodNotImplemented)
         }
@@ -65,6 +68,24 @@ private final class PictureFactory: NSObject, FlutterPlatformViewFactory {
 
     func create(withFrame frame: CGRect, viewIdentifier id: Int64, arguments: Any?) -> any FlutterPlatformView {
         MainActor.assumeIsolated { HostedView(EmbeddedPicture(player: player)) }
+    }
+}
+
+/// Кнопка выбора телевизора; цвет приходит с экрана.
+private final class ReceiverFactory: NSObject, FlutterPlatformViewFactory {
+    private let player: EmbeddedPlayer
+
+    init(_ player: EmbeddedPlayer) { self.player = player }
+
+    func createArgsCodec() -> any FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+
+    func create(withFrame frame: CGRect, viewIdentifier id: Int64, arguments: Any?) -> any FlutterPlatformView {
+        let color = (arguments as? NSNumber)?.uint32Value ?? .max
+        return MainActor.assumeIsolated {
+            func part(_ shift: UInt32) -> CGFloat { CGFloat(color >> shift & 255) / 255 }
+            let tint = UIColor(red: part(16), green: part(8), blue: part(0), alpha: part(24))
+            return HostedView(EmbeddedRoutePicker(player: player, tint: tint))
+        }
     }
 }
 

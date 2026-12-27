@@ -11,7 +11,10 @@ extension EmbeddedPlayer {
         engine.pause()
         engine.install(nil)
         engine.prepare()
-        (opening, isStalled, waitingSince) = (place, false, nil)
+        (opening, opensPlaying, isStalled, waitingSince) = (place, plays, false, nil)
+        // Видео с кэша отдаёт сам телефон, приёмнику его не достать: без прямого потока уходит один звук.
+        let isForReceiver = receiver.needsDirect && suitsReceiver(source)
+        if player.allowsExternalPlayback != isForReceiver { player.allowsExternalPlayback = isForReceiver }
         publishLockScreen()
         session.run { [weak self] in
             guard let self else { return }
@@ -37,7 +40,8 @@ extension EmbeddedPlayer {
 
     private func makeItem(_ source: EmbeddedSource, at place: TimeInterval, session: PlaybackSession) async throws -> AVPlayerItem {
         let height = maxHeight
-        let local = try await session.waitForProxy { await source.proxied(maxHeight: height, startAt: place) }
+        let isDirect = receiver.needsDirect && suitsReceiver(source)
+        let local = isDirect ? nil : try await session.waitForProxy { await source.proxied(maxHeight: height, startAt: place) }
         // Без сети прямой адрес не поможет.
         if local == nil, source.isOffline { throw URLError(.notConnectedToInternet) }
         let item: AVPlayerItem = if let local { AVPlayerItem(url: local) } else { try await session.wait { try await source.directItem() } }
@@ -64,7 +68,7 @@ extension EmbeddedPlayer {
         if plays { route.userPlay(reason: "source ready") }
         publishLockScreen()
         report()
-        if let source, source.isHLS { screen.watch(source.id) }
+        if let source, source.isHLS, receiver.stage == nil { screen.watch(source.id) }
         if let source, source.isHLS, source.keeps { heights = try await session.wait { await Self.heights(of: source) } }
     }
 
@@ -94,7 +98,7 @@ extension EmbeddedPlayer {
             fresh.start()
             scope = fresh
             RealtimeAudioScopeRegistry.shared.activate(fresh)
-        } else if let heard = try? await RealtimeAudioScopeCapture.makeAttachment(on: item, videoID: id), player.currentItem === item {
+        } else if receiver.stage == nil, let heard = try? await RealtimeAudioScopeCapture.makeAttachment(on: item, videoID: id), player.currentItem === item {
             item.audioMix = heard.mix
             RealtimeAudioScopeRegistry.shared.activate(heard.context)
         }

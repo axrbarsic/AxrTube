@@ -3,7 +3,7 @@ import AVFoundation
 import AxrTubeCore
 
 /// Звонки, наушники и колонки: решает `RouteController`, здесь только ответы на его вопросы.
-/// На AirPlay уходит один звук, поэтому ждать приёмник и помнить его место не нужно.
+/// Телевизором занимается `EmbeddedPlayer+Receiver`.
 extension EmbeddedPlayer: RouteHost {
     var selectedVideoID: String? { source?.id }
     var hasPlayableSelection: Bool { source != nil }
@@ -19,13 +19,13 @@ extension EmbeddedPlayer: RouteHost {
         return true
     }
 
-    func takesOverUserPlay() -> Bool { false }
+    func takesOverUserPlay() -> Bool { resumesOnPhone() }
     func routeWillPause() {}
     func stopStallWork() { isStalled = false }
     func routeDidSettle() { refreshLockScreen(); report() }
     func routeDidReplaceItem(_ item: AVPlayerItem) { tracks.read(from: item, wanted: language) }
 
-    func reconcileAirPlayRoute() {}
+    func reconcileAirPlayRoute() { receiverChanged() }
     func noteAirPlayTimelineTransition() {}
     func suspendAirPlayLocalReturn() {}
     func cancelDeferredAirPlayStart() {}

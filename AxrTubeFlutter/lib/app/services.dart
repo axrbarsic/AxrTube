@@ -36,6 +36,7 @@ import '../player/next_ahead.dart';
 import '../player/playback.dart';
 import '../player/playback_stats.dart';
 import '../player/player.dart';
+import '../player/receiver.dart';
 import '../player/sponsors.dart';
 import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
@@ -115,6 +116,8 @@ class Services {
       isMetered: () async => !await device.isUnmetered(),
       isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
     );
+    final hints = ReceiverHints((text) => toasts.show(text, time: const Duration(seconds: 8)));
+    playback.state.addListener(() => hints.see(playback.state.value.receiver));
     library.mustYield = () => playback.needsNetwork;
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
     watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));

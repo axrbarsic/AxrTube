@@ -9,6 +9,7 @@ extension EmbeddedPlayer {
     func observePlayer() {
         observations = [
             player.observe(\.timeControlStatus) { [weak self] _, _ in Task { @MainActor in self?.transportChanged() } },
+            player.observe(\.isExternalPlaybackActive) { [weak self] _, _ in Task { @MainActor in self?.receiverChanged(); self?.report() } },
         ]
         progress = Task { [weak self] in
             for await fresh in await HLSCachingProxy.shared.progressUpdates() {
@@ -135,7 +136,9 @@ extension EmbeddedPlayer {
             },
         ]
         news["video"] = source?.id
-        news["shown"] = screen.isShown
+        // Картинка ушла на телевизор: на телефоне её и не должно быть.
+        news["shown"] = player.isExternalPlaybackActive ? nil : screen.isShown
+        news["tv"] = receiverNews
         news["error"] = problem
         if duration > 0 { news["duration"] = milliseconds(duration) }
         return news

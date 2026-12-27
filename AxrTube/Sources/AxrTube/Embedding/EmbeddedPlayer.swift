@@ -39,8 +39,19 @@ public final class EmbeddedPlayer {
     var loadedEnd: TimeInterval = 0
     /// Когда плеер последний раз сам подключался заново.
     var revived = Date.distantPast
-    /// Место, с которого откроется ещё не готовый ролик.
+    /// Место, с которого откроется ещё не готовый ролик, и заиграет ли он сразу.
     var opening: TimeInterval?
+    var opensPlaying = false
+
+    /// Телевизор или колонка. Остальное про них в `EmbeddedPlayer+Receiver`.
+    var receiver = ReceiverPlan()
+    var returnsToPhone = false
+    /// Объявлены в сети, но не отвечают.
+    var silent: [String] = []
+    var checking: Task<[String], Never>?
+    var settling: Task<Void, Never>?
+    var watching: Task<Void, Never>?
+    var losing: Task<Void, Never>?
 
     var player: AVPlayer { engine.player }
 
@@ -50,8 +61,6 @@ public final class EmbeddedPlayer {
         screen = EmbeddedScreen(player: engine.player)
         route.host = self
         route.audio.startObserving()
-        // Видео с кэша отдаёт сам телефон, приёмнику его не достать: на AirPlay уходит звук.
-        player.allowsExternalPlayback = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         observePlayer()
         watchReturn()
@@ -78,6 +87,8 @@ public final class EmbeddedPlayer {
         self.source = source
         (isEnded, isStalled, problem, heights, cached) = (false, false, nil, [], nil)
         tracks.reset()
+        returnsToPhone = false
+        receiver.opened(now: ProcessInfo.processInfo.systemUptime, at: source.start)
         load(source, at: source.start, plays: true)
     }
 
@@ -117,6 +128,7 @@ public final class EmbeddedPlayer {
 
     public func seek(to place: TimeInterval) {
         isEnded = false
+        receiver.sought(to: place)
         if opening != nil { opening = place; return }
         let target = CMTime(seconds: max(0, place), preferredTimescale: 600)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in

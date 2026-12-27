@@ -11,6 +11,7 @@ import 'end_cards_layer.dart';
 import 'playback.dart';
 import 'playback_stats.dart';
 import 'player_controls.dart';
+import 'receiver_button.dart';
 import 'stage_gestures.dart';
 import 'stage_notes.dart';
 import 'touch.dart';
@@ -104,6 +105,7 @@ class _StageState extends State<Stage> {
                   ),
                 ),
               ),
+              if (playback.problem == null) ReceiverNote(playback: playback),
               if (playback.problem != null) ProblemNote(playback: playback),
               SponsorOffer(playback: playback),
               if (cards.isNotEmpty) EndCardsLayer(cards: cards, onOpen: (video) => unawaited(playback.open(video))),

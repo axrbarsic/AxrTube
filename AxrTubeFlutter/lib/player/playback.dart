@@ -17,6 +17,7 @@ import 'places.dart';
 import 'play_queue.dart';
 import 'playback_view.dart';
 import 'player.dart';
+import 'receiver.dart';
 import 'repairs.dart';
 import 'sleep_timer.dart';
 import 'source_finder.dart';
@@ -94,6 +95,7 @@ class Playback extends ChangeNotifier {
   Duration _kept = Duration.zero, _from = Duration.zero;
 
   final PictureChoice _choice;
+  final _receiver = ReceiverSource();
 
   // MARK: Вид
 
@@ -156,14 +158,10 @@ class Playback extends ChangeNotifier {
   }
 
   /// Только слушать, даже если картинка разрешена.
-  Future<void> listen(Video video) {
-    return _openAs(video, withPicture: false);
-  }
+  Future<void> listen(Video video) => _openAs(video, withPicture: false);
 
   /// С картинкой, даже если включена экономия трафика.
-  Future<void> watch(Video video) {
-    return _openAs(video, withPicture: true);
-  }
+  Future<void> watch(Video video) => _openAs(video, withPicture: true);
 
   Future<void> _openAs(Video video, {required bool withPicture}) {
     _choice.choose(video.id, withPicture: withPicture);
@@ -213,6 +211,7 @@ class Playback extends ChangeNotifier {
         isSoundOnly: isSoundOnly,
         lightest: settings.combatMode,
         excluded: from == null ? null : _repairs.excluded,
+        forReceiver: state.value.receiver != null,
       );
       if (opening != _opening) return;
       source = found;
@@ -331,6 +330,7 @@ class Playback extends ChangeNotifier {
     if (current == null && !isOpening) _adopt(now);
     // Пока ищем новый ролик, служба ещё рассказывает о прошлом.
     if (current == null || isOpening || now.videoId != current!.id) return;
+    if (_receiver.isNeeded(now.receiver, source, withPicture: !isSoundOnly)) return unawaited(_reopen());
     if (now.error case final error? when problem == null) {
       final isLocal = source?.url.isScheme('file') ?? false;
       if (_isWanted && !isLocal && _repairAfter(_repairs.failed(source, now.position - _from), now.position)) {

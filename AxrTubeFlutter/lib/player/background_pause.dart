@@ -11,6 +11,8 @@ class BackgroundPause {
   BackgroundPause(Playback playback, Settings settings)
     : _watch = AppLifecycleListener(
         onHide: () {
+          // Смотрят на телевизоре: телефон для этого можно убрать.
+          if (playback.state.value.receiver != null) return;
           if (!settings.playsInBackground) unawaited(playback.pause());
         },
       );

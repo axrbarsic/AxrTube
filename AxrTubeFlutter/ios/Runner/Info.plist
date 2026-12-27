@@ -36,9 +36,10 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_axrtube._tcp</string>
+		<string>_airplay._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку и брать готовые ролики у него, а не у YouTube.</string>
+	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку, и проверяет, отвечает ли телевизор.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AxrTube слушает микрофон только во время голосового поиска.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
