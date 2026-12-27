@@ -189,6 +189,7 @@ class SoundLibrary extends ChangeNotifier {
       return isFresh ? null : _keep(video.id);
     }
     _problems.remove(video.id);
+    if (!isFresh) _pace.asked();
     withPicture ? _films.add(video.id) : _films.remove(video.id);
     if (isFresh) {
       _fresh.add(video.id);
@@ -227,14 +228,20 @@ class SoundLibrary extends ChangeNotifier {
   }
 
   /// Берётся за всё, что не скачалось: по кнопке и само через несколько минут.
-  void retry() {
+  void retry({bool isAsked = false}) {
     _again?.cancel();
+    if (isAsked) _pace.asked();
     final waiting = [..._failed.values];
     _failed.clear();
     _problems.clear();
     _queue.addAll(waiting);
     notifyListeners();
     if (_queue.isNotEmpty) _wake();
+  }
+
+  /// Приложение снова на экране: пока телефон спал, соединения умерли, и ждать ещё незачем.
+  void wokeUp() {
+    if (_isOffline) retry();
   }
 
   void cancel(String videoId) {
@@ -303,18 +310,19 @@ class SoundLibrary extends ChangeNotifier {
       if (_busy.length >= _pace.limit(isFresh: _fresh.contains(video.id), isFree: isFree)) return null;
       if (_busy.contains(video.id) || hasFilm && _films.contains(video.id)) continue;
       _queue.remove(video);
+      _pace.started();
       return video;
     }
     return null;
   }
 
   void _postpone(Video video, Object error) {
-    _problems[video.id] = '$error';
+    _problems[video.id] = reasonOf(error);
     _failed[video.id] = video;
   }
 
   Future<void> _load(Video video) async {
-    final id = video.id, loading = _active[id] = _Loading(video);
+    final id = video.id, loading = _active[id] = _Loading(video), isProbe = _pace.quiet != null;
     _busy.add(id);
     try {
       await _pause(_pace.turn());
@@ -344,15 +352,17 @@ class SoundLibrary extends ChangeNotifier {
       _attempts.remove(id);
       _isOffline = false;
       _refusals = 0;
-      _pace.succeeded();
+      _pace.succeeded(isProbe: isProbe);
     } on Metered {
       _dropFresh();
     } on WaitsForWifi catch (error) {
       if (_active[id] == loading) _postpone(video, error);
     } on Object catch (error) {
-      const AppLog('Downloads').error('$id: $error');
-      if (_active[id] == loading) _postpone(video, error);
       _isOffline = isOffline(error);
+      const log = AppLog('Downloads');
+      // Обрыв связи — не поломка: закачка продолжится сама.
+      _isOffline ? log.notice('$id: связь прервалась, $error') : log.error('$id: $error');
+      if (_active[id] == loading) _postpone(video, error);
       if (!_isOffline) _attempts.update(id, (count) => count + 1, ifAbsent: () => 1);
       _pace.failed(error);
       if (++_refusals >= _patience) _dropFresh();

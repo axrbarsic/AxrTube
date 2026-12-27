@@ -324,15 +324,18 @@ void main() {
       String? news;
       for (var i = 0; i < 180; i++) {
         at += gaps[i % gaps.length];
-        news = sense.add(at: at, build: 2000, raster: 5000, now: now) ?? news;
+        news = sense.add(at: at, cost: (wait: 1000, build: 2000, raster: 5000), now: now) ?? news;
       }
       return news;
     }
 
     test('частота экрана пишется один раз, рывки — не чаще раза в минуту', () {
       final sense = FrameSense(), now = DateTime(2026);
-      sense.add(at: at, build: 0, raster: 0, now: now);
-      expect(run(sense, [8333], now), 'экран 120 Гц, интерфейс 120 к/с: сборка 2.0 мс, отрисовка 5.0 мс');
+      sense.add(at: at, cost: (wait: 0, build: 0, raster: 0), now: now);
+      expect(
+        run(sense, [8333], now),
+        'экран 120 Гц, интерфейс 120 к/с: ожидание 1.0 мс, сборка 2.0 мс, отрисовка 5.0 мс',
+      );
       expect(run(sense, [8333], now), isNull);
       expect(run(sense, [8333, 16667], now), isNull);
       expect(

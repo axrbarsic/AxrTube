@@ -162,7 +162,7 @@ class DownloadStatusRow extends StatelessWidget {
           if (!overview.isMoving)
             Press(
               touch: Touch.act,
-              onTap: library.retry,
+              onTap: () => library.retry(isAsked: true),
               squeezes: false,
               child: Container(
                 height: 44,

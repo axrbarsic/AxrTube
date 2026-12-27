@@ -13,12 +13,20 @@ class DownloadPace {
   DateTime? _quietUntil;
   int _strikes = 0, _inRow = 0;
   DateTime _next = DateTime(0);
+  bool _isAsked = false;
 
   static const _together = 3;
 
-  /// Сколько загрузок может идти вместе с новой. Просьбе человека всегда есть место сверх новинок.
+  /// Человек сам попросил ролик или нажал «Повторить»: даже в тишину можно спросить YouTube один раз.
+  void asked() => _isAsked = true;
+
+  /// Загрузка началась: разрешение на неё потрачено, сколько бы роликов ни просили разом.
+  void started() => _isAsked = false;
+
+  /// Сколько загрузок может идти вместе с новой. Просьбе человека всегда есть место сверх новинок, но после
+  /// отказа молчит вся очередь: сотня роликов, спрошенных по одному, только продлевает запрет.
   int limit({required bool isFresh, required bool isFree}) {
-    if (quiet != null) return isFresh ? 0 : 1;
+    if (quiet != null) return _isAsked && !isFresh ? 1 : 0;
     if (!isFree || _strikes > 0) return 1;
     return isFresh ? _together : _together + 1;
   }
@@ -32,7 +40,10 @@ class DownloadPace {
   /// Через сколько браться за неудавшееся.
   Duration get retryIn => quiet ?? _again;
 
-  void succeeded() {
+  /// [isProbe]: ролик спросили уже после отказа, и YouTube ответил, значит, ждать больше незачем.
+  /// Начатое раньше ничего о запрете не говорит: его адреса получены до него.
+  void succeeded({bool isProbe = false}) {
+    if (isProbe) _quietUntil = null;
     _strikes = max(_strikes - 1, 0);
     _inRow = 0;
   }

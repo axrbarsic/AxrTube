@@ -41,6 +41,7 @@ class Sense {
     final now = DateTime.now();
     if (_playback.isNeeded) _playback.check(now, isOnScreen: _isOnScreen);
     // Осмотр обходит весь экран: посреди прокрутки он стоил бы кадра.
+    if (_isOnScreen) _frames.check(isBusy: _calm.isBusy, scene: () => 'на экране ${ScreenSense.look()?.title}');
     if (_isOnScreen && !_calm.isBusy && ++_count % _screenEvery == 0) _screen.check(now);
   }
 
@@ -49,6 +50,7 @@ class Sense {
     if (state != AppLifecycleState.paused) return;
     _isOnScreen = false;
     _screen.sleep();
+    _frames.sleep();
     Facts.shared?.sleep();
   }
 

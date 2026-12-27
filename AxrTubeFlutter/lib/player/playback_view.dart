@@ -50,8 +50,12 @@ extension PlaybackView on Playback {
   }
 
   /// Ролик играет из сети и вот-вот останется без запаса: закачкам пора уступить ему канал.
-  bool get needsNetwork =>
-      state.value.isPlaying && source?.info.isLive == false && !isFullyLoaded && supply < const Duration(seconds: 15);
+  bool get needsNetwork {
+    if (current == null || problem != null || isFullyLoaded || source?.info.isLive == true) return false;
+    // Открывающемуся ролику сеть нужнее всего: запаса у него ещё нет совсем.
+    if (isOpening || state.value.isLoading) return true;
+    return state.value.isPlaying && source != null && supply < const Duration(seconds: 15);
+  }
 
   Future<void> pause() async {
     if (isRepairing) return stopRepair();

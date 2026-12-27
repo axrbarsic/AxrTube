@@ -27,10 +27,12 @@ void main() {
   late Playback playback;
   late SavedMap memory;
   var refuses = false;
+  Object? refusal;
   var asked = <String>[];
 
   setUp(() {
     (folder, device, player, refuses, asked) = (temporaryFolder(), FakeDevice(), FakePlayer(), false, []);
+    refusal = null;
     memory = SavedMap(File('${folder.path}/settings'));
     final client = MockClient((request) async {
       if (refuses) return http.Response('', 403);
@@ -38,6 +40,7 @@ void main() {
     });
     library = SoundLibrary(Directory('${folder.path}/sounds'), device, client, (id) async {
       asked.add(id);
+      if (refusal case final error?) throw error;
       return sourceOf(id, size: 3);
     }, pause: (_) async {});
     playback = Playback(
@@ -123,6 +126,45 @@ void main() {
     expect(pace.quiet, null);
     pace.failed(const HttpFailure(403));
     expect(pace.quiet, const Duration(minutes: 10));
+  });
+
+  test('заподозрил робота — молчит вся очередь, а просьба человека проверяет, не отпустило ли', () async {
+    refusal = const Suspected();
+    device.unmetered = false;
+    for (var index = 0; index < 10; index++) {
+      library.download(video('v$index'));
+    }
+    await settle();
+    expect(asked, ['v0'], reason: 'остальные девять ждут, а не спрашивают по одному');
+    library.retry(isAsked: true);
+    await settle();
+    expect(asked, hasLength(2), reason: 'нажатие спрашивает один раз');
+    refusal = null;
+    library.retry(isAsked: true);
+    await settle();
+    expect(ids(), hasLength(10), reason: 'YouTube ответил, очередь пошла дальше');
+  });
+
+  test('после обрыва связи закачка берётся за дело, как только приложение снова на экране', () async {
+    refusal = const SocketException('Bad file descriptor');
+    library.download(video('a'));
+    await settle();
+    expect(library.problems['a'], 'Нет связи. Проверьте интернет и повторите.');
+    refusal = null;
+    library.wokeUp();
+    await settle();
+    expect(ids(), {'a'});
+  });
+
+  test('открывающемуся ролику закачки уступают сеть', () async {
+    expect(playback.needsNetwork, isFalse);
+    final opening = playback.open(video('a'));
+    expect(playback.needsNetwork, isTrue);
+    await opening;
+    player.say(const PlayerState(videoId: 'a', isLoading: true));
+    expect(playback.needsNetwork, isTrue);
+    await playback.close();
+    expect(playback.needsNetwork, isFalse);
   });
 
   test('просьба человека идёт первой и работает на любой сети', () async {
