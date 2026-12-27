@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../app/services.dart';
 import '../channel/channel.dart';
 import '../channel/relation_model.dart';
+import '../cinema/cinema_file.dart';
 import '../feed/video.dart';
 
 /// Канал, оценка и сохранение играющего ролика.
@@ -40,7 +41,7 @@ class WatchModel extends ChangeNotifier {
     if (_isClosed) return;
     // В боевом режиме сеть тратится только на звук: об оценке спросим, когда её поставят.
     final isCombat = _services.settings.combatMode, isSignedIn = _services.account.isSignedIn;
-    if (!isCombat) unawaited(_relation.show(isSignedIn ? video?.id : null));
+    if (!isCombat) unawaited(_relation.show(isSignedIn && !isCinema(video?.id) ? video?.id : null));
     // Подписки гостя лежат на телефоне, сети они не просят.
     if (!isSignedIn) {
       if (!_services.followed.isLoaded && !_services.followed.isLoading && _services.followed.problem == null) {
@@ -65,7 +66,7 @@ class WatchModel extends ChangeNotifier {
 
   Future<void> rate(Rating pressed) async {
     final id = video?.id;
-    if (id == null) return;
+    if (id == null || isCinema(id)) return;
     if (!_services.account.isSignedIn) return _services.toasts.show('Войдите, чтобы оценить видео');
     await _relation.show(id);
     await _relation.rate(pressed);

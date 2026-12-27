@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../cinema/cinema_file.dart';
 import '../youtube/source_resolver.dart';
 import 'playback_stats.dart';
 import 'receiver.dart';
@@ -198,7 +199,9 @@ class SystemPlayer implements Player {
         'mime': source.isHls ? 'application/x-mpegURL' : null,
         'title': source.info.title,
         'artist': source.info.channel,
-        'artwork': hasCover ? 'https://i.ytimg.com/vi/${source.info.videoId}/hqdefault.jpg' : null,
+        'artwork': hasCover && !isCinema(source.info.videoId)
+            ? 'https://i.ytimg.com/vi/${source.info.videoId}/hqdefault.jpg'
+            : null,
       });
 
   @override

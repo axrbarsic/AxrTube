@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../cinema/cinema_file.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../settings/settings.dart';
@@ -120,14 +121,15 @@ void openPlayerSettings(BuildContext context, CaptionsModel captions) {
             value: playback.isSoundOnly,
             onChanged: (isOn) => unawaited(playback.setPicture(isOn: !isOn)),
           ),
-        _Row(
-          icon: Icons.format_quote,
-          title: 'Текст видео',
-          opensMore: true,
-          onTap: () => then((context) {
-            if (playback.current case final video?) openTranscript(context, video);
-          }),
-        ),
+        if (!isCinema(playback.current?.id))
+          _Row(
+            icon: Icons.format_quote,
+            title: 'Текст видео',
+            opensMore: true,
+            onTap: () => then((context) {
+              if (playback.current case final video?) openTranscript(context, video);
+            }),
+          ),
         _Row(
           icon: Icons.bar_chart,
           title: 'Статистика для сисадминов',
@@ -199,23 +201,28 @@ void _openQuality(BuildContext context) => unawaited(
 void _openSounds(BuildContext context) => unawaited(
   _open(context, title: 'Звуковая дорожка', (sheet) {
     final services = Scope.of(sheet), settings = services.settings;
+    final isFilm = isCinema(services.playback.current?.id);
     void choose(String? language) {
-      settings.soundLanguage = language;
+      // Номер озвучки годится только этому фильму, язык — всем роликам.
+      language != null && isFilm
+          ? unawaited(services.playback.player.setSound(language))
+          : settings.soundLanguage = language;
       Navigator.of(sheet).pop();
     }
 
     return [
-      _Row.choice(
-        'Русский, если есть',
-        note: 'Иначе оригинал',
-        isChosen: settings.soundLanguage == null,
-        onTap: () => choose(null),
-      ),
+      if (!isFilm)
+        _Row.choice(
+          'Русский, если есть',
+          note: 'Иначе оригинал',
+          isChosen: settings.soundLanguage == null,
+          onTap: () => choose(null),
+        ),
       for (final track in services.playback.state.value.sounds)
         _Row.choice(
           track.name,
           note: track.isOriginal ? 'Оригинал' : null,
-          isChosen: settings.soundLanguage == track.language,
+          isChosen: isFilm ? track.isSelected : settings.soundLanguage == track.language,
           onTap: () => choose(track.language),
         ),
     ];

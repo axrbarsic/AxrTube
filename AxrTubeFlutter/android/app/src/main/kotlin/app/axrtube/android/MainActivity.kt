@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import app.axrtube.android.air.AirChannel
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
+import app.axrtube.android.film.FilmChannel
 import app.axrtube.android.streams.StreamChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
     private var effects: EffectChannel? = null
     private var beacon: BeaconChannel? = null
     private var air: AirChannel? = null
+    private var films: FilmChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -79,12 +81,13 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("Другого способа у FlutterActivity нет")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (films?.answer(requestCode, resultCode, data) == true) return
         @Suppress("DEPRECATION")
         if (!files.answer(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        if (air?.answered(requestCode) == true) return
+        if (air?.answered(requestCode) == true || films?.answered(requestCode) == true) return
         if (!voice.answered(requestCode, grantResults)) super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -111,6 +114,7 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
         EventChannel(messenger, "axrtube/beacon").setStreamHandler(BeaconChannel(applicationContext).also { beacon = it })
         air = AirChannel(this, messenger)
+        films = FilmChannel(this, messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -131,6 +135,8 @@ class MainActivity : FlutterActivity() {
         beacon = null
         air?.close()
         air = null
+        films?.close()
+        films = null
         effects?.release()
         effects = null
         player?.disconnect()

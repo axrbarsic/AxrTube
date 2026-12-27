@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../cinema/cinema_file.dart';
 import '../core/json.dart';
 import '../player/playback.dart';
 import '../youtube/client_profile.dart';
@@ -67,7 +68,9 @@ class EndCardsModel extends ChangeNotifier {
   void _changed() {
     final id = _playback.current?.id;
     // Сам ролик важнее: спрашиваем, когда он уже нашёлся.
-    if (id == null || id == _videoId || _playback.source == null || _playback.settings.combatMode) return;
+    if (id == null || isCinema(id) || id == _videoId || _playback.source == null || _playback.settings.combatMode) {
+      return;
+    }
     _videoId = id;
     _cards = const [];
     unawaited(_load(id));

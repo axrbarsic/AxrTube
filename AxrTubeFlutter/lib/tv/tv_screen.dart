@@ -33,6 +33,18 @@ class _TvScreenState extends State<TvScreen> {
   Timer? _hiding, _waiting;
   bool _isAwake = false, _hasBar = false;
 
+  /// Сколько раз подряд повторилась удержанная кнопка.
+  int _held = 0;
+
+  /// Двухчасовой фильм по 10 секунд не перемотать: чем дольше держат кнопку, тем шире шаг.
+  static Duration _strideOf(int held) =>
+      _step *
+      (held < 5
+          ? 1
+          : held < 15
+          ? 3
+          : 6);
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +89,8 @@ class _TvScreenState extends State<TvScreen> {
   KeyEventResult _pressed(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey, isFirst = event is KeyDownEvent;
+    _held = isFirst ? 0 : _held + 1;
+    final stride = _strideOf(_playback.length > const Duration(minutes: 20) ? _held : 0);
     final hadStopped = widget.services.tvHost.hasStopped;
     widget.services.tvHost.touch();
     // Человек у экрана: ждём телефон заново.
@@ -100,9 +114,9 @@ class _TvScreenState extends State<TvScreen> {
           ? _playback.retry()
           : _playback.toggle();
     } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.mediaRewind) {
-      work = _playback.skip(-_step);
+      work = _playback.skip(-stride);
     } else if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.mediaFastForward) {
-      work = _playback.skip(_step);
+      work = _playback.skip(stride);
     } else if (key == LogicalKeyboardKey.mediaTrackNext) {
       work = isFirst ? _playback.next() : null;
     } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {

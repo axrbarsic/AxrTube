@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../cinema/cinema_file.dart';
 import '../core/saved_map.dart';
 import '../downloads/saved_sound.dart';
 import '../journal/journal.dart';
@@ -58,6 +59,7 @@ class Transcripts {
   void allowOnce() => _source.allowOnce();
 
   Future<List<Cue>> of(String videoId) async {
+    if (isCinema(videoId)) return const [];
     if (_recent[videoId] case final known?) return known;
     final offline = _saved(videoId)?.readCues() ?? const [];
     final List<Cue> cues =

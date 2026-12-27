@@ -15,6 +15,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import app.axrtube.android.film.FilmTracks
 import app.axrtube.android.streams.StreamFill
 import io.flutter.embedding.engine.renderer.FlutterRenderer
 import io.flutter.plugin.common.EventChannel
@@ -80,7 +81,7 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
             }
             "speed" -> player.setPlaybackSpeed((call.arguments as Number).toFloat())
             "quality" -> MediaTracks.limit(player, (call.arguments as Number?)?.toInt())
-            "sound" -> MediaTracks.prefer(player, call.arguments as String?)
+            "sound" -> if (!FilmTracks.choose(player, call.arguments as String?)) MediaTracks.prefer(player, call.arguments as String?)
             "stop" -> {
                 player.stop()
                 player.clearMediaItems()
@@ -157,7 +158,7 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
                 "traffic" to Traffic.bytes,
                 "stats" to StreamStats.map(),
                 "pictures" to MediaTracks.pictures(player.currentTracks),
-                "sounds" to MediaTracks.sounds(player.currentTracks),
+                "sounds" to if (FilmTracks.isFilm(player)) FilmTracks.sounds(player.currentTracks) else MediaTracks.sounds(player.currentTracks),
                 "error" to player.playerError?.let(PlaybackException::getErrorCodeName),
             ),
         )

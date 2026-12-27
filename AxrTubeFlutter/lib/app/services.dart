@@ -9,6 +9,9 @@ import '../account/device_sign_in.dart';
 import '../account/profile.dart';
 import '../channel/channels.dart';
 import '../channel/followed.dart';
+import '../cinema/cinema.dart';
+import '../cinema/cinema_file.dart';
+import '../cinema/cinema_link.dart';
 import '../core/calm.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
@@ -42,16 +45,16 @@ import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
 import '../settings/settings.dart';
+import '../transcript/phone_translator.dart';
+import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
-import '../transcript/phone_translator.dart';
-import '../transcript/transcripts.dart';
-import '../watch/watch_reports.dart';
-import '../watch/watch_time.dart';
 import '../watch/comments.dart';
 import '../watch/watch_page.dart';
+import '../watch/watch_reports.dart';
+import '../watch/watch_time.dart';
 import '../youtube/innertube.dart';
 import '../youtube/source_resolver.dart';
 import 'pages.dart';
@@ -109,10 +112,13 @@ class Services {
     saves = Saves(feeds, library, account, memory, toasts)
       ..wantsPicture = () async => !settings.isSoundOnly(isMetered: !await device.isUnmetered());
     tv = TvPlayer(player);
+    cinema = Cinema(const SystemCinemaLink(), file('cinema'), hash: device.sha256, keyOf: () => profile.key);
     playback = Playback(
       player: tv,
       resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => tv.isOn
           ? tv.sourceOf(id)
+          : isCinema(id)
+          ? cinema.source(id)
           : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded),
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
@@ -216,6 +222,9 @@ class Services {
   late final FreshSounds fresh;
   late final Playback playback;
 
+  /// Фильмы из файлов на телефоне.
+  late final Cinema cinema;
+
   /// Плеер, который умеет играть и на телевизоре.
   late final TvPlayer tv;
 
@@ -247,7 +256,7 @@ class Services {
   }
 
   /// Один на Wi-Fi и Bluetooth: иначе у телевизора было бы два хозяина.
-  late final tvHost = TvHost(playback, comeForward: device.comeForward);
+  late final tvHost = TvHost(playback, comeForward: device.comeForward, cinema: cinema);
 
   void _meetNeighbours(Directory folder) {
     final near = neighbours = Neighbourhood(
@@ -280,6 +289,7 @@ class Services {
 
   /// YouTube не дал похожих роликов: ищем их по названию.
   Future<WatchPage> _pageOf(String id) async {
+    if (isCinema(id)) return const WatchPage();
     final page = await watchPages.of(id), title = playback.current?.title ?? '';
     if (page.related.isNotEmpty || title.isEmpty || playback.current?.id != id) return page;
     try {

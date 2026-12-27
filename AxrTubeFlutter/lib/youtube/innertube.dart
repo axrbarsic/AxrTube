@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../cinema/cinema_file.dart';
 import '../core/json.dart';
 import 'client_profile.dart';
 import 'errors.dart';
@@ -86,6 +87,7 @@ class InnerTube {
 
   /// Ответ о ролике целиком; с [account] он привязан к аккаунту.
   Future<Json> playerAnswer(String videoId, ClientProfile client, {String? account}) async {
+    if (isCinema(videoId)) throw const Unavailable('Это файл с телефона, а не ролик YouTube');
     final stranger = _visitor == null;
     final timestamp = client.timestamp ? await _signatureTimestamp() : null;
     final playback = {if (client.html5) 'html5Preference': 'HTML5_PREF_WANTS', 'signatureTimestamp': ?timestamp};

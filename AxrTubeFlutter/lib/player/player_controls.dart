@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import '../channel/channel.dart';
+import '../cinema/cinema_file.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
-import 'playback.dart';
 import '../tv/tv_button.dart';
+import 'playback.dart';
 import 'receiver_button.dart';
 import 'seek_bar.dart';
 import 'skip_button.dart';
@@ -249,19 +250,21 @@ class PlayerControls extends StatelessWidget {
     return Row(
       spacing: 8,
       children: [
-        pill(
-          rating == Rating.like ? Icons.thumb_up : Icons.thumb_up_outlined,
-          'Нравится',
-          () => actions.rate(Rating.like),
-          title: playback.page?.likes ?? 'Нравится',
-        ),
-        pill(
-          rating == Rating.dislike ? Icons.thumb_down : Icons.thumb_down_outlined,
-          'Не нравится',
-          () => actions.rate(Rating.dislike),
-        ),
-        pill(Icons.comment_outlined, 'Комментарии', actions.comments, title: 'Комментарии'),
-        pill(Icons.ios_share, 'Поделиться', actions.share, title: 'Поделиться'),
+        if (!isCinema(playback.current?.id)) ...[
+          pill(
+            rating == Rating.like ? Icons.thumb_up : Icons.thumb_up_outlined,
+            'Нравится',
+            () => actions.rate(Rating.like),
+            title: playback.page?.likes ?? 'Нравится',
+          ),
+          pill(
+            rating == Rating.dislike ? Icons.thumb_down : Icons.thumb_down_outlined,
+            'Не нравится',
+            () => actions.rate(Rating.dislike),
+          ),
+          pill(Icons.comment_outlined, 'Комментарии', actions.comments, title: 'Комментарии'),
+          pill(Icons.ios_share, 'Поделиться', actions.share, title: 'Поделиться'),
+        ],
         const Spacer(),
         pill(Icons.playlist_play, 'Далее', actions.upNext, title: 'Далее'),
       ],

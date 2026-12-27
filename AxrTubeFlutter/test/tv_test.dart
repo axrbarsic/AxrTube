@@ -275,6 +275,24 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(tv.player.seeks, [const Duration(seconds: 110)]);
+    playback.state.value = PlayerState(
+      videoId: 'a',
+      isPlaying: true,
+      position: const Duration(seconds: 100),
+      duration: const Duration(hours: 2),
+    );
+    final before = tv.player.seeks.length;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    for (var turn = 0; turn < 20; turn++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    final steps = [
+      for (var at = before + 1; at < tv.player.seeks.length; at++)
+        (tv.player.seeks[at] - tv.player.seeks[at - 1]).inSeconds.abs(),
+    ];
+    expect(tv.player.seeks.last - const Duration(seconds: 100), greaterThanOrEqualTo(const Duration(seconds: 60)));
+    expect(steps, isNotEmpty);
     expect(find.text('Ролик a'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();

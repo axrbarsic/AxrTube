@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/services.dart';
+import '../cinema/cinema_details.dart';
+import '../cinema/cinema_file.dart';
 import '../look/look.dart';
 import '../transcript/captions_model.dart';
 import '../transcript/spoken_view.dart';
@@ -215,14 +217,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                WatchDetails(
-                  model: _model,
-                  onDescription: () => _show(_Panel.description),
-                  onComments: () => _show(_Panel.comments),
-                  onSpoken: () => _show(_Panel.spoken),
-                  isCovered: _panel == _Panel.spoken,
-                  isTight: isTight,
-                ),
+                if (isCinema(_playback.current?.id))
+                  CinemaDetails(playback: _playback)
+                else
+                  WatchDetails(
+                    model: _model,
+                    onDescription: () => _show(_Panel.description),
+                    onComments: () => _show(_Panel.comments),
+                    onSpoken: () => _show(_Panel.spoken),
+                    isCovered: _panel == _Panel.spoken,
+                    isTight: isTight,
+                  ),
                 _slide(isShown: _panel == _Panel.description, child: _description),
                 _slide(isShown: _panel == _Panel.comments, child: _comments),
               ],

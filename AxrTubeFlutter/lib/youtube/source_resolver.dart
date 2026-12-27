@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+import '../cinema/cinema_file.dart';
 import 'client_profile.dart';
 import 'errors.dart';
 import 'innertube.dart';
@@ -30,7 +31,10 @@ class PlayableSource {
   final bool isKept;
 
   /// Записанный ролик из сети: его можно хранить на телефоне. Эфир и готовые файлы — нет.
-  bool get canKeep => !info.isLive && !url.isScheme('file');
+  bool get canKeep => !info.isLive && !url.isScheme('file') && !isCinema(info.videoId);
+
+  /// Фильм, который телевизор читает с телефона.
+  static const cinema = 'axrfilm';
 
   /// Картинки здесь нет: скачан или взят из кэша только звук.
   bool get isSound =>
@@ -43,6 +47,8 @@ class PlayableSource {
   String get kind =>
       '${isSound ? 'звук' : 'видео'} ${url.path.startsWith('/tv/')
           ? 'на телевизоре'
+          : url.isScheme(cinema)
+          ? 'из файла на телефоне'
           : url.isScheme('file')
           ? 'с телефона'
           : isKept

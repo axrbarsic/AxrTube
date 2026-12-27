@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../app/services.dart';
+import '../cinema/cinema_file.dart';
 import 'air.dart';
 import 'tv_air.dart';
 
@@ -52,6 +53,12 @@ extension TvLink on Services {
   bool get _isAway => WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
 
   void watchTv() {
+    void check() {
+      if (!tv.isOn || !isCinema(playback.current?.id)) cinema.stopLending();
+    }
+
+    tv.addListener(check);
+    playback.addListener(check);
     tv
       ..isAway = (() => _isAway)
       ..current = (() => playback.current)
@@ -60,7 +67,9 @@ extension TvLink on Services {
         return now == null ? const [] : [...queue.videos.skip(now + 1)];
       }
       ..hand = (memory['hand'] ??= _newHand()) as String
+      ..lendFilm = cinema.lend
       ..onTaken = () {
+        cinema.leaveLending();
         unawaited(playback.close());
         toasts.show('Телевизором теперь управляет другой телефон');
       }

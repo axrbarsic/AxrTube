@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -14,6 +15,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -45,6 +47,7 @@ class PlaybackService : MediaSessionService() {
         clock.postDelayed(watch, 1000)
         val player = ExoPlayer.Builder(this, SoundTapRenderers(this))
             .setMediaSourceFactory(OpeningSources(this))
+            .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(roomForBuffer()).build())
             // Второй аргумент: уступать звонкам и навигатору.
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true,
@@ -68,6 +71,11 @@ class PlaybackService : MediaSessionService() {
         )
         return MediaSession.Builder(this, QueuePlayer(player)).setCallback(Opening).setSessionActivity(screen).build()
     }
+
+    /** Фильму в высоком качестве обычный запас в 140 МБ занял бы всю память телевизора. Телефону он не мешает. */
+    private fun roomForBuffer(): Int =
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) (Runtime.getRuntime().maxMemory() / 3).toInt().coerceAtMost(64 shl 20)
+        else C.LENGTH_UNSET
 
     /** Плеер заводит только само приложение. Системе и наушникам после закрытия оживлять его незачем. */
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =

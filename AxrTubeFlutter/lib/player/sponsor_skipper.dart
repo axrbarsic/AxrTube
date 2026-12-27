@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../cinema/cinema_file.dart';
 import '../feed/video.dart';
 import '../settings/settings.dart';
 import 'sponsors.dart';
@@ -34,7 +35,12 @@ class SponsorSkipper extends ChangeNotifier {
     offer = null;
     _passed.clear();
     notifyListeners();
-    if (video == null || !_settings.skipsSponsors || _settings.sponsorExceptions.containsKey(video.channelId)) return;
+    if (video == null ||
+        isCinema(video.id) ||
+        !_settings.skipsSponsors ||
+        _settings.sponsorExceptions.containsKey(video.channelId)) {
+      return;
+    }
     final found = await _find(video.id, {
       for (final kind in SponsorKind.values)
         if (_settings.sponsorAction(kind) != SponsorAction.nothing) kind,

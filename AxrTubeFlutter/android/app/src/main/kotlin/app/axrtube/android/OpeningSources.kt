@@ -10,6 +10,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import app.axrtube.android.film.FilmExtractors
+import app.axrtube.android.film.FilmSource
+import app.axrtube.android.film.FilmTalk
 import app.axrtube.android.streams.StreamCache
 import app.axrtube.android.streams.StreamKeys
 
@@ -25,6 +28,10 @@ class OpeningSources(
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         val extras = mediaItem.requestMetadata.extras
         if (extras?.getBoolean(YouTubeData.KEEP) == true) return kept(mediaItem)
+        // Фильм с телефона: адреса YouTube и кэш просмотра тут ни при чём.
+        if (mediaItem.localConfiguration?.uri?.scheme == FilmTalk.SCHEME) {
+            return ProgressiveMediaSource.Factory({ FilmSource() }, FilmExtractors).createMediaSource(mediaItem)
+        }
         val picture = usual.createMediaSource(mediaItem)
         val sound = extras?.getString(YouTubeData.SOUND) ?: return picture
         val item = MediaItem.Builder().setMediaId(mediaItem.mediaId).setUri(sound).build()

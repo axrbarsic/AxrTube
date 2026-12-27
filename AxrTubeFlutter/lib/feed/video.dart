@@ -1,3 +1,5 @@
+import '../cinema/cinema_file.dart';
+
 /// Ролик в ленте.
 class Video {
   const Video({
@@ -70,12 +72,12 @@ class Video {
   Uri _cover(String name) => Uri.parse('https://i.ytimg.com/vi/$id/$name.jpg');
 
   /// От большей к меньшей: крупная есть не у каждого ролика.
-  List<Uri> get covers => isPlaylist
+  List<Uri> get covers => isPlaylist || isCinema(id)
       ? [?picture]
       : [?picture, _cover('hq720'), _cover('sddefault'), _cover('hqdefault'), _cover('mqdefault')];
 
   /// Обложка карточки боевого режима: около 14 КБ.
-  List<Uri> get lightCovers => isPlaylist ? [?picture] : [_cover('mqdefault'), _cover('hqdefault')];
+  List<Uri> get lightCovers => isPlaylist || isCinema(id) ? [?picture] : [_cover('mqdefault'), _cover('hqdefault')];
 
   Uri get link => Uri.parse('https://www.youtube.com/watch?v=$id');
 

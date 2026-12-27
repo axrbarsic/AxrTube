@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../cinema/cinema_file.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../player/player.dart';
@@ -48,6 +49,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   /// Пульт забрал другой телефон.
   void Function()? onTaken;
 
+  /// Открывает телевизору файл с этого телефона и говорит, где его взять.
+  Future<Map<String, Object?>> Function(String id, TellTv ask)? lendFilm;
+
   /// Имя этого телефона для телевизора: случайное, живёт, пока стоит приложение.
   String hand = '';
 
@@ -89,8 +93,8 @@ class TvPlayer extends ChangeNotifier implements Player {
   }
 
   /// `true` — подхватили то, что на телевизоре уже идёт ([picksUp]). Иначе свой ролик надо открыть заново:
-  /// он пойдёт на телевизор.
-  Future<bool> connect(TellTv send, {bool picksUp = false}) async {
+  /// он пойдёт на телевизор. [showsOwn]: он вот-вот откроется, чужое подхватывать незачем.
+  Future<bool> connect(TellTv send, {bool picksUp = false, bool showsOwn = false}) async {
     Future<Object?> tell(Map<String, Object?> order) => send({...order, 'hand': hand});
 
     _log.notice('[tv] выбран телевизор с AxrTube');
@@ -108,7 +112,7 @@ class TvPlayer extends ChangeNotifier implements Player {
     _report();
     notifyListeners();
     await _phone.stop();
-    if (picksUp || video == null) await _order({'do': 'take'});
+    if (picksUp || video == null && !showsOwn) await _order({'do': 'take'});
     final hasPicked = _stage == ReceiverStage.playing && _news.video != null && !_news.isEnded;
     // Экраны должны узнать о телевизоре раньше, чем ролик откроют заново.
     await Future<void>.delayed(Duration.zero);
@@ -218,10 +222,14 @@ class TvPlayer extends ChangeNotifier implements Player {
     await _send(source.info.videoId, start);
   }
 
-  Future<void> _send(String videoId, Duration start) {
+  Future<void> _send(String videoId, Duration start) async {
+    final tell = _tell, film = isCinema(videoId) && tell != null ? await lendFilm?.call(videoId, tell) : null;
     final video = current();
+    // Пока соединялись, человек выбрал другое.
+    if (film != null && video?.id != videoId) return;
     return _order({
-      'do': 'open',
+      'do': film == null ? 'open' : 'film',
+      'film': ?film,
       if (_claims) 'claims': true,
       'video': video != null && video.id == videoId ? video.toMap() : {'id': videoId},
       'at': start.inMilliseconds,
@@ -256,6 +264,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   Future<void> setQuality(int? height) async => isOn ? null : await _phone.setQuality(height);
   @override
   Future<void> setSound(String? language) async {
+    if (language != null && language.startsWith('#')) {
+      return isOn ? _order({'do': 'sound', 'language': language}) : _phone.setSound(language);
+    }
     final isNew = language != _sound;
     _sound = language;
     if (!isOn) return _phone.setSound(language);
@@ -277,6 +288,8 @@ class TvPlayer extends ChangeNotifier implements Player {
 
   @override
   void dispose() {
+    // Ответ телевизора ещё может прийти: слушать его уже некому.
+    _tell = null;
     _timer?.cancel();
     unawaited(_hearing.cancel());
     unawaited(_states.close());

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../cinema/cinema.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../player/playback.dart';
@@ -8,11 +9,14 @@ import 'tv_news.dart';
 /// Приложение на телевизоре: исполняет просьбы телефона и рассказывает, что на экране.
 /// Ролик дальше играет сам, телефон может уснуть.
 class TvHost {
-  TvHost(this._playback, {this._comeForward});
+  TvHost(this._playback, {this._comeForward, this._cinema});
 
   static const _log = AppLog('TV');
 
   final Playback _playback;
+
+  /// Фильмы с телефона.
+  final Cinema? _cinema;
 
   /// На телевизоре могла включиться заставка.
   final Future<void> Function()? _comeForward;
@@ -45,7 +49,8 @@ class TvHost {
     final hand = order['hand'] as String? ?? '', what = order['do'];
     if (what != 'look') {
       // Прежние версии приложения пульт не просят, а сразу присылают ролик.
-      if (what == 'take' || what == 'open' && (order['claims'] == true || hand.isEmpty)) {
+      if (what == 'take' ||
+          (what == 'open' || what == 'film' || what == 'net') && (order['claims'] == true || hand.isEmpty)) {
         if (_holder != hand) _log.notice('[tv] пульт взял ${_holder == null ? '' : 'другой '}телефон');
         _holder = hand;
       }
@@ -56,6 +61,7 @@ class TvHost {
     if (what == 'stop') _holder = null;
     return {
       ..._answer(hand),
+      if (what == 'net') ...{'net': _cinema?.net, 'netProblem': _cinema?.netProblem},
       if (what == 'take') 'next': [for (final one in _upcoming.take(50)) one.toMap()],
     };
   }
@@ -86,10 +92,18 @@ class TvHost {
           }
           when video['id'] is String:
         _speak(order['language']);
+        _cinema?.closeNet();
         _open(Video.fromMap(video), Duration(milliseconds: at), [
           for (final one in next)
             if (one case final Map<String, Object?> map when map['id'] is String) Video.fromMap(map),
         ]);
+      case {'do': 'net'}:
+        if (_cinema case final cinema?) unawaited(cinema.openNet(isFresh: order['fresh'] == true));
+      case {'do': 'film', 'video': final Map<String, Object?> video, 'at': final int at, 'film': final Object film}
+          when video['id'] is String:
+        final isOurs = await _cinema?.accept(video['id']! as String, film) ?? false;
+        if (!isOurs) return false;
+        _open(Video.fromMap(video), Duration(milliseconds: at), const []);
       case {'do': 'play'}:
         await _comeForward?.call();
         if (_playback.problem != null) {
@@ -107,6 +121,7 @@ class TvHost {
         _speak(order['language']);
       case {'do': 'stop'}:
         await _playback.close();
+        _cinema?.closeNet();
       default:
         return false;
     }
@@ -114,7 +129,11 @@ class TvHost {
   }
 
   void _speak(Object? language) {
-    if (language is String) _playback.settings.soundLanguage = language;
+    if (language is String && language.startsWith('#')) {
+      unawaited(_playback.player.setSound(language));
+    } else if (language is String) {
+      _playback.settings.soundLanguage = language;
+    }
   }
 
   void _open(Video video, Duration at, List<Video> next) {

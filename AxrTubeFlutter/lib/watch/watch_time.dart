@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../cinema/cinema_file.dart';
 import '../player/playback.dart';
 import '../settings/settings.dart';
 import '../youtube/player_info.dart';
@@ -42,7 +43,9 @@ class WatchTime {
     if (id == _visit?.video) return;
     unawaited(checkpoint());
     _wasPlaying = false;
-    _visit = id == null || !_settings.keepsHistory || _isElsewhere ? null : _Visit(id, _reports.links(id));
+    _visit = id == null || isCinema(id) || !_settings.keepsHistory || _isElsewhere
+        ? null
+        : _Visit(id, _reports.links(id));
   }
 
   void _moved() {

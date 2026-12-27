@@ -1,0 +1,150 @@
+import 'dart:async';
+
+import '../core/saved_map.dart';
+import '../journal/journal.dart';
+import '../youtube/errors.dart';
+import '../youtube/player_info.dart';
+import '../youtube/source_resolver.dart';
+import 'cinema_file.dart';
+import 'cinema_link.dart';
+import 'veil.dart';
+
+/// Фильмы с телефона: какие выбраны, откуда их играть и как отдать телевизору.
+class Cinema {
+  Cinema(
+    this._link,
+    this._shelf, {
+    required this._hash,
+    required this._keyOf,
+    this._pause = const Duration(milliseconds: 700),
+  });
+
+  static const _log = AppLog('Cinema');
+  static const _remembered = 50, _turns = 35;
+
+  final CinemaLink _link;
+  final SavedMap _shelf;
+  final Future<String> Function(String text) _hash;
+  final String? Function() _keyOf;
+  final Duration _pause;
+
+  Veil get _veil => switch (_keyOf()) {
+    final key? => Veil(key, _hash),
+    _ => throw const Unavailable('Войдите в один аккаунт на телефоне и телевизоре'),
+  };
+
+  // MARK: Телефон
+
+  bool _isLending = false;
+
+  Future<CinemaFile?> pick() async {
+    final about = await _link.pick();
+    if (about == null) return null;
+    final file = await CinemaFile.of(about, _hash);
+    if (_shelf.keys.length >= _remembered && _shelf[file.id] == null) _shelf[_shelf.keys.first] = null;
+    _shelf[file.id] = file.toMap();
+    return file;
+  }
+
+  CinemaFile _file(String id) =>
+      CinemaFile.read(id, _shelf[id]) ?? (throw const Unavailable('Этот файл лежит на другом телефоне'));
+
+  /// Просит телевизор открыть свою сеть, входит в неё и открывает файл. В ответе — всё, что нужно телевизору.
+  Future<Map<String, Object?>> lend(String id, Future<Object?> Function(Map<String, Object?> order) ask) async {
+    final file = _file(id), veil = _veil, net = await _net(veil, ask);
+    _isLending = true;
+    final place = await _link.lend({...net, 'uri': file.uri, 'title': file.title});
+    _log.notice('[film] телефон в сети телевизора, частота ${place['frequency']}');
+    return veil.hide({'address': place['address'], 'port': place['port'], 'key': place['key']});
+  }
+
+  Future<Map<String, Object?>> _net(Veil veil, Future<Object?> Function(Map<String, Object?> order) ask) async {
+    for (var turn = 0; turn < _turns; turn++) {
+      final answer = await ask({'do': 'net', 'claims': true, if (turn == 0) 'fresh': true});
+      if (answer is! Map) {
+        throw const Unavailable('Телевизор не ответил. Проверьте, что AxrTube на нём обновлён');
+      }
+      if (answer['netProblem'] case final String reason) throw Unavailable('Прямая связь не открылась: $reason');
+      if (await veil.open(answer['net']) case final net?) return net;
+      await Future<void>.delayed(_pause);
+    }
+    throw const Unavailable('Телевизор не открыл прямую связь');
+  }
+
+  /// Фильм больше не нужен.
+  void stopLending() {
+    if (!_isLending) return;
+    _isLending = false;
+    unawaited(_link.unlend());
+  }
+
+  /// Пульт забрал другой телефон, а фильм по-прежнему читается отсюда: раздача кончится сама.
+  void leaveLending() => _isLending = false;
+
+  // MARK: Телевизор
+
+  final _tickets = <String, Uri>{};
+  Map<String, Object?>? net;
+  String? netProblem;
+  bool _isOpening = false;
+
+  /// Ответа не ждут: телефон спросит ещё раз. С [isFresh] прежней сети не верим: система могла её закрыть.
+  Future<void> openNet({bool isFresh = false}) async {
+    if (_isOpening || net != null && !isFresh) return;
+    _isOpening = true;
+    net = null;
+    netProblem = null;
+    try {
+      final about = await _link.host();
+      net = await _veil.hide({for (final MapEntry(:key, :value) in about.entries) '$key': value});
+      _log.notice('[film] сеть телевизора открыта, частота роутера ${about['frequency']}');
+    } on Unavailable catch (error) {
+      netProblem = error.message;
+      _log.error('[film] сеть не открылась: ${error.message}');
+    } finally {
+      _isOpening = false;
+    }
+  }
+
+  /// `false`, если просьба не от своего телефона.
+  Future<bool> accept(String id, Object? hidden) async {
+    if (await _veil.open(hidden) case {
+      'address': final String address,
+      'port': final int port,
+      'key': final String key,
+    }) {
+      _tickets
+        ..clear()
+        ..[id] = Uri(scheme: PlayableSource.cinema, host: address, port: port, path: '/$key');
+      return true;
+    }
+    return false;
+  }
+
+  void closeNet() {
+    if (net == null) return;
+    net = null;
+    _tickets.clear();
+    unawaited(_link.unhost());
+  }
+
+  // MARK: Плеер
+
+  PlayableSource source(String id) {
+    final uri = _tickets[id] ?? Uri.parse(_file(id).uri), file = CinemaFile.read(id, _shelf[id]);
+    return PlayableSource(
+      info: PlayerInfo(
+        videoId: id,
+        title: file?.title ?? '',
+        channel: '',
+        duration: file?.duration ?? Duration.zero,
+        isLive: false,
+        hls: null,
+        formats: const [],
+      ),
+      url: uri,
+      agent: '',
+      isHls: false,
+    );
+  }
+}
