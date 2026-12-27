@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private var effects: EffectChannel? = null
+    private var beacon: BeaconChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -104,6 +105,7 @@ class MainActivity : FlutterActivity() {
         QueuePlayer.turn = { commands.invokeMethod("turn", it) }
         MethodChannel(messenger, "axrtube/streams").setMethodCallHandler(StreamChannel(applicationContext))
         EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
+        EventChannel(messenger, "axrtube/beacon").setStreamHandler(BeaconChannel(applicationContext).also { beacon = it })
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -116,6 +118,8 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         QueuePlayer.turn = null
+        beacon?.onCancel(null)
+        beacon = null
         effects?.release()
         effects = null
         player?.disconnect()

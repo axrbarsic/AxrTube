@@ -28,6 +28,8 @@ import '../journal/journal.dart';
 import '../journal/metered_client.dart';
 import '../look/picture_store.dart';
 import '../look/toast.dart';
+import '../neighbours/beacon.dart';
+import '../neighbours/neighbourhood.dart';
 import '../player/background_pause.dart';
 import '../player/kept_streams.dart';
 import '../player/next_ahead.dart';
@@ -165,6 +167,7 @@ class Services {
     services.library.resume();
     unawaited(services.streams.setLimit(services.settings.streamLimit));
     services.background = BackgroundPause(services.playback, services.settings);
+    services._meetNeighbours(Directory('${folder.path}/sounds'));
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.profile.load());
@@ -203,6 +206,9 @@ class Services {
   late final WatchTime watchTime;
   late final NextAhead nextAhead;
   late final BackgroundPause background;
+
+  /// В проверках соседей нет.
+  Neighbourhood? neighbours;
   late final Sense sense;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
@@ -218,6 +224,26 @@ class Services {
       wasSignedIn = account.isSignedIn;
       shelf.forgetEverything();
     });
+  }
+
+  void _meetNeighbours(Directory folder) {
+    final near = neighbours = Neighbourhood(
+      library: library,
+      beacon: const SystemBeacon(),
+      // Свой клиент: обмен внутри дома не идёт в счёт трафика плеера.
+      client: http.Client(),
+      folder: folder,
+      freeSpace: device.freeSpace,
+      hash: device.sha256,
+      keyOf: () => profile.key,
+      isAllowed: () async => settings.sharesDownloads && await device.isUnmetered(),
+      isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
+      system: Platform.isIOS ? 'iPhone' : 'Android',
+    );
+    void refresh() => unawaited(near.refresh());
+    settings.addListener(refresh);
+    profile.addListener(refresh);
+    refresh();
   }
 
   void _heard(String id) {

@@ -17,6 +17,7 @@ class DownloadOverview {
     required this.isMoving,
     required this.status,
     this.isHushed = false,
+    this.names,
   });
 
   /// `null`, когда всё уже скачано.
@@ -25,6 +26,8 @@ class DownloadOverview {
     if (waiting.isEmpty) return null;
     final ready = library.count, speed = library.speed, problems = library.problems.values.toSet();
     final done = ready + library.started, quiet = library.quietUntil;
+    final names = library.helpers.names, helpers = library.helpers;
+    final isTheirs = waiting.every((video) => library.isNews(video.id) && helpers.takes(video.id));
     final status = switch (problems) {
       _ when library.isMoving => 'Качается: ${library.running}${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
       _ when quiet != null => 'Пауза до ${Wording.hour(quiet)}, YouTube просит подождать',
@@ -34,6 +37,7 @@ class DownloadOverview {
               (problems.single.startsWith('Мало места') || problems.single.startsWith('Видео ждёт')) =>
         problems.single,
       _ when problems.isNotEmpty => 'Не скачивается: ${library.problems.length}. Попробую ещё раз',
+      _ when isTheirs => 'Остальное качает $names, заберу готовое',
       _ => 'Ждёт очереди',
     };
     return DownloadOverview(
@@ -43,6 +47,7 @@ class DownloadOverview {
       isMoving: library.isMoving,
       status: status,
       isHushed: quiet != null && !library.isMoving,
+      names: names,
     );
   }
 
@@ -53,6 +58,9 @@ class DownloadOverview {
   /// Ждём, потому что так просил YouTube.
   final bool isHushed;
   final String status;
+
+  /// Соседние телефоны.
+  final String? names;
 
   int get total => ready + waiting;
 }
@@ -165,6 +173,11 @@ class DownloadStatusRow extends StatelessWidget {
               backgroundColor: look.track,
             ),
           ),
+          if (overview.names case final names?)
+            Text(
+              'Рядом $names: делим загрузку и берём друг у друга готовое.',
+              style: TextStyle(fontSize: 13, height: 18 / 13, color: look.primary),
+            ),
           if (!overview.isMoving)
             Press(
               touch: Touch.act,

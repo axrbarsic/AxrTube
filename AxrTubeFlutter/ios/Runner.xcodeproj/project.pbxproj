@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		1B4DDE532903879040EA30DA /* DeviceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0D390392A0EE98FC41F555 /* DeviceBridge.swift */; };
+		1B4DDE532903879040EA30DB /* BeaconBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0D390392A0EE98FC41F556 /* BeaconBridge.swift */; };
 		1B7DCC7F89512B78BBA41EAB /* AxrTube in Frameworks */ = {isa = PBXBuildFile; productRef = 6A76CFD937FF63C2C8498123 /* AxrTube */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -59,6 +60,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		7B0D390392A0EE98FC41F555 /* DeviceBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceBridge.swift; sourceTree = "<group>"; };
+		7B0D390392A0EE98FC41F556 /* BeaconBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BeaconBridge.swift; sourceTree = "<group>"; };
 		8CDF5151157C4E78BF0CDF42 /* SystemSheets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SystemSheets.swift; sourceTree = "<group>"; };
 		915E77A58786C634A852C5FD /* PlayerBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlayerBridge.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
@@ -132,6 +134,7 @@
 				EF5EB4685AC398C5E06E1CCF /* EffectBridge.swift */,
 				264FDAF8AF0D25ADCDA5BECA /* SoundBridges.swift */,
 				7B0D390392A0EE98FC41F555 /* DeviceBridge.swift */,
+				7B0D390392A0EE98FC41F556 /* BeaconBridge.swift */,
 				8CDF5151157C4E78BF0CDF42 /* SystemSheets.swift */,
 			);
 			path = Runner;
@@ -282,6 +285,7 @@
 				6041031FB97B4F6EAADC0FC3 /* EffectBridge.swift in Sources */,
 				E5B0353622A3701D38F31B68 /* SoundBridges.swift in Sources */,
 				1B4DDE532903879040EA30DA /* DeviceBridge.swift in Sources */,
+				1B4DDE532903879040EA30DB /* BeaconBridge.swift in Sources */,
 				E4F3107D6CE0A5E25672B4D8 /* SystemSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

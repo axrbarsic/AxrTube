@@ -33,6 +33,12 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_axrtube._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку и брать готовые ролики у него, а не у YouTube.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AxrTube слушает микрофон только во время голосового поиска.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

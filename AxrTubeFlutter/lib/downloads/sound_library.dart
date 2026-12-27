@@ -8,17 +8,21 @@ import 'package:http/http.dart' as http;
 
 import '../core/calm.dart';
 import '../core/device.dart';
-import '../core/saved_map.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../youtube/errors.dart';
 import '../youtube/player_info.dart';
+import 'download_plan.dart';
+import 'helpers.dart';
 import 'live_part.dart';
 import 'pace.dart';
 import 'saved_sound.dart';
+import 'silence.dart';
 import 'sound_download.dart';
+import 'sound_shelf.dart';
 import 'track_pull.dart';
 
+export 'clear_library.dart';
 export 'sound_download.dart' show FindSound, NoSpace, TextOf;
 
 /// Звук и видео на телефоне: очередь закачки и готовые файлы. Звук качает по нескольку роликов сразу,
@@ -35,35 +39,18 @@ class SoundLibrary extends ChangeNotifier {
     Calm? calm,
   }) : _pause = pause,
        _calm = calm ?? Calm(),
-       _loader = SoundDownload(_folder, _device, client, find, pause, textOf, pull ?? TrackPull.here(client)) {
-    _folder.createSync(recursive: true);
-    for (final note in _folder.listSync().whereType<File>().where((file) => file.path.endsWith('.json'))) {
-      final sound = SavedSound.read(note);
-      if (sound != null) _saved[sound.video.id] = sound;
-    }
-  }
+       _loader = SoundDownload(_folder, _device, client, find, pause, textOf, pull ?? TrackPull.here(client));
 
   static Future<String> _noText(CaptionTrack _) async => '';
 
   /// Продолжает закачки, прерванные закрытием приложения.
   void resume() {
-    Set<Object?> ids(String name) => switch (_plan[name]) {
-      final List<Object?> ids => ids.toSet(),
-      _ => const {},
-    };
-    final fresh = ids('fresh'), films = ids('films');
-    if (_plan['videos'] case final List<Object?> videos) {
-      for (final map in videos.whereType<Map<String, Object?>>()) {
-        download(Video.fromMap(map), isFresh: fresh.contains(map['id']), withPicture: films.contains(map['id']));
-      }
+    for (final (:video, :isFresh, :withPicture) in _plan.read()) {
+      download(video, isFresh: isFresh, withPicture: withPicture);
     }
     // Очередь вернулась сама, человек сейчас ничего не просил.
     _pace.started();
-    // Начатое, к которому уже не вернёмся.
-    final wanted = {for (final video in waiting) video.id};
-    for (final file in _folder.listSync().whereType<File>().where((file) => file.path.contains('.part'))) {
-      if (!wanted.contains(file.uri.pathSegments.last.split('.').first)) file.deleteSync();
-    }
+    _saved.dropParts(except: {for (final video in waiting) video.id});
   }
 
   static const reserve = SoundDownload.reserve, chunk = SoundDownload.chunk;
@@ -79,9 +66,9 @@ class SoundLibrary extends ChangeNotifier {
   final SoundDownload _loader;
   final Future<void> Function(Duration) _pause;
   final Calm _calm;
-  late final _pace = DownloadPace(memory: _plan);
+  late final _pace = DownloadPace(memory: _plan.memory);
 
-  final _saved = <String, SavedSound>{};
+  late final _saved = SoundShelf(_folder);
   final _queue = Queue<Video>();
   final _problems = <String, String>{};
 
@@ -112,10 +99,13 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Соединений на все ролики вместе: четыре ролика по четыре или один с восемью.
   static const _connections = 16;
+
+  /// Сколько готовых роликов брать у соседа сразу.
+  static const _lent = 2;
   int get _hands => _calm.isBusy ? 1 : (_connections ~/ max(1, _busy.length)).clamp(4, 8);
 
   /// Что качается сейчас.
-  final _active = <String, _Loading>{};
+  final _active = <String, Loading>{};
 
   /// Отменённое ещё дописывает последний кусок: до этого заново за ролик не берёмся.
   final _busy = <String>{};
@@ -139,9 +129,33 @@ class SoundLibrary extends ChangeNotifier {
 
   /// До какого времени YouTube просил подождать.
   DateTime? get quietUntil => _pace.quietUntil;
+  Silence get silence => _pace.mine;
+
+  /// Соседние телефоны: часть работы делают они.
+  Helpers get helpers => _pace.helpers;
+  set helpers(Helpers helpers) => _pace.helpers = helpers;
+
+  /// Что собираемся качать. Не давшееся сюда не входит: пусть его попробует сосед.
+  List<String> get wanted => [..._active.keys, for (final video in _queue) video.id];
+
+  /// У соседа новости: что-то готово, начался или кончился запрет.
+  void heardNeighbour() {
+    final ready = [..._failed.values.where(_isLent)];
+    for (final video in ready) {
+      _failed.remove(video.id);
+      _queue.add(video);
+    }
+    if (_queue.any((video) => _isLent(video) || _pace.quiet == null && !_isTheirs(video))) _wake();
+    _tell();
+  }
+
+  bool _isLent(Video video) => helpers.has(video.id, withFilm: _films.contains(video.id));
+
+  /// Свою просьбу человек ждать не должен, поэтому делятся только новинки.
+  bool _isTheirs(Video video) => _fresh.contains(video.id) && helpers.takes(video.id);
 
   /// Очередь на диске.
-  late final _plan = SavedMap(File('${_folder.path}/queue.plan'), calm: _calm);
+  late final _plan = DownloadPlan(_folder, _calm);
 
   /// Новости самой закачки подождут, пока листают; на нажатие человека экран отвечает сразу.
   void _tell() => _calm.later(this, () {
@@ -152,17 +166,12 @@ class SoundLibrary extends ChangeNotifier {
     final ids = {for (final video in waiting) video.id};
     _fresh.retainAll(ids);
     _films.retainAll(ids);
-    _plan.addAll({
-      'films': _films.toList(),
-      'fresh': _fresh.toList(),
-      'videos': [for (final video in waiting) video.toMap()],
-    });
+    _plan.keep(waiting, fresh: _fresh, films: _films);
   }
 
-  /// Последние скачанные сверху.
-  List<SavedSound> get saved => _saved.values.toList()..sort((a, b) => b.savedAt.compareTo(a.savedAt));
-  int get count => _saved.length;
-  int get size => _saved.values.fold(0, (sum, sound) => sum + sound.size);
+  List<SavedSound> get saved => _saved.all;
+  int get count => _saved.ids.length;
+  int get size => _saved.size;
   SavedSound? operator [](String videoId) => _saved[videoId];
   List<Video> get waiting => [for (final loading in _active.values) loading.video, ..._queue, ..._failed.values];
   Map<String, String> get problems => Map.unmodifiable(_problems);
@@ -170,7 +179,7 @@ class SoundLibrary extends ChangeNotifier {
   /// Скачан или стоит в очереди по просьбе человека, а не сам как новинка.
   bool isWanted(String videoId) =>
       _saved[videoId]?.isFresh == false ||
-      progress(videoId) != null && !_saved.containsKey(videoId) && !_fresh.contains(videoId);
+      progress(videoId) != null && _saved[videoId] == null && !_fresh.contains(videoId);
 
   /// Новинка, которую приложение взяло само.
   bool isNews(String videoId) => (_saved[videoId]?.isFresh ?? false) || _fresh.contains(videoId);
@@ -180,7 +189,7 @@ class SoundLibrary extends ChangeNotifier {
 
   /// Доля скачанного: 0…1, `null` — ролик не в очереди.
   double? progress(String videoId) {
-    if (_saved.containsKey(videoId)) return 1;
+    if (_saved[videoId] != null) return 1;
     if (_active[videoId] case final loading?) return loading.part;
     return _failed.containsKey(videoId) || _queue.any((video) => video.id == videoId) ? 0 : null;
   }
@@ -261,22 +270,7 @@ class SoundLibrary extends ChangeNotifier {
   }
 
   void remove(String videoId) {
-    final sound = _saved.remove(videoId);
-    if (sound == null) return;
-    // Сначала запись: файл без неё готовым уже не считается.
-    for (final file in [File('${_folder.path}/$videoId.json'), sound.file, ?sound.film, ?sound.captions]) {
-      if (file.existsSync()) file.deleteSync();
-    }
-    notifyListeners();
-  }
-
-  /// Играющий ролик остаётся: иначе звук оборвался бы на полуслове.
-  void clear({bool onlyNews = false, String? except}) {
-    for (final id in {..._saved.keys, for (final video in waiting) video.id}) {
-      if (id == except || onlyNews && !isNews(id)) continue;
-      cancel(id);
-      remove(id);
-    }
+    if (_saved.remove(videoId)) notifyListeners();
   }
 
   void _wake() {
@@ -312,10 +306,13 @@ class SoundLibrary extends ChangeNotifier {
   Video? _next({required bool isFree}) {
     final hasFilm = _active.keys.any(_films.contains);
     for (final video in _queue) {
-      if (_busy.length >= _pace.limit(isFresh: _fresh.contains(video.id), isFree: isFree)) return null;
-      if (_busy.contains(video.id) || hasFilm && _films.contains(video.id)) continue;
+      final id = video.id, isLent = _isLent(video);
+      if (_busy.contains(id) || !isLent && _isTheirs(video)) continue;
+      // Готовое у соседа берём и во время запрета: YouTube об этом не узнает.
+      final limit = isLent ? _lent : _pace.limit(isFresh: _fresh.contains(id), isFree: isFree);
+      if (_busy.length >= limit || !isLent && hasFilm && _films.contains(id)) continue;
       _queue.remove(video);
-      _pace.started();
+      if (!isLent) _pace.started();
       return video;
     }
     return null;
@@ -326,31 +323,43 @@ class SoundLibrary extends ChangeNotifier {
     _failed[video.id] = video;
   }
 
+  DownloadOrder _order(Loading loading) {
+    final video = loading.video, id = video.id;
+    return DownloadOrder(
+      video: video,
+      pictureSide: _films.contains(id) ? filmSide() : null,
+      isCancelled: () => _active[id] != loading,
+      isFresh: () => _fresh.contains(id),
+      mustYield: () => mustYield(),
+      hands: () => _hands,
+      rest: _calm.rest,
+      isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),
+      onProgress: (part, speed) {
+        loading.part = part;
+        loading.speed = speed;
+        ticks.tick();
+      },
+    );
+  }
+
   Future<void> _load(Video video) async {
-    final id = video.id, loading = _active[id] = _Loading(video), isProbe = _pace.quiet != null;
+    final id = video.id, loading = _active[id] = Loading(video), isLent = _isLent(video);
+    final isProbe = !isLent && _pace.quiet != null;
     _busy.add(id);
     try {
-      await _pause(_pace.turn(isFresh: _fresh.contains(id)));
-      await _calm.rest();
-      // Пока ждали своей очереди, YouTube отказал соседу: спрашивать следом нельзя.
-      if (_pace.quiet != null && !isProbe) throw const Hushed();
-      final sound = await _loader.save(
-        DownloadOrder(
-          video: video,
-          pictureSide: _films.contains(id) ? filmSide() : null,
-          isCancelled: () => _active[id] != loading,
-          isFresh: () => _fresh.contains(id),
-          mustYield: () => mustYield(),
-          hands: () => _hands,
-          rest: _calm.rest,
-          isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),
-          onProgress: (part, speed) {
-            loading.part = part;
-            loading.speed = speed;
-            ticks.tick();
-          },
-        ),
-      );
+      final order = _order(loading);
+      final SavedSound? sound;
+      if (isLent) {
+        sound = await helpers.borrow(order);
+        // Не вышло: ролик встаёт в общую очередь, и в тишину YouTube о нём не спросят.
+        if (sound == null) throw const Hushed();
+      } else {
+        await _pause(_pace.turn(isFresh: _fresh.contains(id)));
+        await _calm.rest();
+        // Пока ждали своей очереди, YouTube отказал соседу: спрашивать следом нельзя.
+        if (_pace.quiet != null && !isProbe) throw const Hushed();
+        sound = await _loader.save(order);
+      }
       if (sound != null) {
         _saved[id] = sound;
         // Отменили, пока дописывался конец.
@@ -358,8 +367,10 @@ class SoundLibrary extends ChangeNotifier {
       }
       _attempts.remove(id);
       _isOffline = false;
-      _refusals = 0;
-      _pace.succeeded(isProbe: isProbe);
+      if (!isLent) {
+        _refusals = 0;
+        _pace.succeeded(isProbe: isProbe);
+      }
     } on Metered {
       _dropFresh();
     } on Hushed {
@@ -384,12 +395,4 @@ class SoundLibrary extends ChangeNotifier {
     _tell();
     _wake();
   }
-}
-
-class _Loading {
-  _Loading(this.video);
-
-  final Video video;
-  double part = 0;
-  int speed = 0;
 }

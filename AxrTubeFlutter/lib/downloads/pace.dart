@@ -2,14 +2,18 @@ import 'dart:math';
 
 import '../core/saved_map.dart';
 import '../youtube/errors.dart';
+import 'helpers.dart';
+import 'silence.dart';
 import 'sound_download.dart';
 
 /// Когда притормозить закачки: за робота YouTube принимает именно частые запросы адресов.
 class DownloadPace {
   DownloadPace({DateTime Function()? now, this._memory}) : _now = now ?? DateTime.now {
     // Перезапуск приложения запрета не снимает.
-    if (_memory?['quietUntil'] case final int until) _quietUntil = DateTime.fromMillisecondsSinceEpoch(until);
-    if (_memory?['strikes'] case final int strikes) _strikes = strikes;
+    final memory = _memory;
+    if (memory == null) return;
+    _mine = Silence.read({for (final key in memory.keys) key: memory[key]});
+    if (memory['strikes'] case final int strikes) _strikes = strikes;
   }
 
   static const _gap = Duration(milliseconds: 1500), _again = Duration(minutes: 5), _suspicious = 4;
@@ -20,7 +24,8 @@ class DownloadPace {
 
   final DateTime Function() _now;
   final SavedMap? _memory;
-  DateTime? _quietUntil;
+  Helpers helpers = const NoHelpers();
+  Silence _mine = const Silence();
   int _strikes = 0, _inRow = 0;
   DateTime _next = DateTime(0), _spent = DateTime(0);
   bool _isAsked = false;
@@ -41,14 +46,14 @@ class DownloadPace {
     return isFresh ? _together : _together + 1;
   }
 
-  /// До какого времени YouTube просил подождать.
-  DateTime? get quietUntil => quiet == null ? null : _quietUntil;
+  /// Свой опыт: им делимся с соседями.
+  Silence get mine => _mine;
+
+  /// До какого времени YouTube просил подождать нас или соседний телефон.
+  DateTime? get quietUntil => Silence.longest([_mine, ...helpers.silences], _now());
 
   /// Сколько ещё молчать; `null` — можно качать.
-  Duration? get quiet {
-    final left = _quietUntil?.difference(_now());
-    return left == null || left <= Duration.zero ? null : left;
-  }
+  Duration? get quiet => quietUntil?.difference(_now());
 
   /// Через сколько браться за неудавшееся.
   Duration get retryIn => quiet ?? _again;
@@ -56,7 +61,7 @@ class DownloadPace {
   /// [isProbe]: ролик спросили уже после отказа, и YouTube ответил, значит, ждать больше незачем.
   /// Начатое раньше ничего о запрете не говорит: его адреса получены до него.
   void succeeded({bool isProbe = false}) {
-    if (isProbe) _quietUntil = null;
+    if (isProbe) _mine = Silence(okAt: _now());
     if (_strikes > 0 || isProbe) {
       _strikes = max(_strikes - 1, 0);
       _keep();
@@ -74,22 +79,27 @@ class DownloadPace {
   /// Десять минут тишины, потом двадцать, сорок… до двух часов.
   void _refused() {
     _inRow = 0;
-    if (quiet != null) return;
+    final now = _now();
+    if (Silence.longest([_mine], now) != null) return;
     _strikes = min(_strikes + 1, 5);
-    _quietUntil = _now().add(Duration(minutes: min(10 << _strikes - 1, 120)));
+    _mine = Silence(
+      refusedAt: now,
+      until: now.add(Duration(minutes: min(10 << _strikes - 1, 120))),
+      okAt: _mine.okAt,
+    );
     _keep();
   }
 
-  void _keep() =>
-      _memory?.addAll({'quietUntil': _quietUntil?.millisecondsSinceEpoch, 'strikes': _strikes == 0 ? null : _strikes});
+  void _keep() => _memory?.addAll({..._mine.toMap(), 'strikes': _strikes == 0 ? null : _strikes});
 
-  /// Через сколько можно спросить следующий адрес.
+  /// Через сколько можно спросить следующий адрес. Телефоны одного дома делят темп поровну.
   Duration turn({bool isFresh = false}) {
-    final now = _now(), soon = _next.isAfter(now) ? _next : now;
+    final now = _now(), soon = _next.isAfter(now) ? _next : now, sharers = helpers.sharers;
     if (_spent.isBefore(now)) _spent = now;
-    final steady = _spent.subtract(_steady * ((isFresh ? _freshBurst : _burst) - 1)), isSoon = !steady.isAfter(soon);
+    final pause = _steady * sharers, burst = (isFresh ? _freshBurst : _burst) ~/ sharers;
+    final steady = _spent.subtract(pause * (burst - 1)), isSoon = !steady.isAfter(soon);
     if (isSoon) _next = soon.add(_gap);
-    _spent = _spent.add(_steady);
+    _spent = _spent.add(pause);
     return (isSoon ? soon : steady).difference(now);
   }
 

@@ -171,7 +171,8 @@ class SettingsScreen extends StatelessWidget {
         note:
             '«Сохранить» кладёт ролик в «Смотреть позже» и на телефон. Новые ролики из «Смотреть позже» '
             'с других устройств скачиваются сами, последние ${Saves.autoLimit}. Новинки подписок: на безлимитном Wi-Fi '
-            'заранее качается только звук, около 10 МБ за полчаса. Он удаляется сам после прослушивания или через неделю.',
+            'заранее качается только звук, около 10 МБ за полчаса. Он удаляется сам после прослушивания или через неделю. '
+            'Телефоны с одним аккаунтом в одном Wi-Fi делят загрузку и берут друг у друга готовое, минуя YouTube.',
         children: [
           SwitchRow(
             title: 'Скачивать «Смотреть позже»',
@@ -187,6 +188,11 @@ class SettingsScreen extends StatelessWidget {
             title: 'Новинки подписок по Wi-Fi',
             value: services.fresh.isOn,
             onChanged: (isOn) => setState(() => services.fresh.isOn = isOn),
+          ),
+          SwitchRow(
+            title: 'Делить загрузку с другим телефоном',
+            value: services.settings.sharesDownloads,
+            onChanged: (isOn) => services.settings.sharesDownloads = isOn,
           ),
           if (services.fresh.isOn && skipped > 0)
             ActionRow(

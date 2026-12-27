@@ -68,6 +68,32 @@ class SavedSound {
     return SavedSound(video: video, file: file, size: size, savedAt: savedAt, captions: captions, film: film);
   }
 
+  /// Кладёт скачанное на место.
+  static SavedSound keep(
+    Video video,
+    Directory folder, {
+    required File sound,
+    required String type,
+    required File? film,
+    required bool isFresh,
+  }) {
+    final name = '${video.id}.$type', note = File('${folder.path}/${video.id}.json');
+    final about = {
+      ...video.toMap(),
+      'file': name,
+      'size': sound.lengthSync(),
+      if (film != null) ...{'film': '${video.id}.film', 'filmSize': film.lengthSync()},
+      'fresh': isFresh,
+      'savedAt': DateTime.now().millisecondsSinceEpoch,
+    };
+    sound.renameSync('${folder.path}/$name');
+    film?.renameSync('${folder.path}/${video.id}.film');
+    File('${note.path}.new')
+      ..writeAsStringSync(jsonEncode(about), flush: true)
+      ..renameSync(note.path);
+    return read(note) ?? (throw FileSystemException('Файл не сохранился', note.path));
+  }
+
   /// Запись появляется последней, поэтому недокачанный файл готовым не считается.
   static SavedSound? read(File note) {
     try {

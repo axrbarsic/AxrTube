@@ -27,13 +27,16 @@ class Profile extends ChangeNotifier {
     _ => null,
   };
 
+  /// Общее для всех телефонов этого человека; по сети не ходит. `null` — в аккаунт не вошли или он ещё не узнан.
+  String? get key => _account.isSignedIn ? _memory['accountKey'] as String? : null;
+
   void _changed() {
     if (_wasSignedIn == _account.isSignedIn) return;
     _wasSignedIn = _account.isSignedIn;
     if (_wasSignedIn) {
       unawaited(load());
     } else {
-      _keep(null, null);
+      _keep(null, null, null);
     }
   }
 
@@ -44,21 +47,26 @@ class Profile extends ChangeNotifier {
       final answer = await _tube.send('account/accounts_list', ClientProfile.tv, const {
         'accountReadMask': {'returnOwner': true, 'returnBrandAccounts': true, 'returnPersonaAccounts': false},
       }, account: token);
-      if (read(answer) case (final name, final picture)? when _account.isSignedIn) _keep(name, picture);
+      if (read(answer) case (final name, final picture, final key)? when _account.isSignedIn) {
+        _keep(name, picture, key);
+      }
     } on Exception catch (error) {
       const AppLog('Account').notice('Имя аккаунта неизвестно: $error');
     }
   }
 
-  static (String, Uri?)? read(Json answer) {
+  static (String, Uri?, String?)? read(Json answer) {
     final items = answer.all('accountItem');
     final chosen = items.where((item) => item['isSelected'].isTrue).firstOrNull ?? items.firstOrNull;
     final name = chosen?['accountName'].text;
-    return name == null ? null : (name, chosen!['accountPhoto'].picture);
+    if (name == null) return null;
+    final picture = chosen!['accountPhoto'].picture, id = chosen.first('obfuscatedGaiaId').string;
+    // Размер картинки YouTube дописывает после «=», а сервер выбирает каждый раз свой.
+    return (name, picture, id ?? picture?.path.split('=').first);
   }
 
-  void _keep(String? name, Uri? picture) {
-    _memory.addAll({'accountName': name, 'accountPicture': picture == null ? null : '$picture'});
+  void _keep(String? name, Uri? picture, String? key) {
+    _memory.addAll({'accountKey': key, 'accountName': name, 'accountPicture': picture == null ? null : '$picture'});
     notifyListeners();
   }
 

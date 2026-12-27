@@ -132,6 +132,10 @@ class Settings extends ChangeNotifier {
   bool get deletesWatched => _flag('deletesWatched');
   set deletesWatched(bool value) => _set('deletesWatched', value);
 
+  /// Делить загрузки с другим своим телефоном в домашней сети.
+  bool get sharesDownloads => _flag('sharesDownloads', orElse: true);
+  set sharesDownloads(bool value) => _set('sharesDownloads', value);
+
   /// Стенограмма под плеером боевого режима.
   bool get spokenTranscript => _flag('spokenTranscript', orElse: true);
   set spokenTranscript(bool value) => _set('spokenTranscript', value);

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -219,31 +218,25 @@ class SoundDownload {
   /// Запись о ролике появляется последней: без неё файлы готовыми не считаются.
   Future<SavedSound> _finish(DownloadOrder order, PlayableSource source, File sound, File? film) async {
     await order.rest();
-    final video = order.video, base = '${_folder.path}/${video.id}';
+    final video = order.video, info = source.info;
     // Дорожку видно по имени начатого файла: после обрыва она могла смениться.
     final isMp4 = !sound.uri.pathSegments.last.contains('.webm-');
-    final size = sound.lengthSync(), filmSize = film?.lengthSync();
-    final name = '${video.id}.${isMp4 ? 'm4a' : 'webm'}', filmName = film == null ? null : '${video.id}.film';
-    sound.renameSync('${_folder.path}/$name');
-    film?.renameSync('${_folder.path}/$filmName');
+    await _saveCaptions(info, video.id);
+    final saved = SavedSound.keep(
+      Video.fromMap({
+        ...video.toMap(),
+        'title': video.title.isEmpty ? info.title : video.title,
+        'channel': video.channel.isEmpty ? info.channel : video.channel,
+        'seconds': video.duration?.inSeconds ?? info.duration.inSeconds,
+      }),
+      _folder,
+      sound: sound,
+      type: isMp4 ? 'm4a' : 'webm',
+      film: film,
+      isFresh: order.isFresh(),
+    );
     dropParts(video.id);
-    await _saveCaptions(source.info, video.id);
-    final note = File('$base.json');
-    final about = {
-      ...video.toMap(),
-      'title': video.title.isEmpty ? source.info.title : video.title,
-      'channel': video.channel.isEmpty ? source.info.channel : video.channel,
-      'seconds': video.duration?.inSeconds ?? source.info.duration.inSeconds,
-      'file': name,
-      'size': size,
-      'film': ?filmName,
-      'filmSize': ?filmSize,
-      'fresh': order.isFresh(),
-      'savedAt': DateTime.now().millisecondsSinceEpoch,
-    };
-    final fresh = await File('${note.path}.new').writeAsString(jsonEncode(about), flush: true);
-    fresh.renameSync(note.path);
-    return SavedSound.read(note) ?? (throw FileSystemException('Файл не сохранился', note.path));
+    return saved;
   }
 
   /// В имени начатого файла стоит дорожка и её размер: чужое продолжение к нему не приклеится.
