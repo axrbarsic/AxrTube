@@ -88,7 +88,7 @@ class TopBar extends StatelessWidget {
               ),
             ),
             const ReceiverIcon(),
-            TvButton(color: look.primary),
+            TvButton(color: look.primary, picksUp: true),
             IconPress(
               Icons.search,
               label: 'Поиск',

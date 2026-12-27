@@ -42,8 +42,14 @@ class TvPlayer extends ChangeNotifier implements Player {
   /// Приложение не на экране: система разрывает связь, но телевизор в этом не виноват.
   bool Function() isAway = () => false;
 
-  /// Телевизор сам перешёл к другому ролику.
-  void Function(Video video)? onTurn;
+  /// Телевизор показывает другой ролик: перешёл к нему сам или был занят им до нас. За ним пойдут `next`.
+  void Function(Video video, List<Video> next)? onTurn;
+
+  /// Пульт забрал другой телефон.
+  void Function()? onTaken;
+
+  /// Имя этого телефона для телевизора: случайное, живёт, пока стоит приложение.
+  String hand = '';
 
   PlayerState _last = const PlayerState();
   TellTv? _tell;
@@ -53,6 +59,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   ReceiverStage _stage = ReceiverStage.connecting;
   int _misses = 0, _orders = 0, _beats = 0;
   bool _isAsking = false;
+
+  /// Человек только что нажал AXR: пульт наш, даже если телевизор ещё слушается другого.
+  bool _claims = false;
 
   /// Язык звука, выбранный на телефоне: телевизор говорит на нём же.
   String? _sound;
@@ -79,10 +88,14 @@ class TvPlayer extends ChangeNotifier implements Player {
     );
   }
 
-  /// После этого ролик надо открыть заново: он пойдёт на телевизор.
-  Future<void> connect(TellTv tell) async {
+  /// `true` — подхватили то, что на телевизоре уже идёт ([picksUp]). Иначе свой ролик надо открыть заново:
+  /// он пойдёт на телевизор.
+  Future<bool> connect(TellTv send, {bool picksUp = false}) async {
+    Future<Object?> tell(Map<String, Object?> order) => send({...order, 'hand': hand});
+
     _log.notice('[tv] выбран телевизор с AxrTube');
     _tell = tell;
+    _claims = true;
     _misses = 0;
     _stage = ReceiverStage.connecting;
     final video = current(), isOwn = video != null && _last.videoId == video.id;
@@ -95,10 +108,11 @@ class TvPlayer extends ChangeNotifier implements Player {
     _report();
     notifyListeners();
     await _phone.stop();
-    // Свой ролик сейчас отправят; без него подхватываем то, что на телевизоре уже идёт.
-    if (video == null) await _look();
+    if (picksUp || video == null) await _order({'do': 'take'});
+    final hasPicked = _stage == ReceiverStage.playing && _news.video != null && !_news.isEnded;
     // Экраны должны узнать о телевизоре раньше, чем ролик откроют заново.
     await Future<void>.delayed(Duration.zero);
+    return hasPicked;
   }
 
   Future<void> disconnect() async {
@@ -113,6 +127,16 @@ class TvPlayer extends ChangeNotifier implements Player {
     // Выключенный телевизор не должен задерживать телефон.
     unawaited(tell({'do': 'stop'}));
     await Future<void>.delayed(Duration.zero);
+  }
+
+  /// Телевизор не трогаем и ролик у себя не продолжаем: его ведёт другой телефон.
+  void _letGo() {
+    _log.notice('[tv] пульт у другого телефона');
+    _tell = null;
+    _timer?.cancel();
+    onTaken?.call();
+    _states.add(const PlayerState());
+    notifyListeners();
   }
 
   /// Связь вернулась: узнаём, что на телевизоре, не дожидаясь своей очереди.
@@ -142,7 +166,10 @@ class TvPlayer extends ChangeNotifier implements Player {
 
   void _heard(Object? answer) {
     if (!isOn) return;
-    final news = TvNews.read(answer);
+    final whose = answer is Map ? answer['whose'] : null;
+    if (whose == 'other' && !_claims) return _letGo();
+    if (whose == 'mine') _claims = false;
+    final news = whose == 'other' ? null : TvNews.read(answer);
     if (news == null) {
       if (isAway()) return;
       if (++_misses < _patience || _stage == ReceiverStage.failed) return;
@@ -160,7 +187,13 @@ class TvPlayer extends ChangeNotifier implements Player {
       ..reset()
       ..start();
     _report();
-    if (news.video case final video? when video.id != current()?.id) onTurn?.call(video);
+    if (news.video case final video? when video.id != current()?.id) {
+      final next = (answer as Map)['next'];
+      onTurn?.call(video, [
+        for (final one in next is List ? next : const <Object?>[])
+          if (one case final Map<String, Object?> map when map['id'] is String) Video.fromMap(map),
+      ]);
+    }
   }
 
   void _report() {
@@ -189,6 +222,7 @@ class TvPlayer extends ChangeNotifier implements Player {
     final video = current();
     return _order({
       'do': 'open',
+      if (_claims) 'claims': true,
       'video': video != null && video.id == videoId ? video.toMap() : {'id': videoId},
       'at': start.inMilliseconds,
       'language': _sound,
@@ -231,6 +265,7 @@ class TvPlayer extends ChangeNotifier implements Player {
   @override
   Future<void> retryReceiver() async {
     if (!isOn) return _phone.retryReceiver();
+    _claims = true;
     _misses = 0;
     _stage = ReceiverStage.connecting;
     _report();

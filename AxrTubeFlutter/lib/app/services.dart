@@ -246,6 +246,9 @@ class Services {
     });
   }
 
+  /// Один на Wi-Fi и Bluetooth: иначе у телевизора было бы два хозяина.
+  late final tvHost = TvHost(playback, comeForward: device.comeForward);
+
   void _meetNeighbours(Directory folder) {
     final near = neighbours = Neighbourhood(
       library: library,
@@ -263,7 +266,7 @@ class Services {
           : Platform.isIOS
           ? 'iPhone'
           : 'Android',
-      onOrder: isTv ? TvHost(playback, comeForward: device.comeForward).obey : null,
+      onOrder: isTv ? tvHost.obey : null,
     );
     void refresh() => unawaited(near.refresh());
     settings.addListener(refresh);

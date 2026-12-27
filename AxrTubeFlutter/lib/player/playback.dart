@@ -95,6 +95,7 @@ class Playback extends ChangeNotifier {
   Duration _kept = Duration.zero, _from = Duration.zero;
 
   final PictureChoice _choice;
+  bool Function() mayGoOn = () => true;
   final _receiver = ReceiverSource();
 
   // MARK: Вид
@@ -369,7 +370,7 @@ class Playback extends ChangeNotifier {
     if (_isFinished) return;
     _isFinished = true;
     places.finish(current!.id);
-    unawaited(next(isEnd: true));
+    if (mayGoOn()) unawaited(next(isEnd: true));
   }
 
   // MARK: Место остановки

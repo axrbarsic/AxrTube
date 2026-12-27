@@ -17,10 +17,66 @@ class TvHost {
   /// На телевизоре могла включиться заставка.
   final Future<void> Function()? _comeForward;
 
+  /// Столько телевизор включает ролик за роликом сам, если ни телефон, ни пульт о себе не напомнили.
+  static const _trust = Duration(hours: 2);
+
+  /// Телефон, у которого сейчас пульт. Он один: последний, на котором нажали AXR.
+  String? _holder;
+  final _silence = Stopwatch()..start();
+
+  /// Ролики остановились, потому что ими давно никто не управлял.
+  bool hasStopped = false;
+
+  /// Человек рядом: с пультом телевизора или с телефоном.
+  void touch() {
+    hasStopped = false;
+    _silence.reset();
+  }
+
+  bool mayGoOn() {
+    hasStopped = _silence.elapsed > _trust;
+    if (hasStopped) _log.notice('[tv] давно никто не управлял, следующий ролик не включаю');
+    return !hasStopped;
+  }
+
   /// `null` — просьба непонятна.
   Future<Object?> obey(Object? order) async {
+    if (order is! Map<String, Object?>) return null;
+    final hand = order['hand'] as String? ?? '', what = order['do'];
+    if (what != 'look') {
+      // Прежние версии приложения пульт не просят, а сразу присылают ролик.
+      if (what == 'take' || what == 'open' && (order['claims'] == true || hand.isEmpty)) {
+        if (_holder != hand) _log.notice('[tv] пульт взял ${_holder == null ? '' : 'другой '}телефон');
+        _holder = hand;
+      }
+      if ((_holder ??= hand) != hand) return _answer(hand);
+    }
+    if (_holder == hand) touch();
+    if (!await _do(order)) return null;
+    if (what == 'stop') _holder = null;
+    return {
+      ..._answer(hand),
+      if (what == 'take') 'next': [for (final one in _upcoming.take(50)) one.toMap()],
+    };
+  }
+
+  Map<String, Object?> _answer(String hand) => {
+    ...news.toMap(),
+    'whose': _holder == null
+        ? 'none'
+        : _holder == hand
+        ? 'mine'
+        : 'other',
+  };
+
+  Iterable<Video> get _upcoming => switch (_playback.queue.place) {
+    final now? => _playback.queue.videos.skip(now + 1),
+    _ => const [],
+  };
+
+  Future<bool> _do(Map<String, Object?> order) async {
     switch (order) {
-      case {'do': 'look'}:
+      case {'do': 'look' || 'take'}:
         break;
       case {
             'do': 'open',
@@ -51,9 +107,9 @@ class TvHost {
       case {'do': 'stop'}:
         await _playback.close();
       default:
-        return null;
+        return false;
     }
-    return news.toMap();
+    return true;
   }
 
   void _speak(Object? language) {

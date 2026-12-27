@@ -11,7 +11,6 @@ import 'package:axrtube/neighbours/neighbourhood.dart';
 import 'package:axrtube/neighbours/seal.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/receiver.dart';
-import 'package:axrtube/tv/tv_host.dart';
 import 'package:axrtube/tv/tv_link.dart';
 import 'package:axrtube/tv/tv_news.dart';
 import 'package:axrtube/tv/tv_player.dart';
@@ -146,7 +145,7 @@ void main() {
       await tv.setSound('en');
       expect([for (final order in paper.orders) order['do']], ['open', 'sound']);
       final room = Room(isTv: true);
-      await TvHost(room.services.playback).obey(paper.orders.last);
+      await room.services.tvHost.obey(paper.orders.last);
       expect(room.services.settings.soundLanguage, 'en');
     });
 
@@ -177,7 +176,7 @@ void main() {
         isAllowed: () async => true,
         isOnScreen: () => true,
         system: isTv ? Neighbourhood.tvSystem : 'iPhone',
-        onOrder: isTv ? TvHost(one.services.playback).obey : null,
+        onOrder: isTv ? one.services.tvHost.obey : null,
       );
       final screen = near(tv, isTv: true), hand = phone.services.neighbours = near(phone);
       await screen.refresh();

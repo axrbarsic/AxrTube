@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
 import '../app/services.dart';
 import 'air.dart';
 import 'tv_air.dart';
-import 'tv_host.dart';
 
 /// Кнопка телевизора: отправить ролик туда или забрать обратно.
 extension TvLink on Services {
@@ -23,13 +23,30 @@ extension TvLink on Services {
       hash: device.sha256,
       keyOf: () => profile.key,
       isAllowed: () => isTv || !_isAway,
-      onOrder: isTv ? TvHost(playback, comeForward: device.comeForward).obey : null,
+      onOrder: isTv ? tvHost.obey : null,
     );
-    near.hasTv.addListener(() {
-      if (near.hasTv.value) tv.wakeUp();
-    });
+    for (final hasTv in [near.hasTv, ?neighbours?.hasTv]) {
+      hasTv.addListener(() {
+        if (hasTv.value && !isTv) tv.isOn ? tv.wakeUp() : unawaited(_rejoin());
+      });
+    }
+    if (isTv) playback.mayGoOn = tvHost.mayGoOn;
     profile.addListener(near.refresh);
     near.refresh();
+  }
+
+  /// Приложение выгрузили, а телевизор всё ещё показывает его ролик: пульт возвращается сам.
+  Future<void> _rejoin() async {
+    final answer = await tellTv({'do': 'look', 'hand': tv.hand});
+    if (answer case {'whose': 'mine', 'video': Map<String, Object?> _, 'ended': false}) {
+      if (tv.isOn || playback.isOpening || playback.state.value.isPlaying) return;
+      await tv.connect(tellTv, picksUp: true);
+    }
+  }
+
+  static String _newHand() {
+    final chance = Random.secure();
+    return [for (var index = 0; index < 4; index++) chance.nextInt(1 << 32).toRadixString(16)].join();
   }
 
   bool get _isAway => WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
@@ -42,20 +59,30 @@ extension TvLink on Services {
         final queue = playback.queue, now = queue.place;
         return now == null ? const [] : [...queue.videos.skip(now + 1)];
       }
-      ..onTurn = (video) {
+      ..hand = (memory['hand'] ??= _newHand()) as String
+      ..onTaken = () {
+        unawaited(playback.close());
+        toasts.show('Телевизором теперь управляет другой телефон');
+      }
+      ..onTurn = (video, next) {
         // Человек уже выбрал другой ролик, просьба о нём ещё в пути.
         if (playback.isOpening) return;
+        if (next.isNotEmpty) return unawaited(playback.open(video, from: [video, ...next]));
         final place = playback.queue.videos.indexWhere((other) => other.id == video.id);
         unawaited(playback.queue.place != null && place >= 0 ? playback.playQueue(place) : playback.open(video));
       };
   }
 
-  Future<void> turnTv() async {
+  /// С [picksUp] занятый телевизор не прерываем, а берём его пульт. Но то, что играет здесь, важнее.
+  Future<void> turnTv({bool picksUp = false}) async {
     if (tv.isOn) {
       await tv.disconnect();
     } else {
+      final isPlaying = playback.isOpening || playback.state.value.isPlaying;
       // Адрес берём заново при каждой просьбе: телевизор мог перезапуститься.
-      await tv.connect(tellTv);
+      if (await tv.connect(tellTv, picksUp: picksUp && !isPlaying)) {
+        return toasts.show('Этот телефон теперь управляет телевизором');
+      }
       if (playback.current == null) toasts.show('Выберите ролик: он откроется на телевизоре');
     }
     if (playback.current != null) await playback.retry();

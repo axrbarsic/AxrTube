@@ -77,6 +77,8 @@ class _TvScreenState extends State<TvScreen> {
   KeyEventResult _pressed(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey, isFirst = event is KeyDownEvent;
+    final hadStopped = widget.services.tvHost.hasStopped;
+    widget.services.tvHost.touch();
     // Человек у экрана: ждём телефон заново.
     _waiting?.cancel();
     _waiting = null;
@@ -92,6 +94,8 @@ class _TvScreenState extends State<TvScreen> {
     } else if (_isOk(key) || key == LogicalKeyboardKey.mediaPlayPause) {
       work = !isFirst
           ? null
+          : hadStopped
+          ? _playback.next()
           : _playback.problem != null
           ? _playback.retry()
           : _playback.toggle();
@@ -142,6 +146,13 @@ class _TvScreenState extends State<TvScreen> {
               if ((_playback.isOpening || state.isLoading) && _playback.problem == null)
                 LoadingNote(text: _playback.isRepairing ? 'Ждём сеть…' : null),
               if (_playback.problem != null) ProblemNote(playback: _playback),
+              if (widget.services.tvHost.hasStopped && state.isEnded)
+                const Center(
+                  child: Text(
+                    'Вы ещё смотрите? Нажмите OK, чтобы продолжить',
+                    style: TextStyle(fontSize: 24, color: Colors.white),
+                  ),
+                ),
               if (_hasBar || !state.isPlaying && !_playback.isOpening) TvBar(playback: _playback),
             ],
           );
