@@ -6,6 +6,7 @@ import '../account/sign_in_screen.dart';
 import '../app/services.dart';
 import '../home/chrome.dart';
 import '../look/qr_code.dart';
+import 'axr_mark.dart';
 
 /// Пустой экран телевизора: сначала вход, потом ожидание телефона.
 class TvWelcome extends StatefulWidget {
@@ -45,7 +46,8 @@ class _TvWelcomeState extends State<TvWelcome> {
                         profile.key == null ? 'Узнаю аккаунт…' : 'Готов показывать',
                         profile.key == null
                             ? 'Если надпись не меняется, проверьте сеть и нажмите OK на пульте.'
-                            : 'Откройте AxrTube на телефоне в той же сети Wi-Fi и нажмите значок телевизора.',
+                            : 'Откройте AxrTube на телефоне рядом с телевизором, включите Bluetooth и нажмите такой значок.',
+                        mark: profile.key != null,
                       )
                     : _signIn(),
               ),
@@ -94,9 +96,12 @@ class _TvWelcomeState extends State<TvWelcome> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line(this.title, this.details);
+  const _Line(this.title, this.details, {this.mark = false});
 
   final String title, details;
+
+  /// Показать знак, который надо искать на телефоне.
+  final bool mark;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -109,6 +114,11 @@ class _Line extends StatelessWidget {
         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white),
       ),
       Text(details, style: const TextStyle(fontSize: 18, color: Colors.white70)),
+      if (mark)
+        const Padding(
+          padding: EdgeInsets.only(top: 20),
+          child: AxrMark(color: Colors.white, height: 84),
+        ),
     ],
   );
 }

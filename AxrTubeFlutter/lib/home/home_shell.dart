@@ -57,11 +57,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _services.library.wokeUp();
       unawaited(_services.neighbours?.refresh());
+      _services.air?.refresh();
       unawaited(_services.newsCheck.run());
     }
     // Отложенные записи не должны пропасть вместе с приложением.
     if (state != AppLifecycleState.resumed) _services.calm.flush();
-    if (state == AppLifecycleState.paused) unawaited(_services.watchTime.checkpoint());
+    if (state == AppLifecycleState.paused) {
+      _services.air?.refresh();
+      unawaited(_services.watchTime.checkpoint());
+    }
   }
 
   @override

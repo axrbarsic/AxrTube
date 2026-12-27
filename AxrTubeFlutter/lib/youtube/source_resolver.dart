@@ -41,7 +41,9 @@ class PlayableSource {
 
   /// Для журнала.
   String get kind =>
-      '${isSound ? 'звук' : 'видео'} ${url.isScheme('file')
+      '${isSound ? 'звук' : 'видео'} ${url.path.startsWith('/tv/')
+          ? 'на телевизоре'
+          : url.isScheme('file')
           ? 'с телефона'
           : isKept
           ? 'из кэша'

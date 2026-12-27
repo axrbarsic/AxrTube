@@ -8,11 +8,14 @@ import 'tv_news.dart';
 /// Приложение на телевизоре: исполняет просьбы телефона и рассказывает, что на экране.
 /// Ролик дальше играет сам, телефон может уснуть.
 class TvHost {
-  TvHost(this._playback);
+  TvHost(this._playback, {this._comeForward});
 
   static const _log = AppLog('TV');
 
   final Playback _playback;
+
+  /// На телевизоре могла включиться заставка.
+  final Future<void> Function()? _comeForward;
 
   /// `null` — просьба непонятна.
   Future<Object?> obey(Object? order) async {
@@ -52,6 +55,7 @@ class TvHost {
 
   void _open(Video video, Duration at, List<Video> next) {
     _log.notice('${video.id}: прислал телефон, с ${at.inSeconds} с, за ним ${next.length}');
+    if (_comeForward?.call() case final work?) unawaited(work);
     // Место на телевизоре помнится своё, а продолжать надо с того, где остановился телефон.
     _playback.places.keep(video.id, at);
     unawaited(_playback.open(video, from: next.isEmpty ? null : [video, ...next]));

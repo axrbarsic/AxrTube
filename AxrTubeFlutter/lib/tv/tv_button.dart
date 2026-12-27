@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app/services.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
+import 'axr_mark.dart';
 import 'tv_link.dart';
 
 /// Телевизор, на котором открыт AxrTube. Пока его рядом нет, нет и кнопки.
@@ -18,17 +19,20 @@ class TvButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = Scope.of(context), tv = services.tv;
     return ListenableBuilder(
-      listenable: Listenable.merge([tv, services.neighbours?.hasTv]),
+      listenable: services.tvSigns,
       builder: (_, _) {
-        if (!tv.isOn && !(services.neighbours?.hasTv.value ?? false)) return const SizedBox.shrink();
-        return IconPress(
-          tv.isOn ? Icons.connected_tv : Icons.tv,
-          label: tv.isOn ? 'Вернуть с телевизора' : 'На телевизор',
-          size: 23,
-          side: side,
-          color: tv.isOn ? Colors.blue : color,
+        if (!tv.isOn && !services.hasTv) return const SizedBox.shrink();
+        return Press(
+          label: tv.isOn ? 'AXR Link: вернуть с телевизора' : 'AXR Link: на телевизор',
+          squeezes: false,
           touch: Touch.act,
           onTap: () => unawaited(services.turnTv()),
+          child: SizedBox.square(
+            dimension: side,
+            child: Center(
+              child: AxrMark(color: color, isOn: tv.isOn, height: side * 0.57),
+            ),
+          ),
         );
       },
     );

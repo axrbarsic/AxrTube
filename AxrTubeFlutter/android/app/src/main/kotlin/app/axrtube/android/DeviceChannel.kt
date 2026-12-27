@@ -9,6 +9,7 @@ import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.PowerManager
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -30,6 +31,10 @@ class DeviceChannel(
             "isTelevision" -> result.success(isTelevision())
             "keepScreenOn" -> {
                 keepScreenOn(call.arguments as Boolean)
+                result.success(null)
+            }
+            "comeForward" -> {
+                comeForward()
                 result.success(null)
             }
             "freeSpace" -> result.success(context.filesDir.usableSpace)
@@ -84,6 +89,16 @@ class DeviceChannel(
     private fun isTelevision(): Boolean =
         context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             context.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
+
+    /** Телефон прислал ролик, а на телевизоре заставка или другой экран. */
+    private fun comeForward() {
+        @Suppress("DEPRECATION")
+        val bright = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
+        context.getSystemService(PowerManager::class.java).newWakeLock(bright, "axrtube:guest").acquire(3_000)
+        if (Farewell.visible > 0) return
+        val screen = Intent(context, MainActivity::class.java)
+        context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
 
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

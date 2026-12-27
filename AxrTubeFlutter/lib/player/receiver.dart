@@ -34,7 +34,16 @@ class Receiver {
   String get _who => name.isEmpty ? 'телевизоре' : '«$name»';
 
   /// Строка поверх видео; `null` — говорить не о чем.
-  String? get text => switch (stage) {
+  String? get text => isApp ? _ownText : _airPlayText;
+
+  String? get _ownText => switch (stage) {
+    ReceiverStage.connecting => 'AXR Link: подключаюсь к телевизору…',
+    ReceiverStage.playing => 'AXR Link: играет на телевизоре',
+    ReceiverStage.failed => 'AXR Link: телевизор не отвечает',
+    _ => null,
+  };
+
+  String? get _airPlayText => switch (stage) {
     ReceiverStage.preparing || ReceiverStage.silent => null,
     ReceiverStage.connecting => name.isEmpty ? 'Подключаюсь к телевизору…' : 'Подключаюсь: «$name»…',
     ReceiverStage.playing => 'Играет на $_who',

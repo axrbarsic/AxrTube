@@ -42,6 +42,7 @@ import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
 import '../settings/settings.dart';
+import '../tv/tv_air.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
@@ -177,6 +178,7 @@ class Services {
     unawaited(services.streams.setLimit(services.settings.streamLimit));
     services.background = BackgroundPause(services.playback, services.settings);
     services._meetNeighbours(Directory('${folder.path}/sounds'));
+    services.meetTv();
     unawaited(services.profile.load());
     // Телевизор только показывает: места под закачки на нём нет.
     if (services.isTv) return services;
@@ -226,6 +228,7 @@ class Services {
 
   /// В проверках соседей нет.
   Neighbourhood? neighbours;
+  TvAir? air;
   late final Sense sense;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
@@ -260,7 +263,7 @@ class Services {
           : Platform.isIOS
           ? 'iPhone'
           : 'Android',
-      onOrder: isTv ? TvHost(playback).obey : null,
+      onOrder: isTv ? TvHost(playback, comeForward: device.comeForward).obey : null,
     );
     void refresh() => unawaited(near.refresh());
     settings.addListener(refresh);

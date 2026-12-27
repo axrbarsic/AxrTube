@@ -38,6 +38,8 @@
 		<string>_axrtube._tcp</string>
 		<string>_airplay._tcp</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>AxrTube находит рядом телевизор, на котором открыт AxrTube, и передаёт ему ролики и команды.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку, и проверяет, отвечает ли телевизор.</string>
 	<key>NSMicrophoneUsageDescription</key>

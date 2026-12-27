@@ -23,9 +23,12 @@ class TvScreen extends StatefulWidget {
 class _TvScreenState extends State<TvScreen> {
   static const _step = Duration(seconds: 10), _shown = Duration(seconds: 4);
 
+  /// Столько ждём телефон без заставки: иначе до первого ролика телевизор успеет уснуть.
+  static const _patience = Duration(minutes: 30);
+
   late final Playback _playback = widget.services.playback;
   late final AppLifecycleListener _life;
-  Timer? _hiding;
+  Timer? _hiding, _waiting;
   bool _isAwake = false, _hasBar = false;
 
   @override
@@ -35,20 +38,30 @@ class _TvScreenState extends State<TvScreen> {
     _life = AppLifecycleListener(onHide: () => unawaited(_playback.pause()));
     _playback.addListener(_changed);
     _playback.state.addListener(_changed);
+    _changed();
   }
 
   @override
   void dispose() {
     _hiding?.cancel();
+    _waiting?.cancel();
     _life.dispose();
     _playback.removeListener(_changed);
     _playback.state.removeListener(_changed);
     super.dispose();
   }
 
-  /// Пока ролик идёт, заставка телевизора не нужна.
+  /// Пока ролик идёт или телефон вот-вот его пришлёт, заставка телевизора не нужна.
   void _changed() {
-    final isAwake = _playback.current != null && (_playback.state.value.isPlaying || _playback.isOpening);
+    if (_playback.current != null) {
+      _waiting?.cancel();
+      _waiting = null;
+    } else {
+      _waiting ??= Timer(_patience, _changed);
+    }
+    final isAwake = _playback.current == null
+        ? _waiting!.isActive
+        : _playback.state.value.isPlaying || _playback.isOpening;
     if (isAwake == _isAwake) return;
     _isAwake = isAwake;
     unawaited(widget.services.device.keepScreenOn(isNeeded: isAwake));
@@ -63,6 +76,10 @@ class _TvScreenState extends State<TvScreen> {
   KeyEventResult _pressed(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey, isFirst = event is KeyDownEvent;
+    // Человек у экрана: ждём телефон заново.
+    _waiting?.cancel();
+    _waiting = null;
+    _changed();
     if (_playback.current == null) {
       if (!isFirst || !_isOk(key)) return KeyEventResult.ignored;
       unawaited(widget.services.account.isSignedIn ? widget.services.profile.load() : widget.services.account.signIn());

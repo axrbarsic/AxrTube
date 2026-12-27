@@ -39,6 +39,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   Video? Function() current = () => null;
   List<Video> Function() upcoming = () => const [];
 
+  /// Приложение не на экране: система разрывает связь, но телевизор в этом не виноват.
+  bool Function() isAway = () => false;
+
   /// Телевизор сам перешёл к другому ролику.
   void Function(Video video)? onTurn;
 
@@ -109,6 +112,13 @@ class TvPlayer extends ChangeNotifier implements Player {
     await Future<void>.delayed(Duration.zero);
   }
 
+  /// Связь вернулась: узнаём, что на телевизоре, не дожидаясь своей очереди.
+  void wakeUp() {
+    if (!isOn) return;
+    _misses = 0;
+    unawaited(_look());
+  }
+
   Duration get _passed => _stage == ReceiverStage.playing ? _since.elapsed : Duration.zero;
 
   Future<void> _look() async {
@@ -131,6 +141,7 @@ class TvPlayer extends ChangeNotifier implements Player {
     if (!isOn) return;
     final news = TvNews.read(answer);
     if (news == null) {
+      if (isAway()) return;
       if (++_misses < _patience || _stage == ReceiverStage.failed) return;
       _log.notice('[tv] телевизор не отвечает');
       _stage = ReceiverStage.failed;

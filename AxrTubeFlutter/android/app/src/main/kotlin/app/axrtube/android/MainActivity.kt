@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON as KEEP_SCREEN_ON
 import androidx.lifecycle.Lifecycle
+import app.axrtube.android.air.AirChannel
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.streams.StreamChannel
@@ -18,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private var player: PlayerChannel? = null
     private var effects: EffectChannel? = null
     private var beacon: BeaconChannel? = null
+    private var air: AirChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -82,6 +84,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (air?.answered(requestCode) == true) return
         if (!voice.answered(requestCode, grantResults)) super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -107,6 +110,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "axrtube/streams").setMethodCallHandler(StreamChannel(applicationContext))
         EventChannel(messenger, "axrtube/voice").setStreamHandler(voice)
         EventChannel(messenger, "axrtube/beacon").setStreamHandler(BeaconChannel(applicationContext).also { beacon = it })
+        air = AirChannel(this, messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -125,6 +129,8 @@ class MainActivity : FlutterActivity() {
         QueuePlayer.turn = null
         beacon?.onCancel(null)
         beacon = null
+        air?.close()
+        air = null
         effects?.release()
         effects = null
         player?.disconnect()

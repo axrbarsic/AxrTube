@@ -72,6 +72,9 @@ class FakeDevice implements Device {
   Future<bool> isTelevision() async => isTv;
   @override
   Future<void> keepScreenOn({required bool isNeeded}) async => screens.add(isNeeded);
+  int forwards = 0;
+  @override
+  Future<void> comeForward() async => forwards++;
   int free = 10 << 30;
 
   @override

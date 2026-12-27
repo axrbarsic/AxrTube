@@ -10,7 +10,9 @@ import '../app/services.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
+import '../tv/axr_mark.dart';
 import 'playback.dart';
+import 'receiver.dart';
 
 /// Значок над лентой. Системное окно здесь мешало бы прокрутке, поэтому значок свой, а список тот же.
 class ReceiverIcon extends StatelessWidget {
@@ -86,7 +88,10 @@ class ReceiverNote extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
                 children: [
-                  const Icon(Icons.airplay, size: 16, color: Colors.white),
+                  if (receiver.isApp)
+                    AxrMark(color: Colors.white, isOn: receiver.stage == ReceiverStage.playing, height: 18)
+                  else
+                    const Icon(Icons.airplay, size: 16, color: Colors.white),
                   Flexible(
                     child: Text(
                       receiver.canRetry ? '$text · Повторить' : text,

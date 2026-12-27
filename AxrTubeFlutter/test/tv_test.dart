@@ -115,6 +115,21 @@ void main() {
       expect((paper.orders.last['do'], paper.orders.last['at']), ('open', 90000));
     });
 
+    test('приложение свернули: телевизор не виноват, а по возвращении о нём сразу спрашивают', () async {
+      paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 90));
+      await tv.connect(paper.tell);
+      await tv.open(tv.sourceOf('a'));
+      var isAway = true;
+      tv.isAway = () => isAway;
+      paper.news = null;
+      await Future<void>.delayed(every * 20);
+      expect(seen.last.receiver?.stage, ReceiverStage.playing);
+      isAway = false;
+      paper.news = TvNews(video: video('a'), position: const Duration(seconds: 200));
+      tv.wakeUp();
+      await until(() => seen.last.position == const Duration(seconds: 200));
+    });
+
     test('ролик закрыли с пульта: «Пуск» на телефоне продолжает с того же места', () async {
       paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 40));
       await tv.connect(paper.tell);
@@ -216,6 +231,8 @@ void main() {
     await tester.pump();
     expect(playback.current, isNull);
     await tester.pump(const Duration(seconds: 5));
+    expect(tv.device.screens, [true], reason: 'телефон может прислать следующий');
+    await tester.pump(const Duration(minutes: 31));
     expect(tv.device.screens, [true, false]);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 3));

@@ -16,6 +16,9 @@ abstract interface class Device {
 
   /// Не гасить экран и не включать заставку.
   Future<void> keepScreenOn({required bool isNeeded});
+
+  /// Вывести приложение на экран телевизора поверх заставки.
+  Future<void> comeForward();
   Future<int> freeSpace();
 
   /// Безлимитная сеть: обычно домашний Wi-Fi.
@@ -73,6 +76,8 @@ class SystemDevice implements Device {
       Platform.isAndroid && (await _channel.invokeMethod<bool>('isTelevision') ?? false);
   @override
   Future<void> keepScreenOn({required bool isNeeded}) => _channel.invokeMethod('keepScreenOn', isNeeded);
+  @override
+  Future<void> comeForward() => _channel.invokeMethod('comeForward');
   @override
   Future<int> freeSpace() async => await _channel.invokeMethod<int>('freeSpace') ?? 0;
   @override
