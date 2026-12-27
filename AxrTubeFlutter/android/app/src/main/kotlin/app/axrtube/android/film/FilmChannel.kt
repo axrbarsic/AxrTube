@@ -23,7 +23,9 @@ class FilmChannel(private val activity: Activity, messenger: BinaryMessenger) : 
         when (call.method) {
             "pick" -> picker.pick(result)
             "host" -> allowed { group.open { net, reason -> answer(result, net, reason) } }
+            "door" -> FilmDoor.open().let { result.success(mapOf("port" to it.port, "key" to it.key)) }
             "unhost" -> {
+                FilmDoor.shut()
                 group.close()
                 result.success(null)
             }
@@ -71,7 +73,10 @@ class FilmChannel(private val activity: Activity, messenger: BinaryMessenger) : 
 
     fun answer(request: Int, code: Int, data: Intent?) = picker.answer(request, code, data)
 
-    fun close() = group.close()
+    fun close() {
+        FilmDoor.shut()
+        group.close()
+    }
 
     private companion object {
         const val REQUEST = 48

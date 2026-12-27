@@ -19,6 +19,10 @@
 - `lib/sense` — самоконтроль: обещания плеера, осмотр экрана, молчащие кнопки, собственные нормы времени.
 - `ios/Runner` — связь экранов с iPhone. Плеер, кэш, осциллографы и стенограммы там те же, что в приложении на Swift:
   их отдаёт пакет `../AxrTube`, папка `Embedding`.
+- `lib/mac`, `lib/main_mac.dart`, `macos/Runner` — приложение для Mac: фильмы с диска и из торрентов на телевизоре.
+  Собирает и ставит `../Tools/mac_build.sh install`. Торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0),
+  скрипт берёт его со страницы проекта и сверяет контрольную сумму.
+- Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).
 - Проверка: `flutter analyze && flutter test`.
 - «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
   Сбой повторяется по номеру.
@@ -38,6 +42,7 @@
 - Мешает ли закачка экрану: `dart run tool/check_lag.dart`, для сравнения с ключом `--here`.
 - Живой замер скорости закачки: `dart run tool/check_speed.dart <id ролика>`.
 - Живая проверка источника: `dart run tool/check_source.dart <id ролика>`.
+- Живая проверка торрентов на Mac: `RQBIT=<путь к rqbit> TORRENT=<ссылка magnet> flutter test tool/check_torrents.dart`.
 
 Собирается и проходит тесты. На телефоне с Android проверены только установка и запуск. Версия для iPhone стоит
 на iPhone 17 Pro Max: звук, осциллограф и ленты там работают, остальное проверяется.

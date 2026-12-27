@@ -33,6 +33,8 @@ class PaperLink implements CinemaLink {
   Future<Map<Object?, Object?>> host() async =>
       refusal == null ? {'name': 'DIRECT-xy', 'secret': 'пароль', 'frequency': 5180} : throw Unavailable(refusal!);
   @override
+  Future<Map<Object?, Object?>> door() async => {'port': 41000, 'key': 'дверь'};
+  @override
   Future<void> unhost() async {}
   @override
   Future<Map<Object?, Object?>> lend(Map<String, Object?> what) async {

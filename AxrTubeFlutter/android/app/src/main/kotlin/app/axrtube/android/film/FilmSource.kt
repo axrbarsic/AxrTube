@@ -13,7 +13,7 @@ import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/** Файл с телефона глазами плеера: `axrfilm://адрес:порт/ключ`. */
+/** Файл с телефона глазами плеера: `axrfilm://адрес:порт/ключ`. С компьютера: `axrfilm://door:1/ключ`, по [FilmDoor]. */
 @OptIn(UnstableApi::class)
 class FilmSource : BaseDataSource(true) {
     private var phone: Socket? = null
@@ -26,13 +26,7 @@ class FilmSource : BaseDataSource(true) {
         transferInitializing(dataSpec)
         place = dataSpec.uri
         try {
-            val phone = Socket().also { phone = it }
-            phone.receiveBufferSize = 1 shl 20
-            phone.connect(InetSocketAddress(dataSpec.uri.host!!, dataSpec.uri.port), PATIENCE)
-            phone.soTimeout = PATIENCE
-            phone.getOutputStream().write(FilmTalk.ask(dataSpec.uri.lastPathSegment.orEmpty(), dataSpec.position))
-            val input = phone.getInputStream().also { input = it }
-            val length = FilmTalk.length(input)
+            val length = if (dataSpec.uri.host == FilmDoor.HOST) take(dataSpec) else ask(Socket(), dataSpec)
             if (length == FilmTalk.REFUSED) throw IOException("телефон не отдал файл")
             if (dataSpec.position > length) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
             left = length - dataSpec.position
@@ -45,6 +39,34 @@ class FilmSource : BaseDataSource(true) {
         isOpen = true
         transferStarted(dataSpec)
         return left
+    }
+
+    /** Линия могла умереть, пока ждала: тогда берём следующую. */
+    private fun take(dataSpec: DataSpec): Long {
+        val door = FilmDoor.of(dataSpec.uri.lastPathSegment.orEmpty()) ?: throw IOException("дорога закрыта")
+        repeat(TURNS) {
+            val length = try {
+                ask(door.line(), dataSpec)
+            } catch (error: IOException) {
+                if (it == TURNS - 1) throw error
+                FilmTalk.REFUSED
+            }
+            if (length != FilmTalk.REFUSED) return length
+            runCatching { phone?.close() }
+        }
+        return FilmTalk.REFUSED
+    }
+
+    private fun ask(phone: Socket, dataSpec: DataSpec): Long {
+        this.phone = phone
+        if (!phone.isConnected) {
+            phone.receiveBufferSize = 1 shl 20
+            phone.connect(InetSocketAddress(dataSpec.uri.host!!, dataSpec.uri.port), PATIENCE)
+        }
+        // Торрент отдаёт кусок, только когда скачал его: ждать приходится дольше, чем телефон.
+        phone.soTimeout = if (dataSpec.uri.host == FilmDoor.HOST) LONG_PATIENCE else PATIENCE
+        phone.getOutputStream().write(FilmTalk.ask(dataSpec.uri.lastPathSegment.orEmpty(), dataSpec.position))
+        return FilmTalk.length(phone.getInputStream().also { input = it })
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -75,5 +97,7 @@ class FilmSource : BaseDataSource(true) {
 
     private companion object {
         const val PATIENCE = 12_000
+        const val LONG_PATIENCE = 60_000
+        const val TURNS = 4
     }
 }

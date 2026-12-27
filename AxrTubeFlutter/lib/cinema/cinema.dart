@@ -86,7 +86,7 @@ class Cinema {
   final _tickets = <String, Uri>{};
   Map<String, Object?>? net;
   String? netProblem;
-  bool _isOpening = false;
+  bool _isOpening = false, _hasDoor = false;
 
   /// Ответа не ждут: телефон спросит ещё раз. С [isFresh] прежней сети не верим: система могла её закрыть.
   Future<void> openNet({bool isFresh = false}) async {
@@ -106,13 +106,29 @@ class Cinema {
     }
   }
 
+  /// Компьютер позвонит сам: говорим ему, куда. `null` — не вышло.
+  Future<Map<String, Object?>?> openDoor() async {
+    try {
+      final about = await _link.door();
+      _hasDoor = true;
+      _log.notice('[film] ждём компьютер');
+      return await _veil.hide({'port': about['port'], 'key': about['key']});
+    } on Unavailable catch (error) {
+      _log.error('[film] дверь не открылась: ${error.message}');
+      return null;
+    }
+  }
+
   /// `false`, если просьба не от своего телефона.
   Future<bool> accept(String id, Object? hidden) async {
-    if (await _veil.open(hidden) case {
-      'address': final String address,
-      'port': final int port,
-      'key': final String key,
-    }) {
+    final ticket = await _veil.open(hidden);
+    if (ticket case {'door': final String key} when _hasDoor) {
+      _tickets
+        ..clear()
+        ..[id] = Uri(scheme: PlayableSource.cinema, host: 'door', port: 1, path: '/$key');
+      return true;
+    }
+    if (ticket case {'address': final String address, 'port': final int port, 'key': final String key}) {
       _tickets
         ..clear()
         ..[id] = Uri(scheme: PlayableSource.cinema, host: address, port: port, path: '/$key');
@@ -122,8 +138,9 @@ class Cinema {
   }
 
   void closeNet() {
-    if (net == null) return;
+    if (net == null && !_hasDoor) return;
     net = null;
+    _hasDoor = false;
     _tickets.clear();
     unawaited(_link.unhost());
   }

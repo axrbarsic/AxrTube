@@ -165,6 +165,11 @@ class PlaybackService : MediaSessionService() {
 
     /** Обычный вывод звука, только копия отсчётов уходит в [SoundTap]. */
     private class SoundTapRenderers(context: Context) : DefaultRenderersFactory(context) {
+        init {
+            // Сначала декодер самого устройства, свой берётся только для того, чего оно не умеет.
+            setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)
+        }
+
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
             DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(SoundTap))).build().let(::ClockedSink)
     }

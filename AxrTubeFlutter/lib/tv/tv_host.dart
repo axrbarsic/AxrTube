@@ -50,13 +50,16 @@ class TvHost {
     if (what != 'look') {
       // Прежние версии приложения пульт не просят, а сразу присылают ролик.
       if (what == 'take' ||
-          (what == 'open' || what == 'film' || what == 'net') && (order['claims'] == true || hand.isEmpty)) {
+          (what == 'open' || what == 'film' || what == 'net' || what == 'door') &&
+              (order['claims'] == true || hand.isEmpty)) {
         if (_holder != hand) _log.notice('[tv] пульт взял ${_holder == null ? '' : 'другой '}телефон');
         _holder = hand;
       }
       if ((_holder ??= hand) != hand) return _answer(hand);
     }
     if (_holder == hand) touch();
+    // Дверь у каждого фильма новая: прежний при этом закрывается, поэтому просьба идёт вместе с самим фильмом.
+    if (what == 'door') return {..._answer(hand), 'door': await _cinema?.openDoor()};
     if (!await _do(order)) return null;
     if (what == 'stop') _holder = null;
     return {

@@ -9,6 +9,9 @@ abstract interface class CinemaLink {
 
   /// Телевизор: имя и пароль его маленькой сети.
   Future<Map<Object?, Object?>> host();
+
+  /// Телевизор: порт и ключ, куда позвонит компьютер.
+  Future<Map<Object?, Object?>> door();
   Future<void> unhost();
 
   /// Телефон: войти в сеть телевизора и открыть ему файл. В ответе адрес, порт и ключ.
@@ -25,6 +28,8 @@ class SystemCinemaLink implements CinemaLink {
   Future<Map<Object?, Object?>?> pick() => _ask('pick');
   @override
   Future<Map<Object?, Object?>> host() async => (await _ask('host'))!;
+  @override
+  Future<Map<Object?, Object?>> door() async => (await _ask('door'))!;
   @override
   Future<void> unhost() => _ask('unhost');
   @override

@@ -27,10 +27,22 @@ class Lender {
   HttpServer? _server;
 
   Future<int> open() async {
-    final server = _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    final server = _server = await _bind();
     server.listen((request) => unawaited(_answer(request)), onError: (_) {});
     return server.port;
   }
+
+  /// Обе версии адресов: компьютер по кабелю телевизор иначе не слышит.
+  static Future<HttpServer> _bind() async {
+    try {
+      return await HttpServer.bind(InternetAddress.anyIPv6, 0);
+    } on SocketException {
+      return HttpServer.bind(InternetAddress.anyIPv4, 0);
+    }
+  }
+
+  /// Гость со старым адресом виден через новый как `::ffff:адрес`.
+  static String _plain(String host) => host.startsWith('::ffff:') ? host.substring(7) : host;
 
   Future<void> close() async {
     final server = _server;
@@ -52,7 +64,7 @@ class Lender {
         answer.headers.contentType = ContentType.json;
         answer.write(text);
         final host = request.connectionInfo?.remoteAddress.address, number = int.tryParse(port);
-        if (host != null && number != null) _onVisit((host: host, port: number), hasNews: what == news);
+        if (host != null && number != null) _onVisit((host: _plain(host), port: number), hasNews: what == news);
       } else {
         await _lend(request.uri.pathSegments, answer);
       }

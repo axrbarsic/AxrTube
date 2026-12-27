@@ -1,0 +1,6 @@
+#include "../../Flutter/Flutter-Release.xcconfig"
+#include "Warnings.xcconfig"
+
+// Только Apple Silicon: сборку сразу под два процессора Flutter 3.44 со свежим Xcode не осиливает.
+ARCHS = arm64
+ONLY_ACTIVE_ARCH = YES

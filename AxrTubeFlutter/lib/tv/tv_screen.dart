@@ -45,10 +45,14 @@ class _TvScreenState extends State<TvScreen> {
           ? 3
           : 6);
 
+  /// Пока показывали другое, объявление в домашней сети снято: возвращаем его.
+  late final _life = AppLifecycleListener(onShow: () => unawaited(widget.services.neighbours?.refresh()));
+
   @override
   void initState() {
     super.initState();
     _full = FullScreen(_playback, widget.services.device);
+    _life;
     _playback.addListener(_changed);
     _playback.state.addListener(_changed);
     _changed();
@@ -59,6 +63,7 @@ class _TvScreenState extends State<TvScreen> {
     _hiding?.cancel();
     _waiting?.cancel();
     _full.dispose();
+    _life.dispose();
     _playback.removeListener(_changed);
     _playback.state.removeListener(_changed);
     super.dispose();

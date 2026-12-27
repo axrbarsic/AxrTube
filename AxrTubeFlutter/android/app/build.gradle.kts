@@ -68,5 +68,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    // Звук DTS и TrueHD: сами телефоны и телевизоры его чаще всего не умеют. Лицензия GPL-3.0, как и у нас.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     testImplementation("junit:junit:4.13.2")
 }
