@@ -13,6 +13,7 @@ class MediaFormat {
     required this.height,
     this.width = 0,
     this.isDubbed = false,
+    this.isRussian = false,
   });
 
   final int itag;
@@ -26,6 +27,9 @@ class MediaFormat {
 
   /// Перевод: исходная дорожка помечена как основная, остальные нет.
   final bool isDubbed;
+
+  /// Русская дорожка среди нескольких, пусть и перевод.
+  final bool isRussian;
 
   bool get isAudio => mimeType.startsWith('audio/');
 
@@ -93,11 +97,13 @@ class PlayerInfo {
     );
   }
 
-  /// Лучший звук оригинала. На медленной сети берут самый лёгкий.
+  /// Лучший русский звук, а если его нет, то оригинал. На медленной сети берут самый лёгкий.
   MediaFormat? audio({bool lightest = false}) {
     final playable = formats.where((format) => format.isAudio && format.url != null);
-    final original = playable.where((format) => !format.isDubbed);
-    final pool = (original.isEmpty ? playable : original).toList()..sort((a, b) => a.bitrate - b.bitrate);
+    final russian = playable.where((format) => format.isRussian),
+        original = playable.where((format) => !format.isDubbed);
+    final pool = [russian, original, playable].firstWhere((some) => some.isNotEmpty, orElse: () => playable).toList()
+      ..sort((a, b) => a.bitrate - b.bitrate);
     if (pool.isEmpty) return null;
     return lightest ? pool.first : pool.last;
   }
@@ -151,6 +157,7 @@ class PlayerInfo {
               bitrate: entry['bitrate'].integer ?? 0,
               height: entry['height'].integer ?? 0,
               width: entry['width'].integer ?? 0,
+              isRussian: (entry['audioTrack']['id'].string ?? '').startsWith('ru'),
               isDubbed: entry['audioTrack'].exists && !entry['audioTrack']['audioIsDefault'].isTrue,
             ),
     ];

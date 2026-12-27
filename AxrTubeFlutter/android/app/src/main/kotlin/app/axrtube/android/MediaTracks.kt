@@ -1,6 +1,5 @@
 package app.axrtube.android
 
-import android.os.LocaleList
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -40,11 +39,9 @@ object MediaTracks {
             .setMaxVideoSize(Int.MAX_VALUE, height ?: Int.MAX_VALUE).build()
     }
 
-    /** Без выбора человека — языки телефона, а если их нет, то дорожка по умолчанию, то есть оригинал. */
+    /** Нет дорожки на этом языке — звучит дорожка по умолчанию, то есть оригинал. */
     fun prefer(player: Player, language: String?) {
-        val phone = LocaleList.getDefault()
-        val wanted = language?.let(::listOf) ?: List(phone.size()) { phone[it].toLanguageTag() }
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguages(*wanted.toTypedArray()).build()
+            .setPreferredAudioLanguages(*listOfNotNull(language).toTypedArray()).build()
     }
 }

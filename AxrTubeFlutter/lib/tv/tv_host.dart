@@ -29,6 +29,7 @@ class TvHost {
             'next': final List<Object?> next,
           }
           when video['id'] is String:
+        _speak(order['language']);
         _open(Video.fromMap(video), Duration(milliseconds: at), [
           for (final one in next)
             if (one case final Map<String, Object?> map when map['id'] is String) Video.fromMap(map),
@@ -45,12 +46,18 @@ class TvHost {
         await _playback.player.seek(Duration(milliseconds: to));
       case {'do': 'speed', 'speed': final num speed}:
         await _playback.player.setSpeed(speed.toDouble());
+      case {'do': 'sound'}:
+        _speak(order['language']);
       case {'do': 'stop'}:
         await _playback.close();
       default:
         return null;
     }
     return news.toMap();
+  }
+
+  void _speak(Object? language) {
+    if (language is String) _playback.settings.soundLanguage = language;
   }
 
   void _open(Video video, Duration at, List<Video> next) {
@@ -72,6 +79,7 @@ class TvHost {
       buffered: isOwn ? state.buffered : Duration.zero,
       duration: video == null ? null : _playback.length,
       problem: _playback.problem,
+      sounds: isOwn ? state.sounds : const [],
     );
   }
 }

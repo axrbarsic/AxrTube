@@ -205,7 +205,12 @@ void _openSounds(BuildContext context) => unawaited(
     }
 
     return [
-      _Row.choice('Автоматически', isChosen: settings.soundLanguage == null, onTap: () => choose(null)),
+      _Row.choice(
+        'Русский, если есть',
+        note: 'Иначе оригинал',
+        isChosen: settings.soundLanguage == null,
+        onTap: () => choose(null),
+      ),
       for (final track in services.playback.state.value.sounds)
         _Row.choice(
           track.name,

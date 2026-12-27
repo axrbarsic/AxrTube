@@ -13,6 +13,7 @@ class TvNews {
     this.buffered = Duration.zero,
     this.duration,
     this.problem,
+    this.sounds = const [],
   });
 
   /// `null`, если это не рассказ телевизора.
@@ -32,6 +33,7 @@ class TvNews {
         _ => null,
       },
       problem: json['problem'] as String?,
+      sounds: PlayerState.readSounds(json['sounds']),
     ),
     _ => null,
   };
@@ -42,6 +44,9 @@ class TvNews {
   final Duration? duration;
   final String? problem;
 
+  /// На каких языках может звучать ролик.
+  final List<SoundTrack> sounds;
+
   Map<String, Object?> toMap() => {
     'video': video?.toMap(),
     'playing': isPlaying,
@@ -51,6 +56,10 @@ class TvNews {
     'buffered': buffered.inMilliseconds,
     'duration': duration?.inMilliseconds,
     'problem': problem,
+    'sounds': [
+      for (final one in sounds)
+        {'language': one.language, 'name': one.name, 'original': one.isOriginal, 'selected': one.isSelected},
+    ],
   };
 
   /// Тот же рассказ глазами экранов телефона. [since] — сколько прошло с тех пор: между ответами время идёт само.
@@ -65,6 +74,7 @@ class TvNews {
       buffered: buffered,
       duration: end,
       error: problem,
+      sounds: sounds,
       receiver: Receiver(stage, '', isApp: true),
     );
   }

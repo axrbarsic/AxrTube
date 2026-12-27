@@ -5,13 +5,20 @@ import 'package:flutter/widgets.dart';
 class AxrMark extends StatelessWidget {
   const AxrMark({required this.color, this.isOn = false, this.height = 25, super.key});
 
+  /// Лист, на котором знак нарисован; под нужный размер он растягивается целиком.
+  static const sheet = Size(32, 27);
+
+  /// Шарики на концах усиков.
+  static const left = Offset(9.6, 1.9), right = Offset(22.4, 1.9);
+  static const red = Color(0xFFFF0033);
+
   final Color color;
   final bool isOn;
   final double height;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: Size(height * _MarkPainter.sheet.width / _MarkPainter.sheet.height, height),
+    size: Size(height * sheet.width / sheet.height, height),
     painter: _MarkPainter(color, isOn: isOn),
   );
 }
@@ -22,13 +29,11 @@ class _MarkPainter extends CustomPainter {
   final Color color;
   final bool isOn;
 
-  /// Лист, на котором знак нарисован; под нужный размер он растягивается целиком.
-  static const sheet = Size(32, 27);
-  static const _red = Color(0xFFFF0033), _white = Color(0xFFFFFFFF);
+  static const _white = Color(0xFFFFFFFF);
   static final _screen = RRect.fromLTRBR(1.2, 8, 30.8, 25.8, const Radius.circular(4.6));
 
-  /// Усики сходятся на экране, на концах шарики.
-  static const _root = Offset(16, 8), _left = Offset(9.6, 1.9), _right = Offset(22.4, 1.9);
+  /// Здесь усики сходятся.
+  static const _root = Offset(16, 8);
 
   static final _letters = Path()
     // A
@@ -53,8 +58,8 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / sheet.width, size.height / sheet.height);
-    final body = isOn ? _red : color;
+    canvas.scale(size.width / AxrMark.sheet.width, size.height / AxrMark.sheet.height);
+    final body = isOn ? AxrMark.red : color;
     final line = Paint()
       ..color = body
       ..style = PaintingStyle.stroke
@@ -62,10 +67,10 @@ class _MarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas
-      ..drawLine(_root, _left, line)
-      ..drawLine(_root, _right, line)
-      ..drawCircle(_left, 1.7, Paint()..color = body)
-      ..drawCircle(_right, 1.7, Paint()..color = body);
+      ..drawLine(_root, AxrMark.left, line)
+      ..drawLine(_root, AxrMark.right, line)
+      ..drawCircle(AxrMark.left, 1.7, Paint()..color = body)
+      ..drawCircle(AxrMark.right, 1.7, Paint()..color = body);
     if (isOn) canvas.drawRRect(_screen, Paint()..color = body);
     canvas
       ..drawRRect(_screen, line)

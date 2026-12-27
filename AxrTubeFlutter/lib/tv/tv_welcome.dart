@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../account/sign_in_screen.dart';
 import '../app/services.dart';
-import '../home/chrome.dart';
 import '../look/qr_code.dart';
 import 'axr_mark.dart';
+import 'axr_signal.dart';
 
 /// Пустой экран телевизора: сначала вход, потом ожидание телефона.
 class TvWelcome extends StatefulWidget {
@@ -31,32 +31,47 @@ class _TvWelcomeState extends State<TvWelcome> {
   @override
   Widget build(BuildContext context) {
     final account = widget.services.account, profile = widget.services.profile;
-    return Padding(
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 32),
+      // Отсвет знака на чёрном: по нему экран узнаётся издалека.
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          center: Alignment(-0.5, 0.1),
+          radius: 0.9,
+          colors: [Color(0xFF3A0610), Color(0xFF000000)],
+        ),
+      ),
       child: ListenableBuilder(
         listenable: Listenable.merge([account, profile]),
         builder: (context, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Logo(),
+            const AxrTitle(),
             Expanded(
-              child: Center(
-                child: account.isSignedIn
-                    ? _Line(
-                        profile.key == null ? 'Узнаю аккаунт…' : 'Готов показывать',
-                        profile.key == null
-                            ? 'Если надпись не меняется, проверьте сеть и нажмите OK на пульте.'
-                            : 'Откройте AxrTube на телефоне рядом с телевизором, включите Bluetooth и нажмите такой значок.',
-                        mark: profile.key != null,
-                      )
-                    : _signIn(),
-              ),
+              child: Center(child: account.isSignedIn ? _ready(isKnown: profile.key != null) : _signIn()),
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _ready({required bool isKnown}) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 56,
+    children: [
+      const AxrSignal(),
+      Flexible(
+        child: isKnown
+            ? const _Line(
+                'Готов показывать',
+                'Откройте AxrTube на телефоне рядом с телевизором, включите Bluetooth и нажмите такой значок:',
+                mark: true,
+              )
+            : const _Line('Узнаю аккаунт…', 'Если надпись не меняется, проверьте сеть и нажмите OK на пульте.'),
+      ),
+    ],
+  );
 
   Widget _signIn() {
     final account = widget.services.account;
@@ -116,8 +131,8 @@ class _Line extends StatelessWidget {
       Text(details, style: const TextStyle(fontSize: 18, color: Colors.white70)),
       if (mark)
         const Padding(
-          padding: EdgeInsets.only(top: 20),
-          child: AxrMark(color: Colors.white, height: 84),
+          padding: EdgeInsets.only(top: 12),
+          child: AxrMark(color: Colors.white, height: 44),
         ),
     ],
   );

@@ -20,12 +20,12 @@ Map<String, Object?> answer({String? hls, List<Map<String, Object?>> files = con
   'streamingData': {'hlsManifestUrl': ?hls, 'adaptiveFormats': files},
 };
 
-Map<String, Object?> sound(int itag, int bitrate, {bool? original}) => {
+Map<String, Object?> sound(int itag, int bitrate, {bool? original, String? language}) => {
   'itag': itag,
   'mimeType': 'audio/webm; codecs="opus"',
   'bitrate': bitrate,
   'url': 'https://media.test/$itag?clen=1000',
-  if (original != null) 'audioTrack': {'audioIsDefault': original},
+  if (original != null) 'audioTrack': {'audioIsDefault': original, 'id': ?language},
 };
 
 /// YouTube, который отвечает каждому клиенту своё и помнит, что у него спросили.
@@ -89,6 +89,15 @@ void main() {
     final source = await tube.resolver.resolve(id, audioOnly: true);
     expect(source.url.path, '/2');
     expect(tube.ranges, ['bytes=500-501']);
+  });
+
+  test('русский звук важнее оригинала, без него звучит оригинал', () {
+    PlayerInfo info(List<Map<String, Object?>> files) => PlayerInfo.read(Json(answer(files: files)), id);
+    final english = sound(1, 130, original: true, language: 'en.4');
+    final german = sound(2, 900, original: false, language: 'de.3'),
+        russian = sound(3, 90, original: false, language: 'ru.3');
+    expect(info([english, german, russian]).audio()?.itag, 3);
+    expect(info([english, german]).audio()?.itag, 1);
   });
 
   test('отклонённый адрес заменяет источником другого клиента', () async {

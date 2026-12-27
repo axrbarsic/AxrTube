@@ -89,14 +89,16 @@ class PlayerState {
       for (final map in data['pictures'] as List<Object?>? ?? const [])
         if (map case {'height': final int height, 'label': final int label}) (height: height, label: label),
     ],
-    sounds: [
-      for (final map in data['sounds'] as List<Object?>? ?? const [])
-        if (map case {'language': final String language, 'name': final String name})
-          (language: language, name: name, isOriginal: map['original'] == true, isSelected: map['selected'] == true),
-    ],
+    sounds: readSounds(data['sounds']),
     error: data['error'] as String?,
     receiver: Receiver.read(data['tv']),
   );
+
+  static List<SoundTrack> readSounds(Object? list) => [
+    for (final map in list as List<Object?>? ?? const [])
+      if (map case {'language': final String language, 'name': final String name})
+        (language: language, name: name, isOriginal: map['original'] == true, isSelected: map['selected'] == true),
+  ];
 
   static Duration _time(double seconds) => Duration(milliseconds: (seconds * 1000).round());
 

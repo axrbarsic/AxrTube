@@ -2,5 +2,5 @@
 <!-- Плитка приложения на главном экране телевизора: 320 на 180. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:width="320dp" android:height="180dp" android:drawable="@drawable/icon_background" />
-    <item android:width="180dp" android:height="180dp" android:gravity="center" android:drawable="@drawable/icon_letters" />
+    <item android:width="152dp" android:height="128dp" android:gravity="center" android:drawable="@drawable/axr_mark" />
 </layer-list>

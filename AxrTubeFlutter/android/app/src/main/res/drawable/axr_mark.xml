@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Знак AXR Link: экран с усиками. Тот же рисунок, что в lib/tv/axr_mark.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="128dp" android:height="108dp" android:viewportWidth="32" android:viewportHeight="27">
+    <path android:fillColor="#FFFFFF" android:pathData="M7.9,1.9a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0ZM20.7,1.9a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0Z" />
+    <path
+        android:pathData="M16,8L9.6,1.9M16,8L22.4,1.9M5.8,8H26.2A4.6,4.6 0 0,1 30.8,12.6V21.2A4.6,4.6 0 0,1 26.2,25.8H5.8A4.6,4.6 0 0,1 1.2,21.2V12.6A4.6,4.6 0 0,1 5.8,8ZM4.9,21.4L7.8,12.4L10.7,21.4M6,18.6H9.6M13.5,12.4L18.7,21.4M18.7,12.4L13.5,21.4M21.6,21.4V12.4H24.4A2.55,2.55 0 0,1 24.4,17.5H21.6M24.2,17.5L27,21.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

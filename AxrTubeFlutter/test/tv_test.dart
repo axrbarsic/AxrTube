@@ -130,6 +130,26 @@ void main() {
       await until(() => seen.last.position == const Duration(seconds: 200));
     });
 
+    test('язык звука уходит вместе с роликом, а новый — сразу', () async {
+      await tv.setSound('ru');
+      paper.news = TvNews(
+        video: video('a'),
+        isPlaying: true,
+        sounds: const [(language: 'ru', name: 'русский', isOriginal: false, isSelected: true)],
+      );
+      await tv.connect(paper.tell);
+      await tv.open(tv.sourceOf('a'));
+      expect(paper.orders.last['language'], 'ru');
+      await until(() => seen.last.sounds.isNotEmpty);
+      expect(TvNews.read(paper.news!.toMap())?.sounds.single.isSelected, isTrue);
+      await tv.setSound('ru');
+      await tv.setSound('en');
+      expect([for (final order in paper.orders) order['do']], ['open', 'sound']);
+      final room = Room(isTv: true);
+      await TvHost(room.services.playback).obey(paper.orders.last);
+      expect(room.services.settings.soundLanguage, 'en');
+    });
+
     test('ролик закрыли с пульта: «Пуск» на телефоне продолжает с того же места', () async {
       paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 40));
       await tv.connect(paper.tell);

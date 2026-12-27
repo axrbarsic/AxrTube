@@ -69,6 +69,15 @@ Uint8List film(int frames, int first) {
 int find(Uint8List bytes, String name) => latin1.decode(bytes).indexOf(name);
 
 void main() {
+  test('из голосов берётся русский, даже если это дубляж', () {
+    String voice(String name, String language, String path) =>
+        '#EXT-X-MEDIA:URI="https://s.test/$path",TYPE=AUDIO,GROUP-ID="1",LANGUAGE="$language",NAME="$name"';
+    final base = Uri.parse('https://s.test/'), english = voice('English - original', 'en', 'en');
+    HlsTrack? of(List<String> voices) => HlsMaster.read(voices.join('\n'), base).sound(lightest: false);
+    expect(of([english, voice('Russian - dubbed-auto', 'ru', 'ru')])?.list.path, '/ru');
+    expect(of([voice('German - dubbed-auto', 'de', 'de'), english])?.list.path, '/en');
+  });
+
   late Directory folder;
   setUp(() => folder = temporaryFolder());
   tearDown(() => folder.deleteSync(recursive: true));

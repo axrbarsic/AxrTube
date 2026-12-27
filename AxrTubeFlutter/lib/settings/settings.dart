@@ -83,6 +83,9 @@ class Settings extends ChangeNotifier {
   static const qualities = [2160, 1440, 1080, 720, 480, 360, 240, 144];
 
   /// Язык звуковой дорожки; `null` — выбирает приложение.
+  /// На каком языке говорят ролики, пока человек не выбрал другой. Язык системы тут не советчик:
+  /// у телевизора он может быть английским. Нет такой дорожки — звучит оригинал.
+  static const ownLanguage = 'ru';
   String? get soundLanguage => _memory['soundLanguage'] as String?;
   set soundLanguage(String? value) => _set('soundLanguage', value);
 

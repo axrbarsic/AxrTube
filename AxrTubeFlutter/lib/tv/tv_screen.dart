@@ -8,6 +8,7 @@ import '../feed/wording.dart';
 import '../look/native_view.dart';
 import '../player/playback.dart';
 import '../player/stage_notes.dart';
+import 'axr_mark.dart';
 import 'tv_welcome.dart';
 
 /// Всё приложение на телевизоре: ролик во весь экран, а без него — как им пользоваться. Управляют пультом.
@@ -177,18 +178,21 @@ class TvBar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            Text(
-              playback.current?.title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
+            Row(
+              spacing: 16,
+              children: [
+                const AxrMark(color: Colors.white, isOn: true, height: 32),
+                Expanded(
+                  child: Text(
+                    playback.current?.title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
+                  ),
+                ),
+              ],
             ),
-            LinearProgressIndicator(
-              value: part,
-              minHeight: 4,
-              color: const Color(0xFFFF0000),
-              backgroundColor: Colors.white24,
-            ),
+            LinearProgressIndicator(value: part, minHeight: 4, color: AxrMark.red, backgroundColor: Colors.white24),
             Row(
               children: [
                 Icon(state.isPlaying ? Icons.play_arrow : Icons.pause, size: 20, color: Colors.white),

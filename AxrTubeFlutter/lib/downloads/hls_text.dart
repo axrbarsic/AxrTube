@@ -32,7 +32,7 @@ class HlsTrack {
 class HlsMaster {
   const HlsMaster._(this._sounds, this.pictures);
 
-  final List<({String group, String label, HlsTrack track})> _sounds;
+  final List<({String group, String label, String language, HlsTrack track})> _sounds;
   final List<HlsTrack> pictures;
 
   static HlsMaster read(String text, Uri base) {
@@ -66,6 +66,7 @@ class HlsMaster {
             (
               group: group,
               label: (_fields(line)['NAME'] ?? '').toLowerCase(),
+              language: _fields(line)['LANGUAGE'] ?? '',
               track: HlsTrack(
                 list: base.resolve(uri),
                 codec: codecs[group] ?? 'mp4a.40.2',
@@ -76,12 +77,17 @@ class HlsMaster {
     return HlsMaster._(sounds, pictures);
   }
 
-  /// Голос оригинала, а не дубляж. Плеер телефона понимает только AAC.
+  /// Русский голос, а если его нет, то оригинал, а не дубляж. Плеер телефона понимает только AAC.
   HlsTrack? sound({required bool lightest}) {
     final known = _sounds.where((one) => one.track.codec.startsWith('mp4a')).toList();
+    final russian = known
+        .where((one) => one.language.startsWith('ru') || one.label.startsWith(RegExp('рус|russian')))
+        .toList();
     final original = known.where((one) => one.label.contains('original')).toList();
     final own = known.where((one) => !one.label.contains('dubbed')).toList();
-    final pool = original.isNotEmpty
+    final pool = russian.isNotEmpty
+        ? russian
+        : original.isNotEmpty
         ? original
         : own.isNotEmpty
         ? own

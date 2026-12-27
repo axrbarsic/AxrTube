@@ -54,6 +54,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   int _misses = 0, _orders = 0, _beats = 0;
   bool _isAsking = false;
 
+  /// Язык звука, выбранный на телефоне: телевизор говорит на нём же.
+  String? _sound;
+
   /// Играет не телефон, а телевизор.
   bool get isOn => _tell != null;
 
@@ -188,6 +191,7 @@ class TvPlayer extends ChangeNotifier implements Player {
       'do': 'open',
       'video': video != null && video.id == videoId ? video.toMap() : {'id': videoId},
       'at': start.inMilliseconds,
+      'language': _sound,
       'next': [for (final one in upcoming().take(50)) one.toMap()],
     });
   }
@@ -213,11 +217,16 @@ class TvPlayer extends ChangeNotifier implements Player {
   Future<void> setSpeed(double speed) async =>
       isOn ? await _order({'do': 'speed', 'speed': speed}) : await _phone.setSpeed(speed);
 
-  /// Качество и язык телевизор выбирает сам.
+  /// Качество телевизор выбирает сам.
   @override
   Future<void> setQuality(int? height) async => isOn ? null : await _phone.setQuality(height);
   @override
-  Future<void> setSound(String? language) async => isOn ? null : await _phone.setSound(language);
+  Future<void> setSound(String? language) async {
+    final isNew = language != _sound;
+    _sound = language;
+    if (!isOn) return _phone.setSound(language);
+    if (isNew) await _order({'do': 'sound', 'language': language});
+  }
 
   @override
   Future<void> retryReceiver() async {

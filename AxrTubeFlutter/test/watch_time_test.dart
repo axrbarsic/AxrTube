@@ -132,7 +132,7 @@ void main() {
       ..soundLanguage = 'en';
     await playback.open(video('b'));
     expect((player.qualities.first, player.qualities.last), (null, 720));
-    expect((player.sounds.first, player.sounds.last), (null, 'en'));
+    expect((player.sounds.first, player.sounds.last), ('ru', 'en'));
   });
 
   test('дорожки читаются из ответа службы', () {
