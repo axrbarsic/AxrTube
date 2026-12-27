@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../downloads/helpers.dart';
@@ -31,6 +32,7 @@ class Neighbourhood implements Helpers {
     required this._isAllowed,
     required this._isOnScreen,
     required this._system,
+    this._onOrder,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
     _library
@@ -49,6 +51,9 @@ class Neighbourhood implements Helpers {
 
   static const _log = AppLog('Neighbours');
 
+  /// Так представляется приложение на телевизоре.
+  static const tvSystem = 'TV';
+
   final SoundLibrary _library;
   final Beacon _beacon;
   final http.Client _client;
@@ -63,6 +68,10 @@ class Neighbourhood implements Helpers {
   final Future<bool> Function() _isAllowed;
   final bool Function() _isOnScreen;
   final String _system;
+  final Future<Object?> Function(Object? order)? _onOrder;
+
+  /// Рядом открыт AxrTube на телевизоре.
+  final hasTv = ValueNotifier(false);
   final DateTime Function() _now;
 
   final _id = List.generate(4, (_) => Random.secure().nextInt(1 << 32).toRadixString(36)).join();
@@ -92,6 +101,16 @@ class Neighbourhood implements Helpers {
 
   @override
   String? get names => _near.isEmpty ? null : _near.map((one) => one.greeting.system).join(', ');
+
+  Neighbour? get _tv => _near.where((one) => one.greeting.system == tvSystem).lastOrNull;
+
+  void _countTvs() => hasTv.value = _tv != null;
+
+  /// Просьба телевизору; `null` — не отозвался.
+  Future<Object?> tell(Object? order) async {
+    final tv = _tv, borrower = _borrower;
+    return tv == null || borrower == null ? null : await borrower.tell(tv.address, order);
+  }
 
   Neighbour? _holder(String videoId, {required bool withFilm}) => _near
       .where(
@@ -158,7 +177,7 @@ class Neighbourhood implements Helpers {
 
   Future<void> _open(String key) async {
     final seal = Seal(key, _hash, now: _now);
-    final lender = Lender(seal, about: _about, soundOf: (id) => _library[id], onVisit: _visited);
+    final lender = Lender(seal, about: _about, soundOf: (id) => _library[id], onVisit: _visited, onOrder: _onOrder);
     _port = await lender.open();
     _lender = lender;
     _key = key;
@@ -181,6 +200,7 @@ class Neighbourhood implements Helpers {
     _timer?.cancel();
     _misses.clear();
     _seen.clear();
+    _countTvs();
     await calls?.cancel();
     await lender?.close();
   }
@@ -215,6 +235,7 @@ class Neighbourhood implements Helpers {
       for (final MapEntry(:key, :value) in _seen.entries)
         if (_now().difference(value.seenAt) >= _trust) key,
     ];
+    _countTvs();
     if (gone.isEmpty) return;
     for (final id in gone) {
       _log.notice('Сосед пропал: ${_seen.remove(id)?.greeting.system}');
@@ -247,6 +268,7 @@ class Neighbourhood implements Helpers {
     final before = _seen[greeting.id];
     _silences[greeting.id] = greeting.silence;
     _seen[greeting.id] = Neighbour(address, greeting, _now());
+    _countTvs();
     if (before == null) _log.notice('Рядом сосед: ${greeting.system}, готовых роликов ${greeting.sounds.length}');
     if (before == null || jsonEncode(before.greeting.toMap()) != jsonEncode(greeting.toMap())) {
       _library.heardNeighbour();

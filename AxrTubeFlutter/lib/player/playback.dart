@@ -345,6 +345,8 @@ class Playback extends ChangeNotifier {
     _isWanted = now.isPlaying || now.isLoading && _isWanted;
     if (!now.isPlaying) return _keepPlace();
     if (!isShort) unawaited(_watchNetwork());
+    // На телевизоре вставки пропускает он сам.
+    if (now.receiver?.isApp ?? false) return;
     if (sponsors.check(now.position) case final end?) {
       unawaited(leap(end));
       return;

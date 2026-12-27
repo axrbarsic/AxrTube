@@ -7,6 +7,7 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
 import 'playback.dart';
+import '../tv/tv_button.dart';
 import 'receiver_button.dart';
 import 'seek_bar.dart';
 import 'skip_button.dart';
@@ -95,6 +96,7 @@ class PlayerControls extends StatelessWidget {
       ),
       const _AutoplaySwitch(),
       const ReceiverButton(color: Colors.white, size: 40),
+      const TvButton(color: Colors.white, side: 40),
       if (playback.withPicture && playback.settings.allowsFloating)
         _icon(Icons.picture_in_picture_alt, 'Картинка в картинке', actions.float, size: 20),
       _icon(

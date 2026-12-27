@@ -3,6 +3,7 @@ package app.axrtube.android
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON as KEEP_SCREEN_ON
 import androidx.lifecycle.Lifecycle
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
@@ -111,7 +112,11 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
         val effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer, fastScreen).also { effects = it }
         flutterEngine.platformViewsController.registry.registerViewFactory("axrtube/effect", EffectWindows(effects::stage))
-        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(DeviceChannel(applicationContext, floating, files))
+        MethodChannel(messenger, "axrtube/device").setMethodCallHandler(
+            DeviceChannel(applicationContext, floating, files) { isNeeded ->
+                if (isNeeded) window.addFlags(KEEP_SCREEN_ON) else window.clearFlags(KEEP_SCREEN_ON)
+            },
+        )
         EventChannel(messenger, "axrtube/floating").setStreamHandler(floating)
         channel.connect()
     }

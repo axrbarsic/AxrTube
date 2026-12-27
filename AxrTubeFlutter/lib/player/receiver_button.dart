@@ -26,7 +26,7 @@ class ReceiverIcon extends StatelessWidget {
         Icons.airplay,
         label: 'Трансляция',
         size: 23,
-        color: state.receiver?.isChosen ?? false ? Colors.blue : look.primary,
+        color: (state.receiver?.isChosen ?? false) && !state.receiver!.isApp ? Colors.blue : look.primary,
         onTap: () async {
           if (!await player.chooseReceiver()) services.toasts.show('Откройте ролик: кнопка трансляции есть в плеере');
         },

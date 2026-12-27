@@ -4,18 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app/services.dart';
+import 'core/device.dart';
 import 'home/home_shell.dart';
 import 'look/calm_scroll.dart';
 import 'look/look.dart';
 import 'look/toast.dart';
 import 'player/floating_picture.dart';
 import 'sense/sense_binding.dart';
+import 'tv/tv_screen.dart';
 
 Future<void> main() async {
   SenseBinding.ensureInitialized();
-  // Поворачивается только плеер.
-  unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
-  runApp(AxrTubeApp(services: await Services.start()));
+  final device = SystemDevice();
+  // Поворачивается только плеер. Телевизор всегда лежит на боку.
+  if (!await device.isTelevision()) {
+    unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
+  }
+  runApp(AxrTubeApp(services: await Services.start(device)));
 }
 
 class AxrTubeApp extends StatelessWidget {
@@ -30,7 +35,10 @@ class AxrTubeApp extends StatelessWidget {
       listenable: services.settings,
       builder: (context, _) => MaterialApp(
         title: 'AxrTube',
-        theme: Look.choose(services.settings, MediaQuery.platformBrightnessOf(context)).theme,
+        theme: Look.choose(
+          services.settings,
+          services.isTv ? Brightness.dark : MediaQuery.platformBrightnessOf(context),
+        ).theme,
         themeAnimationDuration: Duration.zero,
         debugShowCheckedModeBanner: false,
         builder: (_, child) => FloatingPicture(
@@ -39,7 +47,7 @@ class AxrTubeApp extends StatelessWidget {
             child: CalmScroll(calm: services.calm, child: child!),
           ),
         ),
-        home: const HomeShell(),
+        home: services.isTv ? TvScreen(services: services) : const HomeShell(),
       ),
     ),
   );

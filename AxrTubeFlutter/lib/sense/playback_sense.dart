@@ -58,7 +58,8 @@ class PlaybackSense {
     final isPlaying = state.isPlaying && !playback.isOpening && !state.isEnded && playback.problem == null;
     _settle(_sound, now, isKept: !isPlaying || isMoving);
     _settle(_opening, now, isKept: playback.problem != null || !playback.isOpening && !state.isLoading);
-    final needsPicture = isOnScreen && playback.withPicture && playback.source?.isSound == false;
+    final needsPicture =
+        isOnScreen && state.receiver == null && playback.withPicture && playback.source?.isSound == false;
     _settle(
       _picture,
       now,

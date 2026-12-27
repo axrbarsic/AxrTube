@@ -1,0 +1,223 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:axrtube/app/services.dart';
+import 'package:axrtube/downloads/sound_library.dart';
+import 'package:axrtube/main.dart';
+import 'package:axrtube/neighbours/beacon.dart';
+import 'package:axrtube/neighbours/borrower.dart';
+import 'package:axrtube/neighbours/lender.dart';
+import 'package:axrtube/neighbours/neighbourhood.dart';
+import 'package:axrtube/neighbours/seal.dart';
+import 'package:axrtube/player/player.dart';
+import 'package:axrtube/player/receiver.dart';
+import 'package:axrtube/tv/tv_host.dart';
+import 'package:axrtube/tv/tv_link.dart';
+import 'package:axrtube/tv/tv_news.dart';
+import 'package:axrtube/tv/tv_player.dart';
+import 'package:axrtube/tv/tv_screen.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'fakes.dart';
+import 'neighbours_test.dart' show Street, hash, until;
+
+/// Приложение целиком с поддельным плеером; сети нет.
+class Room {
+  Room({bool isTv = false}) {
+    services = Services(
+      device: device,
+      player: player,
+      client: MockClient((_) async => http.Response('', 404)),
+      folder: folder,
+    )..isTv = isTv;
+  }
+
+  final folder = temporaryFolder(), player = FakePlayer();
+  late final device = FakeDevice(folder);
+  late final Services services;
+
+  void say(String id, int seconds, {bool isPlaying = true, bool isEnded = false}) => player.say(
+    PlayerState(
+      videoId: id,
+      isPlaying: isPlaying,
+      isEnded: isEnded,
+      position: Duration(seconds: seconds),
+      duration: const Duration(minutes: 10),
+    ),
+  );
+}
+
+/// Телевизор без сети: отвечает, что велят, и помнит просьбы.
+class PaperTv {
+  final orders = <Map<String, Object?>>[];
+  TvNews? news = const TvNews();
+
+  Future<Object?> tell(Map<String, Object?> order) async {
+    if (order['do'] != 'look') orders.add(order);
+    return news?.toMap();
+  }
+}
+
+void _nobody(Address from, {required bool hasNews}) {}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+  const every = Duration(milliseconds: 10);
+
+  group('пульт', () {
+    late FakePlayer phone;
+    late TvPlayer tv;
+    late PaperTv paper;
+    late List<PlayerState> seen;
+    setUp(() {
+      (phone, paper, seen) = (FakePlayer(), PaperTv(), []);
+      tv = TvPlayer(phone, every: every)..current = () => video('a');
+      tv.states.listen(seen.add);
+    });
+    tearDown(() => tv.dispose());
+
+    test('место с телефона уходит на телевизор, а сам телефон замолкает', () async {
+      phone.say(const PlayerState(videoId: 'a', isPlaying: true, position: Duration(seconds: 70)));
+      await tv.connect(paper.tell);
+      expect(phone.stops, 1);
+      expect(seen.last.position, const Duration(seconds: 70));
+      expect(seen.last.receiver?.stage, ReceiverStage.connecting);
+      await tv.open(tv.sourceOf('a'), start: const Duration(seconds: 70));
+      expect((paper.orders.single['do'], paper.orders.single['at']), ('open', 70000));
+      expect(phone.opened, isEmpty);
+    });
+
+    test('кнопки становятся просьбами, пауза не путается с пуском', () async {
+      paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 5));
+      await tv.connect(paper.tell);
+      await tv.open(tv.sourceOf('a'));
+      await tv.toggle();
+      paper.news = TvNews(video: video('a'), position: const Duration(seconds: 5));
+      await tv.seek(const Duration(seconds: 9));
+      await tv.toggle();
+      expect([for (final order in paper.orders) order['do']], ['open', 'pause', 'seek', 'play']);
+      expect((phone.toggles, phone.seeks.length), (0, 0));
+    });
+
+    test('телевизор замолчал: ошибка видна, «Повторить» шлёт ролик с того же места', () async {
+      paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 90));
+      await tv.connect(paper.tell);
+      await tv.open(tv.sourceOf('a'));
+      paper.news = null;
+      await until(() => seen.last.receiver?.stage == ReceiverStage.failed);
+      expect((seen.last.isPlaying, seen.last.position), (false, const Duration(seconds: 90)));
+      await tv.retryReceiver();
+      expect((paper.orders.last['do'], paper.orders.last['at']), ('open', 90000));
+    });
+
+    test('ролик закрыли с пульта: «Пуск» на телефоне продолжает с того же места', () async {
+      paper.news = TvNews(video: video('a'), isPlaying: true, position: const Duration(seconds: 40));
+      await tv.connect(paper.tell);
+      await tv.open(tv.sourceOf('a'));
+      await until(() => seen.last.isPlaying);
+      paper.news = const TvNews();
+      await until(() => !seen.last.isPlaying);
+      await tv.toggle();
+      expect((paper.orders.last['do'], paper.orders.last['at']), ('open', 40000));
+    });
+  });
+
+  test(
+    'ролик уходит на телевизор, тот сам включает следующий, телефон идёт за ним и забирает обратно',
+    () async {
+      final street = Street(), phone = Room(), tv = Room(isTv: true);
+      Neighbourhood near(Room one, {bool isTv = false}) => Neighbourhood(
+        library: SoundLibrary(one.folder, one.device, http.Client(), (_) => throw UnimplementedError()),
+        beacon: street,
+        client: http.Client(),
+        folder: one.folder,
+        freeSpace: one.device.freeSpace,
+        hash: hash,
+        keyOf: () => 'общий',
+        isAllowed: () async => true,
+        isOnScreen: () => true,
+        system: isTv ? Neighbourhood.tvSystem : 'iPhone',
+        onOrder: isTv ? TvHost(one.services.playback).obey : null,
+      );
+      final screen = near(tv, isTv: true), hand = phone.services.neighbours = near(phone);
+      await screen.refresh();
+      await hand.refresh();
+      await until(() => hand.hasTv.value);
+      expect(screen.hasTv.value, isFalse, reason: 'телефон телевизором не считается');
+
+      final remote = phone.services.playback, shown = tv.services.playback;
+      unawaited(remote.open(video('a'), from: [video('a'), video('b')]));
+      await until(() => !remote.isOpening);
+      phone.say('a', 60);
+      await until(() => remote.state.value.position.inSeconds == 60);
+      await phone.services.turnTv();
+      expect((shown.current?.id, shown.queue.next?.id), ('a', 'b'));
+      expect(shown.places['a'], const Duration(seconds: 60));
+
+      await until(() => !shown.isOpening);
+      unawaited(shown.open(video('b'), from: [video('a'), video('b')]));
+      await until(() => remote.current?.id == 'b');
+      expect(remote.queue.place, 1);
+      await until(() => !remote.isOpening);
+
+      await phone.services.turnTv();
+      await until(() => shown.current == null);
+      expect((remote.current?.id, remote.state.value.receiver), ('b', null));
+      await screen.dispose();
+      await hand.dispose();
+    },
+    timeout: const Timeout(Duration(seconds: 40)),
+  );
+
+  test('без верной подписи телевизор не слушается, а телефон командовать собой не даёт', () async {
+    final heard = <Object?>[];
+    Future<Object?> obey(Object? order) async {
+      heard.add(order);
+      return const <String, Object?>{};
+    }
+
+    final folder = temporaryFolder();
+    final tv = Lender(Seal('ключ', hash), about: () => null, soundOf: (_) => null, onVisit: _nobody, onOrder: obey);
+    final phone = Lender(Seal('ключ', hash), about: () => null, soundOf: (_) => null, onVisit: _nobody);
+    final (tvAt, phoneAt) = ((host: '127.0.0.1', port: await tv.open()), (host: '127.0.0.1', port: await phone.open()));
+    Borrower as(String key) => Borrower(http.Client(), Seal(key, hash), folder, () async => 1 << 30);
+    expect(await as('чужой').tell(tvAt, {'do': 'stop'}), isNull);
+    expect(heard, isEmpty);
+    expect(await as('ключ').tell(tvAt, {'do': 'stop'}), isNotNull);
+    expect(heard, hasLength(1));
+    expect(await as('ключ').tell(phoneAt, {'do': 'stop'}), isNull);
+    await tv.close();
+    await phone.close();
+  });
+
+  testWidgets('пульт телевизора: пауза, перемотка, «назад» закрывает ролик', (tester) async {
+    final tv = Room(isTv: true), playback = tv.services.playback;
+    await tester.runAsync(() async {
+      playback.current = video('a');
+    });
+    await tester.pumpWidget(AxrTubeApp(services: tv.services));
+    expect(find.byType(TvScreen), findsOneWidget);
+    tv.say('a', 100);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(tv.device.screens, [true]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(tv.player.toggles, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(tv.player.seeks, [const Duration(seconds: 110)]);
+    expect(find.text('Ролик a'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(playback.current, isNull);
+    await tester.pump(const Duration(seconds: 5));
+    expect(tv.device.screens, [true, false]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 3));
+  });
+}

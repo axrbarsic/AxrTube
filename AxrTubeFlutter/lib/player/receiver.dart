@@ -15,7 +15,7 @@ enum ReceiverStage {
 
 /// Приёмник AirPlay.
 class Receiver {
-  const Receiver(this.stage, this.name);
+  const Receiver(this.stage, this.name, {this.isApp = false});
 
   static Receiver? read(Object? data) {
     if (data case {'stage': final String stage, 'name': final String name}) {
@@ -26,6 +26,9 @@ class Receiver {
   }
 
   final ReceiverStage stage;
+
+  /// Не AirPlay, а AxrTube на самом телевизоре: ролик он открывает и ведёт сам.
+  final bool isApp;
   final String name;
 
   String get _who => name.isEmpty ? 'телевизоре' : '«$name»';
@@ -50,7 +53,7 @@ class ReceiverSource {
   String? _asked;
 
   bool isNeeded(Receiver? receiver, PlayableSource? source, {required bool withPicture}) {
-    if (receiver == null || receiver.stage == ReceiverStage.silent) {
+    if (receiver == null || receiver.isApp || receiver.stage == ReceiverStage.silent) {
       _asked = null;
       return false;
     }

@@ -24,6 +24,8 @@ class NextAhead {
   void _moved() {
     final current = _playback.current;
     if (!_settings.preparesNext || _settings.combatMode || current == null || _playback.isShort) return;
+    // Играет телевизор: заранее скачанное на телефон ему не поможет.
+    if (_playback.state.value.receiver != null) return;
     if (_playback.isOpening || _doneFor == current.id || _playback.state.value.videoId != current.id) return;
     if (!_playback.isFullyLoaded && _playback.supply < enough) return;
     final next = _playback.queue.next ?? _playback.page?.related.firstOrNull;

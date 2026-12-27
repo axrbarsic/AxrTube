@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../downloads/saved_sound.dart';
 import '../downloads/sound_download.dart';
 import 'beacon.dart';
+import 'lender.dart';
 import 'seal.dart';
 
 /// Спрашивает соседей и забирает у них готовые ролики.
@@ -23,9 +24,22 @@ class Borrower {
   static Uri _link(Address to, String path) => Uri(scheme: 'http', host: to.host, port: to.port, path: path);
 
   /// Что сосед говорит о себе; `null` — не отозвался или не наш.
-  Future<Object?> ask(Address to, String path) async {
+  Future<Object?> ask(Address to, String path) async =>
+      _read(path, () async => _client.get(_link(to, path), headers: await _seal.of('GET $path', '')));
+
+  /// Просьба телевизору.
+  Future<Object?> tell(Address to, Object? order) {
+    const path = Lender.order;
+    final body = jsonEncode(order);
+    return _read(
+      path,
+      () async => _client.post(_link(to, path), headers: await _seal.of('POST $path', body), body: utf8.encode(body)),
+    );
+  }
+
+  Future<Object?> _read(String path, Future<http.Response> Function() send) async {
     try {
-      final answer = await _client.get(_link(to, path), headers: await _seal.of('GET $path', '')).timeout(_quick);
+      final answer = await send().timeout(_quick);
       if (answer.statusCode != HttpStatus.ok) return null;
       final text = utf8.decode(answer.bodyBytes, allowMalformed: true), headers = answer.headers;
       final isOurs = await _seal.isOurs(path, text, at: headers[Seal.time], signed: headers[Seal.sign]);

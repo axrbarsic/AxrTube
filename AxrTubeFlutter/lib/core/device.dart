@@ -10,6 +10,12 @@ typedef VoiceNews = ({String? text, VoiceState? state});
 /// То, что знает только система телефона.
 abstract interface class Device {
   Future<String> folder();
+
+  /// Приложение открыто на телевизоре.
+  Future<bool> isTelevision();
+
+  /// Не гасить экран и не включать заставку.
+  Future<void> keepScreenOn({required bool isNeeded});
   Future<int> freeSpace();
 
   /// Безлимитная сеть: обычно домашний Wi-Fi.
@@ -62,6 +68,11 @@ class SystemDevice implements Device {
 
   @override
   Future<String> folder() async => (await _channel.invokeMethod<String>('folder'))!;
+  @override
+  Future<bool> isTelevision() async =>
+      Platform.isAndroid && (await _channel.invokeMethod<bool>('isTelevision') ?? false);
+  @override
+  Future<void> keepScreenOn({required bool isNeeded}) => _channel.invokeMethod('keepScreenOn', isNeeded);
   @override
   Future<int> freeSpace() async => await _channel.invokeMethod<int>('freeSpace') ?? 0;
   @override

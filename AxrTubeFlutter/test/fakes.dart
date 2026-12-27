@@ -66,7 +66,12 @@ class FakeDevice implements Device {
   final floats = StreamController<bool>.broadcast(sync: true);
   final allowed = <double?>[];
   final shared = <String>[], files = <String, String>{};
-  bool unmetered = true;
+  bool unmetered = true, isTv = false;
+  final screens = <bool>[];
+  @override
+  Future<bool> isTelevision() async => isTv;
+  @override
+  Future<void> keepScreenOn({required bool isNeeded}) async => screens.add(isNeeded);
   int free = 10 << 30;
 
   @override

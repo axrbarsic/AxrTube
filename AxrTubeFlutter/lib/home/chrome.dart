@@ -6,6 +6,7 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../player/receiver_button.dart';
 import '../settings/settings_screen.dart';
+import '../tv/tv_button.dart';
 import 'search_screen.dart';
 
 /// Вкладка с верхней панелью на стекле: лента уходит под неё.
@@ -87,6 +88,7 @@ class TopBar extends StatelessWidget {
               ),
             ),
             const ReceiverIcon(),
+            TvButton(color: look.primary),
             IconPress(
               Icons.search,
               label: 'Поиск',

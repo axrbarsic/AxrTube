@@ -1,9 +1,11 @@
 package app.axrtube.android
 
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -14,13 +16,22 @@ import java.io.File
 import java.security.MessageDigest
 
 /** То, что знает только система: папка приложения, свободное место, сеть, защищённое хранилище. */
-class DeviceChannel(private val context: Context, private val floating: FloatingWindow, private val files: FileSaver) :
-    MethodChannel.MethodCallHandler {
+class DeviceChannel(
+    private val context: Context,
+    private val floating: FloatingWindow,
+    private val files: FileSaver,
+    private val keepScreenOn: (Boolean) -> Unit,
+) : MethodChannel.MethodCallHandler {
     private val secrets = SecretStore(context)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "folder" -> result.success(context.filesDir.path)
+            "isTelevision" -> result.success(isTelevision())
+            "keepScreenOn" -> {
+                keepScreenOn(call.arguments as Boolean)
+                result.success(null)
+            }
             "freeSpace" -> result.success(context.filesDir.usableSpace)
             "isUnmetered" -> result.success(isUnmetered())
             "readSecret" -> result.success(secrets.read(call.arguments as String))
@@ -69,6 +80,10 @@ class DeviceChannel(private val context: Context, private val floating: Floating
         val now = network.getNetworkCapabilities(network.activeNetwork) ?: return false
         return now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
+
+    private fun isTelevision(): Boolean =
+        context.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            context.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
 
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

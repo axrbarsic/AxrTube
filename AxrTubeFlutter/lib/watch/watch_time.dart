@@ -34,17 +34,20 @@ class WatchTime {
   _Visit? _visit;
   bool _wasPlaying = false;
 
+  /// Что смотрят на телевизоре, он сообщает сам.
+  bool get _isElsewhere => _playback.state.value.receiver?.isApp ?? false;
+
   void _changed() {
     final id = _playback.current?.id;
     if (id == _visit?.video) return;
     unawaited(checkpoint());
     _wasPlaying = false;
-    _visit = id == null || !_settings.keepsHistory ? null : _Visit(id, _reports.links(id));
+    _visit = id == null || !_settings.keepsHistory || _isElsewhere ? null : _Visit(id, _reports.links(id));
   }
 
   void _moved() {
     final now = _playback.state.value, visit = _visit;
-    if (visit == null || now.videoId != visit.video) return;
+    if (visit == null || now.videoId != visit.video || _isElsewhere) return;
     visit.position = now.position;
     visit.info ??= _playback.source?.info;
     if (_wasPlaying && !now.isPlaying && !now.isLoading) unawaited(checkpoint());

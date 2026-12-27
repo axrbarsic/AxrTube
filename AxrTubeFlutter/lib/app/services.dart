@@ -42,6 +42,9 @@ import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
 import '../settings/settings.dart';
+import '../tv/tv_host.dart';
+import '../tv/tv_link.dart';
+import '../tv/tv_player.dart';
 import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../watch/watch_reports.dart';
@@ -104,9 +107,12 @@ class Services {
       ..filmsNeedWifi = (() => settings.filmsNeedWifi);
     saves = Saves(feeds, library, account, memory, toasts)
       ..wantsPicture = () async => !settings.isSoundOnly(isMetered: !await device.isUnmetered());
+    tv = TvPlayer(player);
     playback = Playback(
-      player: player,
-      resolve: resolver.resolve,
+      player: tv,
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => tv.isOn
+          ? tv.sourceOf(id)
+          : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded),
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
       memory: memory,
@@ -116,6 +122,7 @@ class Services {
       isMetered: () async => !await device.isUnmetered(),
       isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
     );
+    watchTv();
     final hints = ReceiverHints((text) => toasts.show(text, time: const Duration(seconds: 8)));
     playback.state.addListener(() => hints.see(playback.state.value.receiver));
     library.mustYield = () => playback.needsNetwork;
@@ -147,8 +154,7 @@ class Services {
 
   static void _notDone(Object error) => const AppLog('Calm').error('отложенное не сделано: $error');
 
-  static Future<Services> start() async {
-    final device = SystemDevice();
+  static Future<Services> start(Device device) async {
     final folder = Directory(await device.folder());
     Journal.shared = Journal(Directory('${folder.path}/journal'));
     final services = Services(
@@ -157,7 +163,7 @@ class Services {
       client: http.Client(),
       folder: folder,
       isApart: true,
-    );
+    )..isTv = await device.isTelevision();
     unawaited(AppWatch(device, services.memory).start());
     services.sense = Sense(
       services.playback,
@@ -171,9 +177,11 @@ class Services {
     unawaited(services.streams.setLimit(services.settings.streamLimit));
     services.background = BackgroundPause(services.playback, services.settings);
     services._meetNeighbours(Directory('${folder.path}/sounds'));
+    unawaited(services.profile.load());
+    // Телевизор только показывает: места под закачки на нём нет.
+    if (services.isTv) return services;
     services.fresh.watch();
     unawaited(services.saves.sync());
-    unawaited(services.profile.load());
     unawaited(services.newsCheck.run());
     return services;
   }
@@ -205,6 +213,12 @@ class Services {
   late final Saves saves;
   late final FreshSounds fresh;
   late final Playback playback;
+
+  /// Плеер, который умеет играть и на телевизоре.
+  late final TvPlayer tv;
+
+  /// Это приложение само стоит на телевизоре.
+  bool isTv = false;
   late final PlaybackStats stats;
   late final WatchTime watchTime;
   late final NextAhead nextAhead;
@@ -241,7 +255,12 @@ class Services {
       keyOf: () => profile.key,
       isAllowed: () async => settings.sharesDownloads && await device.isUnmetered(),
       isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
-      system: Platform.isIOS ? 'iPhone' : 'Android',
+      system: isTv
+          ? Neighbourhood.tvSystem
+          : Platform.isIOS
+          ? 'iPhone'
+          : 'Android',
+      onOrder: isTv ? TvHost(playback).obey : null,
     );
     void refresh() => unawaited(near.refresh());
     settings.addListener(refresh);

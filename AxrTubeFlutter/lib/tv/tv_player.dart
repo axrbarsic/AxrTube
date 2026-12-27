@@ -1,0 +1,230 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../feed/video.dart';
+import '../journal/journal.dart';
+import '../player/player.dart';
+import '../player/receiver.dart';
+import '../youtube/player_info.dart';
+import '../youtube/source_resolver.dart';
+import 'tv_news.dart';
+
+/// Просьба телевизору и его ответ; `null` — не отозвался.
+typedef TellTv = Future<Object?> Function(Map<String, Object?> order);
+
+/// Плеер телефона, который умеет играть на телевизоре. Экраны разницы не видят: те же кнопки, полоса и очередь
+/// становятся пультом.
+class TvPlayer extends ChangeNotifier implements Player {
+  TvPlayer(this._phone, {this.every = const Duration(seconds: 1)}) {
+    _hearing = _phone.states.listen((state) {
+      if (isOn) return;
+      _last = state;
+      _states.add(state);
+    });
+  }
+
+  /// Столько вопросов подряд без ответа, и телевизор считается пропавшим.
+  static const _patience = 6;
+  static const _log = AppLog('TV');
+
+  final Player _phone;
+  final Duration every;
+
+  /// Без задержки: пока телевизора нет, прослойки как будто не существует.
+  final _states = StreamController<PlayerState>.broadcast(sync: true);
+  late final StreamSubscription<PlayerState> _hearing;
+
+  /// Что сейчас на телефоне и что пойдёт следом. Задаёт приложение.
+  Video? Function() current = () => null;
+  List<Video> Function() upcoming = () => const [];
+
+  /// Телевизор сам перешёл к другому ролику.
+  void Function(Video video)? onTurn;
+
+  PlayerState _last = const PlayerState();
+  TellTv? _tell;
+  Timer? _timer;
+  TvNews _news = const TvNews();
+  final _since = Stopwatch();
+  ReceiverStage _stage = ReceiverStage.connecting;
+  int _misses = 0, _orders = 0, _beats = 0;
+  bool _isAsking = false;
+
+  /// Играет не телефон, а телевизор.
+  bool get isOn => _tell != null;
+
+  /// Для телевизора искать поток на телефоне незачем: он спросит YouTube сам, и вопрос будет один.
+  PlayableSource sourceOf(String videoId) {
+    final video = current();
+    return PlayableSource(
+      info: PlayerInfo(
+        videoId: videoId,
+        title: video?.title ?? '',
+        channel: video?.channel ?? '',
+        duration: video?.duration ?? Duration.zero,
+        isLive: video?.isLive ?? false,
+        hls: null,
+        formats: const [],
+      ),
+      url: Uri.parse('file:///tv/$videoId'),
+      agent: '',
+      isHls: true,
+    );
+  }
+
+  /// После этого ролик надо открыть заново: он пойдёт на телевизор.
+  Future<void> connect(TellTv tell) async {
+    _log.notice('[tv] выбран телевизор с AxrTube');
+    _tell = tell;
+    _misses = 0;
+    _stage = ReceiverStage.connecting;
+    final video = current(), isOwn = video != null && _last.videoId == video.id;
+    _news = isOwn ? TvNews(video: video, position: _last.position, duration: _last.duration) : const TvNews();
+    // Место экраны получают дважды в секунду, а телевизор спрашиваем вдвое реже.
+    _timer = Timer.periodic(every ~/ 2, (_) {
+      _report();
+      if ((_beats++).isOdd) unawaited(_look());
+    });
+    _report();
+    notifyListeners();
+    await _phone.stop();
+    // Свой ролик сейчас отправят; без него подхватываем то, что на телевизоре уже идёт.
+    if (video == null) await _look();
+    // Экраны должны узнать о телевизоре раньше, чем ролик откроют заново.
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  Future<void> disconnect() async {
+    final tell = _tell, last = _news.toState(_stage, since: _passed);
+    if (tell == null) return;
+    _log.notice('[tv] возвращаю на телефон с ${last.position.inSeconds} с');
+    _tell = null;
+    _timer?.cancel();
+    // Место остаётся, а телевизора больше нет.
+    _states.add(PlayerState(videoId: last.videoId, position: last.position, duration: last.duration));
+    notifyListeners();
+    // Выключенный телевизор не должен задерживать телефон.
+    unawaited(tell({'do': 'stop'}));
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  Duration get _passed => _stage == ReceiverStage.playing ? _since.elapsed : Duration.zero;
+
+  Future<void> _look() async {
+    if (_isAsking || !isOn) return;
+    _isAsking = true;
+    final before = _orders, answer = await _tell?.call({'do': 'look'});
+    _isAsking = false;
+    // Пока ждали, ушла новая просьба: этот ответ уже о прошлом.
+    if (before == _orders) _heard(answer);
+  }
+
+  Future<void> _order(Map<String, Object?> order) async {
+    final tell = _tell, round = ++_orders;
+    final answer = await tell?.call(order);
+    if (round != _orders || tell != _tell) return;
+    _heard(answer);
+  }
+
+  void _heard(Object? answer) {
+    if (!isOn) return;
+    final news = TvNews.read(answer);
+    if (news == null) {
+      if (++_misses < _patience || _stage == ReceiverStage.failed) return;
+      _log.notice('[tv] телевизор не отвечает');
+      _stage = ReceiverStage.failed;
+      _news = TvNews(video: _news.video, position: _news.position, duration: _news.duration);
+      return _report();
+    }
+    if (_stage != ReceiverStage.playing) _log.notice('[tv] телевизор отвечает');
+    _misses = 0;
+    _stage = ReceiverStage.playing;
+    // Ролик закрыли с пульта: место помним, чтобы продолжить с него.
+    _news = news.video == null ? TvNews(position: _news.position, duration: _news.duration) : news;
+    _since
+      ..reset()
+      ..start();
+    _report();
+    if (news.video case final video? when video.id != current()?.id) onTurn?.call(video);
+  }
+
+  void _report() {
+    if (isOn) _states.add(_news.toState(_stage, since: _passed));
+  }
+
+  // MARK: Плеер
+
+  @override
+  Stream<PlayerState> get states => _states.stream;
+  @override
+  Stream<List<double>> get scope => _phone.scope;
+  @override
+  Stream<bool> get turns => _phone.turns;
+
+  @override
+  Future<void> open(PlayableSource source, {Duration start = Duration.zero, bool hasCover = true}) async {
+    if (!isOn) return _phone.open(source, start: start, hasCover: hasCover);
+    // Телевизор перешёл к этому ролику сам, телефон его только догоняет.
+    final isThere = _news.video?.id == source.info.videoId && _news.problem == null && !_news.isEnded;
+    if (isThere && _stage == ReceiverStage.playing) return _report();
+    await _send(source.info.videoId, start);
+  }
+
+  Future<void> _send(String videoId, Duration start) {
+    final video = current();
+    return _order({
+      'do': 'open',
+      'video': video != null && video.id == videoId ? video.toMap() : {'id': videoId},
+      'at': start.inMilliseconds,
+      'next': [for (final one in upcoming().take(50)) one.toMap()],
+    });
+  }
+
+  @override
+  Future<void> toggle() async {
+    if (!isOn) return _phone.toggle();
+    // На телевизоре ролик закрыли с пульта или он кончился: начинаем заново.
+    if (current() case final video? when _news.video == null || _news.isEnded) {
+      return _send(video.id, _news.isEnded ? Duration.zero : _news.position);
+    }
+    await _order({'do': _news.isPlaying ? 'pause' : 'play'});
+  }
+
+  @override
+  Future<void> stop() async => isOn ? await _order({'do': 'stop'}) : await _phone.stop();
+
+  @override
+  Future<void> seek(Duration position) async =>
+      isOn ? await _order({'do': 'seek', 'to': position.inMilliseconds}) : await _phone.seek(position);
+
+  @override
+  Future<void> setSpeed(double speed) async =>
+      isOn ? await _order({'do': 'speed', 'speed': speed}) : await _phone.setSpeed(speed);
+
+  /// Качество и язык телевизор выбирает сам.
+  @override
+  Future<void> setQuality(int? height) async => isOn ? null : await _phone.setQuality(height);
+  @override
+  Future<void> setSound(String? language) async => isOn ? null : await _phone.setSound(language);
+
+  @override
+  Future<void> retryReceiver() async {
+    if (!isOn) return _phone.retryReceiver();
+    _misses = 0;
+    _stage = ReceiverStage.connecting;
+    _report();
+    if (current() case final video?) await _send(video.id, _news.position);
+  }
+
+  @override
+  Future<bool> chooseReceiver() => _phone.chooseReceiver();
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    unawaited(_hearing.cancel());
+    unawaited(_states.close());
+    super.dispose();
+  }
+}
