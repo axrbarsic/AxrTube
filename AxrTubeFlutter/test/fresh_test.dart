@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/downloads/fresh_sounds.dart';
+import 'package:axrtube/downloads/overview.dart';
 import 'package:axrtube/downloads/pace.dart';
 import 'package:axrtube/downloads/sound_library.dart';
 import 'package:axrtube/youtube/errors.dart';
@@ -139,10 +140,44 @@ void main() {
     library.retry(isAsked: true);
     await settle();
     expect(asked, hasLength(2), reason: 'нажатие спрашивает один раз');
+    // Перезапуск приложения запрета не снимает и сам YouTube не спрашивает.
+    final again = SoundLibrary(
+      Directory('${folder.path}/sounds'),
+      device,
+      MockClient((_) async => http.Response('', 500)),
+      (id) {
+        fail('спросили $id во время паузы');
+      },
+      pause: (_) async {},
+    )..resume();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(again.waiting, hasLength(10));
+    expect(DownloadOverview.of(again)!.status, matches(r'^Пауза до \d+:\d\d, YouTube просит подождать$'));
+    again.dispose();
     refusal = null;
     library.retry(isAsked: true);
     await settle();
     expect(ids(), hasLength(10), reason: 'YouTube ответил, очередь пошла дальше');
+  });
+
+  test('кнопка проверяет, не отпустило ли, и когда ждут одни новинки', () async {
+    refusal = const Suspected();
+    await fresh([for (var index = 0; index < 5; index++) aged('v$index', '5h ago')]).run();
+    await settle();
+    // Паузы между вопросами здесь мгновенные, поэтому трое успевают спросить вместе.
+    expect(asked, hasLength(3));
+    expect(library.quietUntil, isNotNull);
+    refusal = null;
+    library.retry(isAsked: true);
+    await settle();
+    expect(ids(), hasLength(5));
+  });
+
+  test('первые ролики подряд, дальше по одному в пятнадцать секунд, а человек обгоняет новинки', () {
+    final now = DateTime(2026), pace = DownloadPace(now: () => now);
+    final fresh = [for (var index = 0; index < 8; index++) pace.turn(isFresh: true).inMilliseconds];
+    expect(fresh, [0, 1500, 3000, 4500, 6000, 7500, 15000, 30000]);
+    expect(pace.turn(), const Duration(seconds: 9));
   });
 
   test('после обрыва связи закачка берётся за дело, как только приложение снова на экране', () async {

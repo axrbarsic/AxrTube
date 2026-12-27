@@ -141,6 +141,9 @@ abstract final class Wording {
     return '${value.toStringAsFixed(digits).replaceFirst(RegExp(r'\.?0+$'), '').replaceFirst('.', ',')} $unit';
   }
 
+  /// Время дня: «13:05».
+  static String hour(DateTime time) => '${time.hour}:${'${time.minute}'.padLeft(2, '0')}';
+
   /// «3:07» или «1:02:03».
   static String clock(Duration time) {
     String two(int value) => '$value'.padLeft(2, '0');

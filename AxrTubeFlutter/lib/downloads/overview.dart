@@ -16,6 +16,7 @@ class DownloadOverview {
     required this.fraction,
     required this.isMoving,
     required this.status,
+    this.isHushed = false,
   });
 
   /// `null`, когда всё уже скачано.
@@ -23,9 +24,10 @@ class DownloadOverview {
     final waiting = library.waiting;
     if (waiting.isEmpty) return null;
     final ready = library.count, speed = library.speed, problems = library.problems.values.toSet();
-    final done = ready + library.started;
+    final done = ready + library.started, quiet = library.quietUntil;
     final status = switch (problems) {
       _ when library.isMoving => 'Качается: ${library.running}${speed > 0 ? ' · ${Wording.bytes(speed)}/с' : ''}',
+      _ when quiet != null => 'Пауза до ${Wording.hour(quiet)}, YouTube просит подождать',
       // Одна причина на всех: например, на телефоне кончилось место.
       _
           when problems.length == 1 &&
@@ -40,12 +42,16 @@ class DownloadOverview {
       fraction: done / (ready + waiting.length),
       isMoving: library.isMoving,
       status: status,
+      isHushed: quiet != null && !library.isMoving,
     );
   }
 
   final int ready, waiting;
   final double fraction;
   final bool isMoving;
+
+  /// Ждём, потому что так просил YouTube.
+  final bool isHushed;
   final String status;
 
   int get total => ready + waiting;
@@ -172,13 +178,19 @@ class DownloadStatusRow extends StatelessWidget {
                   spacing: 6,
                   children: [
                     const Icon(Icons.vertical_align_bottom, size: 19, color: Colors.black),
-                    Text('Докачать всё', style: bold.copyWith(color: Colors.black)),
+                    Text(
+                      overview.isHushed ? 'Проверить сейчас' : 'Докачать всё',
+                      style: bold.copyWith(color: Colors.black),
+                    ),
                   ],
                 ),
               ),
             ),
           Text(
-            overview.isMoving
+            overview.isHushed
+                ? 'YouTube принял частые запросы за робота. Он считает вместе все телефоны в одной сети. Загрузка '
+                      'продолжится сама, кнопка проверит один ролик раньше.'
+                : overview.isMoving
                 ? (Platform.isIOS
                       ? 'Свёрнутому приложению iPhone даёт докачивать около полминуты, остальное продолжится здесь.'
                       : 'Приложение можно свернуть: ход загрузки виден в уведомлении.')

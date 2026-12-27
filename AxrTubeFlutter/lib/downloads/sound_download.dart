@@ -32,6 +32,11 @@ class Metered implements Exception {
   const Metered();
 }
 
+/// Дошла очередь спросить YouTube, а он как раз просил подождать.
+class Hushed implements Exception {
+  const Hushed();
+}
+
 /// Видео разрешено качать только по Wi-Fi, а его сейчас нет.
 class WaitsForWifi implements Exception {
   const WaitsForWifi();

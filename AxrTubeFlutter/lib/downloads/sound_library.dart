@@ -57,6 +57,8 @@ class SoundLibrary extends ChangeNotifier {
         download(Video.fromMap(map), isFresh: fresh.contains(map['id']), withPicture: films.contains(map['id']));
       }
     }
+    // Очередь вернулась сама, человек сейчас ничего не просил.
+    _pace.started();
     // Начатое, к которому уже не вернёмся.
     final wanted = {for (final video in waiting) video.id};
     for (final file in _folder.listSync().whereType<File>().where((file) => file.path.contains('.part'))) {
@@ -77,7 +79,7 @@ class SoundLibrary extends ChangeNotifier {
   final SoundDownload _loader;
   final Future<void> Function(Duration) _pause;
   final Calm _calm;
-  final _pace = DownloadPace();
+  late final _pace = DownloadPace(memory: _plan);
 
   final _saved = <String, SavedSound>{};
   final _queue = Queue<Video>();
@@ -134,6 +136,9 @@ class SoundLibrary extends ChangeNotifier {
   int get speed => _active.values.fold(0, (sum, loading) => sum + loading.speed);
   int get running => _active.length;
   bool get isMoving => _isRunning;
+
+  /// До какого времени YouTube просил подождать.
+  DateTime? get quietUntil => _pace.quietUntil;
 
   /// Очередь на диске.
   late final _plan = SavedMap(File('${_folder.path}/queue.plan'), calm: _calm);
@@ -325,8 +330,10 @@ class SoundLibrary extends ChangeNotifier {
     final id = video.id, loading = _active[id] = _Loading(video), isProbe = _pace.quiet != null;
     _busy.add(id);
     try {
-      await _pause(_pace.turn());
+      await _pause(_pace.turn(isFresh: _fresh.contains(id)));
       await _calm.rest();
+      // Пока ждали своей очереди, YouTube отказал соседу: спрашивать следом нельзя.
+      if (_pace.quiet != null && !isProbe) throw const Hushed();
       final sound = await _loader.save(
         DownloadOrder(
           video: video,
@@ -355,6 +362,8 @@ class SoundLibrary extends ChangeNotifier {
       _pace.succeeded(isProbe: isProbe);
     } on Metered {
       _dropFresh();
+    } on Hushed {
+      if (_active[id] == loading) _queue.addFirst(video);
     } on WaitsForWifi catch (error) {
       if (_active[id] == loading) _postpone(video, error);
     } on Object catch (error) {
@@ -365,7 +374,8 @@ class SoundLibrary extends ChangeNotifier {
       if (_active[id] == loading) _postpone(video, error);
       if (!_isOffline) _attempts.update(id, (count) => count + 1, ifAbsent: () => 1);
       _pace.failed(error);
-      if (++_refusals >= _patience) _dropFresh();
+      // Подозрение в роботе проходит само: новинки дождутся конца паузы.
+      if (error is! Suspected && ++_refusals >= _patience) _dropFresh();
     }
     if (_active[id] == loading) _active.remove(id);
     _busy.remove(id);
