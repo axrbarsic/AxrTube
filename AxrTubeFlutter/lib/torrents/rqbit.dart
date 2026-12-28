@@ -160,12 +160,24 @@ class Rqbit extends Torrents {
   }
 
   @override
-  Future<void> choose(Torrent torrent, Set<int> files) => _ask(
-    'POST',
-    _link('/torrents/${torrent.id}/update_only_files'),
-    body: utf8.encode(jsonEncode({'only_files': files.toList()..sort()})),
-    isJson: true,
-  );
+  Future<void> choose(Torrent torrent, Set<int> files) async {
+    await _checked(torrent);
+    await _ask(
+      'POST',
+      _link('/torrents/${torrent.id}/update_only_files'),
+      body: utf8.encode(jsonEncode({'only_files': files.toList()..sort()})),
+      isJson: true,
+    );
+  }
+
+  /// Новую раздачу движок сначала сверяет с диском и, пока не закончит, выбор файлов не принимает.
+  Future<void> _checked(Torrent torrent) async {
+    for (final end = _now().add(_search); _now().isBefore(end);) {
+      final stats = await _ask('GET', _link('/torrents/${torrent.id}/stats/v1'));
+      if (stats['state'].string != 'initializing') return;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
 
   @override
   Future<void> resume(Torrent torrent) async {

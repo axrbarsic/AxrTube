@@ -21,6 +21,9 @@ class PaperHost extends RqbitHost {
   final ports = <int>{};
   final asked = <String>[];
   String state = 'live';
+
+  /// Столько раз движок ответит, что ещё сверяет новую раздачу с диском.
+  int checks = 0;
   bool isDone = false, isKnown = true;
 
   @override
@@ -57,13 +60,14 @@ class PaperHost extends RqbitHost {
           ? {'id': 0, 'details': details}
           : path.endsWith('/stats/v1')
           ? {
-              'state': state,
+              'state': checks-- > 0 ? 'initializing' : state,
               'finished': isDone,
               'file_progress': [40, 0],
             }
           : path == '/torrents/$id'
           ? details
           : <String, Object?>{};
+      if (path.endsWith('/update_only_files') && checks > 0) request.response.statusCode = 500;
       request.response.write(jsonEncode(answer));
       await request.response.close();
     });
@@ -105,6 +109,14 @@ void main() {
     expect(host.asked.last, 'update_only_files {"only_files":[]}');
     expect(torrent.wanted, isEmpty);
     expect(torrent.films.first.folder, 'Сезон 1');
+  });
+
+  test('пока движок сверяет раздачу с диском, выбор серий ждёт', () async {
+    host
+      ..isKnown = false
+      ..checks = 2;
+    await engine.add([1]);
+    expect(host.asked.where((one) => one.startsWith('update')), hasLength(1));
   });
 
   test('после сна движок поднимается на том же порту', () async {
