@@ -4,6 +4,7 @@ import 'dart:io';
 import '../core/saved_map.dart';
 import '../journal/journal.dart';
 import '../torrents/torrents.dart';
+import '../tv/tv_ticket.dart';
 import '../youtube/errors.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
@@ -62,7 +63,13 @@ class Cinema {
   bool knows(String id) => _shelf[id] != null;
 
   /// Играет из раздачи, а не из файла.
-  bool isStream(String id) => knows(id) && fileOf(id).uri.startsWith('${Torrents.scheme}:');
+  bool isStream(String id) => addressOf(id)?.isScheme(Torrents.scheme) ?? false;
+
+  /// Где фильм лежит: в файле, в раздаче или у телефона, который его прислал.
+  Uri? addressOf(String id) => _tickets[id] ?? (knows(id) ? Uri.tryParse(fileOf(id).uri) : null);
+
+  /// Записка для телевизора: прочесть её может только он.
+  Future<Map<String, Object?>> hide(Map<String, Object?> what) => _veil.hide(what);
 
   Future<String> idOf(Map<Object?, Object?> about) async => (await CinemaFile.of(about, _hash)).id;
 
@@ -110,6 +117,9 @@ class Cinema {
   // MARK: Телевизор
 
   final _tickets = <String, Uri>{};
+
+  /// Раздача, которую просит открыть телефон.
+  String magnet = '';
   Map<String, Object?>? net;
   String? netProblem;
   bool _isOpening = false, _hasDoor = false;
@@ -148,6 +158,18 @@ class Cinema {
   /// `false`, если просьба не от своего телефона.
   Future<bool> accept(String id, Object? hidden) async {
     final ticket = await _veil.open(hidden);
+    if (TvTicket.read(ticket) case final film? when film.files.containsKey(id)) {
+      // Сеть для прежнего фильма с телефона больше не нужна.
+      closeNet();
+      magnet = film.magnet;
+      _tickets
+        ..clear()
+        ..addAll({
+          for (final MapEntry(:key, :value) in film.files.entries)
+            key: Uri(scheme: Torrents.scheme, path: '${film.hash}/$value'),
+        });
+      return true;
+    }
     if (ticket case {'door': final String key} when _hasDoor) {
       _tickets
         ..clear()
@@ -174,7 +196,7 @@ class Cinema {
   // MARK: Плеер
 
   PlayableSource source(String id) {
-    final uri = _tickets[id] ?? locate(Uri.parse(fileOf(id).uri)), file = CinemaFile.read(id, _shelf[id]);
+    final uri = locate(_tickets[id] ?? Uri.parse(fileOf(id).uri)), file = CinemaFile.read(id, _shelf[id]);
     return PlayableSource(
       info: PlayerInfo(
         videoId: id,

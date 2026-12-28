@@ -134,7 +134,11 @@ class Rqbit extends Torrents {
   Future<Torrent> add(List<int> what) async {
     if (!await _mayLoad()) throw const Unavailable(_noWifi);
     await wake();
-    final answer = await _ask('POST', _link('/torrents', {'overwrite': 'true'}), body: what, patience: _search);
+    // Адреса из ссылки движок сам не читает: передаём отдельно.
+    final link = what.length > 7 && what.first == 0x6d ? Uri.tryParse(utf8.decode(what, allowMalformed: true)) : null;
+    final peers = link != null && link.isScheme('magnet') ? link.queryParametersAll['x.pe'] ?? const [] : const [];
+    final options = {'overwrite': 'true', if (peers.isNotEmpty) 'initial_peers': peers.join(',')};
+    final answer = await _ask('POST', _link('/torrents', options), body: what, patience: _search);
     final torrent = Torrent.read(answer['details'], order: answer['id'].integer ?? 0);
     if (torrent.id.isEmpty) throw const Unavailable('Эту раздачу открыть не удалось');
     if (_known[torrent.id] case final known?) return known;
@@ -243,6 +247,15 @@ class Rqbit extends Torrents {
     } on Exception {
       return plain;
     }
+  }
+
+  @override
+  Future<TorrentWay> wayOf(String torrent) async {
+    if (!canStream) return super.wayOf(torrent);
+    await wake();
+    final way = await _ask('GET', _link('/torrents/$torrent/way'));
+    List<String> words(String name) => [for (final one in way[name].list) ?one.string];
+    return (trackers: words('trackers'), peers: words('peers'));
   }
 
   @override

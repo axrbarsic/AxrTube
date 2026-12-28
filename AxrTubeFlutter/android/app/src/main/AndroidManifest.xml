@@ -26,6 +26,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <application
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
         android:label="AxrTube"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

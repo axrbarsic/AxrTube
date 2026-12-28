@@ -72,6 +72,8 @@ class FakeDevice implements Device {
   bool unmetered = true, isTv = false;
   final screens = <bool>[];
   @override
+  Future<String?> programs() async => null;
+  @override
   Future<bool> isTelevision() async => isTv;
   @override
   Future<void> keepScreenOn({required bool isNeeded}) async => screens.add(isNeeded);

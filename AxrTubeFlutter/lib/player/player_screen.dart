@@ -219,7 +219,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
               fit: StackFit.expand,
               children: [
                 if (isCinema(_playback.current?.id))
-                  CinemaDetails(playback: _playback, pulse: _services.pulse, films: _services.films)
+                  CinemaDetails(
+                    playback: _playback,
+                    pulse: _services.pulse,
+                    films: _services.films,
+                    takesItself: _services.tvTakes(_playback.current!.id),
+                  )
                 else
                   WatchDetails(
                     model: _model,

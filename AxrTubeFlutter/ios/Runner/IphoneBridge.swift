@@ -11,6 +11,7 @@ final class IphoneBridge {
     private let guest = TvGuest()
 
     init(_ messenger: any FlutterBinaryMessenger) {
+        FilmPlayer.hasData = { TorrentEngine.isEnough }
         FlutterMethodChannel(name: "axrtube/engine", binaryMessenger: messenger).setMethodCallHandler { call, result in
             Task { @MainActor in result(await Self.run(call)) }
         }

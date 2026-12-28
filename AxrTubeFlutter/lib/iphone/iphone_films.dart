@@ -8,6 +8,7 @@ import '../torrents/rqbit.dart';
 import '../torrents/torrent.dart';
 import '../torrents/torrents.dart';
 import '../tv/film_lend.dart';
+import '../tv/tv_ticket.dart';
 import '../youtube/errors.dart';
 import 'iphone_link.dart';
 
@@ -24,7 +25,9 @@ extension IphoneFilms on Services {
     LongWork(films!.torrents, link);
 
     Address? home() => neighbours?.tvAddress;
-    mayLend = (id) => home() != null || _isWhole(id);
+    // Файл из раздачи телевизор берёт сам. Отсюда он читает, только если фильм уже весь здесь и дорога домашняя.
+    tvTakes = (id) => cinema.isStream(id) && !(_isWhole(id) && home() != null);
+    mayLend = (id) => tvTakes(id) || home() != null || _isWhole(id);
     var isGuest = false;
     FilmLend(
       this,
@@ -45,7 +48,21 @@ extension IphoneFilms on Services {
         unawaited(link.leave());
       },
     );
+    final lend = tv.lendFilm!;
+    tv.lendFilm = (id, ask) => tvTakes(id) ? _ticket(id) : lend(id, ask);
   }
+
+  /// Что посмотреть и у кого взять; следующие серии телевизор включит сам.
+  Future<Map<String, Object?>> _ticket(String id) async {
+    final hash = cinema.addressOf(id)!.path.split('/').first, files = <String, int>{};
+    for (final one in [id, ...tv.upcoming().take(_following).map((video) => video.id)]) {
+      final address = cinema.isStream(one) ? cinema.addressOf(one)! : null;
+      if (address != null && address.path.startsWith('$hash/')) files[one] = int.parse(address.path.split('/').last);
+    }
+    return cinema.hide(TvTicket(hash, files, await films!.torrents.wayOf(hash)).toMap());
+  }
+
+  static const _following = 30;
 
   /// Файл уже целиком на телефоне.
   bool _isWhole(String id) {

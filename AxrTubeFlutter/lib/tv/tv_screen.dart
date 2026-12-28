@@ -8,6 +8,7 @@ import '../feed/wording.dart';
 import '../look/native_view.dart';
 import '../player/playback.dart';
 import '../player/stage_notes.dart';
+import '../torrents/pulse_note.dart';
 import 'axr_mark.dart';
 import 'full_screen.dart';
 import 'tv_welcome.dart';
@@ -163,7 +164,10 @@ class _TvScreenState extends State<TvScreen> {
               else
                 SoundCover(playback: _playback),
               if ((_playback.isOpening || state.isLoading) && _playback.problem == null)
-                LoadingNote(text: _playback.isRepairing ? 'Ждём сеть…' : null),
+                if (widget.services.pulse case final pulse? when pulse.isOn)
+                  PulseNote(pulse)
+                else
+                  LoadingNote(text: _playback.isRepairing ? 'Ждём сеть…' : null),
               if (_playback.problem != null) ProblemNote(playback: _playback),
               if (widget.services.tvHost.hasStopped && state.isEnded)
                 const Center(

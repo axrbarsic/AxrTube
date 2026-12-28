@@ -12,11 +12,14 @@ import '../tv/axr_mark.dart';
 
 /// Под плеером у фильма с телефона: название и озвучки. Лайков, комментариев и похожих у файла нет.
 class CinemaDetails extends StatelessWidget {
-  const CinemaDetails({required this.playback, this.pulse, this.films, super.key});
+  const CinemaDetails({required this.playback, this.pulse, this.films, this.takesItself = false, super.key});
 
   /// Есть у фильма из раздачи.
   final PulseWatch? pulse;
   final FilmShop? films;
+
+  /// Раздачу телевизор берёт сам, без телефона.
+  final bool takesItself;
 
   final Playback playback;
 
@@ -35,7 +38,11 @@ class CinemaDetails extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            state.receiver == null ? 'Фильм' : 'Телевизор читает фильм отсюда. Экран можно погасить.',
+            state.receiver == null
+                ? 'Фильм'
+                : takesItself
+                ? state.receiver!.says ?? 'Телевизор качает и показывает фильм сам, этот телефон — пульт'
+                : 'Телевизор читает фильм отсюда. Экран можно погасить.',
             style: TextStyle(fontSize: 14, color: look.secondary),
           ),
           if (pulse case final pulse? when pulse.isOn) PulsePanel(watch: pulse, playback: playback),

@@ -32,6 +32,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Телефон не гасит экран, пока приложение открыто: свернули — система снова решает сама.
+    unawaited(_services.device.keepScreenOn(isNeeded: true));
   }
 
   @override

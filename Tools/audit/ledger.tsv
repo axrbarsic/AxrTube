@@ -112,6 +112,7 @@ AxrTube/Sources/AxrTube/Embedding/EmbeddedSource.swift	c852e6a6d523	есть	н�
 AxrTube/Sources/AxrTube/Embedding/EmbeddedTranslator.swift	487f271f6bce	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverPlan.swift	3bd2d6737e1b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverProbe.swift	7eafb4043f1c	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/ScreenWake.swift	cedff3a84084	есть	есть	
 AxrTube/Sources/AxrTube/Playback/NowPlaying/NowPlayingController.swift	d9706faf6067	есть	есть	
 AxrTube/Sources/AxrTube/Playback/NowPlaying/RemoteCommands.swift	79ba5e42fc9d	есть	есть	
 AxrTube/Sources/AxrTube/Playback/PlaybackEngine.swift	e78fadca11de	есть	есть	
@@ -132,7 +133,7 @@ AxrTube/Sources/AxrTube/Player/Observing/PlaybackStats.swift	bedf63ba3100	ест
 AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+Clock.swift	89f335b21acc	есть	есть	
 AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+ItemEvents.swift	2d484d55e2f1	есть	есть	
 AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+Silence.swift	60536afd3924	есть	есть	
-AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+State.swift	84003cba03b5	есть	есть	
+AxrTube/Sources/AxrTube/Player/Observing/PlaybackViewModel+State.swift	ef6e113b8a63	есть	есть	
 AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Extras.swift	66081fb71bb1	есть	есть	
 AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Next.swift	be41981f2e45	есть	есть	
 AxrTube/Sources/AxrTube/Player/Opening/PlaybackViewModel+Open.swift	d734cfeef05f	есть	есть	

@@ -54,6 +54,8 @@ import '../torrents/film_shop.dart';
 import '../torrents/pulse_watch.dart';
 import '../torrents/phone_torrents.dart';
 import '../torrents/torrents.dart';
+import '../tv/start_tv_films.dart';
+import '../tv/tv_films.dart';
 import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
@@ -138,7 +140,8 @@ class Services {
         if (isCinema(id)) {
           // Пульт мог вернуться сам, а этот фильм до телевизора не дойдёт: смотрим здесь.
           if (tv.isOn && !mayLend(id)) await tv.disconnect(stops: false);
-          await films?.ready(id);
+          if (!tv.isOn || !tvTakes(id)) await films?.ready(id);
+          await tvFilms?.ready(id);
         }
         return tv.isOn
             ? tv.sourceOf(id)
@@ -221,8 +224,8 @@ class Services {
     services._meetNeighbours(Directory('${folder.path}/sounds'));
     services.meetTv();
     unawaited(services.profile.load());
-    // Телевизор только показывает: места под закачки на нём нет.
-    if (services.isTv) return services;
+    // Телевизор ничего не хранит: раздачу он держит, только пока её смотрят.
+    if (services.isTv) return services..startTvFilms(folder);
     if (Platform.isAndroid) services.openShop(PhoneTorrents());
     if (Platform.isIOS) services.startIphoneFilms(folder);
     services.fresh.watch();
@@ -279,6 +282,12 @@ class Services {
 
   /// Что происходит с фильмом из раздачи.
   PulseWatch? pulse;
+
+  /// Раздачи, которые телевизор качает сам. Только в приложении на телевизоре.
+  TvFilms? tvFilms;
+
+  /// Этот фильм телевизор возьмёт из раздачи сам: качать его ещё и телефону незачем.
+  bool Function(String id) tvTakes = (_) => false;
 
   /// Дойдёт ли этот фильм до телевизора прямо сейчас.
   bool Function(String id) mayLend = (_) => true;

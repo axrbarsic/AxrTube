@@ -37,6 +37,7 @@ class DeviceChannel(
                 comeForward()
                 result.success(null)
             }
+            "programs" -> result.success(context.applicationInfo.nativeLibraryDir)
             "freeSpace" -> result.success(context.filesDir.usableSpace)
             "footprint" -> DiskUse.measure(context) { result.success(it) }
             "isUnmetered" -> result.success(isUnmetered())

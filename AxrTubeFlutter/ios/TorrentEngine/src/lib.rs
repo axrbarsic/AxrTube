@@ -2,6 +2,7 @@
 //! по HTTP на самом телефоне, поэтому код экранов у них общий.
 
 pub mod room;
+pub mod supply;
 
 use std::ffi::{CStr, CString, c_char};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -97,11 +98,13 @@ async fn open(settings: Settings, cancel: CancellationToken) -> anyhow::Result<A
     let options = HttpApiOptions { basic_auth: Some(("axr".into(), settings.pass)), ..Default::default() };
     let server = HttpApi::new(api, Some(options)).make_http_api_and_run(listener, None);
     let room = room::keep(session.clone(), settings.films, settings.room);
+    let supply = supply::watch(session.clone());
     tokio::spawn(async move {
         tokio::select! {
             _ = cancel.cancelled() => {}
             _ = server => {}
             _ = room => {}
+            _ = supply => {}
         }
     });
     Ok(session)
@@ -147,6 +150,11 @@ pub unsafe extern "C" fn axr_torrents_start(
 #[unsafe(no_mangle)]
 pub extern "C" fn axr_torrents_stop() {
     let _ = std::panic::catch_unwind(stop);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn axr_torrents_enough() -> i32 {
+    supply::is_enough().into()
 }
 
 #[unsafe(no_mangle)]

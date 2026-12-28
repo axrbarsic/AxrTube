@@ -21,6 +21,9 @@ abstract interface class Device {
   Future<void> comeForward();
   Future<int> freeSpace();
 
+  /// Папка, из которой система разрешает запускать свои программы; есть только у Android.
+  Future<String?> programs();
+
   /// Сколько места приложение занимает на диске вместе с самим собой и сколько из него фильмы.
   /// `null` — на этом устройстве не меряем.
   Future<({int total, int films})?> footprint();
@@ -78,6 +81,8 @@ class SystemDevice implements Device {
   @override
   Future<bool> isTelevision() async =>
       Platform.isAndroid && (await _channel.invokeMethod<bool>('isTelevision') ?? false);
+  @override
+  Future<String?> programs() => _channel.invokeMethod('programs');
   @override
   Future<void> keepScreenOn({required bool isNeeded}) => _channel.invokeMethod('keepScreenOn', isNeeded);
   @override

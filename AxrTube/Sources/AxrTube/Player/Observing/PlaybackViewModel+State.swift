@@ -16,7 +16,7 @@ extension PlaybackViewModel {
         promises.follow(self)
         #if canImport(UIKit)
         // Экран не гаснет, пока играет или открывается ролик, а на паузе гаснет как обычно.
-        let keepsAwake = new.isPlaying || new.isPreparing
+        let keepsAwake = ScreenWake.isAlways || new.isPlaying || new.isPreparing
         if UIApplication.shared.isIdleTimerDisabled != keepsAwake {
             UIApplication.shared.isIdleTimerDisabled = keepsAwake
         }

@@ -46,3 +46,6 @@ app.*.map.json
 
 # Папка сборки, если она переименована в настройках Flutter
 .axrbook_build/
+
+# Движок торрентов для телевизора собирает Tools/tv_engine.sh
+/android/app/src/main/jniLibs/

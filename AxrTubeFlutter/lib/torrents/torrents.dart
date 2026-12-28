@@ -2,8 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../youtube/errors.dart';
 import 'film_pulse.dart';
 import 'torrent.dart';
+
+/// Где искать раздачу: трекеры и адреса тех, кто уже раздаёт.
+typedef TorrentWay = ({List<String> trackers, List<String> peers});
 
 /// Движок торрентов: на Mac это отдельная программа внутри приложения, на телефонах — библиотека.
 /// Качается только то, что смотрят, а плеер читает файл с любого места, не дожидаясь конца закачки.
@@ -41,6 +45,9 @@ abstract class Torrents extends ChangeNotifier {
     return FilmPulse(peers: one.peers, speed: one.speed, part: one.partOf(about), size: about.size);
   }
 
+  /// Что нужно другому устройству, чтобы сразу открыть ту же раздачу.
+  Future<TorrentWay> wayOf(String torrent) async => (trackers: const <String>[], peers: const <String>[]);
+
   /// Стереть всё, что только смотрели. Скачанное по просьбе остаётся.
   Future<void> sweep() async {}
 
@@ -48,5 +55,12 @@ abstract class Torrents extends ChangeNotifier {
   Uri locate(Uri address) => address;
 
   /// Файл, который выбрал человек.
-  Future<List<int>> read(String place) => File(place).readAsBytes();
+  Future<List<int>> read(String place) async {
+    try {
+      return await File(place).readAsBytes();
+    } on FileSystemException {
+      // Система отдаёт файл на время: пока выбирали, он мог пропасть.
+      throw const Unavailable('Файл торрента уже недоступен. Выберите его ещё раз');
+    }
+  }
 }

@@ -14,6 +14,7 @@ class TvNews {
     this.duration,
     this.problem,
     this.sounds = const [],
+    this.says,
   });
 
   /// `null`, если это не рассказ телевизора.
@@ -34,6 +35,7 @@ class TvNews {
       },
       problem: json['problem'] as String?,
       sounds: PlayerState.readSounds(json['sounds']),
+      says: json['says'] as String?,
     ),
     _ => null,
   };
@@ -43,6 +45,9 @@ class TvNews {
   final Duration position, buffered;
   final Duration? duration;
   final String? problem;
+
+  /// Что происходит с фильмом из раздачи, словами.
+  final String? says;
 
   /// На каких языках может звучать ролик.
   final List<SoundTrack> sounds;
@@ -56,6 +61,7 @@ class TvNews {
     'buffered': buffered.inMilliseconds,
     'duration': duration?.inMilliseconds,
     'problem': problem,
+    'says': ?says,
     'sounds': [
       for (final one in sounds)
         {'language': one.language, 'name': one.name, 'original': one.isOriginal, 'selected': one.isSelected},
@@ -75,7 +81,7 @@ class TvNews {
       duration: end,
       error: problem,
       sounds: sounds,
-      receiver: Receiver(stage, '', isApp: true),
+      receiver: Receiver(stage, '', isApp: true, says: says),
     );
   }
 }

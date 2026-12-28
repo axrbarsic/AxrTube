@@ -11,6 +11,9 @@ int32_t axr_torrents_start(const char *films, const char *state, uint16_t port, 
 /// Останавливает движок. Скачанное остаётся.
 void axr_torrents_stop(void);
 
+/// Фильм читают, и всё, что просят, уже на телефоне. Отвечает сразу: 1 — да, 0 — нет.
+int32_t axr_torrents_enough(void);
+
 /// Последняя ошибка. Строку вернуть через axr_torrents_free.
 char *axr_torrents_problem(void);
 void axr_torrents_free(char *text);

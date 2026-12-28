@@ -31,9 +31,9 @@ enum FilmFarewell {
     private static func wait(for held: Held, turns: Int) {
         side.asyncAfter(deadline: .now() + 0.25) {
             guard held.isStopped else { return wait(for: held, turns: 0) }
-            // Последние новости уже в очереди главного потока: даём им пройти.
             guard turns < 8 else { return }
-            DispatchQueue.main.async {}
+            // Последние новости уже в очереди главного потока: даём им пройти, а погашенный ими экран возвращаем.
+            DispatchQueue.main.async { MainActor.assumeIsolated { ScreenHold.renew() } }
             wait(for: held, turns: turns + 1)
         }
     }

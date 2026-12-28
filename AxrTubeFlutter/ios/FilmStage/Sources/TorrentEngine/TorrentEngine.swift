@@ -22,6 +22,9 @@ public enum TorrentEngine {
         }
     }
 
+    /// Фильм читают, и всё, что плеер просит, уже на телефоне.
+    public static var isEnough: Bool { axr_torrents_enough() != 0 }
+
     public static func stop() async {
         await withCheckedContinuation { done in
             line.async {

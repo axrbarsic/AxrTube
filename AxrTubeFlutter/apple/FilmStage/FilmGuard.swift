@@ -12,6 +12,11 @@ public enum ScreenHold {
         if isNeeded { reasons.insert(reason) } else { reasons.remove(reason) }
         UIApplication.shared.isIdleTimerDisabled = !reasons.isEmpty
     }
+
+    /// VLC при каждой паузе и остановке сам разрешает экрану гаснуть. Кому экран нужен, тем возвращаем.
+    static func renew() {
+        if !reasons.isEmpty, !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
+    }
 }
 
 /// Всё, что фильму нужно от iPhone: звук в тишине и на заблокированном экране, горящий экран, звонки и наушники.
@@ -69,6 +74,11 @@ final class FilmGuard {
     }
 }
 #else
+
+@MainActor
+enum ScreenHold {
+    static func renew() {}
+}
 
 /// На Mac достаточно не гасить экран, пока идёт фильм.
 @MainActor

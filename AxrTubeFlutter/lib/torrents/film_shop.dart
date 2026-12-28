@@ -82,7 +82,7 @@ class FilmShop extends ChangeNotifier {
   /// Раздача, из которой играет этот фильм.
   Torrent? torrentOf(String id) {
     if (!_cinema.isStream(id)) return null;
-    final hash = Uri.parse(_cinema.fileOf(id).uri).path.split('/').first;
+    final hash = _cinema.addressOf(id)!.path.split('/').first;
     return torrents.all.where((one) => one.id == hash).firstOrNull;
   }
 
@@ -90,7 +90,7 @@ class FilmShop extends ChangeNotifier {
   Future<void> ready(String id) async {
     if (!_cinema.isStream(id)) return;
     await torrents.wake();
-    final index = Uri.parse(_cinema.fileOf(id).uri).path.split('/').last, torrent = torrentOf(id);
+    final index = _cinema.addressOf(id)!.path.split('/').last, torrent = torrentOf(id);
     final file = torrent?.files.where((one) => '${one.index}' == index).firstOrNull;
     if (torrent == null || file == null) throw const Unavailable('Этой раздачи уже нет. Откройте её заново');
     if (!torrent.isWhole(file)) await _supply(torrent, file);

@@ -1,13 +1,17 @@
 diff -ruN rq-a/src/api.rs rq-b/src/api.rs
 --- rq-a/src/api.rs	2026-12-27 23:26:57
-+++ rq-b/src/api.rs	2026-12-27 23:36:46
-@@ -498,6 +498,19 @@
++++ rq-b/src/api.rs	2026-12-28 00:13:31
+@@ -498,6 +498,23 @@
          Ok(mgr.stats())
      }
  
 +    pub fn api_sweep(&self, idx: TorrentIdOrHash) -> Result<u64> {
 +        let mgr = self.mgr_handle(idx)?;
 +        Ok(tokio::task::block_in_place(|| mgr.trim(0))?)
++    }
++
++    pub fn api_way(&self, idx: TorrentIdOrHash) -> Result<impl serde::Serialize + use<>> {
++        Ok(self.mgr_handle(idx)?.way())
 +    }
 +
 +    pub fn api_pulse(
@@ -52,23 +56,32 @@ diff -ruN rq-a/src/chunk_tracker.rs rq-b/src/chunk_tracker.rs
              .as_slice()
 diff -ruN rq-a/src/http_api/handlers/mod.rs rq-b/src/http_api/handlers/mod.rs
 --- rq-a/src/http_api/handlers/mod.rs	2026-12-27 23:26:57
-+++ rq-b/src/http_api/handlers/mod.rs	2026-12-27 23:36:46
-@@ -86,6 +86,8 @@
++++ rq-b/src/http_api/handlers/mod.rs	2026-12-28 00:13:31
+@@ -86,6 +86,9 @@
          .route("/torrents", get(torrents::h_torrents_list))
          .route("/torrents/{id}", get(torrents::h_torrent_details))
          .route("/torrents/{id}/haves", get(torrents::h_torrent_haves))
 +        .route("/torrents/{id}/pulse/{file_id}", get(torrents::h_torrent_pulse))
++        .route("/torrents/{id}/way", get(torrents::h_torrent_way))
 +        .route("/torrents/{id}/sweep", post(torrents::h_torrent_sweep))
          .route("/torrents/{id}/metadata", get(torrents::h_metadata))
          .route("/torrents/{id}/stats", get(torrents::h_torrent_stats_v0))
          .route("/torrents/{id}/stats/v1", get(torrents::h_torrent_stats_v1))
 diff -ruN rq-a/src/http_api/handlers/torrents.rs rq-b/src/http_api/handlers/torrents.rs
 --- rq-a/src/http_api/handlers/torrents.rs	2026-12-27 23:26:57
-+++ rq-b/src/http_api/handlers/torrents.rs	2026-12-27 23:36:46
-@@ -86,6 +86,22 @@
++++ rq-b/src/http_api/handlers/torrents.rs	2026-12-28 00:13:31
+@@ -86,6 +86,30 @@
      state.api.api_torrent_details(idx).map(axum::Json)
  }
  
++/// AxrTube: see pulse.rs
++pub async fn h_torrent_way(
++    State(state): State<ApiState>,
++    Path(idx): Path<TorrentIdOrHash>,
++) -> Result<impl IntoResponse> {
++    state.api.api_way(idx).map(axum::Json)
++}
++
 +/// AxrTube: see pulse.rs
 +pub async fn h_torrent_pulse(
 +    State(state): State<ApiState>,
@@ -120,14 +133,45 @@ diff -ruN rq-a/src/piece_tracker.rs rq-b/src/piece_tracker.rs
      /// Consume the PieceTracker, requeuing any in-flight pieces.
      ///
      /// This is used when pausing a torrent - any pieces that were being downloaded
+diff -ruN rq-a/src/session.rs rq-b/src/session.rs
+--- rq-a/src/session.rs	2026-12-27 23:26:57
++++ rq-b/src/session.rs	2026-12-28 00:13:31
+@@ -725,6 +725,10 @@
+                     b
+                 };
+ 
++                // AxrTube: the platform verifier needs a Java VM, a plain program has none.
++                #[cfg(target_os = "android")]
++                let builder = builder.tls_certs_only(system_certificates());
++
+                 builder
+                     .user_agent(&client_name_and_version)
+                     .build()
+@@ -1864,4 +1868,16 @@
+         assert_eq!(parsed.info, generated_parsed.info);
+         assert_eq!(parsed_trackers, get_trackers(&generated_parsed));
+     }
++}
++
++/// AxrTube: Android keeps its trusted certificates as files.
++#[cfg(target_os = "android")]
++fn system_certificates() -> Vec<reqwest::Certificate> {
++    let Ok(all) = std::fs::read_dir("/system/etc/security/cacerts") else {
++        return Vec::new();
++    };
++    all.flatten()
++        .filter_map(|one| std::fs::read(one.path()).ok())
++        .filter_map(|text| reqwest::Certificate::from_pem(&text).ok())
++        .collect()
+ }
 diff -ruN rq-a/src/storage/filesystem/fs.rs rq-b/src/storage/filesystem/fs.rs
 --- rq-a/src/storage/filesystem/fs.rs	2026-12-27 23:26:57
-+++ rq-b/src/storage/filesystem/fs.rs	2026-12-27 23:26:57
-@@ -87,6 +87,32 @@
++++ rq-b/src/storage/filesystem/fs.rs	2026-12-28 00:22:15
+@@ -87,6 +87,45 @@
          return of.lock_read()?.pwrite_all_vectored(offset, bufs);
      }
  
-+    #[cfg(target_vendor = "apple")]
++    #[cfg(any(target_vendor = "apple", target_os = "android", target_os = "linux"))]
 +    fn punch(&self, file_id: usize, offset: u64, length: u64) -> anyhow::Result<()> {
 +        use std::os::fd::AsRawFd;
 +        const BLOCK: u64 = 4096;
@@ -139,14 +183,27 @@ diff -ruN rq-a/src/storage/filesystem/fs.rs rq-b/src/storage/filesystem/fs.rs
 +        }
 +        let file = self.opened_files.get(file_id).context("no such file")?;
 +        let file = file.lock_read()?;
-+        let hole = nix::libc::fpunchhole_t {
-+            fp_flags: 0,
-+            reserved: 0,
-+            fp_offset: start.try_into()?,
-+            fp_length: (end - start).try_into()?,
++        #[cfg(target_vendor = "apple")]
++        let answer = {
++            let hole = nix::libc::fpunchhole_t {
++                fp_flags: 0,
++                reserved: 0,
++                fp_offset: start.try_into()?,
++                fp_length: (end - start).try_into()?,
++            };
++            // SAFETY: the descriptor is held by the lock, the struct lives through the call.
++            unsafe { nix::libc::fcntl(file.as_raw_fd(), nix::libc::F_PUNCHHOLE, &hole) }
 +        };
-+        // SAFETY: the descriptor is held by the lock, the struct lives through the call.
-+        let answer = unsafe { nix::libc::fcntl(file.as_raw_fd(), nix::libc::F_PUNCHHOLE, &hole) };
++        // SAFETY: the descriptor is held by the lock.
++        #[cfg(any(target_os = "android", target_os = "linux"))]
++        let answer = unsafe {
++            nix::libc::fallocate64(
++                file.as_raw_fd(),
++                nix::libc::FALLOC_FL_PUNCH_HOLE | nix::libc::FALLOC_FL_KEEP_SIZE,
++                start.try_into()?,
++                (end - start).try_into()?,
++            )
++        };
 +        if answer == -1 {
 +            return Err(std::io::Error::last_os_error()).context("error punching a hole");
 +        }
@@ -267,7 +324,7 @@ diff -ruN rq-a/src/torrent_state/live/mod.rs rq-b/src/torrent_state/live/mod.rs
              }
 diff -ruN rq-a/src/torrent_state/mod.rs rq-b/src/torrent_state/mod.rs
 --- rq-a/src/torrent_state/mod.rs	2026-12-27 23:26:57
-+++ rq-b/src/torrent_state/mod.rs	2026-12-27 23:31:13
++++ rq-b/src/torrent_state/mod.rs	2026-12-28 00:16:58
 @@ -2,7 +2,9 @@
  pub mod live;
  pub mod paused;
@@ -287,10 +344,19 @@ diff -ruN rq-a/src/torrent_state/mod.rs rq-b/src/torrent_state/mod.rs
  
  // State machine transitions.
  //
-@@ -500,10 +502,43 @@
+@@ -500,10 +502,52 @@
          }
      }
  
++    /// AxrTube: is a reader waiting for a piece which is not here yet; `None` if nobody reads.
++    pub fn is_starving(&self) -> Option<bool> {
++        self.with_state(|s| match s {
++            ManagedTorrentState::Paused(p) => p.streams.is_starving(),
++            ManagedTorrentState::Live(l) => l.streams.is_starving(),
++            _ => None,
++        })
++    }
++
 +    /// AxrTube: is somebody watching a file of this torrent.
 +    pub fn is_watched(&self) -> bool {
 +        self.with_state(|s| match s {
@@ -333,8 +399,8 @@ diff -ruN rq-a/src/torrent_state/mod.rs rq-b/src/torrent_state/mod.rs
                  .load()
 diff -ruN rq-a/src/torrent_state/pulse.rs rq-b/src/torrent_state/pulse.rs
 --- rq-a/src/torrent_state/pulse.rs	1969-12-31 19:00:00
-+++ rq-b/src/torrent_state/pulse.rs	2026-12-27 23:41:09
-@@ -0,0 +1,64 @@
++++ rq-b/src/torrent_state/pulse.rs	2026-12-28 00:18:39
+@@ -0,0 +1,82 @@
 +//! AxrTube: what is happening with one file right now, for people to look at.
 +
 +use std::collections::BTreeMap;
@@ -360,7 +426,25 @@ diff -ruN rq-a/src/torrent_state/pulse.rs rq-b/src/torrent_state/pulse.rs
 +    pub reading: Option<u32>,
 +}
 +
++/// What another device needs to open the same torrent at once.
++#[derive(Serialize)]
++pub struct Way {
++    pub trackers: Vec<String>,
++    pub peers: Vec<String>,
++}
++
 +impl ManagedTorrent {
++    pub fn way(&self) -> Way {
++        let peers = self.live().map(|live| {
++            let filter = crate::torrent_state::peer::stats::snapshot::PeerStatsFilter::default();
++            live.per_peer_stats_snapshot(filter).peers.into_keys().collect()
++        });
++        Way {
++            trackers: self.shared().trackers.iter().map(|one| one.to_string()).collect(),
++            peers: peers.unwrap_or_default(),
++        }
++    }
++
 +    pub fn pulse(&self, file_id: usize) -> anyhow::Result<Pulse> {
 +        let metadata = self.metadata.load_full().context("no metadata")?;
 +        let file = metadata.file_infos.get(file_id).context("no such file")?;
@@ -421,7 +505,7 @@ diff -ruN rq-a/src/torrent_state/stats.rs rq-b/src/torrent_state/stats.rs
              error: None,
 diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.rs
 --- rq-a/src/torrent_state/streaming.rs	2026-12-27 23:26:57
-+++ rq-b/src/torrent_state/streaming.rs	2026-12-27 23:31:04
++++ rq-b/src/torrent_state/streaming.rs	2026-12-28 00:16:40
 @@ -3,7 +3,7 @@
      io::SeekFrom,
      sync::{
@@ -451,7 +535,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          let dpl = lengths.default_piece_length();
          let start_id = (start / dpl as u64).try_into().unwrap();
          let end_id = end.div_ceil(dpl as u64).try_into().unwrap();
-@@ -55,9 +55,47 @@
+@@ -55,9 +55,54 @@
  pub(crate) struct TorrentStreams {
      next_stream_id: AtomicUsize,
      streams: DashMap<StreamId, StreamState>,
@@ -486,6 +570,13 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
 +            .map(|s| s.position)
 +    }
 +
++    /// Is somebody waiting for a piece which is not here yet; `None` if nobody reads.
++    pub(crate) fn is_starving(&self) -> Option<bool> {
++        let mut waits = self.streams.iter().map(|s| s.waker.is_some()).peekable();
++        waits.peek()?;
++        Some(waits.any(|one| one))
++    }
++
 +    pub(crate) fn watched(&self) -> Vec<Watched> {
 +        self.streams
 +            .iter()
@@ -499,7 +590,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
      fn next_id(&self) -> usize {
          self.next_stream_id.fetch_add(1, Ordering::Relaxed)
      }
-@@ -122,6 +160,7 @@
+@@ -122,6 +167,7 @@
  
      fn drop_stream(&self, stream_id: StreamId) -> Option<StreamState> {
          debug!(stream_id, "dropping stream");
@@ -507,7 +598,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          self.streams.remove(&stream_id).map(|s| s.1)
      }
  
-@@ -263,6 +302,7 @@
+@@ -263,6 +309,7 @@
          }
  
          self.as_mut().set_position(map_io_err!(new_pos.try_into())?);
@@ -515,7 +606,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          debug!(stream_id = self.stream_id, position = self.position, "seek");
          Ok(())
      }
-@@ -323,6 +363,13 @@
+@@ -323,6 +370,13 @@
          true
      }
  
@@ -529,7 +620,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
      fn is_file_finished(&self, file_id: usize) -> bool {
          let metadata = self.metadata.load();
          let metadata = match metadata.as_ref() {
-@@ -373,6 +420,8 @@
+@@ -373,6 +427,8 @@
              },
          );
  

@@ -106,7 +106,12 @@ class TvHost {
           when video['id'] is String:
         final isOurs = await _cinema?.accept(video['id']! as String, film) ?? false;
         if (!isOurs) return false;
-        _open(Video.fromMap(video), Duration(milliseconds: at), const []);
+        // Раздачу телевизор качает сам, поэтому и следующие серии включит без телефона.
+        final next = order['next'], isOwn = _cinema?.isStream(video['id']! as String) ?? false;
+        _open(Video.fromMap(video), Duration(milliseconds: at), [
+          for (final one in isOwn && next is List ? next : const <Object?>[])
+            if (one case final Map<String, Object?> map when _cinema!.isStream('${map['id']}')) Video.fromMap(map),
+        ]);
       case {'do': 'play'}:
         await _comeForward?.call();
         if (_playback.problem != null) {
@@ -147,6 +152,9 @@ class TvHost {
     unawaited(_playback.open(video, from: next.isEmpty ? null : [video, ...next]));
   }
 
+  /// Чего ждёт фильм из раздачи: телефон покажет это у себя.
+  String? Function() says = () => null;
+
   TvNews get news {
     final state = _playback.state.value, video = _playback.current, isOwn = state.videoId == video?.id;
     return TvNews(
@@ -159,6 +167,7 @@ class TvHost {
       duration: video == null ? null : _playback.length,
       problem: _playback.problem,
       sounds: isOwn ? state.sounds : const [],
+      says: says(),
     );
   }
 }

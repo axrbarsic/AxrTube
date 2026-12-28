@@ -12,6 +12,11 @@ public final class FilmPlayer: NSObject {
     /// Так экраны просят показать именно этот плеер.
     public nonisolated static let texture = 2
 
+    /// Движок раздачи знает точно, лежит ли на телефоне то, что просит плеер.
+    public static var hasData: () -> Bool = { false }
+    /// Дольше не верим и ему: значит, застрял сам плеер.
+    private static let limit: TimeInterval = 15
+
     public var onReport: (([String: Any]) -> Void)?
     /// Идёт или остановился, перемотали: пора обновить «Пункт управления».
     public var onTurn: (() -> Void)?
@@ -42,7 +47,12 @@ public final class FilmPlayer: NSObject {
     public var duration: TimeInterval { length }
     public var rate: Double { isMoving ? Double(speed) : 0 }
 
-    private var isMoving: Bool { isWanted && !isEnded && problem == nil && Date().timeIntervalSince(movedAt) < pace.patience }
+    private var isMoving: Bool {
+        guard isWanted, !isEnded, problem == nil else { return false }
+        // Начало и перемотка сюда не относятся: там место ещё не сдвинулось ни разу, и ждём по-настоящему.
+        let still = Date().timeIntervalSince(movedAt)
+        return still < pace.patience || still < Self.limit && (link?.isFileURL == true || Self.hasData())
+    }
 
     override public init() {
         super.init()
@@ -190,13 +200,14 @@ public final class FilmPlayer: NSObject {
     // MARK: - Сведения для экранов
 
     private func tick() {
+        ScreenHold.renew()
         guard let player, !isEnded, !isBroken else { return }
         if let whole = player.media?.length.value?.doubleValue, whole > 0 { length = whole / 1000 }
         let now = (player.time.value?.doubleValue ?? 0) / 1000
         // Сразу после перемотки движок ещё называет прежнее место.
         if now > 0, abs(now - place) > 0.01, movedAt != .distantPast || abs(now - place) < 15 {
             let wasMoving = isMoving
-            if wasMoving, movedAt != .distantPast { pace.note(Date().timeIntervalSince(movedAt)) }
+            if movedAt != .distantPast { pace.note(Date().timeIntervalSince(movedAt)) }
             (place, movedAt, breaks) = (now, Date(), 0)
             if !wasMoving { onTurn?() }
         }

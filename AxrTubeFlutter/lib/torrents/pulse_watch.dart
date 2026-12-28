@@ -49,7 +49,7 @@ class PulseWatch extends ChangeNotifier {
   (String, int)? get _address {
     final id = _playback.current?.id;
     if (id == null || !_playback.isFilm || !_cinema.isStream(id)) return null;
-    final [hash, index] = Uri.parse(_cinema.fileOf(id).uri).path.split('/');
+    final [hash, index] = _cinema.addressOf(id)!.path.split('/');
     return (hash, int.parse(index));
   }
 

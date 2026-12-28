@@ -42,6 +42,11 @@ final class DeviceBridge {
         case "keepAlive":
             keepAlive(call.arguments as? Bool ?? false)
             result(nil)
+        case "keepScreenOn":
+            // Экран держат двое: плеер YouTube и фильмы с закачками. Знать должны оба, иначе пауза его погасит.
+            ScreenWake.setAlways(call.arguments as? Bool ?? false)
+            ScreenHold.set("open", call.arguments as? Bool ?? false)
+            result(nil)
         case "allowFloating":
             player.allowFloating(call.arguments is NSNumber)
             result(nil)

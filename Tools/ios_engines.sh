@@ -52,7 +52,7 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
   mkdir -p $engine/crate
   cp -R Cargo.toml Cargo.lock src include $engine/crate
   cd $engine/crate
-  cargo rustc --release --target aarch64-apple-ios --crate-type staticlib \
+  cargo rustc --lib --release --target aarch64-apple-ios --crate-type staticlib \
     --config "patch.crates-io.librqbit-dualstack-sockets.path='$engine/sockets'" \
     --config "patch.crates-io.librqbit.path='$engine/rqbit'"
   xcodebuild -create-xcframework -library $CARGO_TARGET_DIR/aarch64-apple-ios/release/libaxr_torrents.a \

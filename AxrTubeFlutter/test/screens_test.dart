@@ -34,6 +34,7 @@ void main() {
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(AxrTubeApp(services: services));
+    expect((services.device as FakeDevice).screens, [true], reason: 'экран не гаснет, пока приложение открыто');
     await tester.pumpAndSettle();
   }
 

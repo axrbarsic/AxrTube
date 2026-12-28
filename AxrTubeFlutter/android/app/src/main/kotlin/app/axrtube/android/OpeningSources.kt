@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import app.axrtube.android.film.FilmExtractors
 import app.axrtube.android.film.FilmSource
 import app.axrtube.android.film.FilmTalk
+import app.axrtube.android.film.LocalFilm
 import app.axrtube.android.streams.StreamCache
 import app.axrtube.android.streams.StreamKeys
 import app.axrtube.android.torrent.TorrentEngine
@@ -39,6 +40,8 @@ class OpeningSources(
             val engine = TorrentEngine.of(context)
             return ProgressiveMediaSource.Factory({ TorrentSource(engine) }, FilmExtractors).createMediaSource(mediaItem)
         }
+        // Раздача на самом телевизоре: движок рядом, он отдаёт фильм с любого места.
+        LocalFilm.of(mediaItem)?.let { return it }
         val picture = usual.createMediaSource(mediaItem)
         val sound = extras?.getString(YouTubeData.SOUND) ?: return picture
         val item = MediaItem.Builder().setMediaId(mediaItem.mediaId).setUri(sound).build()

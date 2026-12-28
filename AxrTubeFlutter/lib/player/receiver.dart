@@ -15,7 +15,7 @@ enum ReceiverStage {
 
 /// Приёмник AirPlay.
 class Receiver {
-  const Receiver(this.stage, this.name, {this.isApp = false});
+  const Receiver(this.stage, this.name, {this.isApp = false, this.says});
 
   static Receiver? read(Object? data) {
     if (data case {'stage': final String stage, 'name': final String name}) {
@@ -31,6 +31,9 @@ class Receiver {
   final bool isApp;
   final String name;
 
+  /// Телевизор сам рассказал, чем занят.
+  final String? says;
+
   String get _who => name.isEmpty ? 'телевизоре' : '«$name»';
 
   /// Строка поверх видео; `null` — говорить не о чем.
@@ -38,7 +41,7 @@ class Receiver {
 
   String? get _ownText => switch (stage) {
     ReceiverStage.connecting => 'AXR Link: подключаюсь к телевизору…',
-    ReceiverStage.playing => 'AXR Link: играет на телевизоре',
+    ReceiverStage.playing => says ?? 'AXR Link: играет на телевизоре',
     ReceiverStage.failed => 'AXR Link: телевизор не отвечает',
     _ => null,
   };
