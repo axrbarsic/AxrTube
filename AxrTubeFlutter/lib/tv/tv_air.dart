@@ -49,6 +49,7 @@ class TvAir {
     final key = _isAllowed() ? _keyOf() : null;
     if (key == _key) return;
     close();
+    if (_isTv) unawaited(_air.guard(key));
     if (key == null) return;
     _key = key;
     _seal = Seal(key, _hash);

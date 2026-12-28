@@ -34,6 +34,10 @@ class _Side implements Air {
   final sent = <Uint8List>[];
   int opened = 0;
   bool isDeaf = false;
+  final guards = <String?>[];
+
+  @override
+  Future<void> guard(String? key) async => guards.add(key);
 
   void say(AirNews news) => _news.add(news);
 
@@ -142,6 +146,19 @@ void main() {
     expect(await late, {
       'echo': {'do': 'play'},
     });
+  });
+
+  test('ключ для сторожа отдаёт только телевизор, а при выходе из аккаунта забирает', () {
+    String? key = 'общий';
+    phone();
+    final set = TvAir(room.tv, hash: hash, keyOf: () => key, isAllowed: () => true, onOrder: (order) async => null)
+      ..refresh();
+    key = null;
+    set
+      ..refresh()
+      ..refresh();
+    expect(room.tv.guards, ['общий', null]);
+    expect(room.phone.guards, isEmpty);
   });
 
   test('без аккаунта и вне экрана Bluetooth не трогаем', () async {

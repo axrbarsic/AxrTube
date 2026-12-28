@@ -8,6 +8,8 @@ import '../cinema/cinema_file.dart';
 import 'air.dart';
 import 'tv_air.dart';
 
+export 'tv_wake.dart' show TvWake;
+
 /// Кнопка телевизора: отправить ролик туда или забрать обратно.
 extension TvLink on Services {
   /// Телевизор рядом: по Wi-Fi или по Bluetooth, если роутер не пускает устройства друг к другу.
@@ -15,7 +17,10 @@ extension TvLink on Services {
   Listenable get tvSigns => Listenable.merge([tv, neighbours?.hasTv, air?.hasTv, finder]);
 
   /// Домашняя сеть быстрее, поэтому сначала она.
-  Future<Object?> tellTv(Object? order) async =>
+  /// AxrTube на телевизоре закрыт — сначала откроем.
+  Future<Object?> tellTv(Object? order) => wake.tell(order);
+
+  Future<Object?> sendTv(Object? order) async =>
       await neighbours?.tell(order) ?? await finder?.tell(order) ?? await air?.tell(order);
 
   /// Bluetooth нужен и телефону, и телевизору. Телевизор слушает и под заставкой: присланный ролик её уберёт.

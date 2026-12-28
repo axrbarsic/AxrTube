@@ -15,6 +15,9 @@ abstract interface class Air {
 
   /// Куски приходят по порядку, но режет их система, как ей удобно.
   Future<void> send(String peer, Uint8List data);
+
+  /// Телевизор: приложение закроют, а телефону с этим ключом система всё равно ответит и по просьбе откроет AxrTube.
+  Future<void> guard(String? key);
 }
 
 class SystemAir implements Air {
@@ -33,6 +36,9 @@ class SystemAir implements Air {
 
   @override
   Future<void> send(String peer, Uint8List data) => _orders.invokeMethod('send', {'peer': peer, 'data': data});
+
+  @override
+  Future<void> guard(String? key) => _orders.invokeMethod('guard', key);
 }
 
 /// Сообщение для узкого канала: сжатое, с длиной впереди.

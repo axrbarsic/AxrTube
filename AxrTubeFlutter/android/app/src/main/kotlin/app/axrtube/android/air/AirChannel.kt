@@ -24,7 +24,8 @@ class AirChannel(private val activity: Activity, messenger: BinaryMessenger) : E
     init {
         EventChannel(messenger, "axrtube/air").setStreamHandler(this)
         MethodChannel(messenger, "axrtube/air/send").setMethodCallHandler { call, result ->
-            attempt { role?.send(call.argument<String>("peer")!!, call.argument<ByteArray>("data")!!) }
+            if (call.method == "guard") attempt { WatchService.keep(activity.applicationContext, call.arguments as String?) }
+            else attempt { role?.send(call.argument<String>("peer")!!, call.argument<ByteArray>("data")!!) }
             result.success(null)
         }
     }
@@ -78,7 +79,7 @@ class AirChannel(private val activity: Activity, messenger: BinaryMessenger) : E
     private fun start() {
         val manager = manager ?: return
         if (sink == null || role != null || !isAllowed() || !manager.adapter.isEnabled) return
-        role = if (isTv) AirServer(activity.applicationContext, manager, this) else AirSeeker(activity.applicationContext, manager, this)
+        role = if (isTv) Watchman.talk(activity.applicationContext, this) else AirSeeker(activity.applicationContext, manager, this)
         attempt { role?.begin() }
     }
 

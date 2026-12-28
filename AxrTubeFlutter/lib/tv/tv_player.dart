@@ -186,7 +186,9 @@ class TvPlayer extends ChangeNotifier implements Player {
     _misses = 0;
     _stage = ReceiverStage.playing;
     // Ролик закрыли с пульта: место помним, чтобы продолжить с него.
-    _news = news.video == null ? TvNews(position: _news.position, duration: _news.duration) : news;
+    _news = news.video == null
+        ? TvNews(position: _news.position, duration: _news.duration, isLoading: news.isLoading)
+        : news;
     _since
       ..reset()
       ..start();

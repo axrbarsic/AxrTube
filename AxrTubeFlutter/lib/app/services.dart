@@ -309,6 +309,7 @@ class Services {
   /// В проверках соседей нет.
   Neighbourhood? neighbours;
   TvAir? air;
+  late final wake = TvWake(sendTv);
   late final Sense sense;
   late final FeedVisibility visibility;
   late final Transcripts transcripts;
@@ -350,8 +351,7 @@ class Services {
       onOrder: isTv ? tvHost.obey : null,
     );
     void refresh() => unawaited(near.refresh());
-    settings.addListener(refresh);
-    profile.addListener(refresh);
+    Listenable.merge([settings, profile]).addListener(refresh);
     refresh();
   }
 
