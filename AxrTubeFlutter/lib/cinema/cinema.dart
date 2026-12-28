@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../core/saved_map.dart';
 import '../journal/journal.dart';
+import '../torrents/torrents.dart';
 import '../youtube/errors.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
@@ -59,6 +60,9 @@ class Cinema {
   }
 
   bool knows(String id) => _shelf[id] != null;
+
+  /// Играет из раздачи, а не из файла.
+  bool isStream(String id) => knows(id) && fileOf(id).uri.startsWith('${Torrents.scheme}:');
 
   Future<String> idOf(Map<Object?, Object?> about) async => (await CinemaFile.of(about, _hash)).id;
 

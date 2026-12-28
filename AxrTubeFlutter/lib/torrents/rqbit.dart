@@ -37,9 +37,12 @@ class Rqbit extends Torrents {
   late final _header = 'Basic ${base64Encode(utf8.encode('axr:$_pass'))}';
   Timer? _timer;
   Future<void>? _starting;
-  DateTime? _beat;
+  DateTime? _beat, _asked;
   int _port = 0, _silence = 0;
   bool _isUp = false, _isAsking = false, _isClosed = false;
+
+  @override
+  bool get canStream => _host.isPhone;
 
   @override
   List<Torrent> get all => _known.values.toList()..sort((one, other) => other.order.compareTo(one.order));
@@ -139,7 +142,10 @@ class Rqbit extends Torrents {
       throw const Unavailable('В этой раздаче нет фильма');
     }
     // Ничего не качаем, пока не сказано, что смотреть: в раздаче может быть сотня серий.
-    await choose(torrent, torrent.wanted = {});
+    // Но докачанное прежде остаётся своим, иначе движок примет его за просмотренное и сотрёт.
+    await _checked(torrent);
+    _update(torrent, await _ask('GET', _link('/torrents/${torrent.id}/stats/v1')));
+    await choose(torrent, torrent.wanted = {for (final file in torrent.files.where(torrent.isWhole)) file.index});
     notifyListeners();
     return torrent;
   }
@@ -182,6 +188,7 @@ class Rqbit extends Torrents {
   @override
   Future<void> resume(Torrent torrent) async {
     if (_host.isPhone && !await _mayLoad()) throw const Unavailable(_noWifi);
+    _asked = _now();
     if (!torrent.isLive) await _ask('POST', _link('/torrents/${torrent.id}/start')).catchError((_) => const Json(null));
   }
 
@@ -225,16 +232,18 @@ class Rqbit extends Torrents {
     }
   }
 
-  /// На телефоне раздача работает, только пока ей есть что качать и есть Wi-Fi.
+  /// На телефоне раздача работает, только пока её качают или смотрят и есть Wi-Fi.
   Future<void> _mind(Torrent torrent, Json stats) async {
-    final isDone = stats['finished'].isTrue, mayLoad = isDone || await _mayLoad();
-    if (!mayLoad) torrent.problem = 'Жду Wi-Fi';
-    final state = stats['state'].string, isWanted = !isDone && mayLoad;
+    final isDone = stats['finished'].isTrue, mayLoad = await _mayLoad();
+    if (!mayLoad && (!isDone || stats['watched'].isTrue)) torrent.problem = 'Жду Wi-Fi';
+    // Плееру нужно несколько секунд, чтобы прийти за фильмом.
+    final isNew = _asked != null && _now().difference(_asked!) < _patience;
+    final state = stats['state'].string, isWanted = mayLoad && (!isDone || stats['watched'].isTrue || isNew);
     if (state == 'live' && !isWanted) {
       torrent.isLive = false;
       await pause(torrent);
     } else if (state == 'paused' && isWanted) {
-      await resume(torrent);
+      await _ask('POST', _link('/torrents/${torrent.id}/start'));
     }
   }
 

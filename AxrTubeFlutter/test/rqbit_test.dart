@@ -24,7 +24,8 @@ class PaperHost extends RqbitHost {
 
   /// Столько раз движок ответит, что ещё сверяет новую раздачу с диском.
   int checks = 0;
-  bool isDone = false, isKnown = true;
+  bool isDone = false, isKnown = true, isWatched = false;
+  List<int> done = [40, 0];
 
   @override
   Future<void> start(int port, String pass) async {
@@ -62,7 +63,8 @@ class PaperHost extends RqbitHost {
           ? {
               'state': checks-- > 0 ? 'initializing' : state,
               'finished': isDone,
-              'file_progress': [40, 0],
+              'watched': isWatched,
+              'file_progress': done,
             }
           : path == '/torrents/$id'
           ? details
@@ -117,6 +119,33 @@ void main() {
       ..checks = 2;
     await engine.add([1]);
     expect(host.asked.where((one) => one.startsWith('update')), hasLength(1));
+  });
+
+  test('докачанное прежде не считается просмотренным и не стирается', () async {
+    host
+      ..isKnown = false
+      ..done = [100, 30];
+    final torrent = await engine.add([1]);
+    expect(host.asked.last, 'update_only_files {"only_files":[0]}');
+    expect(torrent.wanted, {0});
+  });
+
+  test('пока серию смотрят, раздача живёт, хотя качать ничего не велено', () async {
+    host
+      ..isDone = true
+      ..isWatched = true;
+    await engine.start();
+    await engine.tick();
+    expect(host.state, 'live');
+    host.isWatched = false;
+    await engine.tick();
+    expect(host.state, 'paused');
+    await engine.resume(engine.all.single);
+    await engine.tick();
+    expect(host.state, 'live', reason: 'плеер ещё не успел прийти');
+    now = now.add(const Duration(seconds: 30));
+    await engine.refresh();
+    expect(host.state, 'paused');
   });
 
   test('после сна движок поднимается на том же порту', () async {

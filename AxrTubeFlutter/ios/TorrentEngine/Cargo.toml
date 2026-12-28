@@ -13,6 +13,7 @@ crate-type = ["staticlib", "rlib"]
 librqbit = { version = "=9.1.0", default-features = false, features = ["http-api", "rust-tls", "tracing-subscriber-utils"] }
 librqbit-dualstack-sockets = { version = "0.7", features = ["axum"] }
 anyhow = "1"
+libc = "0.2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 tokio-util = "0.7"
 

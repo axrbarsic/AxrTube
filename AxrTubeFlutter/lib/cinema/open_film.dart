@@ -7,7 +7,9 @@ import '../youtube/errors.dart';
 /// и на телевизор он отправляет по кнопке AXR.
 extension OpenFilm on Services {
   Future<void> showFilm(Video film, [List<Video> following = const []]) async {
-    if (!isDesk && !tv.isOn && hasTv && mayLend(film.id)) await tv.connect(tellTv, showsOwn: true);
+    // Торрент потоком смотрят на самом телефоне: на телевизор его отправляет кнопка AXR.
+    final stays = isDesk || (films?.torrents.canStream ?? false) && cinema.isStream(film.id);
+    if (!stays && !tv.isOn && hasTv && mayLend(film.id)) await tv.connect(tellTv, showsOwn: true);
     // За серией сама пойдёт следующая.
     await (following.isEmpty ? playback.watch(film) : playback.open(film, from: [film, ...following]));
   }

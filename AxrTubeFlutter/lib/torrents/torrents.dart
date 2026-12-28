@@ -12,6 +12,9 @@ abstract class Torrents extends ChangeNotifier {
 
   static Uri addressOf(Torrent torrent, TorrentFile file) => Uri(scheme: scheme, path: '${torrent.id}/${file.index}');
 
+  /// Умеет показывать потоком: файл целиком не складывается, просмотренное стирается само.
+  bool get canStream => false;
+
   /// Раздачи, новые сверху.
   List<Torrent> get all;
 

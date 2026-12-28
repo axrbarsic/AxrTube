@@ -29,7 +29,7 @@ ln -sfn $vlc/MobileVLCKit.xcframework ios/FilmStage/Vendor/MobileVLCKit.xcframew
 
 # Имя папки меняется вместе с обёрткой: правка в ней сама вызовет новую сборку.
 source=$root/ios/TorrentEngine
-mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/include/* | shasum -a 256 | cut -c1-12)
+mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/include/* $source/rqbit.patch | shasum -a 256 | cut -c1-12)
 engine=$root/build/tools/AxrTorrents-$mark
 if [[ ! -d $engine/AxrTorrents.xcframework ]]; then
   cd $source
@@ -44,15 +44,20 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
   mkdir -p $engine
   cp -R $sockets $engine/sockets
   sed -i '' 's/target_os = "macos"/target_vendor = "apple"/' $engine/sockets/src/bind_device.rs
+  # Просмотр без закачки: rqbit сам просмотренное не стирает.
+  cp -R ${sockets:h}/librqbit-$(about librqbit version) $engine/rqbit
+  chmod -R u+w $engine/rqbit
+  patch -s -p1 -d $engine/rqbit < $source/rqbit.patch
   # Свой список версий сборка не должна переписать, поэтому идёт в копии.
   mkdir -p $engine/crate
   cp -R Cargo.toml Cargo.lock src include $engine/crate
   cd $engine/crate
   cargo rustc --release --target aarch64-apple-ios --crate-type staticlib \
-    --config "patch.crates-io.librqbit-dualstack-sockets.path='$engine/sockets'"
+    --config "patch.crates-io.librqbit-dualstack-sockets.path='$engine/sockets'" \
+    --config "patch.crates-io.librqbit.path='$engine/rqbit'"
   xcodebuild -create-xcframework -library $CARGO_TARGET_DIR/aarch64-apple-ios/release/libaxr_torrents.a \
     -headers $source/include -output $engine/AxrTorrents.xcframework >/dev/null
-  rm -r $engine/crate $engine/sockets
+  rm -r $engine/crate $engine/sockets $engine/rqbit
   cd $root
 fi
 ln -sfn $engine/AxrTorrents.xcframework ios/FilmStage/Vendor/AxrTorrents.xcframework

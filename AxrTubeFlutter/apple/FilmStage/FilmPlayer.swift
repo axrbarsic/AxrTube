@@ -189,7 +189,7 @@ public final class FilmPlayer: NSObject {
     }
 
     private func fail() {
-        problem = "Этот файл не открылся"
+        problem = link?.isFileURL == false ? "Раздача не отвечает. Попробуйте ещё раз" : "Этот файл не открылся"
         keeper.hold(false)
     }
 
@@ -246,11 +246,11 @@ extension FilmPlayer: @preconcurrency VLCMediaPlayerDelegate {
         guard let sender = news.object as? VLCMediaPlayer, sender === player else { return }
         switch sender.state {
         case .ended:
-            if link?.isFileURL != false || length <= 0 || place > length - 15 { return finish() }
+            if link?.isFileURL != false || length > 0 && place > length - 15 { return finish() }
             revive()
         case .error:
-            // Уже шёл и сломался — это обрыв. Не открылся ни разу — такой файл.
-            if link?.isFileURL == false, place > 0, movedAt != .distantPast || breaks > 0 { revive() } else { fail() }
+            // Файл не открылся — такой файл. Торрент мог просто не успеть найти, у кого качать.
+            if link?.isFileURL == false { revive() } else { fail() }
         default: break
         }
         report()

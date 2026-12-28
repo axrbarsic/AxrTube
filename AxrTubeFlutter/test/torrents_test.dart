@@ -21,6 +21,8 @@ const id = '08ada5a7a6183aae1e09d831df6748d566095a10';
 /// Движок на бумаге: помнит, о чём просили.
 class PaperTorrents extends Torrents {
   final asked = <String>[];
+  @override
+  bool canStream = false;
   final torrent = Torrent(id, 'Сериал', const [
     (index: 0, name: 'poster.jpg', folder: '', size: 10),
     (index: 1, name: 'S01E01.mkv', folder: '', size: 3 << 30),
@@ -85,6 +87,34 @@ void main() {
     expect(torrents.asked, isEmpty);
     expect(shown, isEmpty);
     expect(toasts.value, contains('Не хватает места'));
+  });
+
+  test('потоком серия смотрится и почти без места, ничего не скачивая', () async {
+    torrents.canStream = true;
+    device.free = 1 << 30;
+    await shop.play(torrents.torrent, torrents.torrent.films.first);
+    expect(torrents.asked, ['resume']);
+    expect(shown, hasLength(2));
+    expect(cinema.isStream(shown.first.id), isTrue);
+    expect(torrents.torrent.wanted, isEmpty);
+  });
+
+  test('велели скачать, а места нет: серию всё равно можно смотреть', () async {
+    torrents
+      ..canStream = true
+      ..torrent.wanted = {1, 2};
+    device.free = 1 << 30;
+    await shop.play(torrents.torrent, torrents.torrent.films.first);
+    expect(torrents.asked, ['choose {2}', 'resume']);
+    expect(shown, isNotEmpty);
+  });
+
+  test('на совсем полном телефоне и поток не начнётся', () async {
+    torrents.canStream = true;
+    device.free = 100 << 20;
+    await shop.play(torrents.torrent, torrents.torrent.films.first);
+    expect(torrents.asked, isEmpty);
+    expect(toasts.value, contains('Телефон заполнен'));
   });
 
   test('чужой файл не открывается', () async {

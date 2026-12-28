@@ -6,6 +6,7 @@ import '../cinema/cinema.dart';
 import '../core/device.dart';
 import '../feed/video.dart';
 import '../feed/wording.dart';
+import '../journal/journal.dart';
 import '../look/toast.dart';
 import '../youtube/errors.dart';
 import 'torrent.dart';
@@ -20,8 +21,13 @@ class FilmShop extends ChangeNotifier {
   /// Столько места должно остаться после фильма.
   static const _spare = 2 << 30;
 
+  /// Просмотру потоком хватает и этого.
+  static const _little = 300 << 20;
+
   /// Столько серий становится в очередь за выбранной.
   static const _ahead = 200;
+
+  static const _log = AppLog('Cinema');
 
   final Device _device;
   final Cinema _cinema;
@@ -64,7 +70,7 @@ class FilmShop extends ChangeNotifier {
   /// Скачать заранее, не открывая.
   Future<void> save(Torrent torrent, Iterable<TorrentFile> files) => _quietly(() => _want(torrent, files));
 
-  /// Больше не качать. Уже скачанное остаётся.
+  /// Больше не качать. Докачанные файлы остаются.
   Future<void> hold(Torrent torrent, Iterable<TorrentFile> files) => _quietly(() async {
     final indexes = {for (final file in files) file.index};
     await _choose(torrent, torrent.wanted.difference(indexes));
@@ -80,7 +86,20 @@ class FilmShop extends ChangeNotifier {
     final torrent = torrents.all.where((one) => one.id == hash).firstOrNull;
     final file = torrent?.files.where((one) => '${one.index}' == index).firstOrNull;
     if (torrent == null || file == null) throw const Unavailable('Этой раздачи уже нет. Откройте её заново');
-    if (!torrent.isWhole(file)) await _want(torrent, [file]);
+    if (!torrent.isWhole(file)) await _supply(torrent, file);
+  }
+
+  /// Дать плееру недостающее: потоком, если движок умеет, иначе вместе с закачкой.
+  Future<void> _supply(Torrent torrent, TorrentFile file) async {
+    if (!torrents.canStream) return _want(torrent, [file]);
+    final free = await _device.freeSpace(), left = file.size * (1 - torrent.partOf(file));
+    if (free < _little) throw Unavailable('Телефон заполнен. Освободите хотя бы ${Wording.bytes(_little)}');
+    // Велели скачать, а целиком не поместится: тогда просто смотрим.
+    if (torrent.isLoading(file) && left + _little > free) {
+      await _choose(torrent, torrent.wanted.difference({file.index}));
+    }
+    _log.notice('[film] показываю потоком, свободно ${free >> 20} МБ');
+    await torrents.resume(torrent);
   }
 
   Future<void> _openTorrent(List<int> what) async {
@@ -92,7 +111,7 @@ class FilmShop extends ChangeNotifier {
   }
 
   Future<void> _playFrom(Torrent torrent, TorrentFile file) async {
-    if (!torrent.isWhole(file)) await _want(torrent, [file]);
+    if (!torrent.isWhole(file)) await _supply(torrent, file);
     final films = torrent.films, place = films.indexOf(file);
     final following = [
       for (final next in films.skip(place + 1).take(_ahead)) (await _cinema.keep(_about(torrent, next))).video,

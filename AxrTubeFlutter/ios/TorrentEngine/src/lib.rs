@@ -1,6 +1,8 @@
 //! Движок торрентов rqbit внутри приложения для iPhone. Разговаривает с экранами так же, как отдельная программа на Mac:
 //! по HTTP на самом телефоне, поэтому код экранов у них общий.
 
+pub mod room;
+
 use std::ffi::{CStr, CString, c_char};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
@@ -43,6 +45,8 @@ pub struct Settings {
     pub port: u16,
     pub pass: String,
     pub upload: u32,
+    /// Сколько просмотренного хранить самое большее.
+    pub room: u64,
 }
 
 pub fn start(settings: Settings) -> anyhow::Result<()> {
@@ -72,8 +76,8 @@ async fn open(settings: Settings, cancel: CancellationToken) -> anyhow::Result<A
         disable_local_service_discovery: true,
         connect: Some(ConnectionOptions {
             peer_opts: Some(PeerConnectionOptions {
-                connect_timeout: Some(Duration::from_secs(2)),
-                read_write_timeout: Some(Duration::from_secs(10)),
+                connect_timeout: Some(Duration::from_secs(5)),
+                read_write_timeout: Some(Duration::from_secs(45)),
                 ..Default::default()
             }),
             ..Default::default()
@@ -88,14 +92,16 @@ async fn open(settings: Settings, cancel: CancellationToken) -> anyhow::Result<A
     // Порт занимаем первым: если он не дался, раздачи и не начинались.
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, settings.port));
     let listener = TcpListener::bind_tcp(address, Default::default()).context("порт занят")?;
-    let session = Session::new_with_opts(settings.films, options).await.context("движок не запустился")?;
+    let session = Session::new_with_opts(settings.films.clone(), options).await.context("движок не запустился")?;
     let api = Api::new(session.clone(), None, None);
     let options = HttpApiOptions { basic_auth: Some(("axr".into(), settings.pass)), ..Default::default() };
     let server = HttpApi::new(api, Some(options)).make_http_api_and_run(listener, None);
+    let room = room::keep(session.clone(), settings.films, settings.room);
     tokio::spawn(async move {
         tokio::select! {
             _ = cancel.cancelled() => {}
             _ = server => {}
+            _ = room => {}
         }
     });
     Ok(session)
@@ -126,7 +132,7 @@ unsafe fn text(from: *const c_char) -> String {
 pub unsafe extern "C" fn axr_torrents_start(
     films: *const c_char, state: *const c_char, port: u16, pass: *const c_char, upload: u32,
 ) -> i32 {
-    let settings = unsafe { Settings { films: text(films).into(), state: text(state).into(), port, pass: text(pass), upload } };
+    let settings = unsafe { Settings { films: text(films).into(), state: text(state).into(), port, pass: text(pass), upload, room: room::MOST } };
     HOOK.call_once(remember_falls);
     // Падение движка не должно уносить с собой приложение.
     let problem = match std::panic::catch_unwind(move || start(settings)) {

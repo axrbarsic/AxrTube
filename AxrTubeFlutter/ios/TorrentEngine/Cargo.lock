@@ -162,6 +162,7 @@ name = "axr_torrents"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "librqbit",
  "librqbit-dualstack-sockets",
  "tokio",
