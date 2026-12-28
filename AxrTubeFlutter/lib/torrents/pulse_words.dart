@@ -17,14 +17,14 @@ abstract final class PulseWords {
 
   static String _waiting(FilmPulse pulse, double speed) {
     if (pulse.peers == 0) {
-      return pulse.tries > 0 ? 'Дозваниваюсь до раздающих: ${pulse.tries}' : 'Ищу, у кого взять фильм';
+      return pulse.tries > 0 ? 'Дозваниваюсь до раздающих: ${pulse.tries}' : 'Ищу раздающих';
     }
     if (pulse.wanted case (index: _, :final part)?) {
-      if (part == 0) return speed > 0 ? 'Нужный кусок следующий в очереди' : 'Раздающий на связи, жду своей очереди';
+      if (part == 0) return speed > 0 ? 'Нужный кусок следующий' : 'Жду очереди у раздающего';
       final whole = pulse.piece.toDouble();
-      return 'Качаю нужный кусок: ${Traffic.bytes(whole * part)} из ${Traffic.bytes(whole)}';
+      return 'Качаю кусок: ${Traffic.bytes(whole * part)} из ${Traffic.bytes(whole)}';
     }
-    return pulse.reading == null ? 'Раздающий на связи, готовлюсь' : 'Кусок пришёл, открываю картинку';
+    return pulse.reading == null ? 'Раздающий нашёлся, готовлюсь' : 'Открываю картинку';
   }
 
   static String time(Duration time) => switch (time.inSeconds) {

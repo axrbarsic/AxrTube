@@ -11,8 +11,6 @@ import MobileVLCKit
 public final class FilmPlayer: NSObject {
     /// Так экраны просят показать именно этот плеер.
     public nonisolated static let texture = 2
-    /// Дольше стоять на месте — значит, ждать данных.
-    private static let patience: TimeInterval = 0.8
 
     public var onReport: (([String: Any]) -> Void)?
     /// Идёт или остановился, перемотали: пора обновить «Пункт управления».
@@ -31,6 +29,7 @@ public final class FilmPlayer: NSObject {
     /// Последнее место и когда оно сменилось.
     private var place: TimeInterval = 0
     private var movedAt = Date()
+    private var pace = FilmPace()
     /// Картинка, которую погасили за свёрнутым приложением.
     private var hidden: Int32?
     /// Сколько раз подряд поток обрывался, не дойдя до конца.
@@ -43,7 +42,7 @@ public final class FilmPlayer: NSObject {
     public var duration: TimeInterval { length }
     public var rate: Double { isMoving ? Double(speed) : 0 }
 
-    private var isMoving: Bool { isWanted && !isEnded && problem == nil && Date().timeIntervalSince(movedAt) < Self.patience }
+    private var isMoving: Bool { isWanted && !isEnded && problem == nil && Date().timeIntervalSince(movedAt) < pace.patience }
 
     override public init() {
         super.init()
@@ -58,6 +57,7 @@ public final class FilmPlayer: NSObject {
     public func open(id: String, link: URL, title: String, start: TimeInterval, duration: TimeInterval) {
         shut()
         (self.id, self.link, self.title, length) = (id, link, title, duration)
+        pace = FilmPace()
         begin(at: start)
         let clock = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(clock, forMode: .common)
@@ -92,6 +92,8 @@ public final class FilmPlayer: NSObject {
     public func setPlaying(_ isOn: Bool) {
         guard id != nil else { return }
         if isOn, isEnded || isBroken || problem != nil { return restart(at: isEnded ? 0 : place) }
+        // Пауза — не заминка: после неё шаг отсчитываем заново.
+        if isOn, !isWanted, movedAt != .distantPast { movedAt = Date() }
         isWanted = isOn
         isOn ? player?.play() : player?.pause()
         keeper.hold(isOn)
@@ -194,12 +196,13 @@ public final class FilmPlayer: NSObject {
         // Сразу после перемотки движок ещё называет прежнее место.
         if now > 0, abs(now - place) > 0.01, movedAt != .distantPast || abs(now - place) < 15 {
             let wasMoving = isMoving
+            if wasMoving, movedAt != .distantPast { pace.note(Date().timeIntervalSince(movedAt)) }
             (place, movedAt, breaks) = (now, Date(), 0)
             if !wasMoving { onTurn?() }
         }
         // О конце движок говорит не всегда: стоит у самого конца и не собирается дальше — значит, досмотрели.
         let isAtEnd = length > 0 && place > length - 2 && movedAt != .distantPast
-        if isAtEnd, isWanted, Date().timeIntervalSince(movedAt) > 1.5 { return finish() }
+        if isAtEnd, isWanted, Date().timeIntervalSince(movedAt) > max(1.5, pace.patience) { return finish() }
         report()
     }
 

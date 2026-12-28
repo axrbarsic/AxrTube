@@ -13,6 +13,7 @@ import 'pulse_watch.dart';
 import 'pulse_words.dart';
 
 /// Живая панель под фильмом из раздачи: что происходит, с какой скоростью, от скольких людей и какие куски уже здесь.
+/// Высота от слов не зависит: иначе всё, что ниже, прыгало бы вверх и вниз.
 class PulsePanel extends StatefulWidget {
   const PulsePanel({required this.watch, required this.playback, super.key});
 
@@ -50,6 +51,8 @@ class _PulsePanelState extends State<PulsePanel> {
                   Expanded(
                     child: Text(
                       PulseWords.now(pulse, isWaiting: isWaiting, speed: watch.speed, supply: watch.supply),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.primary),
                     ),
                   ),
@@ -57,10 +60,9 @@ class _PulsePanelState extends State<PulsePanel> {
                 ],
               ),
               _Wanted(isWaiting ? pulse?.wanted?.part : null),
-              const SizedBox(height: 12),
               Row(
                 children: [
-                  _Figure('${Traffic.bytes(watch.speed)}/с', 'скорость'),
+                  _Figure('${Traffic.bytes(watch.speed)}/с', 'скорость', flex: 6),
                   _Figure(
                     '${pulse?.peers ?? 0}',
                     Wording.plural(pulse?.peers ?? 0, 'раздающий', 'раздающих', 'раздающих'),
@@ -93,10 +95,19 @@ class _PulsePanelState extends State<PulsePanel> {
       onLeap: (part) => unawaited(widget.playback.leap(_time(part))),
     ),
     const SizedBox(height: 8),
-    Text(switch (_aim) {
-      final aim? => 'Отпустите: перейду на ${Wording.clock(_time(aim))}',
-      null => 'Синее уже здесь, красная рамка — где вы сейчас. Нажмите на любую клетку, чтобы перейти туда.',
-    }, style: small),
+    Stack(
+      children: [
+        // Под пальцем подсказка меняется, но место держит прежнее.
+        Visibility.maintain(
+          visible: _aim == null,
+          child: Text(
+            'Синее уже скачано, красная рамка — где вы. Нажмите на клетку, чтобы перейти туда.',
+            style: small,
+          ),
+        ),
+        if (_aim case final aim?) Text('Отпустите: перейду на ${Wording.clock(_time(aim))}', maxLines: 1, style: small),
+      ],
+    ),
   ];
 }
 
@@ -107,13 +118,11 @@ class _Wanted extends StatelessWidget {
   final double? part;
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: const Duration(milliseconds: 200),
-    alignment: Alignment.topCenter,
+  Widget build(BuildContext context) => SizedBox(
+    height: 22,
     child: part == null
-        ? const SizedBox(width: double.infinity)
-        : Padding(
-            padding: const EdgeInsets.only(top: 10),
+        ? null
+        : Center(
             child: TweenAnimationBuilder(
               tween: Tween<double>(end: part),
               duration: const Duration(milliseconds: 500),
@@ -131,14 +140,16 @@ class _Wanted extends StatelessWidget {
 
 /// Крупное число и что оно значит.
 class _Figure extends StatelessWidget {
-  const _Figure(this.value, this.name);
+  const _Figure(this.value, this.name, {this.flex = 5});
 
   final String value, name;
+  final int flex;
 
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     return Expanded(
+      flex: flex,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

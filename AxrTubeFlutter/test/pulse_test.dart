@@ -9,6 +9,7 @@ import 'package:axrtube/player/player.dart';
 import 'package:axrtube/storage/room_use.dart';
 import 'package:axrtube/torrents/film_pulse.dart';
 import 'package:axrtube/torrents/piece_map.dart';
+import 'package:axrtube/torrents/pulse_panel.dart';
 import 'package:axrtube/torrents/pulse_words.dart';
 import 'package:axrtube/torrents/torrent.dart';
 import 'package:axrtube/torrents/torrents.dart';
@@ -86,11 +87,11 @@ void main() {
     String say(FilmPulse? pulse, {bool isWaiting = true, double speed = 0}) =>
         PulseWords.now(pulse, isWaiting: isWaiting, speed: speed, supply: const Duration(seconds: 90));
     expect(say(null), 'Спрашиваю движок…');
-    expect(say(const FilmPulse()), 'Ищу, у кого взять фильм');
+    expect(say(const FilmPulse()), 'Ищу раздающих');
     expect(say(const FilmPulse(tries: 7)), 'Дозваниваюсь до раздающих: 7');
-    expect(say(told()), 'Раздающий на связи, жду своей очереди');
-    expect(say(told(loading: {'70': 0.5})), 'Качаю нужный кусок: 4,2 МБ из 8,4 МБ');
-    expect(say(told(from: 70, to: 75)), 'Кусок пришёл, открываю картинку');
+    expect(say(told()), 'Жду очереди у раздающего');
+    expect(say(told(loading: {'70': 0.5})), 'Качаю кусок: 4,2 МБ из 8,4 МБ');
+    expect(say(told(from: 70, to: 75)), 'Открываю картинку');
     expect(say(told(from: 70, to: 75), isWaiting: false), 'Можно смотреть, запас есть');
     expect(say(told(from: 70, to: 75), isWaiting: false, speed: 9), 'Можно смотреть, качаю наперёд');
     expect(say(told(from: 70, to: 147), isWaiting: false), 'Скачано до самого конца');
@@ -162,13 +163,18 @@ void main() {
       torrents.now = told(got: 6 << 20, from: 0, to: 20, loading: {'70': 0.6, '71': 0.2});
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Качаю нужный кусок: 5,0 МБ из 8,4 МБ'), findsOneWidget);
+      expect(find.text('Качаю кусок: 5,0 МБ из 8,4 МБ'), findsOneWidget);
       expect(find.textContaining('3 раздающих'), findsOneWidget, reason: 'и поверх видео');
       expect(services.pulse!.speed, greaterThan(500000));
       await shoot(tester, 'pulse', isWaiting: true);
 
       final map = tester.getRect(find.byType(PieceMap)), grid = PieceGrid(147, map.width);
-      await tester.tapAt(map.topLeft + grid.at(49).center);
+      final height = tester.getSize(find.byType(PulsePanel)).height;
+      // Палец на карте меняет подсказку, но панель от этого не прыгает.
+      final finger = await tester.startGesture(map.topLeft + grid.at(49).center);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.getSize(find.byType(PulsePanel)).height, height);
+      await finger.up();
       expect(player.seeks.last.inSeconds, closeTo(services.playback.length.inSeconds / 3, 1));
 
       torrents.now = told(got: 60 << 20, from: 49, to: 90, reading: 50, loading: {'90': 0.7, '91': 0.3});
@@ -176,6 +182,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('13 мин'), findsOneWidget);
+      expect(tester.getSize(find.byType(PulsePanel)).height, height, reason: 'слова сменились, а место то же');
       await shoot(tester, 'pulse-play');
 
       // Ниже — соседние серии, и другая включается прямо отсюда.

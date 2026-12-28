@@ -73,6 +73,7 @@ class _PieceMapState extends State<PieceMap> with SingleTickerProviderStateMixin
   final _frame = ValueNotifier(Duration.zero);
   late final Ticker _ticker = createTicker((time) => _frame.value = time);
   int? _aim;
+  bool _isDragged = false;
 
   /// Когда ничего не качается, карта стоит и батарею не ест.
   void _tick() {
@@ -110,6 +111,7 @@ class _PieceMapState extends State<PieceMap> with SingleTickerProviderStateMixin
   void _drop({int? leapOf}) {
     final aim = _aim;
     setState(() => _aim = null);
+    _isDragged = false;
     widget.onAim(null);
     if (aim != null && leapOf != null) widget.onLeap(aim / leapOf);
   }
@@ -126,11 +128,15 @@ class _PieceMapState extends State<PieceMap> with SingleTickerProviderStateMixin
             behavior: HitTestBehavior.opaque,
             onTapDown: (touch) => _point(grid, touch.localPosition),
             onTapUp: (_) => _drop(leapOf: grid.count),
-            onTapCancel: () => _aim == null ? null : _drop(),
-            onHorizontalDragStart: (touch) => _point(grid, touch.localPosition),
+            onTapCancel: () => _isDragged || _aim == null ? null : _drop(),
+            onHorizontalDragStart: (touch) {
+              _isDragged = true;
+              _point(grid, touch.localPosition);
+            },
             onHorizontalDragUpdate: (touch) => _point(grid, touch.localPosition),
             onHorizontalDragEnd: (_) => _drop(leapOf: grid.count),
-            onHorizontalDragCancel: _drop,
+            // Палец подняли, не поведя: это нажатие, клетку заберёт onTapUp.
+            onHorizontalDragCancel: () => _isDragged ? _drop() : null,
             child: RepaintBoundary(
               child: CustomPaint(
                 size: Size(box.maxWidth, grid.height),
