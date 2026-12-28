@@ -28,6 +28,8 @@
 		F11A00000000000000000102 /* PlayerStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000101 /* PlayerStage.swift */; };
 		F11A00000000000000000104 /* FilmFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000103 /* FilmFiles.swift */; };
 		F11A00000000000000000106 /* IphoneBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000105 /* IphoneBridge.swift */; };
+		F11A00000000000000000201 /* WebBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000200 /* WebBridge.swift */; };
+		F11A00000000000000000204 /* WebStage in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000203 /* WebStage */; };
 		F11A00000000000000000108 /* LongWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000107 /* LongWork.swift */; };
 		F11A00000000000020000108 /* TvGuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000020000107 /* TvGuest.swift */; };
 		F11A0000000000000000010B /* FilmStage in Frameworks */ = {isa = PBXBuildFile; productRef = F11A0000000000000000010A /* FilmStage */; };
@@ -87,6 +89,7 @@
 		F11A00000000000000000101 /* PlayerStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerStage.swift; path = ../../apple/PlayerStage.swift; sourceTree = "<group>"; };
 		F11A00000000000000000103 /* FilmFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FilmFiles.swift; path = FilmFiles.swift; sourceTree = "<group>"; };
 		F11A00000000000000000105 /* IphoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IphoneBridge.swift; path = IphoneBridge.swift; sourceTree = "<group>"; };
+		F11A00000000000000000200 /* WebBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebBridge.swift; path = WebBridge.swift; sourceTree = "<group>"; };
 		F11A00000000000000000107 /* LongWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LongWork.swift; path = LongWork.swift; sourceTree = "<group>"; };
 		F11A00000000000020000107 /* TvGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TvGuest.swift; path = TvGuest.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -98,6 +101,7 @@
 			files = (
 				1B7DCC7F89512B78BBA41EAB /* AxrTube in Frameworks */,
 				F11A0000000000000000010D /* TorrentEngine in Frameworks */,
+				F11A00000000000000000204 /* WebStage in Frameworks */,
 				F11A0000000000000000010B /* FilmStage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -152,6 +156,7 @@
 				F11A00000000000000000107 /* LongWork.swift */,
 				F11A00000000000020000107 /* TvGuest.swift */,
 				F11A00000000000000000105 /* IphoneBridge.swift */,
+				F11A00000000000000000200 /* WebBridge.swift */,
 				F11A00000000000000000103 /* FilmFiles.swift */,
 				F11A00000000000000000101 /* PlayerStage.swift */,
 				915E77A58786C634A852C5FD /* PlayerBridge.swift */,
@@ -189,6 +194,7 @@
 			packageProductDependencies = (
 				6A76CFD937FF63C2C8498123 /* AxrTube */,
 				F11A0000000000000000010C /* TorrentEngine */,
+				F11A00000000000000000203 /* WebStage */,
 				F11A0000000000000000010A /* FilmStage */,
 			);
 			productName = Runner;
@@ -226,6 +232,7 @@
 			mainGroup = 97C146E51CF9000F007C117D;
 			packageReferences = (
 				F11A00000000000000000109 /* XCLocalSwiftPackageReference "FilmStage" */,
+				F11A00000000000000000202 /* XCLocalSwiftPackageReference "WebStage" */,
 				CA52C32DE8856742CDE8CD5B /* XCLocalSwiftPackageReference "AxrTube" */,
 			);
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
@@ -330,6 +337,7 @@
 				F11A00000000000000000108 /* LongWork.swift in Sources */,
 				F11A00000000000020000108 /* TvGuest.swift in Sources */,
 				F11A00000000000000000106 /* IphoneBridge.swift in Sources */,
+				F11A00000000000000000201 /* WebBridge.swift in Sources */,
 				F11A00000000000000000104 /* FilmFiles.swift in Sources */,
 				F11A00000000000000000102 /* PlayerStage.swift in Sources */,
 				61DC92EBA4591EDF93948491 /* PlayerBridge.swift in Sources */,
@@ -671,6 +679,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../../AxrTube;
 		};
+		F11A00000000000000000202 /* XCLocalSwiftPackageReference "WebStage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = WebStage;
+		};
 		F11A00000000000000000109 /* XCLocalSwiftPackageReference "FilmStage" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = FilmStage;
@@ -689,6 +701,10 @@
 		F11A0000000000000000010C /* TorrentEngine */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TorrentEngine;
+		};
+		F11A00000000000000000203 /* WebStage */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WebStage;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

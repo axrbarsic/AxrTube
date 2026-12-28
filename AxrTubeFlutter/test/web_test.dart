@@ -7,6 +7,7 @@ import 'package:axrtube/web/web_address.dart';
 import 'package:axrtube/web/web_memory.dart';
 import 'package:axrtube/web/web_pane.dart';
 import 'package:axrtube/web/web_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,23 @@ void main() {
     expect(WebAddress.from('фильм 1.5'), startsWith('https://www.google.com/search?q='));
     expect(WebAddress.from('версия2.0'), startsWith('https://www.google.com/search?q='));
     expect(WebAddress.site('https://www.archive.org/a'), 'archive.org');
+  });
+
+  testWidgets('на iPhone окно системное и новости ждут, пока экран их слушает', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final asked = <String>[], messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel(_channel), (call) async => asked.add(call.method));
+    expect(hasBrowser, isTrue);
+    final pane = PaperPane()..born(7);
+    expect(asked, ['hear']);
+    pane.dispose();
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async => null);
+    final real = WebPane()..go('https://archive.org');
+    await tester.pumpWidget(Directionality(textDirection: TextDirection.ltr, child: real.window()));
+    expect(find.byType(UiKitView), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    real.dispose();
+    debugDefaultTargetPlatformOverride = null;
   });
 
   group('с папкой', () {

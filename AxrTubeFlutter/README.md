@@ -21,7 +21,8 @@
   их отдаёт пакет `../AxrTube`, папка `Embedding`.
 - `lib/torrents` — раздел «Фильмы» и торренты, общие для iPhone, Android и Mac. На Android качает
   [libtorrent4j](https://github.com/aldenml/libtorrent4j) (MIT), код в `android/…/torrent`.
-- `lib/web` — встроенный браузер, на Android он в `android/…/web`: системный WebView в цветах приложения.
+- `lib/web` — встроенный браузер, на iPhone он в пакете `ios/WebStage` (WebKit, `swift test`
+  проверяет его на живых страницах), на Android в `android/…/web`: системный WebView в цветах приложения.
 - `lib/mac`, `macos/Runner` — приложение для Mac: окно, клавиши и отправка фильма на телевизор. YouTube играет плеер из
   пакета `../AxrTube`, фильмы — [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL-2.1) в пакете `macos/FilmStage`,
   торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0). `apple` — код, общий для iPhone и Mac.

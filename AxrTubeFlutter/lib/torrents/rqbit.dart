@@ -21,7 +21,8 @@ class Rqbit extends Torrents {
 
   static const _log = AppLog('Torrents');
   static const _patience = Duration(seconds: 20), _search = Duration(minutes: 3);
-  static const _noWifi = 'Торренты качаются только по Wi-Fi';
+  static const _noWifi =
+      'Торренты качаются только по Wi-Fi. Мобильный интернет разрешает переключатель в «Фильмах и торрентах»';
 
   /// Такой перерыв между секундами бывает, только если iPhone спал: соединения движка после этого мертвы.
   static const _nap = Duration(seconds: 8);

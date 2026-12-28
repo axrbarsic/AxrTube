@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -39,6 +40,8 @@ class WebPane extends ChangeNotifier {
   void born(int id) {
     _channel?.setMethodCallHandler(null);
     _channel = MethodChannel('axrtube/web/$id')..setMethodCallHandler(_heard);
+    // iPhone открывает страницу, не дожидаясь экрана, и первые новости придерживает.
+    if (defaultTargetPlatform == TargetPlatform.iOS) _tell('hear');
   }
 
   /// Открыть адрес. [resumes] — вернуться туда, где остановились, вместе с путём назад.

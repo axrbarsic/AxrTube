@@ -19,7 +19,7 @@ extension IphoneFilms on Services {
     openShop(
       Rqbit(
         RqbitInside(Directory('${folder.path}/films'), Directory('${folder.path}/torrents')),
-        mayLoad: device.isUnmetered,
+        mayLoad: () async => settings.torrentsOnCellular || await device.isUnmetered(),
         isOpen: () => cinema.isStream(playback.current?.id ?? ''),
       ),
     );

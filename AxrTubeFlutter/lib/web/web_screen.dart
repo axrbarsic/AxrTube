@@ -15,8 +15,8 @@ import 'web_memory.dart';
 import 'web_pane.dart';
 import 'web_start.dart';
 
-/// Пока браузер есть только на Android.
-bool get hasBrowser => defaultTargetPlatform == TargetPlatform.android;
+/// На Mac браузер есть и так.
+bool get hasBrowser => const {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform);
 
 enum _Menu { style, forget }
 

@@ -14,13 +14,26 @@ class WebView extends StatelessWidget {
 
   final WebPane pane;
 
+  /// Все касания — странице.
+  static const _touches = {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)};
+
   @override
-  Widget build(BuildContext context) => PlatformViewLink(
+  Widget build(BuildContext context) => defaultTargetPlatform == TargetPlatform.iOS
+      ? UiKitView(
+          viewType: _type,
+          creationParams: pane.about,
+          creationParamsCodec: const StandardMessageCodec(),
+          gestureRecognizers: _touches,
+          onPlatformViewCreated: pane.born,
+        )
+      : _android();
+
+  Widget _android() => PlatformViewLink(
     viewType: _type,
     surfaceFactory: (_, controller) => AndroidViewSurface(
       controller: controller as AndroidViewController,
       hitTestBehavior: PlatformViewHitTestBehavior.opaque,
-      gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+      gestureRecognizers: _touches,
     ),
     onCreatePlatformView: (params) {
       pane.born(params.id);
