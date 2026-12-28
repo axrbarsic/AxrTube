@@ -6,11 +6,14 @@ import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../settings/settings.dart';
+import 'last_watched.dart';
+
+export 'last_watched.dart';
 
 /// Что смотрели в этом приложении, на телефоне или на телевизоре. YouTube пополняет свою историю с опозданием
 /// и не всегда, а здесь ролик появляется сразу.
 class Recent extends ChangeNotifier {
-  Recent(this._playback, this._settings, this._memory, {this._now = DateTime.now}) {
+  Recent(this._playback, this._settings, this._memory, {required this.last, this._now = DateTime.now}) {
     _playback.addListener(_look);
     _playback.state.addListener(_look);
   }
@@ -23,6 +26,9 @@ class Recent extends ChangeNotifier {
   final SavedMap _memory;
   final DateTime Function() _now;
   String? _noted;
+
+  /// На чём остановились в последний раз: фильм или ролик.
+  final LastWatched last;
 
   void _look() {
     final video = _playback.current, state = _playback.state.value;
@@ -101,6 +107,7 @@ class Recent extends ChangeNotifier {
 
   /// Другой человек вошёл в аккаунт: чужое ему не показываем.
   void forgetEverything() {
+    last.dismiss();
     _memory.addAll({
       for (final id in [..._memory.keys]) id: null,
     });

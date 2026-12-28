@@ -72,6 +72,7 @@ class TvHost {
 
   Map<String, Object?> _answer(String hand) => {
     ...news.toMap(),
+    if (_playback.current == null) 'last': ?last(),
     'whose': _holder == null
         ? 'none'
         : _holder == hand
@@ -158,6 +159,9 @@ class TvHost {
 
   /// Как качается раздача: телефон рисует ту же панель, что и у себя.
   Future<Map<String, Object?>?> Function() pulse = () async => null;
+
+  /// На чём здесь остановились: телефон в это время мог спать.
+  Map<String, Object?>? Function() last = () => null;
 
   TvNews get news {
     final state = _playback.state.value, video = _playback.current, isOwn = state.videoId == video?.id;

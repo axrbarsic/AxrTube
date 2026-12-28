@@ -37,7 +37,10 @@ extension TvLink on Services {
         if (hasTv.value && !isTv) tv.isOn ? tv.wakeUp() : unawaited(rejoinTv());
       });
     }
-    if (isTv) playback.mayGoOn = tvHost.mayGoOn;
+    if (isTv) {
+      playback.mayGoOn = tvHost.mayGoOn;
+      tvHost.last = recent.last.toMap;
+    }
     profile.addListener(near.refresh);
     near.refresh();
   }
@@ -45,6 +48,7 @@ extension TvLink on Services {
   /// Приложение выгрузили, а телевизор всё ещё показывает его ролик: пульт возвращается сам.
   Future<void> rejoinTv() async {
     final answer = await tellTv({'do': 'look', 'hand': tv.hand});
+    if (answer is Map) recent.last.hear(answer['last']);
     if (answer case {'whose': 'mine', 'video': Map<String, Object?> _, 'ended': false}) {
       // Торрент может долго ждать первых кусков: он ещё не идёт, но его уже смотрят.
       if (tv.isOn || playback.isOpening || playback.state.value.isPlaying || isCinema(playback.current?.id)) return;

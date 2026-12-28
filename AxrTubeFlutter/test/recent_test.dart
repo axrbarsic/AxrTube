@@ -18,7 +18,13 @@ void main() {
     now = DateTime(2026, 12, 28);
     room = Room();
     file = File('${room.folder.path}/recent-test.json');
-    recent = Recent(room.services.playback, room.services.settings, SavedMap(file), now: () => now);
+    recent = Recent(
+      room.services.playback,
+      room.services.settings,
+      SavedMap(file),
+      last: room.services.recent.last,
+      now: () => now,
+    );
   });
 
   Future<void> watch(String id) async {
@@ -36,7 +42,7 @@ void main() {
     await watch('a');
     await watch('b');
     expect(merged(['x', 'y']), ['b', 'a', 'x', 'y']);
-    recent = Recent(room.services.playback, room.services.settings, SavedMap(file));
+    recent = Recent(room.services.playback, room.services.settings, SavedMap(file), last: room.services.recent.last);
     expect(merged([]), ['b', 'a']);
   });
 

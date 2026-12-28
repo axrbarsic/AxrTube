@@ -164,7 +164,7 @@ class Services {
     playback.state.addListener(() => hints.see(playback.state.value.receiver));
     library.mustYield = () => playback.needsNetwork;
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
-    recent = Recent(playback, settings, file('recent'));
+    recent = Recent(playback, settings, file('recent'), last: LastWatched(playback, file('last')));
     watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);

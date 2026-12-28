@@ -99,6 +99,20 @@ class FilmShop extends ChangeNotifier {
     if (!torrent.isWhole(file)) await _supply(torrent, file);
   }
 
+  /// Вернуться к фильму после перезапуска. `false` — он не из раздачи или её уже нет.
+  Future<bool> resume(String id) async {
+    if (!_cinema.isStream(id)) return false;
+    var isFound = true;
+    await _doing('Открываю…', () async {
+      await torrents.wake();
+      final torrent = torrentOf(id), index = _cinema.addressOf(id)!.path.split('/').last;
+      final file = torrent?.films.where((one) => '${one.index}' == index).firstOrNull;
+      isFound = file != null;
+      if (torrent != null && file != null) await _playFrom(torrent, file);
+    });
+    return isFound;
+  }
+
   /// Дать плееру недостающее: потоком, если движок умеет, иначе вместе с закачкой.
   Future<void> _supply(Torrent torrent, TorrentFile file) async {
     if (!torrents.canStream) return _want(torrent, [file]);

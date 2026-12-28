@@ -12,6 +12,7 @@ import '../player/mini_player.dart';
 import '../torrents/film_shop.dart';
 import '../torrents/series_screen.dart';
 import '../torrents/torrent.dart';
+import '../watch/last_watched.dart';
 import '../youtube/video_link.dart';
 import 'tab_bar.dart';
 import 'tab_stack.dart';
@@ -82,13 +83,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => _shell(_services.recent.last);
+
+  Widget _shell(LastWatched last) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && !_services.pages.back()) unawaited(SystemNavigator.pop());
     },
     child: ListenableBuilder(
-      listenable: Listenable.merge([_services.pages, _services.settings, _services.playback, _services.library]),
+      listenable: Listenable.merge([_services.pages, _services.settings, _services.playback, _services.library, last]),
       builder: (context, _) {
         final tabs = AppTab.visible(_services.settings), pages = _services.pages;
         // Боевой режим или настройка убрали открытую вкладку.
@@ -96,8 +99,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final bottom = MediaQuery.paddingOf(context).bottom;
         final hasLine = _services.library.waiting.isNotEmpty;
         final playback = _services.playback, hasVideo = playback.current != null && !playback.isShort;
+        final offers = last.offer != null, hasCard = hasVideo || offers;
         final height =
-            bottom + BottomTabs.height + (hasLine ? DownloadLine.height : 0) + (hasVideo ? MiniPlayer.height : 0);
+            bottom + BottomTabs.height + (hasLine ? DownloadLine.height : 0) + (hasCard ? MiniPlayer.height : 0);
         return Material(
           color: Theme.of(context).scaffoldBackgroundColor,
           child: Stack(
@@ -110,7 +114,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 right: 0,
                 bottom: 0,
                 height: height,
-                child: BottomTabs(tabs: tabs, hasVideo: hasVideo, hasLine: hasLine),
+                child: BottomTabs(tabs: tabs, hasVideo: hasVideo, offers: offers, hasLine: hasLine),
               ),
             ],
           ),

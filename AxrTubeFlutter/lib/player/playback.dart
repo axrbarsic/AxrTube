@@ -346,13 +346,14 @@ class Playback extends ChangeNotifier {
     _isWanted = now.isPlaying || now.isLoading && _isWanted;
     if (!now.isPlaying) return _keepPlace();
     if (!isShort) unawaited(_watchNetwork());
+    // Место пишется и при показе на телевизоре: приложение могут закрыть в любую секунду.
+    if ((now.position - _kept).abs() >= const Duration(seconds: 10)) _keepPlace();
     // На телевизоре вставки пропускает он сам.
     if (now.receiver?.isApp ?? false) return;
     if (sponsors.check(now.position) case final end?) {
       unawaited(leap(end));
       return;
     }
-    if ((now.position - _kept).abs() >= const Duration(seconds: 10)) _keepPlace();
   }
 
   /// Wi-Fi сменился мобильной сетью посреди ролика или наоборот.

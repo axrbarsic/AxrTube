@@ -8,22 +8,26 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
 import '../player/mini_player.dart';
+import '../player/resume_card.dart';
 
 /// Нижняя панель на стекле: свёрнутый ролик, полоса закачки и вкладки.
 class BottomTabs extends StatelessWidget {
-  const BottomTabs({required this.tabs, required this.hasVideo, required this.hasLine, super.key});
+  const BottomTabs({required this.tabs, required this.hasVideo, required this.hasLine, this.offers = false, super.key});
 
   static const height = 50.5;
 
   final List<AppTab> tabs;
   final bool hasVideo, hasLine;
 
+  /// Предложить вернуться к последнему, что смотрели.
+  final bool offers;
+
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), look = Look.of(context), isShorts = services.pages.tab == AppTab.shorts;
     final content = Column(
       children: [
-        if (hasVideo) const MiniPlayer(),
+        if (hasVideo) const MiniPlayer() else if (offers) const ResumeCard(),
         ColoredBox(
           color: look.divider,
           child: const SizedBox(height: 0.5, width: double.infinity),
