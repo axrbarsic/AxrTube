@@ -4,16 +4,19 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
 import '../player/player.dart';
+import '../torrents/film_episodes.dart';
+import '../torrents/film_shop.dart';
 import '../torrents/pulse_panel.dart';
 import '../torrents/pulse_watch.dart';
 import '../tv/axr_mark.dart';
 
 /// Под плеером у фильма с телефона: название и озвучки. Лайков, комментариев и похожих у файла нет.
 class CinemaDetails extends StatelessWidget {
-  const CinemaDetails({required this.playback, this.pulse, super.key});
+  const CinemaDetails({required this.playback, this.pulse, this.films, super.key});
 
   /// Есть у фильма из раздачи.
   final PulseWatch? pulse;
+  final FilmShop? films;
 
   final Playback playback;
 
@@ -21,6 +24,7 @@ class CinemaDetails extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([playback, playback.state]),
     builder: (context, _) {
+      final id = playback.current?.id, torrent = id == null ? null : films?.torrentOf(id);
       final look = Look.of(context), state = playback.state.value, sounds = state.sounds, words = state.words;
       return ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
@@ -58,6 +62,8 @@ class CinemaDetails extends StatelessWidget {
               ],
               onChoose: (track) => playback.player.setWords(track.isEmpty ? null : track),
             ),
+          if (torrent != null && torrent.films.length > 1)
+            FilmEpisodes(key: ValueKey(torrent.id), torrent: torrent, current: id!),
         ],
       );
     },

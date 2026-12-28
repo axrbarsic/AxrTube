@@ -65,6 +65,9 @@ class FilmPulse {
     return (index: at, part: loading[at] ?? 0);
   }
 
+  /// От места плеера и до конца дыр нет.
+  bool get reachesEnd => reading != null && have.isNotEmpty && !have.skip(reading!).contains(false);
+
   /// Сколько байт подряд уже лежит впереди плеера.
   int get ahead {
     final at = reading;

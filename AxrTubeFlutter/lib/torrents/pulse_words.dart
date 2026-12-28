@@ -10,8 +10,9 @@ abstract final class PulseWords {
     if (pulse.isWhole) return isWaiting ? 'Открываю с телефона' : 'Фильм целиком на телефоне';
     if (isWaiting) return _waiting(pulse, speed);
     if (pulse.peers == 0) return pulse.tries > 0 ? 'Дозваниваюсь до раздающих: ${pulse.tries}' : 'Ищу раздающих';
-    if (supply > Duration.zero) return 'Запас вперёд: ${time(supply)}';
-    return 'Качаю дальше по фильму';
+    if (pulse.reachesEnd) return 'Скачано до самого конца';
+    if (pulse.loading.isNotEmpty || speed > 0) return 'Можно смотреть, качаю наперёд';
+    return supply > Duration.zero ? 'Можно смотреть, запас есть' : 'Жду раздающего';
   }
 
   static String _waiting(FilmPulse pulse, double speed) {

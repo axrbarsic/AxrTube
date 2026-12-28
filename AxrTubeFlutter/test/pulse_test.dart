@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
@@ -20,9 +21,24 @@ import 'fakes.dart';
 import 'fonts.dart';
 import 'shots.dart';
 
+/// Каждому файлу свой номер, как в жизни.
+class SharpDevice extends FakeDevice {
+  SharpDevice(super.folder);
+
+  @override
+  Future<String> sha256(String text) async => text.codeUnits
+      .fold(7, (sum, unit) => (sum * 31 + unit) & 0xffffffffffff)
+      .toRadixString(16)
+      .padLeft(64, '0')
+      .split('')
+      .reversed
+      .join();
+}
+
 class PulseTorrents extends Torrents {
   final torrent = Torrent('20ad823c0cc00c18ca08744f121e4daa49633e69', 'Pioneer One', [
-    (index: 0, name: 'Pioneer.One.S01E03.mkv', folder: '', size: 147 * (8 << 20)),
+    for (var index = 0; index < 30; index++)
+      (index: index, name: 'Pioneer.One.S01E${'${index + 1}'.padLeft(2, '0')}.mkv', folder: '', size: 147 * (8 << 20)),
   ])..isLive = true;
   FilmPulse now = const FilmPulse();
   int asked = 0, sweeps = 0;
@@ -75,7 +91,9 @@ void main() {
     expect(say(told()), 'Раздающий на связи, жду своей очереди');
     expect(say(told(loading: {'70': 0.5})), 'Качаю нужный кусок: 4,2 МБ из 8,4 МБ');
     expect(say(told(from: 70, to: 75)), 'Кусок пришёл, открываю картинку');
-    expect(say(told(from: 70, to: 75), isWaiting: false), 'Запас вперёд: 1 мин');
+    expect(say(told(from: 70, to: 75), isWaiting: false), 'Можно смотреть, запас есть');
+    expect(say(told(from: 70, to: 75), isWaiting: false, speed: 9), 'Можно смотреть, качаю наперёд');
+    expect(say(told(from: 70, to: 147), isWaiting: false), 'Скачано до самого конца');
   });
 
   test('запас считается от места плеера до первой дыры', () {
@@ -120,7 +138,7 @@ void main() {
     setUpAll(loadFonts);
     setUp(() {
       folder = temporaryFolder();
-      (device, player, torrents) = (FakeDevice(folder)..free = 21 << 30, FakePlayer(), PulseTorrents());
+      (device, player, torrents) = (SharpDevice(folder)..free = 21 << 30, FakePlayer(), PulseTorrents());
       services = Services(device: device, player: player, client: fakeTube, folder: folder)..openShop(torrents);
     });
     tearDown(() => folder.deleteSync(recursive: true));
@@ -136,7 +154,7 @@ void main() {
     testWidgets('под фильмом живая карта, нажатие на клетку перематывает', (tester) async {
       await start(tester);
       torrents.now = told(got: 5 << 20, from: 0, to: 20, loading: {'70': 0.4, '71': 0.1});
-      await services.films!.take('magnet:?xt=urn:btih:20ad823c0cc00c18ca08744f121e4daa49633e69');
+      unawaited(services.films!.play(torrents.torrent, torrents.torrent.films[2]));
       await tester.pump(const Duration(milliseconds: 400));
       final id = services.playback.current!.id;
       player.say(PlayerState(videoId: id, isLoading: true, duration: const Duration(minutes: 49)));
@@ -157,8 +175,18 @@ void main() {
       player.say(PlayerState(videoId: id, isPlaying: true, duration: const Duration(minutes: 49)));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Запас вперёд: 13 мин'), findsOneWidget);
+      expect(find.text('13 мин'), findsOneWidget);
       await shoot(tester, 'pulse-play');
+
+      // Ниже — соседние серии, и другая включается прямо отсюда.
+      await tester.drag(find.text('Можно смотреть, качаю наперёд'), const Offset(0, -420));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Серия 2'), findsOneWidget);
+      expect(find.text('Серия 1'), findsNothing);
+      await shoot(tester, 'pulse-series');
+      await tester.tap(find.text('Серия 4'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(services.playback.current!.title, contains('S01E04'));
 
       // Плеер закрыли: спрашивать движок больше незачем.
       await services.playback.close();
