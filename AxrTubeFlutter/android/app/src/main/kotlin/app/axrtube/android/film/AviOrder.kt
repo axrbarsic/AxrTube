@@ -13,6 +13,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ForwardingExtractorOutput
 import androidx.media3.extractor.ForwardingTrackOutput
 import androidx.media3.extractor.PositionHolder
+import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.avi.AviExtractor
 
@@ -24,28 +25,53 @@ object FilmExtractors : ExtractorsFactory {
 
 /**
  * В старых AVI (XviD, DivX) кадры лежат в том порядке, в каком их раскодировать, а не показывать, и времени показа
- * в файле нет. Media3 считает порядок верным, и каждый третий кадр опаздывает и теряется. Здесь время расставлено заново.
+ * в файле нет. Media3 считает порядок верным, и каждый третий кадр опаздывает и теряется. Здесь время расставлено заново,
+ * а звук собран в целые кадры ([WholeSounds]).
  */
 class AviOrder(private val inner: Extractor) : Extractor by inner {
     private val pictures = mutableListOf<OrderedPictures>()
+    private val sounds = mutableListOf<WholeSounds>()
+    private val indexes = mutableMapOf<Int, AviIndex>()
+    private val soundIds = mutableListOf<Int>()
+    private var spy: IndexSpy? = null
 
     override fun init(output: ExtractorOutput) = inner.init(
         object : ForwardingExtractorOutput(output) {
             override fun track(id: Int, type: Int): TrackOutput {
                 val track = super.track(id, type)
-                return if (type == C.TRACK_TYPE_VIDEO) OrderedPictures(track).also(pictures::add) else track
+                return when (type) {
+                    C.TRACK_TYPE_VIDEO -> OrderedPictures(track).also(pictures::add)
+                    C.TRACK_TYPE_AUDIO -> {
+                        soundIds += id
+                        WholeSounds(track) { size -> spy?.let { indexes[id]?.soundBefore(it.position - size) } }.also(sounds::add)
+                    }
+                    else -> track
+                }
+            }
+
+            override fun seekMap(seekMap: SeekMap) {
+                val first = seekMap.getSeekPoints(0).first.position
+                indexes.values.forEach { it.align(first) }
+                super.seekMap(seekMap)
             }
         },
     )
 
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
-        val answer = inner.read(input, seekPosition)
+        val spy = spy?.takeIf { it.input === input } ?: IndexSpy(input, ::look).also { spy = it }
+        val answer = inner.read(spy, seekPosition)
         if (answer == Extractor.RESULT_END_OF_INPUT) pictures.forEach(OrderedPictures::flush)
         return answer
     }
 
+    private fun look(data: ByteArray, from: Int, size: Int) {
+        AviHeader.smooth(data, from, size)
+        for (id in soundIds) AviIndex.read(data, from, size, id)?.let { indexes[id] = it }
+    }
+
     override fun seek(position: Long, timeUs: Long) {
         pictures.forEach(OrderedPictures::forget)
+        sounds.forEach(WholeSounds::forget)
         inner.seek(position, timeUs)
     }
 
