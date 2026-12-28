@@ -1,0 +1,3 @@
+// Системная библиотека раньше остальных. MobileVLCKit несёт свою старую замену clock_gettime, и без этого всё приложение
+// брало время у неё, а движок торрентов падал при запуске. Следит Tools/check_ios_links.sh.
+OTHER_LDFLAGS = $(inherited) -lSystem
