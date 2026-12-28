@@ -1,0 +1,97 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../app/services.dart';
+import '../cinema/cinema_file.dart';
+import '../neighbours/beacon.dart';
+import '../torrents/rqbit.dart';
+import '../torrents/torrent.dart';
+import '../torrents/torrents.dart';
+import '../tv/film_lend.dart';
+import '../youtube/errors.dart';
+import 'iphone_link.dart';
+
+/// Фильмы и торренты на iPhone.
+extension IphoneFilms on Services {
+  void startIphoneFilms(Directory folder) {
+    const link = IphoneLink();
+    openShop(
+      Rqbit(
+        RqbitInside(Directory('${folder.path}/films'), Directory('${folder.path}/torrents')),
+        mayLoad: device.isUnmetered,
+      ),
+    );
+    LongWork(films!.torrents, link);
+
+    Address? home() => neighbours?.tvAddress;
+    mayLend = (id) => home() != null || _isWhole(id);
+    var isGuest = false;
+    FilmLend(
+      this,
+      (id, ask) async {
+        if (home() case final at?) return at.host;
+        // Роутер не пускает телефон к телевизору. Тогда напрямую, в сеть самого телевизора. Интернета в ней нет.
+        if (!_isWhole(id)) {
+          throw const Unavailable('Сначала докачайте фильм: на это время iPhone уходит из домашнего Wi-Fi');
+        }
+        final net = await cinema.netOf(ask);
+        isGuest = true;
+        return link.join(net.name, net.secret);
+      },
+      onTurn: ({required isOn}) {
+        unawaited(link.hold('tv', isNeeded: isOn));
+        if (isOn || !isGuest) return;
+        isGuest = false;
+        unawaited(link.leave());
+      },
+    );
+  }
+
+  /// Файл уже целиком на телефоне.
+  bool _isWhole(String id) {
+    if (!cinema.knows(id)) return false;
+    final address = Uri.parse(cinema.fileOf(id).uri);
+    if (!address.isScheme(Torrents.scheme)) return true;
+    final [hash, index] = address.path.split('/');
+    return films!.torrents.all.any(
+      (torrent) => torrent.id == hash && torrent.files.any((file) => '${file.index}' == index && torrent.isWhole(file)),
+    );
+  }
+}
+
+/// Пока торрент качается, экран не гаснет, а свёрнутому приложению iOS даёт докачать начатое.
+class LongWork {
+  LongWork(this._torrents, this._link) {
+    _torrents.addListener(_look);
+  }
+
+  final Torrents _torrents;
+  final IphoneLink _link;
+  bool _isOn = false;
+
+  void _look() {
+    final busy = [
+      for (final torrent in _torrents.all)
+        if (torrent.isLive)
+          for (final file in torrent.films)
+            if (torrent.isLoading(file)) (torrent, file),
+    ];
+    if (busy.isEmpty) {
+      if (!_isOn) return;
+      _isOn = false;
+      unawaited(_link.hold('load', isNeeded: false));
+      return unawaited(_link.rest());
+    }
+    if (!_isOn) unawaited(_link.hold('load', isNeeded: _isOn = true));
+    final (torrent, file) = busy.first;
+    unawaited(_link.work(CinemaFile.titleOf(file.name), _detail(busy.length, torrent), _part(busy)));
+  }
+
+  static String _detail(int count, Torrent torrent) =>
+      count > 1 ? 'Качается, всего в очереди: $count' : 'Качается, раздают: ${torrent.peers}';
+
+  static double _part(List<(Torrent, TorrentFile)> busy) {
+    final whole = busy.fold(0, (sum, one) => sum + one.$2.size);
+    return whole == 0 ? 0 : busy.fold(0.0, (sum, one) => sum + one.$1.partOf(one.$2) * one.$2.size) / whole;
+  }
+}

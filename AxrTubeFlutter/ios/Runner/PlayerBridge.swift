@@ -1,60 +1,33 @@
 import AxrTube
+import FilmStage
 import Flutter
 
-/// Команды экрана плееру и обратно: что играет и на каком месте.
+/// Плееры и их места на экране iPhone.
 @MainActor
 final class PlayerBridge {
-    private let player: EmbeddedPlayer
-    private let states: NewsStream
+    private let stage: PlayerStage
 
     init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
-        self.player = player
-        states = NewsStream("axrtube/player/state", registrar)
-        let commands = FlutterMethodChannel(name: "axrtube/player", binaryMessenger: registrar.messenger())
-        player.onTurn = { commands.invokeMethod("turn", arguments: $0 ? "next" : "previous") }
-        player.onReport = { [states] news in
-            var news = news
-            news["kept"] = (news["kept"] as? [Double]).map(FlutterStandardTypedData.init(doubles:))
-            states.say(news)
-        }
-        states.onListen = { [player] in player.repeatReport() }
-        commands.setMethodCallHandler { [player] call, result in
-            MainActor.assumeIsolated { Self.obey(call, player, result) }
-        }
-        registrar.register(PictureFactory(player), withId: "axrtube/video")
+        stage = PlayerStage(registrar.messenger(), player, NewsStream("axrtube/player/state", registrar))
+        registrar.register(PictureFactory(player, stage.film), withId: "axrtube/video")
         registrar.register(ReceiverFactory(player), withId: "axrtube/receivers")
     }
 
-    private static func obey(_ call: FlutterMethodCall, _ player: EmbeddedPlayer, _ result: FlutterResult) {
-        let value = call.arguments as? NSNumber
-        switch call.method {
-        case "open":
-            guard let source = EmbeddedSource(Words(call.arguments)) else {
-                return result(FlutterError(code: "no_url", message: "Нет адреса ролика", details: nil))
-            }
-            player.open(source)
-        case "toggle": player.toggle()
-        case "stop": player.stop()
-        case "seek": player.seek(to: (value?.doubleValue ?? 0) / 1000)
-        case "speed": player.setSpeed(value?.doubleValue ?? 1)
-        case "quality": player.setQuality(value?.intValue)
-        case "receiver": player.retryReceiver()
-        case "receivers": return result(EmbeddedRoutePicker.present(for: player))
-        case "sound": player.setSound(call.arguments as? String)
-        default: return result(FlutterMethodNotImplemented)
-        }
-        result(nil)
-    }
+    func float() -> Bool { stage.float() }
 }
 
 /// Место, где Flutter показывает видео.
 private final class PictureFactory: NSObject, FlutterPlatformViewFactory {
     private let player: EmbeddedPlayer
+    private let film: FilmPlayer
 
-    init(_ player: EmbeddedPlayer) { self.player = player }
+    init(_ player: EmbeddedPlayer, _ film: FilmPlayer) { (self.player, self.film) = (player, film) }
+
+    func createArgsCodec() -> any FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
 
     func create(withFrame frame: CGRect, viewIdentifier id: Int64, arguments: Any?) -> any FlutterPlatformView {
-        MainActor.assumeIsolated { HostedView(EmbeddedPicture(player: player)) }
+        let isFilm = (arguments as? NSNumber)?.intValue == FilmPlayer.texture
+        return MainActor.assumeIsolated { HostedView(isFilm ? FilmPlace(film) : EmbeddedPicture(player: player)) }
     }
 }
 

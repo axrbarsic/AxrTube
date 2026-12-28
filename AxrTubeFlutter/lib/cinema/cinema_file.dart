@@ -45,7 +45,9 @@ class CinemaFile {
   Map<String, Object?> toMap() => {'uri': uri, 'name': name, 'size': size, 'duration': duration?.inMilliseconds};
 
   /// «Film.Name.2024.mkv» читается как «Film Name 2024».
-  String get title {
+  String get title => titleOf(name);
+
+  static String titleOf(String name) {
     final end = name.lastIndexOf('.'), bare = end > 0 && name.length - end <= 5 ? name.substring(0, end) : name;
     return bare.contains(' ') ? bare : bare.replaceAll(RegExp('[._]+'), ' ').trim();
   }

@@ -104,6 +104,9 @@ class Neighbourhood implements Helpers {
 
   Neighbour? get _tv => _near.where((one) => one.greeting.system == tvSystem).lastOrNull;
 
+  /// Где он в домашней сети; `null` — роутер нас друг к другу не пускает.
+  Address? get tvAddress => _tv?.address;
+
   void _countTvs() => hasTv.value = _tv != null;
 
   /// Просьба телевизору; `null` — не отозвался.

@@ -27,6 +27,7 @@ import '../feed/feeds.dart';
 import '../feed/news.dart';
 import '../feed/news_check.dart';
 import '../feed/visibility.dart';
+import '../iphone/iphone_films.dart';
 import '../journal/app_watch.dart';
 import '../journal/journal.dart';
 import '../journal/metered_client.dart';
@@ -132,11 +133,14 @@ class Services {
     cinema = Cinema(cinemaLink, file('cinema'), hash: device.sha256, keyOf: () => profile.key);
     playback = Playback(
       player: tv,
-      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => tv.isOn
-          ? tv.sourceOf(id)
-          : isCinema(id)
-          ? cinema.source(id)
-          : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded),
+      resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
+        if (isCinema(id)) await films?.ready(id);
+        return tv.isOn
+            ? tv.sourceOf(id)
+            : isCinema(id)
+            ? cinema.source(id)
+            : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded);
+      },
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
       memory: memory,
@@ -215,6 +219,7 @@ class Services {
     // Телевизор только показывает: места под закачки на нём нет.
     if (services.isTv) return services;
     if (Platform.isAndroid) services.openShop(PhoneTorrents());
+    if (Platform.isIOS) services.startIphoneFilms(folder);
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.newsCheck.run());
@@ -266,6 +271,9 @@ class Services {
 
   /// Фильмы из файлов и торрентов.
   FilmShop? films;
+
+  /// Дойдёт ли этот фильм до телевизора прямо сейчас.
+  bool Function(String id) mayLend = (_) => true;
 
   void openShop(Torrents torrents) {
     films = FilmShop(device, cinema, torrents, toasts, show: showFilm);

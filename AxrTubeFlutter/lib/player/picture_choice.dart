@@ -1,3 +1,4 @@
+import '../cinema/cinema_file.dart';
 import '../settings/settings.dart';
 
 /// Картинка или один звук. Боевой режим и выбор человека важнее экономии трафика.
@@ -52,6 +53,8 @@ class PictureChoice {
     if (_settings.combatMode) return true;
     if (videoId != null && _soundFor == videoId) return true;
     if (videoId != null && _pictureFor == videoId) return false;
+    // Фильм лежит на устройстве или его качает торрент: экономия трафика роликов к нему не относится.
+    if (isCinema(videoId)) return false;
     return _settings.isSoundOnly(isMetered: _isCostly);
   }
 }

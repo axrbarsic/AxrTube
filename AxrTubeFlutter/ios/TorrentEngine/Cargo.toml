@@ -1,0 +1,24 @@
+[package]
+name = "axr_torrents"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+# Тот же движок, что на Mac, только библиотекой: чужие процессы iPhone не запускает.
+[dependencies]
+librqbit = { version = "=9.1.0", default-features = false, features = ["http-api", "rust-tls", "tracing-subscriber-utils"] }
+librqbit-dualstack-sockets = { version = "0.7", features = ["axum"] }
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+tokio-util = "0.7"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+panic = "unwind"

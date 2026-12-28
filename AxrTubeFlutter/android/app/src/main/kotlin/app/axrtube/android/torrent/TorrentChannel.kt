@@ -129,8 +129,10 @@ class TorrentChannel(private val context: Context, messenger: BinaryMessenger) :
 
         fun pack(one: TorrentNews): Map<String, Any?> = mapOf(
             "info_hash" to one.id, "name" to one.name, "order" to one.order,
-            "files" to one.files.map { (name, length) -> mapOf("name" to name, "length" to length) },
-            "done" to one.done, "live" to one.isLive, "speed" to one.speed / (1 shl 20), "peers" to one.peers, "problem" to one.problem,
+            "files" to one.files.map {
+                mapOf("name" to it.name, "folder" to it.folder, "length" to it.size, "included" to it.isWanted)
+            },
+            "done" to one.done, "live" to one.isLive, "speed" to one.speed, "peers" to one.peers, "problem" to one.problem,
         )
     }
 }

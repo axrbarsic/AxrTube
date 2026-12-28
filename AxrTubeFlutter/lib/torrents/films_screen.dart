@@ -8,6 +8,7 @@ import '../home/chrome.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import 'film_shop.dart';
+import 'series_screen.dart';
 import 'torrent_list.dart';
 
 /// Фильмы и торренты на телефоне: страница поверх вкладки.
@@ -129,7 +130,11 @@ class _FilmsPageState extends State<FilmsPage> {
             ),
           ],
           const SizedBox(height: 24),
-          TorrentList(shop: _shop, toasts: _services.toasts),
+          TorrentList(
+            shop: _shop,
+            toasts: _services.toasts,
+            onOpen: (torrent) => _services.pages.open(SeriesScreen(torrent: torrent)),
+          ),
         ],
       ),
     );

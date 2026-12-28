@@ -5,7 +5,7 @@ import UIKit
 final class SystemSheets: NSObject, UIDocumentPickerDelegate {
     private var onSaved: ((Bool) -> Void)?
 
-    private var top: UIViewController? {
+    static var top: UIViewController? {
         let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         var top = window?.rootViewController
         while let next = top?.presentedViewController { top = next }
@@ -13,7 +13,7 @@ final class SystemSheets: NSObject, UIDocumentPickerDelegate {
     }
 
     func share(_ things: [Any]) {
-        guard !things.isEmpty, let top else { return }
+        guard !things.isEmpty, let top = Self.top else { return }
         let sheet = UIActivityViewController(activityItems: things, applicationActivities: nil)
         // На iPad окну нужно место, откуда оно выходит.
         sheet.popoverPresentationController?.sourceView = top.view
@@ -24,7 +24,7 @@ final class SystemSheets: NSObject, UIDocumentPickerDelegate {
     /// `false`, если человек передумал.
     func save(_ text: String, name: String, done: @escaping (Bool) -> Void) {
         let file = URL.temporaryDirectory.appending(path: name.replacingOccurrences(of: "/", with: "-"))
-        guard let top, (try? Data(text.utf8).write(to: file)) != nil else { return done(false) }
+        guard let top = Self.top, (try? Data(text.utf8).write(to: file)) != nil else { return done(false) }
         onSaved?(false)
         onSaved = done
         let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)

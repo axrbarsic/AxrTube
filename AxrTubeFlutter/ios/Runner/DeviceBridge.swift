@@ -7,7 +7,6 @@ import Network
 @MainActor
 final class DeviceBridge {
     private let player: EmbeddedPlayer
-    private let links: NewsStream
     private let floating: NewsStream
     private let network = NWPathMonitor()
     private let sheets = SystemSheets()
@@ -15,7 +14,7 @@ final class DeviceBridge {
 
     init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
         self.player = player
-        links = NewsStream("axrtube/links", registrar)
+        Gifts.shared.connect(registrar)
         // Окошко рисует сама система, приложение под ним остаётся обычным: сообщать экранам нечего.
         floating = NewsStream("axrtube/floating", registrar)
         network.start(queue: .global(qos: .utility))

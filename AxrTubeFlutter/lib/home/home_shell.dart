@@ -10,6 +10,8 @@ import '../downloads/overview.dart';
 import '../feed/video.dart';
 import '../player/mini_player.dart';
 import '../torrents/film_shop.dart';
+import '../torrents/series_screen.dart';
+import '../torrents/torrent.dart';
 import '../youtube/video_link.dart';
 import 'tab_bar.dart';
 import 'tab_stack.dart';
@@ -35,12 +37,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _services.films
+      ?..onChoose = ((torrent) => _services.pages.open(SeriesScreen(torrent: torrent)))
+      ..onShown = () {
+        // На телевизоре фильм уже виден, а здесь останется пульт.
+        if (mounted && !_services.tv.isOn) openPlayer(context);
+      };
     _links ??= _services.device.links.listen(_receive);
   }
 
   /// «Поделиться» присылает ссылку вместе с названием.
   void _receive(String text) {
-    if (_services.films case final films? when FilmShop.isTorrent(text)) return unawaited(films.take(text));
+    if (_services.films case final films? when FilmShop.isTorrent(text) || Torrent.isFilm(text)) {
+      return unawaited(films.take(text));
+    }
     final id = text.split(RegExp(r'\s+')).where((part) => part.contains('/')).map(videoIdFrom).nonNulls.firstOrNull;
     if (id != null) return openVideo(context, Video(id: id, title: ''));
     _services.toasts.show('Это не ссылка на ролик YouTube');

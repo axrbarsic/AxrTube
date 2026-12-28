@@ -33,6 +33,7 @@
 		3EBC00F3FC36766076ED72EE /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB500FBB058415FB1899DBED /* Beacon.swift */; };
 		AC820824EF39AF6A63FF79B1 /* AxrTube in Frameworks */ = {isa = PBXBuildFile; productRef = 0EFCC87A9048563F28B0F53D /* AxrTube */; };
 		097B1FFE1FF9F38F3B30E403 /* FilmStage in Frameworks */ = {isa = PBXBuildFile; productRef = 4BD3156EF37BEBBF8B1B92BA /* FilmStage */; };
+		F11A00000000000000000102 /* PlayerStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000101 /* PlayerStage.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +89,7 @@
 		D86904A4F4B0D372C650F1D8 /* DeviceBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceBridge.swift; sourceTree = "<group>"; };
 		AF9D5FE3AD03463A24EB4BDC /* PlayerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerBridge.swift; sourceTree = "<group>"; };
 		AB500FBB058415FB1899DBED /* Beacon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Beacon.swift; sourceTree = "<group>"; };
+		F11A00000000000000000101 /* PlayerStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerStage.swift; path = ../../apple/PlayerStage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -179,6 +181,7 @@
 				AF9D5FE3AD03463A24EB4BDC /* PlayerBridge.swift */,
 				D86904A4F4B0D372C650F1D8 /* DeviceBridge.swift */,
 				A612DB7CBC72493AED782862 /* Words.swift */,
+				F11A00000000000000000101 /* PlayerStage.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -374,6 +377,7 @@
 				6C1C2E686FDB6FE5F3319310 /* PlayerBridge.swift in Sources */,
 				DE10B7E44601F911BA33E223 /* DeviceBridge.swift in Sources */,
 				5A4E0966F6631B0AA3B493CE /* Words.swift in Sources */,
+				F11A00000000000000000102 /* PlayerStage.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

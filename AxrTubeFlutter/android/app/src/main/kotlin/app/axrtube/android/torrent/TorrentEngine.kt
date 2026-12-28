@@ -27,9 +27,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/** Файл раздачи: имя, папка внутри раздачи, размер, велено ли его качать. */
+class TorrentPart(val name: String, val folder: String, val size: Long, val isWanted: Boolean)
+
 /** Раздача глазами экрана. */
 class TorrentNews(
-    val id: String, val name: String, val order: Int, val files: List<Pair<String, Long>>, val done: LongArray,
+    val id: String, val name: String, val order: Int, val files: List<TorrentPart>, val done: LongArray,
     val isLive: Boolean, val speed: Double, val peers: Int, val problem: String?,
 )
 
@@ -155,10 +158,16 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
         val status = torrent.status()
         val info = if (status.hasMetadata()) torrent.torrentFile() else null
         val files = info?.files()
+        val wishes = if (files == null) emptyArray() else torrent.filePriorities()
         val isLive = !status.isFinished && !TorrentFlags.PAUSED.isIn(status.flags())
         return TorrentNews(
             id, status.name(), store.order(id),
-            files?.let { (0 until it.numFiles()).map { index -> it.fileName(index) to it.fileSize(index) } }.orEmpty(),
+            files?.let {
+                (0 until it.numFiles()).map { index ->
+                    val isWanted = wishes.getOrNull(index)?.let { wish -> wish != Priority.IGNORE } ?: false
+                    TorrentPart(it.fileName(index), it.filePath(index).substringBeforeLast('/', ""), it.fileSize(index), isWanted)
+                }
+            }.orEmpty(),
             if (files == null) LongArray(0) else torrent.fileProgress(),
             isLive, status.downloadPayloadRate().toDouble(), status.numPeers(),
             problems[id] ?: if (!hasWifi && isLive) "Жду Wi-Fi" else null,

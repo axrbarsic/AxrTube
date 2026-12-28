@@ -13,6 +13,7 @@ import '../look/look.dart';
 import '../player/mini_player.dart';
 import '../player/playback.dart';
 import '../torrents/film_shop.dart';
+import '../torrents/series_screen.dart';
 import '../torrents/torrent.dart';
 import '../youtube/video_link.dart';
 import 'mac_keys.dart';
@@ -50,6 +51,7 @@ class _MacShellState extends State<MacShell> with WidgetsBindingObserver {
     if (_gifts != null) return;
     _gifts = const MacLink().gifts.listen(_receive);
     _playback.addListener(_filmOpened);
+    _services.films?.onChoose = (torrent) => _services.pages.open(SeriesScreen(torrent: torrent));
   }
 
   @override

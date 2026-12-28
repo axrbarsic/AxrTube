@@ -1,5 +1,9 @@
-import AppKit
+import Foundation
+#if os(macOS)
 import VLCKit
+#else
+import MobileVLCKit
+#endif
 
 /// Плеер фильмов: любой файл с диска или торрент, который ещё качается.
 /// О себе рассказывает теми же словами, что и плеер YouTube, поэтому экраны разницы не видят.
@@ -15,7 +19,8 @@ public final class FilmPlayer: NSObject {
     public var onTurn: (() -> Void)?
 
     let screen = FilmScreen()
-    private var player: VLCMediaPlayer?
+    var player: VLCMediaPlayer?
+    private let keeper = FilmGuard()
     private var link: URL?
     private var clock: Timer?
     private var last: NSDictionary?
@@ -26,7 +31,11 @@ public final class FilmPlayer: NSObject {
     /// Последнее место и когда оно сменилось.
     private var place: TimeInterval = 0
     private var movedAt = Date()
-    private var activity: (any NSObjectProtocol)?
+    /// Картинка, которую погасили за свёрнутым приложением.
+    private var hidden: Int32?
+    /// Сколько раз подряд поток обрывался, не дойдя до конца.
+    private var breaks = 0
+    private var isBroken = false
 
     public private(set) var id: String?
     public private(set) var title = ""
@@ -35,6 +44,14 @@ public final class FilmPlayer: NSObject {
     public var rate: Double { isMoving ? Double(speed) : 0 }
 
     private var isMoving: Bool { isWanted && !isEnded && problem == nil && Date().timeIntervalSince(movedAt) < Self.patience }
+
+    override public init() {
+        super.init()
+        keeper.onWish = { [weak self] isPlaying in
+            if let self, isWanted != isPlaying { setPlaying(isPlaying) }
+        }
+        keeper.onSight = { [weak self] in self?.see($0) }
+    }
 
     // MARK: - Команды
 
@@ -62,10 +79,11 @@ public final class FilmPlayer: NSObject {
         player.delegate = self
         player.media = media
         self.player = player
-        (isWanted, isEnded, problem, place, movedAt) = (true, false, nil, max(0, start), .distantPast)
+        (isWanted, isEnded, isBroken, problem, hidden) = (true, false, false, nil, nil)
+        (place, movedAt) = (max(0, start), .distantPast)
         player.play()
         player.rate = speed
-        keepAwake(true)
+        keeper.hold(true)
         report()
     }
 
@@ -73,10 +91,10 @@ public final class FilmPlayer: NSObject {
 
     public func setPlaying(_ isOn: Bool) {
         guard id != nil else { return }
-        if isOn, isEnded || problem != nil { return restart(at: isEnded ? 0 : place) }
+        if isOn, isEnded || isBroken || problem != nil { return restart(at: isEnded ? 0 : place) }
         isWanted = isOn
         isOn ? player?.play() : player?.pause()
-        keepAwake(isOn)
+        keeper.hold(isOn)
         report()
         onTurn?()
     }
@@ -84,7 +102,7 @@ public final class FilmPlayer: NSObject {
     public func seek(to wanted: TimeInterval) {
         guard id != nil else { return }
         let target = max(0, length > 0 ? min(wanted, length - 1) : wanted)
-        if isEnded || problem != nil { return restart(at: target) }
+        if isEnded || isBroken || problem != nil { return restart(at: target) }
         (place, movedAt) = (target, .distantPast)
         player?.time = VLCTime(int: Int32(clamping: Int(target * 1000)))
         report()
@@ -124,7 +142,7 @@ public final class FilmPlayer: NSObject {
         clock?.invalidate()
         clock = nil
         release()
-        keepAwake(false)
+        keeper.hold(false)
         (id, link, title, length, place, isWanted, isEnded, problem) = (nil, nil, "", 0, 0, false, false, nil)
     }
 
@@ -143,25 +161,48 @@ public final class FilmPlayer: NSObject {
         init(_ player: VLCMediaPlayer) { self.player = player }
     }
 
-    private func keepAwake(_ isNeeded: Bool) {
-        if isNeeded, activity == nil {
-            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Идёт фильм")
-        } else if !isNeeded, let current = activity {
-            ProcessInfo.processInfo.endActivity(current)
-            activity = nil
+    /// За свёрнутым приложением идёт только звук: рисовать система там не даёт, а батарею это бережёт.
+    private func see(_ isSeen: Bool) {
+        guard let player else { return }
+        if !isSeen, isWanted, !isEnded, hidden == nil, player.currentVideoTrackIndex >= 0 {
+            hidden = player.currentVideoTrackIndex
+            player.currentVideoTrackIndex = -1
+        } else if isSeen, let track = hidden {
+            hidden = nil
+            player.currentVideoTrackIndex = track
         }
+    }
+
+    /// Поток кончился раньше фильма: движок торрентов перезапустился или сеть моргнула. Открываем с того же места.
+    private func revive() {
+        isBroken = true
+        breaks += 1
+        guard isWanted, breaks < 6 else {
+            if isWanted { fail() }
+            return
+        }
+        let broken = player
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(breaks)) { [weak self] in
+            guard let self, isBroken, isWanted, player === broken, broken != nil else { return }
+            restart(at: place)
+        }
+    }
+
+    private func fail() {
+        problem = "Этот файл не открылся"
+        keeper.hold(false)
     }
 
     // MARK: - Сведения для экранов
 
     private func tick() {
-        guard let player, !isEnded else { return }
+        guard let player, !isEnded, !isBroken else { return }
         if let whole = player.media?.length.value?.doubleValue, whole > 0 { length = whole / 1000 }
         let now = (player.time.value?.doubleValue ?? 0) / 1000
         // Сразу после перемотки движок ещё называет прежнее место.
         if now > 0, abs(now - place) > 0.01, movedAt != .distantPast || abs(now - place) < 15 {
             let wasMoving = isMoving
-            (place, movedAt) = (now, Date())
+            (place, movedAt, breaks) = (now, Date(), 0)
             if !wasMoving { onTurn?() }
         }
         // О конце движок говорит не всегда: стоит у самого конца и не собирается дальше — значит, досмотрели.
@@ -173,7 +214,7 @@ public final class FilmPlayer: NSObject {
     private func finish() {
         guard !isEnded else { return }
         isEnded = true
-        keepAwake(false)
+        keeper.hold(false)
         report()
         onTurn?()
     }
@@ -198,38 +239,18 @@ public final class FilmPlayer: NSObject {
         last = news as NSDictionary
         onReport?(news)
     }
-
-    private var sounds: [[String: Any]] {
-        guard let player else { return [] }
-        return tracks(player.audioTrackNames, player.audioTrackIndexes).map {
-            ["language": "#\($0.0)", "name": $0.1, "original": false, "selected": $0.0 == Int(player.currentAudioTrackIndex)]
-        }
-    }
-
-    private var words: [[String: Any]] {
-        guard let player else { return [] }
-        return tracks(player.videoSubTitlesNames, player.videoSubTitlesIndexes).map {
-            ["language": "#\($0.0)", "name": $0.1, "original": false, "selected": $0.0 == Int(player.currentVideoSubTitleIndex)]
-        }
-    }
-
-    /// Строку «выключить» движок ставит в начало с номером −1.
-    private func tracks(_ names: [Any], _ numbers: [Any]) -> [(Int, String)] {
-        zip(numbers, names).compactMap { number, name in
-            guard let index = (number as? NSNumber)?.intValue, index >= 0 else { return nil }
-            return (index, name as? String ?? "Дорожка \(index)")
-        }
-    }
 }
 
 extension FilmPlayer: @preconcurrency VLCMediaPlayerDelegate {
     public func mediaPlayerStateChanged(_ news: Notification) {
         guard let sender = news.object as? VLCMediaPlayer, sender === player else { return }
         switch sender.state {
-        case .ended: return finish()
+        case .ended:
+            if link?.isFileURL != false || length <= 0 || place > length - 15 { return finish() }
+            revive()
         case .error:
-            problem = "Этот файл не открылся"
-            keepAwake(false)
+            // Уже шёл и сломался — это обрыв. Не открылся ни разу — такой файл.
+            if link?.isFileURL == false, place > 0, movedAt != .distantPast || breaks > 0 { revive() } else { fail() }
         default: break
         }
         report()

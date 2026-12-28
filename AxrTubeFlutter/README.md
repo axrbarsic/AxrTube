@@ -19,12 +19,14 @@
 - `lib/sense` — самоконтроль: обещания плеера, осмотр экрана, молчащие кнопки, собственные нормы времени.
 - `ios/Runner` — связь экранов с iPhone. Плеер, кэш, осциллографы и стенограммы там те же, что в приложении на Swift:
   их отдаёт пакет `../AxrTube`, папка `Embedding`.
-- `lib/torrents` — раздел «Фильмы» и торренты, общие для Android и Mac. На Android качает
+- `lib/torrents` — раздел «Фильмы» и торренты, общие для iPhone, Android и Mac. На Android качает
   [libtorrent4j](https://github.com/aldenml/libtorrent4j) (MIT), код в `android/…/torrent`.
 - `lib/mac`, `macos/Runner` — приложение для Mac: окно, клавиши и отправка фильма на телевизор. YouTube играет плеер из
   пакета `../AxrTube`, фильмы — [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL-2.1) в пакете `macos/FilmStage`,
   торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0). `apple` — код, общий для iPhone и Mac.
   Собирает и ставит `../Tools/mac_build.sh install`.
+- `lib/iphone`, `ios/FilmStage`, `ios/TorrentEngine` — фильмы и торренты на iPhone: тот же rqbit, собранный библиотекой, и
+  MobileVLCKit (LGPL-2.1). Перед первой сборкой для iPhone оба готовит `../Tools/ios_engines.sh`, нужен Rust.
 - Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).

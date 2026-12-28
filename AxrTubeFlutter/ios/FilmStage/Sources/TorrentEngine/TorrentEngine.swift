@@ -1,0 +1,33 @@
+import AxrTorrents
+import Foundation
+
+/// Движок торрентов rqbit. Слушает только этот телефон и только с паролем.
+public enum TorrentEngine {
+    public struct Problem: Error {
+        public let text: String
+    }
+
+    /// Запуски идут по одному: второй ждёт первого.
+    private static let line = DispatchQueue(label: "axrtube.torrents", qos: .userInitiated)
+
+    /// Поднимает движок, а работающий перезапускает: после сна iPhone все его соединения мертвы.
+    public static func start(films: String, state: String, port: UInt16, pass: String, upload: UInt32) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            line.async {
+                guard axr_torrents_start(films, state, port, pass, upload) != 0 else { return done.resume() }
+                let words = axr_torrents_problem()
+                defer { axr_torrents_free(words) }
+                done.resume(throwing: Problem(text: words.map { String(cString: $0) } ?? ""))
+            }
+        }
+    }
+
+    public static func stop() async {
+        await withCheckedContinuation { done in
+            line.async {
+                axr_torrents_stop()
+                done.resume()
+            }
+        }
+    }
+}

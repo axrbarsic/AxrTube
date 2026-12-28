@@ -5,11 +5,13 @@ import 'package:http/http.dart' as http;
 
 import '../app/services.dart';
 import '../neighbours/beacon.dart';
+import '../torrents/rqbit.dart';
+import '../tv/film_lend.dart';
 import '../tv/tv_finder.dart';
 import '../tv/tv_link.dart';
-import 'mac_lend.dart';
+import '../youtube/errors.dart';
 import 'mac_link.dart';
-import 'rqbit.dart';
+import 'rqbit_process.dart';
 
 /// То, что есть только у Mac: поиск телевизора, движок торрентов и раздача фильма телевизору.
 extension MacServices on Services {
@@ -18,7 +20,12 @@ extension MacServices on Services {
     settings
       ..combatMode = false
       ..showShorts = false;
-    MacLend(this);
+    FilmLend(
+      this,
+      (_, _) async =>
+          finder?.address?.host ?? (throw const Unavailable('Телевизор не отвечает. Откройте на нём AxrTube')),
+      onTurn: ({required isOn}) => unawaited(device.keepAlive(isNeeded: isOn)),
+    );
     final near = finder = TvFinder(const SystemBeacon(), http.Client(), device.sha256, () => profile.key);
     var wasThere = false;
     near
@@ -31,11 +38,13 @@ extension MacServices on Services {
     profile.addListener(() => unawaited(near.refresh()));
     openShop(
       Rqbit(
-        File('${File(Platform.resolvedExecutable).parent.parent.path}/Resources/rqbit'),
-        Directory('${Platform.environment['HOME']}/Movies/AxrTube'),
-        Directory('${folder.path}/torrents'),
-        memory,
-        onStart: (process) => unawaited(const MacLink().closeWithUs(process)),
+        RqbitProcess(
+          File('${File(Platform.resolvedExecutable).parent.parent.path}/Resources/rqbit'),
+          Directory('${Platform.environment['HOME']}/Movies/AxrTube'),
+          Directory('${folder.path}/torrents'),
+          memory,
+          onStart: (process) => unawaited(const MacLink().closeWithUs(process)),
+        ),
       ),
     );
   }

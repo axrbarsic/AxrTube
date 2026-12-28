@@ -22,9 +22,9 @@ const id = '08ada5a7a6183aae1e09d831df6748d566095a10';
 class PaperTorrents extends Torrents {
   final asked = <String>[];
   final torrent = Torrent(id, 'Сериал', const [
-    (index: 0, name: 'poster.jpg', size: 10),
-    (index: 1, name: 'S01E01.mkv', size: 3 << 30),
-    (index: 2, name: 'S01E02.mkv', size: 3 << 30),
+    (index: 0, name: 'poster.jpg', folder: '', size: 10),
+    (index: 1, name: 'S01E01.mkv', folder: '', size: 3 << 30),
+    (index: 2, name: 'S01E02.mkv', folder: '', size: 3 << 30),
   ]);
 
   @override
@@ -56,7 +56,7 @@ void main() {
     final folder = temporaryFolder();
     (torrents, device, toasts, shown) = (PaperTorrents(), FakeDevice(folder), Toasts(), []);
     cinema = Cinema(PaperLink(), SavedMap(File('${folder.path}/cinema.json')), hash: hash, keyOf: () => 'ключ');
-    shop = FilmShop(device, cinema, torrents, toasts, show: (film) async => shown.add(film));
+    shop = FilmShop(device, cinema, torrents, toasts, show: (film, following) async => shown = [film, ...following]);
   });
   tearDown(() => toasts.dispose());
 
@@ -64,14 +64,17 @@ void main() {
     device.free = 100 << 30;
     await shop.take(' magnet:?xt=urn:btih:$id ');
     expect(torrents.asked, ['choose {1}', 'resume']);
-    expect(isCinema(shown.single.id), isTrue);
-    expect('${cinema.source(shown.single.id).url}', 'torrent:$id/1');
+    expect(shown, hasLength(2), reason: 'за первой серией пойдёт вторая');
+    expect(isCinema(shown.first.id), isTrue);
+    expect('${cinema.source(shown.first.id).url}', 'torrent:$id/1');
     expect(shop.work, isNull);
   });
 
   test('начатая серия докачивается вместе с новой', () async {
     device.free = 100 << 30;
-    torrents.torrent.done = [0, 1 << 30, 0];
+    torrents.torrent
+      ..done = [0, 1 << 30, 0]
+      ..wanted = {1};
     await shop.play(torrents.torrent, torrents.torrent.films.last);
     expect(torrents.asked.first, 'choose {2, 1}');
   });
@@ -79,7 +82,7 @@ void main() {
   test('без места фильм не открывается и ничего не качает', () async {
     device.free = 1 << 30;
     await shop.take('magnet:?xt=urn:btih:$id');
-    expect(torrents.asked, ['pause']);
+    expect(torrents.asked, isEmpty);
     expect(shown, isEmpty);
     expect(toasts.value, contains('Не хватает места'));
   });

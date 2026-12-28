@@ -4,28 +4,30 @@ import 'dart:io';
 import 'dart:math';
 
 import '../core/json.dart';
-import '../core/saved_map.dart';
 import '../journal/journal.dart';
-import '../torrents/torrent.dart';
-import '../torrents/torrents.dart';
 import '../youtube/errors.dart';
+import 'rqbit_host.dart';
+import 'torrent.dart';
+import 'torrents.dart';
 
-/// Торренты качает отдельная программа rqbit, она лежит внутри приложения. Слушает она только этот компьютер
-/// и только с паролем, который каждый запуск новый.
+/// Торренты качает движок rqbit. Слушает он только это устройство и только с паролем, который каждый запуск новый.
 class Rqbit extends Torrents {
-  Rqbit(this._tool, this._films, this._state, this._memory, {this.onStart});
+  Rqbit(this._host, {this._mayLoad = _always, this._now = DateTime.now}) {
+    _host.onEnd = () => unawaited(_ended());
+  }
 
   static const _log = AppLog('Torrents');
   static const _patience = Duration(seconds: 20), _search = Duration(minutes: 3);
+  static const _noWifi = 'Торренты качаются только по Wi-Fi';
 
-  /// Раздаём, но не в ущерб домашней сети: 1 МБ в секунду.
-  static const _upload = 1 << 20;
+  /// Такой перерыв между секундами бывает, только если iPhone спал: соединения движка после этого мертвы.
+  static const _nap = Duration(seconds: 8);
 
-  /// Номер процесса: система закроет его вместе с приложением.
-  final void Function(int process)? onStart;
-  final File _tool;
-  final Directory _films, _state;
-  final SavedMap _memory;
+  static Future<bool> _always() async => true;
+
+  final RqbitHost _host;
+  final Future<bool> Function() _mayLoad;
+  final DateTime Function() _now;
   final _client = HttpClient();
   final _known = <String, Torrent>{};
   late final String _pass = () {
@@ -33,70 +35,62 @@ class Rqbit extends Torrents {
     return [for (var part = 0; part < 4; part++) chance.nextInt(1 << 32).toRadixString(16)].join();
   }();
   late final _header = 'Basic ${base64Encode(utf8.encode('axr:$_pass'))}';
-  Process? _process;
   Timer? _timer;
-  int _port = 0;
-  bool _isAsking = false, _isClosed = false;
+  Future<void>? _starting;
+  DateTime? _beat;
+  int _port = 0, _silence = 0;
+  bool _isUp = false, _isAsking = false, _isClosed = false;
 
   @override
   List<Torrent> get all => _known.values.toList()..sort((one, other) => other.order.compareTo(one.order));
 
   @override
   Future<void> start() async {
-    if (!_tool.existsSync()) return _log.error('движка торрентов в приложении нет');
-    await _stopOld();
-    _films.createSync(recursive: true);
-    _state.createSync(recursive: true);
-    final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    _port = free.port;
-    await free.close();
-    final process = _process = await Process.start(
-      _tool.path,
-      [
-        '--http-api-listen-addr', '127.0.0.1:$_port',
-        // Чужой роутер не трогаем: ни одного порта на нём не открываем.
-        '--disable-upnp-port-forward',
-        // Снаружи к нам всё равно не дозвониться, а занятый порт не дал бы движку запуститься.
-        '--disable-tcp-listen',
-        '--disable-dht-persistence',
-        '--ratelimit-upload', '$_upload',
-        '-v', 'warn',
-        'server', 'start',
-        '--fastresume',
-        '--persistence-location', _state.path,
-        _films.path,
-      ],
-      environment: {'RQBIT_HTTP_BASIC_AUTH_USERPASS': 'axr:$_pass'},
-    );
-    _memory['torrentProcess'] = process.pid;
-    onStart?.call(process.pid);
-    for (final words in [process.stdout, process.stderr]) {
-      words
-          .transform(const Utf8Decoder(allowMalformed: true))
-          .transform(const LineSplitter())
-          .listen((line) => _log.notice('rqbit: $line'));
-    }
-    unawaited(process.exitCode.then(_ended));
-    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => unawaited(refresh()));
+    if (_host.hasWork) await _raise();
   }
+
+  /// Порт прежний: плеер, который читал фильм до перезапуска, найдёт его там же.
+  Future<void> _raise() => _starting ??= () async {
+    try {
+      if (_port == 0) {
+        final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        _port = free.port;
+        await free.close();
+      }
+      await _host.start(_port, _pass);
+      _isUp = true;
+      _silence = 0;
+      _beat = _now();
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => unawaited(tick()));
+    } on Exception catch (error) {
+      _isUp = false;
+      _port = 0;
+      _log.error('движок торрентов не запустился: $error');
+    } finally {
+      _starting = null;
+    }
+  }();
 
   /// Движок закрылся сам: поднимаем его снова, скачанное он помнит.
-  Future<void> _ended(int code) async {
-    _process = null;
+  Future<void> _ended() async {
+    _isUp = false;
     if (_isClosed) return;
-    _log.error('rqbit закончил: $code');
+    _log.error('rqbit закончил');
     await Future<void>.delayed(const Duration(seconds: 3));
-    if (!_isClosed) await start();
+    if (!_isClosed && !_isUp) await _raise();
   }
 
-  /// Приложение могло упасть, а движок остаться: двое на одних файлах не уживутся.
-  Future<void> _stopOld() async {
-    final old = _memory['torrentProcess'];
-    if (old is! int) return;
-    final about = await Process.run('/bin/ps', ['-p', '$old', '-o', 'comm=']);
-    if ('${about.stdout}'.trim() != _tool.path) return;
-    Process.killPid(old);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+  /// Раз в секунду: проверить, жив ли движок, и узнать новости.
+  Future<void> tick() async {
+    final last = _beat, now = _beat = _now();
+    if (_host.isPhone && _starting == null && _known.isNotEmpty) {
+      final hasSlept = last != null && now.difference(last) > _nap;
+      if (hasSlept || _silence > 4) {
+        _log.notice(hasSlept ? 'телефон спал, поднимаю движок заново' : 'движок молчит, поднимаю заново');
+        await _raise();
+      }
+    }
+    await refresh();
   }
 
   Uri _link(String path, [Map<String, String>? query]) =>
@@ -133,25 +127,31 @@ class Rqbit extends Torrents {
 
   @override
   Future<Torrent> add(List<int> what) async {
-    await _wake();
+    if (!await _mayLoad()) throw const Unavailable(_noWifi);
+    await wake();
     final answer = await _ask('POST', _link('/torrents', {'overwrite': 'true'}), body: what, patience: _search);
     final torrent = Torrent.read(answer['details'], order: answer['id'].integer ?? 0);
     if (torrent.id.isEmpty) throw const Unavailable('Эту раздачу открыть не удалось');
+    if (_known[torrent.id] case final known?) return known;
     _known[torrent.id] = torrent;
     if (torrent.films.isEmpty) {
       await remove(torrent, withFiles: true);
       throw const Unavailable('В этой раздаче нет фильма');
     }
+    // Ничего не качаем, пока не сказано, что смотреть: в раздаче может быть сотня серий.
+    await choose(torrent, torrent.wanted = {});
     notifyListeners();
     return torrent;
   }
 
   /// Сразу после запуска движку нужна секунда-другая.
-  Future<void> _wake() async {
+  @override
+  Future<void> wake() async {
+    if (!_isUp) await _raise();
     for (var turn = 0; turn < 20; turn++) {
       try {
         await _ask('GET', _link('/torrents'));
-        return;
+        return await refresh();
       } on Exception {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
@@ -169,6 +169,7 @@ class Rqbit extends Torrents {
 
   @override
   Future<void> resume(Torrent torrent) async {
+    if (_host.isPhone && !await _mayLoad()) throw const Unavailable(_noWifi);
     if (!torrent.isLive) await _ask('POST', _link('/torrents/${torrent.id}/start')).catchError((_) => const Json(null));
   }
 
@@ -190,7 +191,7 @@ class Rqbit extends Torrents {
   }
 
   Future<void> refresh() async {
-    if (_isAsking || _process == null) return;
+    if (_isAsking || !_isUp) return;
     _isAsking = true;
     try {
       final list = (await _ask('GET', _link('/torrents')))['torrents'].list;
@@ -198,13 +199,30 @@ class Rqbit extends Torrents {
       _known.removeWhere((id, _) => !ids.containsKey(id));
       for (final MapEntry(key: id, value: order) in ids.entries) {
         final torrent = _known[id] ??= Torrent.read(await _ask('GET', _link('/torrents/$id')), order: order);
-        _update(torrent, await _ask('GET', _link('/torrents/$id/stats/v1')));
+        final stats = await _ask('GET', _link('/torrents/$id/stats/v1'));
+        _update(torrent, stats);
+        if (_host.isPhone) await _mind(torrent, stats);
       }
+      _silence = 0;
       notifyListeners();
     } on Exception {
       // Движок ещё запускается: спросим через секунду.
+      _silence++;
     } finally {
       _isAsking = false;
+    }
+  }
+
+  /// На телефоне раздача работает, только пока ей есть что качать и есть Wi-Fi.
+  Future<void> _mind(Torrent torrent, Json stats) async {
+    final isDone = stats['finished'].isTrue, mayLoad = isDone || await _mayLoad();
+    if (!mayLoad) torrent.problem = 'Жду Wi-Fi';
+    final state = stats['state'].string, isWanted = !isDone && mayLoad;
+    if (state == 'live' && !isWanted) {
+      torrent.isLive = false;
+      await pause(torrent);
+    } else if (state == 'paused' && isWanted) {
+      await resume(torrent);
     }
   }
 
@@ -222,7 +240,7 @@ class Rqbit extends Torrents {
   void dispose() {
     _isClosed = true;
     _timer?.cancel();
-    _process?.kill();
+    _host.stop();
     _client.close(force: true);
     super.dispose();
   }

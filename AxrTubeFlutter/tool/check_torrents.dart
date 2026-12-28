@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
-import 'package:axrtube/mac/film_bytes.dart';
-import 'package:axrtube/mac/rqbit.dart';
+import 'package:axrtube/cinema/film_bytes.dart';
+import 'package:axrtube/mac/rqbit_process.dart';
+import 'package:axrtube/torrents/rqbit.dart';
 import 'package:axrtube/torrents/torrents.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,10 +15,12 @@ void main() {
     () async {
       final folder = Directory.systemTemp.createTempSync('axr-torrents'), what = Platform.environment['TORRENT']!;
       final engine = Rqbit(
-        File(Platform.environment['RQBIT']!),
-        Directory('${folder.path}/films'),
-        Directory('${folder.path}/state'),
-        SavedMap(File('${folder.path}/settings.json')),
+        RqbitProcess(
+          File(Platform.environment['RQBIT']!),
+          Directory('${folder.path}/films'),
+          Directory('${folder.path}/state'),
+          SavedMap(File('${folder.path}/settings.json')),
+        ),
       );
       addTearDown(engine.dispose);
       await engine.start();

@@ -20,11 +20,22 @@ class FilmShop extends ChangeNotifier {
   /// Столько места должно остаться после фильма.
   static const _spare = 2 << 30;
 
+  /// Столько серий становится в очередь за выбранной.
+  static const _ahead = 200;
+
   final Device _device;
   final Cinema _cinema;
   final Torrents torrents;
   final Toasts _toasts;
-  final Future<void> Function(Video film) _show;
+
+  /// Показать фильм; за ним по порядку идут остальные.
+  final Future<void> Function(Video film, List<Video> following) _show;
+
+  /// В раздаче много серий: выбирает человек.
+  void Function(Torrent torrent)? onChoose;
+
+  /// Фильм пошёл: пора показать его крупно.
+  void Function()? onShown;
 
   /// Чем занят; `null` — ничем.
   String? work;
@@ -50,43 +61,93 @@ class FilmShop extends ChangeNotifier {
 
   Future<void> play(Torrent torrent, TorrentFile file) => _doing('Открываю…', () => _playFrom(torrent, file));
 
+  /// Скачать заранее, не открывая.
+  Future<void> save(Torrent torrent, Iterable<TorrentFile> files) => _quietly(() => _want(torrent, files));
+
+  /// Больше не качать. Уже скачанное остаётся.
+  Future<void> hold(Torrent torrent, Iterable<TorrentFile> files) => _quietly(() async {
+    final indexes = {for (final file in files) file.index};
+    await _choose(torrent, torrent.wanted.difference(indexes));
+  });
+
+  /// Следующая серия открылась сама: до сих пор её могли не качать.
+  Future<void> ready(String id) async {
+    if (!_cinema.knows(id)) return;
+    final address = Uri.tryParse(_cinema.fileOf(id).uri);
+    if (address == null || !address.isScheme(Torrents.scheme)) return;
+    await torrents.wake();
+    final [hash, index] = address.path.split('/');
+    final torrent = torrents.all.where((one) => one.id == hash).firstOrNull;
+    final file = torrent?.files.where((one) => '${one.index}' == index).firstOrNull;
+    if (torrent == null || file == null) throw const Unavailable('Этой раздачи уже нет. Откройте её заново');
+    if (!torrent.isWhole(file)) await _want(torrent, [file]);
+  }
+
   Future<void> _openTorrent(List<int> what) async {
     work = 'Ищу раздачу…';
     notifyListeners();
     final torrent = await torrents.add(what);
-    // Сериал: первая серия, остальные рядом в списке.
+    if (torrent.films.length > 1 && onChoose != null) return onChoose!(torrent);
     await _playFrom(torrent, torrent.films.first);
   }
 
   Future<void> _playFrom(Torrent torrent, TorrentFile file) async {
-    final left = file.size * (1 - torrent.partOf(file));
-    if (left + _spare > await _device.freeSpace()) {
-      await torrents.pause(torrent);
-      throw Unavailable('Не хватает места: фильму нужно ещё ${Wording.bytes(left.round())}');
-    }
-    await torrents.choose(torrent, {
-      file.index,
-      // Начатое докачивается: к нему ещё вернутся.
-      for (final one in torrent.films)
-        if (torrent.partOf(one) > 0.02) one.index,
-    });
-    await torrents.resume(torrent);
-    await _play({'uri': '${Torrents.addressOf(torrent, file)}', 'name': file.name, 'size': file.size});
+    if (!torrent.isWhole(file)) await _want(torrent, [file]);
+    final films = torrent.films, place = films.indexOf(file);
+    final following = [
+      for (final next in films.skip(place + 1).take(_ahead)) (await _cinema.keep(_about(torrent, next))).video,
+    ];
+    await _play(_about(torrent, file), following);
   }
 
-  Future<void> _play(Map<Object?, Object?> about) async => _show((await _cinema.keep(about)).video);
+  static Map<Object?, Object?> _about(Torrent torrent, TorrentFile file) => {
+    'uri': '${Torrents.addressOf(torrent, file)}',
+    'name': file.name,
+    'size': file.size,
+  };
+
+  /// Под этим номером приложение помнит, где остановились.
+  Future<String> idOf(Torrent torrent, TorrentFile file) => _cinema.idOf(_about(torrent, file));
+
+  Future<void> _want(Torrent torrent, Iterable<TorrentFile> files) async {
+    final indexes = {for (final file in files) file.index};
+    // Начатое докачивается: к нему ещё вернутся.
+    final all = {...indexes, ...torrent.wanted};
+    final left = torrent.files
+        .where((file) => all.contains(file.index))
+        .fold(0.0, (sum, file) => sum + file.size * (1 - torrent.partOf(file)));
+    if (left + _spare > await _device.freeSpace()) {
+      throw Unavailable('Не хватает места: нужно ещё ${Wording.bytes(left.round())}');
+    }
+    if (!setEquals(all, torrent.wanted)) await _choose(torrent, all);
+    await torrents.resume(torrent);
+  }
+
+  Future<void> _choose(Torrent torrent, Set<int> files) async {
+    await torrents.choose(torrent, files);
+    torrent.wanted = files;
+    notifyListeners();
+  }
+
+  Future<void> _play(Map<Object?, Object?> about, [List<Video> following = const []]) async {
+    await _show((await _cinema.keep(about)).video, following);
+    onShown?.call();
+  }
+
+  Future<void> _quietly(Future<void> Function() job) async {
+    try {
+      await job();
+    } on Exception catch (error) {
+      _toasts.show(reasonOf(error), time: const Duration(seconds: 8));
+    }
+  }
 
   Future<void> _doing(String what, Future<void> Function() job) async {
     if (work != null) return;
     work = what;
     notifyListeners();
-    try {
-      await job();
-    } on Exception catch (error) {
-      _toasts.show(reasonOf(error), time: const Duration(seconds: 8));
-    } finally {
-      work = null;
-      notifyListeners();
-    }
+    await _quietly(job);
+    work = null;
+    notifyListeners();
   }
 }

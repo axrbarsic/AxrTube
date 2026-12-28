@@ -21,7 +21,7 @@ class Cinema {
   });
 
   static const _log = AppLog('Cinema');
-  static const _remembered = 50, _turns = 35;
+  static const _remembered = 600, _turns = 35;
 
   final CinemaLink _link;
   final SavedMap _shelf;
@@ -58,8 +58,18 @@ class Cinema {
     return file;
   }
 
+  bool knows(String id) => _shelf[id] != null;
+
+  Future<String> idOf(Map<Object?, Object?> about) async => (await CinemaFile.of(about, _hash)).id;
+
   CinemaFile fileOf(String id) =>
       CinemaFile.read(id, _shelf[id]) ?? (throw const Unavailable('Этот файл лежит на другом телефоне'));
+
+  /// Маленькая сеть телевизора: имя и пароль.
+  Future<({String name, String secret})> netOf(Future<Object?> Function(Map<String, Object?> order) ask) async {
+    final net = await _net(_veil, ask);
+    return (name: net['name']! as String, secret: net['secret']! as String);
+  }
 
   /// Просит телевизор открыть свою сеть, входит в неё и открывает файл. В ответе — всё, что нужно телевизору.
   Future<Map<String, Object?>> lend(String id, Future<Object?> Function(Map<String, Object?> order) ask) async {

@@ -1,0 +1,147 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:axrtube/torrents/rqbit.dart';
+import 'package:axrtube/torrents/rqbit_host.dart';
+import 'package:axrtube/youtube/errors.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const id = '08ada5a7a6183aae1e09d831df6748d566095a10';
+
+/// Движок на бумаге: отвечает теми же словами, что и настоящий.
+class PaperHost extends RqbitHost {
+  PaperHost({this.isPhone = true});
+
+  @override
+  final bool isPhone;
+  @override
+  bool hasWork = true;
+  HttpServer? server;
+  int starts = 0;
+  final ports = <int>{};
+  final asked = <String>[];
+  String state = 'live';
+  bool isDone = false, isKnown = true;
+
+  @override
+  Future<void> start(int port, String pass) async {
+    starts++;
+    ports.add(port);
+    await server?.close(force: true);
+    final mine = server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    mine.listen((request) async {
+      final path = request.uri.path, body = await utf8.decodeStream(request);
+      if (request.method == 'POST') asked.add('${path.split('/').last} $body'.trim());
+      if (path.endsWith('/pause')) state = 'paused';
+      if (path.endsWith('/start')) state = 'live';
+      final details = {
+        'info_hash': id,
+        'name': 'Сериал',
+        'files': [
+          for (var number = 1; number < 3; number++)
+            {
+              'name': 'S01E0$number.mkv',
+              'components': ['Сезон 1', 'S01E0$number.mkv'],
+              'length': 100,
+              'included': number == 1,
+            },
+        ],
+      };
+      final answer = path == '/torrents' && request.method == 'GET'
+          ? {
+              'torrents': [
+                if (isKnown) {'id': 0, 'info_hash': id},
+              ],
+            }
+          : path == '/torrents'
+          ? {'id': 0, 'details': details}
+          : path.endsWith('/stats/v1')
+          ? {
+              'state': state,
+              'finished': isDone,
+              'file_progress': [40, 0],
+            }
+          : path == '/torrents/$id'
+          ? details
+          : <String, Object?>{};
+      request.response.write(jsonEncode(answer));
+      await request.response.close();
+    });
+  }
+
+  @override
+  void stop() => server?.close(force: true);
+}
+
+void main() {
+  late PaperHost host;
+  late Rqbit engine;
+  var hasWifi = true;
+  var now = DateTime(2026, 12, 27);
+
+  Rqbit make() {
+    final made = Rqbit(host, mayLoad: () async => hasWifi, now: () => now);
+    addTearDown(made.dispose);
+    return made;
+  }
+
+  setUp(() {
+    host = PaperHost();
+    hasWifi = true;
+    engine = make();
+  });
+
+  test('без раздач движок на телефоне не поднимается, пока не понадобится', () async {
+    host.hasWork = false;
+    await engine.start();
+    expect(host.starts, 0);
+    await engine.wake();
+    expect(host.starts, 1);
+  });
+
+  test('новая раздача ничего не качает, пока не выбрали серию', () async {
+    host.isKnown = false;
+    final torrent = await engine.add(utf8.encode('magnet:?xt=urn:btih:$id'));
+    expect(host.asked.last, 'update_only_files {"only_files":[]}');
+    expect(torrent.wanted, isEmpty);
+    expect(torrent.films.first.folder, 'Сезон 1');
+  });
+
+  test('после сна движок поднимается на том же порту', () async {
+    await engine.start();
+    await engine.tick();
+    expect(host.starts, 1);
+    now = now.add(const Duration(minutes: 5));
+    await engine.tick();
+    expect((host.starts, host.ports.length), (2, 1));
+    expect(engine.all.single.wanted, {0});
+  });
+
+  test('докачанное телефон не раздаёт', () async {
+    host.isDone = true;
+    await engine.start();
+    await engine.tick();
+    expect((host.state, engine.all.single.isLive), ('paused', false));
+  });
+
+  test('без Wi-Fi торрент ждёт, а с ним продолжается сам', () async {
+    await engine.start();
+    hasWifi = false;
+    await engine.tick();
+    expect((host.state, engine.all.single.problem), ('paused', 'Жду Wi-Fi'));
+    await expectLater(engine.add([1]), throwsA(isA<Unavailable>()));
+    hasWifi = true;
+    await engine.tick();
+    expect(host.state, 'live');
+    await engine.tick();
+    expect(engine.all.single.problem, isNull);
+  });
+
+  test('Mac раздаёт докачанное дальше', () async {
+    host = PaperHost(isPhone: false)..isDone = true;
+    engine = make();
+    await engine.start();
+    await engine.tick();
+    expect(host.state, 'live');
+  });
+}

@@ -18,6 +18,24 @@
       "file": "\"VLCKit-(3\\.[0-9.]+-[0-9a-f]+-[0-9a-f]+)\\.tar\\.xz"
     }
   },
+  "mobilevlckit": {
+    "about": "MKV, AVI и DTS на iPhone, LGPL-2.1",
+    "version": "3.7.5-a213fd11-6de05adc",
+    "sha256": "a76f7a6cfcde4209b56f943e6e18400659d8a7a93ff482f8b1d059468d11e6be",
+    "link": "https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-{version}.tar.xz",
+    "latest": {
+      "folder": "https://download.videolan.org/pub/cocoapods/prod/",
+      "file": "\"MobileVLCKit-(3\\.[0-9.]+-[0-9a-f]+-[0-9a-f]+)\\.tar\\.xz"
+    }
+  },
+  "librqbit": {
+    "about": "торренты на iPhone, Apache-2.0",
+    "version": "9.1.0",
+    "place": "AxrTubeFlutter/ios/TorrentEngine/Cargo.toml",
+    "latest": {
+      "github": "ikatson/rqbit"
+    }
+  },
   "ffmpeg": {
     "about": "звук DTS и TrueHD на Android, GPL-3.0",
     "version": "1.9.0+1",

@@ -27,7 +27,7 @@ class TorrentLiveTest {
             fun tell(what: String) = println("[live] $what: ${(System.nanoTime() - from) / 1_000_000} мс, ${engine.news().map { "${it.peers} чел., ${it.speed.toInt() shr 10} КБ/с" }}")
             val news = engine.add(magnet!!.toByteArray())
             tell("раздача открылась")
-            val index = news.files.indices.maxBy { news.files[it].second }
+            val index = news.files.indices.maxBy { news.files[it].size }
             engine.choose(news.id, setOf(index))
             tell("выбран файл")
             engine.resume(news.id)
@@ -39,7 +39,7 @@ class TorrentLiveTest {
             }
             val address = "torrent:${news.id}/$index"
             TorrentFilm.open(engine, address).use { film ->
-                assertEquals(news.files[index].second, film.length)
+                assertEquals(news.files[index].size, film.length)
                 fill(film, 0, start)
                 tell("первый мегабайт")
                 fill(film, film.length - tail.size, tail)
@@ -76,5 +76,5 @@ class TorrentLiveTest {
         }
     }
 
-    private fun film(news: TorrentNews, index: Int) = news.files[index].second
+    private fun film(news: TorrentNews, index: Int) = news.files[index].size
 }

@@ -1,37 +1,20 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:axrtube/app/services.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/player_screen.dart';
-import 'package:axrtube/sense/screen_sense.dart';
 import 'package:axrtube/settings/settings_screen.dart';
 import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/watch/watch_details.dart';
 import 'package:axrtube/transcript/spoken_view.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_tube.dart';
 import 'fakes.dart';
 import 'fonts.dart';
-
-/// С `SCREEN_SHOTS=папка` сохраняет вид экранов, шрифты берёт из самого Flutter.
-Future<void> _shoot(WidgetTester tester, String name) async {
-  await settlePictures(tester);
-  final view = ScreenSense.look()!;
-  expect(view.oddities.map((odd) => '${odd.what} ${odd.where}'), isEmpty, reason: 'экран $name: ${view.title}');
-  final folder = Platform.environment['SCREEN_SHOTS'];
-  if (folder == null) return;
-  await tester.runAsync(() async {
-    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
-    final image = await layer.toImage(tester.binding.renderViews.first.paintBounds);
-    final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-    File('$folder/$name.png').writeAsBytesSync(png.buffer.asUint8List());
-  });
-}
+import 'shots.dart';
 
 void main() {
   late Directory folder;
@@ -106,26 +89,26 @@ void main() {
   testWidgets('без входа Главная показывает ленту', (tester) async {
     await start(tester);
     expect(find.text(titles[0]), findsOneWidget);
-    await _shoot(tester, 'home');
+    await shoot(tester, 'home');
   });
 
   testWidgets('поиск, плеер с кнопками, свернуть и закрыть', (tester) async {
     await start(tester);
     await search(tester);
-    await _shoot(tester, 'search');
+    await shoot(tester, 'search');
     await tester.tap(find.text(titles[1]));
     await tester.pumpAndSettle();
     expect(player.opened, ['video000001']);
     expect(page, findsOneWidget);
     player.say(at(130));
     await tester.pumpAndSettle();
-    await _shoot(tester, 'player');
+    await shoot(tester, 'player');
     await showControls(tester);
     expect(find.textContaining('2:10', findRichText: true), findsOneWidget);
-    await _shoot(tester, 'player_controls');
+    await shoot(tester, 'player_controls');
     await press(tester, 'Свернуть');
     expect((page.evaluate().length, services.playback.current?.id), (0, 'video000001'));
-    await _shoot(tester, 'mini_player');
+    await shoot(tester, 'mini_player');
     await press(tester, 'Закрыть');
     expect((player.stops, services.playback.current), (1, null));
   });
@@ -136,7 +119,7 @@ void main() {
     await tester.tap(find.textContaining('...ещё', findRichText: true));
     await tester.pumpAndSettle();
     expect(find.text('Показать текст видео'), findsOneWidget);
-    await _shoot(tester, 'description');
+    await shoot(tester, 'description');
     await tester.tap(button('Закрыть').last);
     await tester.pumpAndSettle();
     expect(find.text('Показать текст видео'), findsNothing);
@@ -144,7 +127,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(page, findsNothing);
     expect(find.text('1,2 млн подписчиков'), findsOneWidget);
-    await _shoot(tester, 'channel');
+    await shoot(tester, 'channel');
     await tester.tap(find.text('Главная'));
     await tester.pumpAndSettle();
     expect(find.text('1,2 млн подписчиков'), findsNothing);
@@ -155,7 +138,7 @@ void main() {
       ..combatMode = true
       ..transcriptStyle = TranscriptStyle.calm;
     await start(tester);
-    await _shoot(tester, 'combat_home');
+    await shoot(tester, 'combat_home');
     await search(tester);
     await tester.tap(find.text(titles[1]));
     await settle(tester);
@@ -166,12 +149,12 @@ void main() {
     player.say(at(130));
     await settle(tester);
     expect(find.textContaining('номер 32 о', findRichText: true), findsOneWidget);
-    await _shoot(tester, 'combat_player');
+    await shoot(tester, 'combat_player');
     await tester.tap(find.textContaining('номер 33 о', findRichText: true));
     expect(player.seeks, [const Duration(seconds: 128)]);
     await tester.tap(button('Стенограмма на весь экран'));
     await settle(tester);
-    await _shoot(tester, 'combat_transcript');
+    await shoot(tester, 'combat_transcript');
     await tester.tap(button('Свернуть стенограмму'));
     await settle(tester);
     expect(button('Стенограмма на весь экран'), findsOneWidget);
@@ -199,7 +182,7 @@ void main() {
       final strip = tester.getRect(find.byType(SpokenView));
       expect(strip.bottom, lessThanOrEqualTo(size.height - edges.$2));
       expect(strip.height, greaterThanOrEqualTo(150));
-      await _shoot(tester, 'fit_${size.width.round()}');
+      await shoot(tester, 'fit_${size.width.round()}');
       // Надпись внизу уходит сама, её часы надо дождаться.
       await tester.pump(const Duration(seconds: 10));
     });
@@ -211,7 +194,7 @@ void main() {
     await press(tester, 'Текст видео');
     expect(find.text('Копировать всё'), findsOneWidget);
     expect(find.textContaining('номер 0 о'), findsOneWidget);
-    await _shoot(tester, 'transcript');
+    await shoot(tester, 'transcript');
   });
 
   testWidgets('настройки плеера: скорость сразу уходит плееру', (tester) async {
@@ -220,7 +203,7 @@ void main() {
     await showControls(tester);
     await tester.tap(button('Настройки').last);
     await tester.pumpAndSettle();
-    await _shoot(tester, 'player_settings');
+    await shoot(tester, 'player_settings');
     await tester.tap(find.text('Скорость воспроизведения'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1,5×'));
@@ -237,11 +220,11 @@ void main() {
     expect(find.byType(WatchDetails), findsNothing);
     await showControls(tester);
     expect(button('Выйти из полноэкранного режима'), findsWidgets);
-    await _shoot(tester, 'player_wide');
+    await shoot(tester, 'player_wide');
     await tester.tap(button('Далее').last);
     await tester.pumpAndSettle();
     expect(find.text(titles[0]), findsWidgets);
-    await _shoot(tester, 'up_next');
+    await shoot(tester, 'up_next');
     tester.view.physicalSize = const Size(1080, 2340);
     await tester.pumpAndSettle();
     expect(find.byType(WatchDetails), findsOneWidget);
@@ -252,12 +235,12 @@ void main() {
     for (final tab in ['Shorts', 'Подписки', 'Главная']) {
       await tester.tap(find.text(tab).last);
       await settle(tester);
-      await _shoot(tester, 'tab_$tab');
+      await shoot(tester, 'tab_$tab');
     }
     await openSecond(tester);
     await tester.tap(find.text('Комментарии'));
     await settle(tester);
-    await _shoot(tester, 'comments');
+    await shoot(tester, 'comments');
     await tester.tap(button('Закрыть').last);
     await settle(tester);
     expect(find.text('Комментарии'), findsOneWidget);
@@ -273,7 +256,7 @@ void main() {
     await tester.tap(find.text('Скачанное'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Мало места'), findsWidgets);
-    await _shoot(tester, 'downloads');
+    await shoot(tester, 'downloads');
     services.library.cancel('video000002');
     await tester.pump(const Duration(seconds: 5));
   });
@@ -309,7 +292,7 @@ void main() {
     await tester.tap(find.text('Вы'));
     await tester.pumpAndSettle();
     expect(find.text('Вы не вошли в аккаунт'), findsOneWidget);
-    await _shoot(tester, 'you');
+    await shoot(tester, 'you');
     for (final (row, text) in [
       ('Сохранённое', 'Здесь пусто'),
       ('Очередь', 'Очередь пуста'),
@@ -323,7 +306,7 @@ void main() {
     }
     await press(tester, 'Настройки');
     expect(find.text('Войти в аккаунт'), findsOneWidget);
-    await _shoot(tester, 'settings');
+    await shoot(tester, 'settings');
     final list = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Счётчик кадров в плеере'), 300, scrollable: list);
     await tester.drag(list, const Offset(0, -200));
@@ -335,6 +318,6 @@ void main() {
     await tester.tap(find.text('SponsorBlock'));
     await tester.pumpAndSettle();
     expect(find.text('Просьба подписаться'), findsOneWidget);
-    await _shoot(tester, 'sponsors');
+    await shoot(tester, 'sponsors');
   });
 }
