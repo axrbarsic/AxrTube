@@ -134,7 +134,11 @@ class Services {
     playback = Playback(
       player: tv,
       resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
-        if (isCinema(id)) await films?.ready(id);
+        if (isCinema(id)) {
+          // Пульт мог вернуться сам, а этот фильм до телевизора не дойдёт: смотрим здесь.
+          if (tv.isOn && !mayLend(id)) await tv.disconnect(stops: false);
+          await films?.ready(id);
+        }
         return tv.isOn
             ? tv.sourceOf(id)
             : isCinema(id)

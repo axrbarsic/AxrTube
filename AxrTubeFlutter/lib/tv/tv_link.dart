@@ -41,7 +41,8 @@ extension TvLink on Services {
   Future<void> rejoinTv() async {
     final answer = await tellTv({'do': 'look', 'hand': tv.hand});
     if (answer case {'whose': 'mine', 'video': Map<String, Object?> _, 'ended': false}) {
-      if (tv.isOn || playback.isOpening || playback.state.value.isPlaying) return;
+      // Торрент может долго ждать первых кусков: он ещё не идёт, но его уже смотрят.
+      if (tv.isOn || playback.isOpening || playback.state.value.isPlaying || isCinema(playback.current?.id)) return;
       await tv.connect(tellTv, picksUp: true);
     }
   }
@@ -88,6 +89,12 @@ extension TvLink on Services {
     if (tv.isOn) {
       await tv.disconnect();
     } else {
+      if (playback.current case final film? when isCinema(film.id) && !mayLend(film.id)) {
+        return toasts.show(
+          'Роутер не пускает телевизор к iPhone. Чтобы отправить фильм, сначала скачайте его стрелкой в списке',
+          time: const Duration(seconds: 8),
+        );
+      }
       final isPlaying = playback.isOpening || playback.state.value.isPlaying;
       // Адрес берём заново при каждой просьбе: телевизор мог перезапуститься.
       if (await tv.connect(tellTv, picksUp: picksUp && !isPlaying)) {

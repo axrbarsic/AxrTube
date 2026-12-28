@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/cinema/cinema.dart';
@@ -21,6 +22,7 @@ const id = '08ada5a7a6183aae1e09d831df6748d566095a10';
 /// Движок на бумаге: помнит, о чём просили.
 class PaperTorrents extends Torrents {
   final asked = <String>[];
+  List<int> added = const [];
   @override
   bool canStream = false;
   final torrent = Torrent(id, 'Сериал', const [
@@ -34,7 +36,11 @@ class PaperTorrents extends Torrents {
   @override
   Future<void> start() async {}
   @override
-  Future<Torrent> add(List<int> what) async => torrent;
+  Future<Torrent> add(List<int> what) async {
+    added = what;
+    return torrent;
+  }
+
   @override
   Future<void> choose(Torrent torrent, Set<int> files) async => asked.add('choose $files');
   @override
@@ -70,6 +76,16 @@ void main() {
     expect(isCinema(shown.first.id), isTrue);
     expect('${cinema.source(shown.first.id).url}', 'torrent:$id/1');
     expect(shop.work, isNull);
+  });
+
+  test('пробный сериал лежит в приложении и открывается без ссылки', () async {
+    device.free = 100 << 30;
+    await shop.takeSample();
+    expect(
+      utf8.decode(torrents.added, allowMalformed: true),
+      allOf(startsWith('d8:announce'), contains('Pioneer.One')),
+    );
+    expect(shown, isNotEmpty);
   });
 
   test('начатая серия докачивается вместе с новой', () async {

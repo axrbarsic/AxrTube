@@ -119,17 +119,17 @@ class TvPlayer extends ChangeNotifier implements Player {
     return hasPicked;
   }
 
-  Future<void> disconnect() async {
+  /// Без [stops] телевизор показывает своё дальше.
+  Future<void> disconnect({bool stops = true}) async {
     final tell = _tell, last = _news.toState(_stage, since: _passed);
     if (tell == null) return;
     _log.notice('[tv] возвращаю на телефон с ${last.position.inSeconds} с');
     _tell = null;
     _timer?.cancel();
-    // Место остаётся, а телевизора больше нет.
     _states.add(PlayerState(videoId: last.videoId, position: last.position, duration: last.duration));
     notifyListeners();
     // Выключенный телевизор не должен задерживать телефон.
-    unawaited(tell({'do': 'stop'}));
+    if (stops) unawaited(tell({'do': 'stop'}));
     await Future<void>.delayed(Duration.zero);
   }
 
@@ -225,7 +225,6 @@ class TvPlayer extends ChangeNotifier implements Player {
   Future<void> _send(String videoId, Duration start) async {
     final tell = _tell, film = isCinema(videoId) && tell != null ? await lendFilm?.call(videoId, tell) : null;
     final video = current();
-    // Пока соединялись, человек выбрал другое.
     if (film != null && video?.id != videoId) return;
     return _order({
       'do': film == null ? 'open' : 'film',
@@ -259,7 +258,6 @@ class TvPlayer extends ChangeNotifier implements Player {
   Future<void> setSpeed(double speed) async =>
       isOn ? await _order({'do': 'speed', 'speed': speed}) : await _phone.setSpeed(speed);
 
-  /// Качество телевизор выбирает сам.
   @override
   Future<void> setQuality(int? height) async => isOn ? null : await _phone.setQuality(height);
   @override

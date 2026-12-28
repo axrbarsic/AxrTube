@@ -9,6 +9,7 @@ import '../feed/wording.dart';
 import '../journal/journal.dart';
 import '../look/toast.dart';
 import '../youtube/errors.dart';
+import 'sample.dart';
 import 'torrent.dart';
 import 'torrents.dart';
 
@@ -58,6 +59,8 @@ class FilmShop extends ChangeNotifier {
     if (!Torrent.isFilm(name)) throw const Unavailable('Нужен фильм, файл .torrent или ссылка magnet');
     await _play({'uri': '${Uri.file(place)}', 'name': name, 'size': await _cinema.sizeOf(place)});
   });
+
+  Future<void> takeSample() => _doing('Открываю…', () async => _openTorrent(await Sample.read()));
 
   /// Файл, который уже описала система.
   Future<void> takeFile(Map<Object?, Object?> about) => _doing('Открываю…', () async {

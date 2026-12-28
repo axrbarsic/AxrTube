@@ -208,6 +208,23 @@ void main() {
     timeout: const Timeout(Duration(seconds: 40)),
   );
 
+  test('фильм, который до телевизора не дойдёт, играет на телефоне, а телевизор показывает своё дальше', () async {
+    final phone = Room(), services = phone.services, paper = PaperTv();
+    paper.news = TvNews(video: video('a'), isPlaying: true);
+    final film = (await services.cinema.keep({'uri': 'file:///tmp/film.mkv', 'name': 'film.mkv', 'size': 5})).video;
+    services.mayLend = (_) => false;
+    await services.tv.connect(paper.tell, showsOwn: true);
+    await services.playback.watch(film);
+    await until(() => phone.player.opened.isNotEmpty);
+    expect(services.tv.isOn, isFalse);
+    expect([for (final order in paper.orders) order['do']], isNot(contains('stop')));
+    // Фильм ещё не пошёл, но пульт его уже не перебьёт, и кнопка AXR объясняет, в чём дело.
+    await services.rejoinTv();
+    await services.turnTv();
+    expect(services.tv.isOn, isFalse);
+    expect(services.toasts.value, contains('сначала скачайте'));
+  });
+
   test('без верной подписи телевизор не слушается, а телефон командовать собой не даёт', () async {
     final heard = <Object?>[];
     Future<Object?> obey(Object? order) async {

@@ -8,6 +8,7 @@ import '../home/chrome.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import 'film_shop.dart';
+import 'sample.dart';
 import 'series_screen.dart';
 import 'torrent_list.dart';
 
@@ -106,27 +107,14 @@ class _FilmsPageState extends State<FilmsPage> {
               ),
             ),
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Press(
-                onTap: () => unawaited(_services.openFilm()),
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(20)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [
-                      Icon(Icons.folder_open, size: 20, color: look.primary),
-                      Text(
-                        'Выбрать файл',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: look.primary),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _button(look, Icons.folder_open, 'Выбрать файл', _services.openFilm),
+                if (_shop.torrents.all.every((torrent) => torrent.id != Sample.id))
+                  _button(look, Icons.movie_outlined, 'Пробный сериал ${Sample.name}', _shop.takeSample),
+              ],
             ),
           ],
           const SizedBox(height: 24),
@@ -139,4 +127,24 @@ class _FilmsPageState extends State<FilmsPage> {
       ),
     );
   }
+
+  Widget _button(Look look, IconData icon, String title, Future<void> Function() job) => Press(
+    onTap: () => unawaited(job()),
+    child: Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Icon(icon, size: 20, color: look.primary),
+          Text(
+            title,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: look.primary),
+          ),
+        ],
+      ),
+    ),
+  );
 }
