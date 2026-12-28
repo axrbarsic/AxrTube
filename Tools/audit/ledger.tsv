@@ -103,7 +103,7 @@ AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Opening.swift	fb772abcbe7a	ес
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Receiver.swift	ab7085c029ad	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Report.swift	886965f996c4	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Revival.swift	85595ed58ade	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	f0745cfbe990	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	05e2c5da437e	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Survival.swift	d8be0d66850f	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer.swift	5a42084a8ce6	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedRoutePicker.swift	099c1bb62c09	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
@@ -123,7 +123,7 @@ AxrTube/Sources/AxrTube/Playback/PlaybackSession.swift	b874e98a71bf	есть	е�
 AxrTube/Sources/AxrTube/Playback/Route/AudioSystem.swift	a5a194279b09	есть	есть	
 AxrTube/Sources/AxrTube/Playback/Route/DeviceAudioSystem.swift	884cfbbf73d9	есть	есть	
 AxrTube/Sources/AxrTube/Playback/Route/RouteController+LocalServer.swift	37cac75cee00	есть	есть	
-AxrTube/Sources/AxrTube/Playback/Route/RouteController+Resume.swift	3ed3e633afac	есть	нет	iPhone: своя реализация в Embedding, на живом телевизоре не проверена. Android: передачи на телевизор нет
+AxrTube/Sources/AxrTube/Playback/Route/RouteController+Resume.swift	ac6eab8b7878	есть	нет	iPhone: этот же код внутри Flutter, на живом телевизоре не проверен. Android: передачи на телевизор нет
 AxrTube/Sources/AxrTube/Playback/Route/RouteController+Transport.swift	b3020689adac	есть	есть	
 AxrTube/Sources/AxrTube/Playback/Route/RouteController.swift	91bf1c102450	есть	есть	
 AxrTube/Sources/AxrTube/Playback/Route/RouteHost.swift	7836b55530d6	есть	есть	

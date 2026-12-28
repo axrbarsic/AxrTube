@@ -29,7 +29,7 @@ ln -sfn $vlc/MobileVLCKit.xcframework ios/FilmStage/Vendor/MobileVLCKit.xcframew
 
 # Имя папки меняется вместе с обёрткой: правка в ней сама вызовет новую сборку.
 source=$root/ios/TorrentEngine
-mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/include/* $source/rqbit.patch | shasum -a 256 | cut -c1-12)
+mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/include/* $source/*.patch | shasum -a 256 | cut -c1-12)
 engine=$root/build/tools/AxrTorrents-$mark
 if [[ ! -d $engine/AxrTorrents.xcframework ]]; then
   cd $source
@@ -48,16 +48,21 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
   cp -R ${sockets:h}/librqbit-$(about librqbit version) $engine/rqbit
   chmod -R u+w $engine/rqbit
   patch -s -p1 -d $engine/rqbit < $source/rqbit.patch
+  # Потеряв во сне сеть, приём ответов трекеров крутился без остановки, и iPhone закрывал приложение.
+  cp -R ${sockets:h}/librqbit-tracker-comms-$(about librqbit version) $engine/trackers
+  chmod -R u+w $engine/trackers
+  patch -s -p1 -d $engine/trackers < $source/trackers.patch
   # Свой список версий сборка не должна переписать, поэтому идёт в копии.
   mkdir -p $engine/crate
   cp -R Cargo.toml Cargo.lock src include $engine/crate
   cd $engine/crate
   cargo rustc --lib --release --target aarch64-apple-ios --crate-type staticlib \
     --config "patch.crates-io.librqbit-dualstack-sockets.path='$engine/sockets'" \
-    --config "patch.crates-io.librqbit.path='$engine/rqbit'"
+    --config "patch.crates-io.librqbit.path='$engine/rqbit'" \
+    --config "patch.crates-io.librqbit-tracker-comms.path='$engine/trackers'"
   xcodebuild -create-xcframework -library $CARGO_TARGET_DIR/aarch64-apple-ios/release/libaxr_torrents.a \
     -headers $source/include -output $engine/AxrTorrents.xcframework >/dev/null
-  rm -r $engine/crate $engine/sockets $engine/rqbit
+  rm -r $engine/crate $engine/sockets $engine/rqbit $engine/trackers
   cd $root
 fi
 ln -sfn $engine/AxrTorrents.xcframework ios/FilmStage/Vendor/AxrTorrents.xcframework

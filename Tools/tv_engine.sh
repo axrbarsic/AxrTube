@@ -8,7 +8,7 @@ cd "$tools/../AxrTubeFlutter"
 root=$PWD
 source=$root/ios/TorrentEngine
 target=armv7-linux-androideabi
-mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/rqbit.patch $tools/tv_engine.sh | shasum -a 256 | cut -c1-12)
+mark=$(cat $source/Cargo.toml $source/Cargo.lock $source/src/*.rs $source/*.patch $tools/tv_engine.sh | shasum -a 256 | cut -c1-12)
 engine=$root/build/tools/AxrTorrentsTv-$mark
 if [[ ! -f $engine/libaxr_torrents_tv.so ]]; then
   cd $source
@@ -26,11 +26,15 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
   cp -R $original $engine/rqbit
   chmod -R u+w $engine/rqbit
   patch -s -p1 -d $engine/rqbit < $source/rqbit.patch
+  cp -R ${original:h}/librqbit-tracker-comms-${original##*-} $engine/trackers
+  chmod -R u+w $engine/trackers
+  patch -s -p1 -d $engine/trackers < $source/trackers.patch
   cp -R Cargo.toml Cargo.lock src include $engine/crate
   cd $engine/crate
-  cargo build --release --target $target --bin axr_torrents --config "patch.crates-io.librqbit.path='$engine/rqbit'"
+  cargo build --release --target $target --bin axr_torrents \
+    --config "patch.crates-io.librqbit.path='$engine/rqbit'" --config "patch.crates-io.librqbit-tracker-comms.path='$engine/trackers'"
   cp $CARGO_TARGET_DIR/$target/release/axr_torrents $engine/libaxr_torrents_tv.so
-  rm -r $engine/crate $engine/rqbit
+  rm -r $engine/crate $engine/rqbit $engine/trackers
 fi
 mkdir -p $root/android/app/src/main/jniLibs/armeabi-v7a
 cp $engine/libaxr_torrents_tv.so $root/android/app/src/main/jniLibs/armeabi-v7a/

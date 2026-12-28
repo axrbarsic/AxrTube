@@ -143,6 +143,9 @@ extension RouteController {
         let item = address.map(AVPlayerItem.init(url:)) ?? AVPlayerItem(asset: old.asset)
         item.preferredForwardBufferDuration = old.preferredForwardBufferDuration
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = old.canUseNetworkResourcesForLiveStreamingWhilePaused
+        item.audioTimePitchAlgorithm = old.audioTimePitchAlgorithm
+        // Настоящий конец: без него после ролика шла бы тишина.
+        item.forwardPlaybackEndTime = old.forwardPlaybackEndTime
         item.audioMix = old.audioMix
         item.videoComposition = old.videoComposition
 

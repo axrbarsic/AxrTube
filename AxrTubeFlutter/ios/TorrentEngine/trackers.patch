@@ -1,0 +1,29 @@
+diff -ruN a/src/tracker_comms_udp.rs b/src/tracker_comms_udp.rs
+--- a/src/tracker_comms_udp.rs	2026-12-28 16:56:28
++++ b/src/tracker_comms_udp.rs	2026-12-28 16:56:28
+@@ -295,12 +295,22 @@
+     }
+ 
+     async fn run(self) -> anyhow::Result<()> {
++        // A suspended iPhone app loses its sockets for good: every call fails at once, and retrying
++        // without a pause burns a whole core until the system kills the app.
++        const FIRST_PAUSE: Duration = Duration::from_millis(100);
++        const LAST_PAUSE: Duration = Duration::from_secs(30);
++        let mut pause = FIRST_PAUSE;
+         let mut buf = [0u8; 16384];
+         loop {
+             let (len, addr) = match self.state.sock.recv_from(&mut buf).await {
+-                Ok(r) => r,
+-                Err(e) => {
+-                    warn!("error in UdpSocket::recv_from: {e:#}");
++                Ok((len, addr)) if len > 0 => {
++                    pause = FIRST_PAUSE;
++                    (len, addr)
++                }
++                broken => {
++                    warn!("UdpSocket::recv_from gave nothing: {:?}", broken.err());
++                    tokio::time::sleep(pause).await;
++                    pause = (pause * 2).min(LAST_PAUSE);
+                     continue;
+                 }
+             };

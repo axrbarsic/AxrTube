@@ -17,7 +17,7 @@ class PaperHost extends RqbitHost {
   @override
   bool hasWork = true;
   HttpServer? server;
-  int starts = 0;
+  int starts = 0, stops = 0;
   final ports = <int>{};
   final asked = <String>[];
   String state = 'live';
@@ -76,17 +76,20 @@ class PaperHost extends RqbitHost {
   }
 
   @override
-  void stop() => server?.close(force: true);
+  void stop() {
+    stops++;
+    server?.close(force: true);
+  }
 }
 
 void main() {
   late PaperHost host;
   late Rqbit engine;
-  var hasWifi = true;
+  var hasWifi = true, isOpen = false;
   var now = DateTime(2026, 12, 27);
 
   Rqbit make() {
-    final made = Rqbit(host, mayLoad: () async => hasWifi, now: () => now);
+    final made = Rqbit(host, mayLoad: () async => hasWifi, now: () => now, isOpen: () => isOpen);
     addTearDown(made.dispose);
     return made;
   }
@@ -94,6 +97,7 @@ void main() {
   setUp(() {
     host = PaperHost();
     hasWifi = true;
+    isOpen = false;
     engine = make();
   });
 
@@ -156,6 +160,60 @@ void main() {
     await engine.tick();
     expect((host.starts, host.ports.length), (2, 1));
     expect(engine.all.single.wanted, {0});
+  });
+
+  test('без дела движок закрывается, а список раздач остаётся', () async {
+    host.isDone = true;
+    await engine.start();
+    await engine.tick();
+    expect(host.stops, 0, reason: 'только что понадобился');
+    // Каждая секунда на счету: телефон уснул раньше, чем движок успел закрыться.
+    now = now.add(const Duration(minutes: 5));
+    await engine.tick();
+    expect((host.starts, host.stops, engine.all.length), (1, 1, 1));
+    now = now.add(const Duration(hours: 1));
+    await engine.tick();
+    expect(host.starts, 1);
+    await engine.wake();
+    expect((host.starts, host.ports.length), (2, 1));
+  });
+
+  test('пока фильм открыт, движок не закрывается', () async {
+    host.isDone = isOpen = true;
+    await engine.start();
+    await engine.tick();
+    for (var second = 0; second < 200; second += 5) {
+      now = now.add(const Duration(seconds: 5));
+      await engine.tick();
+    }
+    expect((host.starts, host.stops), (1, 0));
+  });
+
+  test('на мобильном интернете движок отдыхает, а с Wi-Fi докачивает сам', () async {
+    hasWifi = false;
+    await engine.start();
+    await engine.tick();
+    now = now.add(const Duration(minutes: 5));
+    await engine.tick();
+    expect((host.starts, host.stops), (1, 1));
+    await engine.tick();
+    expect(host.starts, 1);
+    hasWifi = true;
+    // Поднялся, наткнулся на соединение прежнего движка, спросил ещё раз.
+    for (var second = 0; second < 3; second++) {
+      await engine.tick();
+    }
+    expect((host.starts, host.state), (2, 'live'));
+  });
+
+  test('отдохнувший движок поднимается, когда трогают раздачу', () async {
+    host.isDone = true;
+    await engine.start();
+    await engine.tick();
+    now = now.add(const Duration(minutes: 5));
+    await engine.tick();
+    await engine.choose(engine.all.single, {1});
+    expect((host.starts, host.asked.last), (2, 'update_only_files {"only_files":[1]}'));
   });
 
   test('докачанное телефон не раздаёт', () async {

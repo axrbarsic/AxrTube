@@ -12,11 +12,17 @@ extension EmbeddedPlayer: RouteHost {
     var positionForReinstall: TimeInterval { time }
 
     func startForRoute(reason: String, sessionIsActive: Bool) -> Bool {
-        guard let item = player.currentItem, item.status == .readyToPlay, route.allowsPlayback,
+        guard let item = player.currentItem, isStartable(item), route.allowsPlayback,
               sessionIsActive || route.activateSession(reason: reason) else { return false }
-        engine.start(rate: speed, immediately: !route.isExternal)
+        engine.start(rate: speed, immediately: item.status == .readyToPlay && !route.isExternal)
         refreshLockScreen()
         return true
+    }
+
+    /// Новый ролик пускает `load`, когда всё готово. А подключённый заново после долгой паузы ещё не готов никогда:
+    /// плеер запомнит пуск и заиграет сам. Отказ здесь глушил бы нажатие на наушниках.
+    private func isStartable(_ item: AVPlayerItem) -> Bool {
+        item.status == .readyToPlay || item.status == .unknown && opening == nil
     }
 
     func takesOverUserPlay() -> Bool { resumesOnPhone() }

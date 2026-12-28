@@ -20,6 +20,7 @@ extension IphoneFilms on Services {
       Rqbit(
         RqbitInside(Directory('${folder.path}/films'), Directory('${folder.path}/torrents')),
         mayLoad: device.isUnmetered,
+        isOpen: () => cinema.isStream(playback.current?.id ?? ''),
       ),
     );
     LongWork(films!.torrents, link);
