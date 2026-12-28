@@ -5,7 +5,7 @@ use std::ffi::{CStr, CString, c_char};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use anyhow::Context;
@@ -25,6 +25,17 @@ struct Engine {
 
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
 static PROBLEM: Mutex<String> = Mutex::new(String::new());
+
+/// Что и где упало в последний раз: без этого по журналу телефона причину не найти.
+static FALL: Mutex<String> = Mutex::new(String::new());
+static HOOK: Once = Once::new();
+
+fn remember_falls() {
+    std::panic::set_hook(Box::new(|fall| {
+        *FALL.lock().unwrap_or_else(|bad| bad.into_inner()) = fall.to_string();
+        eprintln!("[torrents] {fall}");
+    }));
+}
 
 pub struct Settings {
     pub films: PathBuf,
@@ -116,11 +127,12 @@ pub unsafe extern "C" fn axr_torrents_start(
     films: *const c_char, state: *const c_char, port: u16, pass: *const c_char, upload: u32,
 ) -> i32 {
     let settings = unsafe { Settings { films: text(films).into(), state: text(state).into(), port, pass: text(pass), upload } };
+    HOOK.call_once(remember_falls);
     // Падение движка не должно уносить с собой приложение.
     let problem = match std::panic::catch_unwind(move || start(settings)) {
         Ok(Ok(())) => return 0,
         Ok(Err(error)) => format!("{error:#}"),
-        Err(_) => "движок упал при запуске".into(),
+        Err(_) => format!("движок упал при запуске: {}", FALL.lock().unwrap_or_else(|bad| bad.into_inner())),
     };
     *PROBLEM.lock().unwrap_or_else(|bad| bad.into_inner()) = problem;
     1
