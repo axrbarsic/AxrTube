@@ -8,8 +8,8 @@ import 'package:axrtube/core/json.dart';
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/mac/film_bytes.dart';
 import 'package:axrtube/mac/film_lines.dart';
-import 'package:axrtube/mac/torrent.dart';
-import 'package:axrtube/mac/tv_finder.dart';
+import 'package:axrtube/torrents/torrent.dart';
+import 'package:axrtube/tv/tv_finder.dart';
 import 'package:axrtube/neighbours/beacon.dart';
 import 'package:axrtube/neighbours/lender.dart';
 import 'package:axrtube/neighbours/neighbour.dart';
@@ -156,7 +156,6 @@ void main() {
 
   test('в раздаче остаются только фильмы, серии по порядку, пробник в стороне', () {
     final torrent = Torrent.read(
-      1,
       const Json({
         'name': 'Сериал',
         'files': [
@@ -166,7 +165,6 @@ void main() {
           {'name': 'info.nfo', 'length': 5000},
         ],
       }),
-      null,
     )..done = [450, 0, 1000, 0];
     expect([for (final film in torrent.films) film.name], ['S01E01.mkv', 'S01E02.mkv']);
     expect([for (final film in torrent.films) torrent.partOf(film)], [1.0, 0.5]);

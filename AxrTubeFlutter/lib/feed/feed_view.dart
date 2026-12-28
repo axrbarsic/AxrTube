@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
+import 'card_grid.dart';
 import 'card_skeleton.dart';
 import 'paged_feed.dart';
 import 'playlist_screen.dart';
@@ -57,7 +58,12 @@ class FeedList extends StatelessWidget {
   final ValueChanged<Video>? onSelect;
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, place) =>
+        _list(context, isRow || Scope.of(context).settings.combatMode ? 1 : columnsFor(place.maxWidth)),
+  );
+
+  Widget _list(BuildContext context, int columns) => RefreshIndicator(
     onRefresh: onRefresh ?? feed.refresh,
     color: Look.of(context).primary,
     backgroundColor: Look.of(context).elevated,
@@ -69,15 +75,15 @@ class FeedList extends StatelessWidget {
         SliverPadding(padding: EdgeInsets.only(top: insets.top)),
         for (final item in header) SliverToBoxAdapter(child: item),
         if (videos.isEmpty && shelf == null)
-          SliverToBoxAdapter(child: _empty(context))
+          SliverToBoxAdapter(child: _empty(context, columns))
         else ...[
           if (feed.problem case final problem?) SliverToBoxAdapter(child: _Problem(problem)),
           if (shelf == null)
-            _cards(0, videos.length)
+            _cards(0, videos.length, columns)
           else ...[
-            _cards(0, videos.length.clamp(0, _shelfPlace)),
+            _cards(0, videos.length.clamp(0, columns == 1 ? _shelfPlace : columns), columns),
             SliverToBoxAdapter(child: shelf),
-            _cards(videos.length.clamp(0, _shelfPlace), videos.length),
+            _cards(videos.length.clamp(0, columns == 1 ? _shelfPlace : columns), videos.length, columns),
           ],
           SliverToBoxAdapter(child: _tail(context)),
         ],
@@ -86,9 +92,10 @@ class FeedList extends StatelessWidget {
     ),
   );
 
-  Widget _cards(int from, int to) => SliverList.builder(
-    itemCount: to - from,
-    itemBuilder: (context, index) {
+  Widget _cards(int from, int to, int columns) => CardGrid(
+    count: to - from,
+    columns: columns,
+    card: (context, index) {
       final place = from + index, video = videos[place];
       if (place >= videos.length - 5 && feed.hasMore && !feed.didFailMore) {
         WidgetsBinding.instance.addPostFrameCallback((_) => feed.more());
@@ -104,9 +111,14 @@ class FeedList extends StatelessWidget {
     },
   );
 
-  Widget _empty(BuildContext context) {
+  Widget _empty(BuildContext context, int columns) {
     if (feed.isLoading || feed.loadedAt == null && feed.problem == null) {
-      return const Column(children: [CardSkeleton(), CardSkeleton(), CardSkeleton()]);
+      return Column(
+        children: [
+          for (var row = 0; row < 3; row++)
+            Row(children: [for (var place = 0; place < columns; place++) const Expanded(child: CardSkeleton())]),
+        ],
+      );
     }
     if (feed.problem case final problem?) {
       return FeedMessage(text: problem, button: 'Повторить', onPressed: feed.refresh);

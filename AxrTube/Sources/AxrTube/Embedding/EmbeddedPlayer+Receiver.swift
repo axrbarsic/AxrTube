@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVFoundation
 import AxrTubeCore
 
@@ -69,7 +69,7 @@ extension EmbeddedPlayer {
             losing?.cancel()
             losing = nil
             guard receiver.connected(now: clockTime, at: time) else { return }
-            log.notice("[tv] выбран «\(DeviceAudioSystem.receiverName ?? "приёмник")»")
+            log.notice("[tv] выбран «\(Self.receiverName)»")
             settling?.cancel()
             returnsToPhone = false
             switchSource()
@@ -142,7 +142,7 @@ extension EmbeddedPlayer {
     var receiverNews: [String: Any]? {
         if !silent.isEmpty { return ["stage": "silent", "name": silent.joined(separator: "», «")] }
         guard let stage = receiver.stage else { return nil }
-        return ["stage": stage.rawValue, "name": DeviceAudioSystem.receiverName ?? ""]
+        return ["stage": stage.rawValue, "name": Self.receiverName]
     }
 }
 #endif

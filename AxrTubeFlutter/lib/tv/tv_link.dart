@@ -11,11 +11,12 @@ import 'tv_air.dart';
 /// Кнопка телевизора: отправить ролик туда или забрать обратно.
 extension TvLink on Services {
   /// Телевизор рядом: по Wi-Fi или по Bluetooth, если роутер не пускает устройства друг к другу.
-  bool get hasTv => (neighbours?.hasTv.value ?? false) || (air?.hasTv.value ?? false);
-  Listenable get tvSigns => Listenable.merge([tv, neighbours?.hasTv, air?.hasTv]);
+  bool get hasTv => (neighbours?.hasTv.value ?? false) || (air?.hasTv.value ?? false) || finder?.address != null;
+  Listenable get tvSigns => Listenable.merge([tv, neighbours?.hasTv, air?.hasTv, finder]);
 
   /// Домашняя сеть быстрее, поэтому сначала она.
-  Future<Object?> tellTv(Object? order) async => await neighbours?.tell(order) ?? await air?.tell(order);
+  Future<Object?> tellTv(Object? order) async =>
+      await neighbours?.tell(order) ?? await finder?.tell(order) ?? await air?.tell(order);
 
   /// Bluetooth нужен и телефону, и телевизору. Телевизор слушает и под заставкой: присланный ролик её уберёт.
   void meetTv() {
@@ -28,7 +29,7 @@ extension TvLink on Services {
     );
     for (final hasTv in [near.hasTv, ?neighbours?.hasTv]) {
       hasTv.addListener(() {
-        if (hasTv.value && !isTv) tv.isOn ? tv.wakeUp() : unawaited(_rejoin());
+        if (hasTv.value && !isTv) tv.isOn ? tv.wakeUp() : unawaited(rejoinTv());
       });
     }
     if (isTv) playback.mayGoOn = tvHost.mayGoOn;
@@ -37,7 +38,7 @@ extension TvLink on Services {
   }
 
   /// Приложение выгрузили, а телевизор всё ещё показывает его ролик: пульт возвращается сам.
-  Future<void> _rejoin() async {
+  Future<void> rejoinTv() async {
     final answer = await tellTv({'do': 'look', 'hand': tv.hand});
     if (answer case {'whose': 'mine', 'video': Map<String, Object?> _, 'ended': false}) {
       if (tv.isOn || playback.isOpening || playback.state.value.isPlaying) return;
@@ -71,7 +72,7 @@ extension TvLink on Services {
       ..onTaken = () {
         cinema.leaveLending();
         unawaited(playback.close());
-        toasts.show('Телевизором теперь управляет другой телефон');
+        toasts.show('Телевизором теперь управляют с другого устройства');
       }
       ..onTurn = (video, next) {
         // Человек уже выбрал другой ролик, просьба о нём ещё в пути.
@@ -90,7 +91,7 @@ extension TvLink on Services {
       final isPlaying = playback.isOpening || playback.state.value.isPlaying;
       // Адрес берём заново при каждой просьбе: телевизор мог перезапуститься.
       if (await tv.connect(tellTv, picksUp: picksUp && !isPlaying)) {
-        return toasts.show('Этот телефон теперь управляет телевизором');
+        return toasts.show(isDesk ? 'Mac теперь управляет телевизором' : 'Этот телефон теперь управляет телевизором');
       }
       if (playback.current == null) toasts.show('Выберите ролик: он откроется на телевизоре');
     }

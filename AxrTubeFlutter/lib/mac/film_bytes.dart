@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 /// Фильм как череда байт с любого места.
@@ -20,7 +21,9 @@ class DiskFilm implements FilmBytes {
 
 /// Файл, который торрент ещё качает: движок сам торопит те куски, что спросили, и отдаёт их, как только получит.
 class TorrentFilm implements FilmBytes {
-  TorrentFilm(this._link, this._size, this._pass);
+  TorrentFilm(Uri link, this._size)
+    : _link = link.replace(userInfo: ''),
+      _pass = 'Basic ${base64Encode(utf8.encode(link.userInfo))}';
 
   final Uri _link;
   final int _size;

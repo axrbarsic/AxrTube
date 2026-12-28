@@ -19,9 +19,14 @@
 - `lib/sense` — самоконтроль: обещания плеера, осмотр экрана, молчащие кнопки, собственные нормы времени.
 - `ios/Runner` — связь экранов с iPhone. Плеер, кэш, осциллографы и стенограммы там те же, что в приложении на Swift:
   их отдаёт пакет `../AxrTube`, папка `Embedding`.
-- `lib/mac`, `lib/main_mac.dart`, `macos/Runner` — приложение для Mac: фильмы с диска и из торрентов на телевизоре.
-  Собирает и ставит `../Tools/mac_build.sh install`. Торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0),
-  скрипт берёт его со страницы проекта и сверяет контрольную сумму.
+- `lib/torrents` — раздел «Фильмы» и торренты, общие для Android и Mac. На Android качает
+  [libtorrent4j](https://github.com/aldenml/libtorrent4j) (MIT), код в `android/…/torrent`.
+- `lib/mac`, `macos/Runner` — приложение для Mac: окно, клавиши и отправка фильма на телевизор. YouTube играет плеер из
+  пакета `../AxrTube`, фильмы — [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL-2.1) в пакете `macos/FilmStage`,
+  торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0). `apple` — код, общий для iPhone и Mac.
+  Собирает и ставит `../Tools/mac_build.sh install`.
+- Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
+  `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).
 - Проверка: `flutter analyze && flutter test`.
 - «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
@@ -32,6 +37,7 @@
   картинками называет разницу в словах, шрифтах, цветах, отступах и кнопках. Другой размер экрана расхождением не считается
   обеих версий с одного телефона.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
+- Живая проверка торрентов Android на компьютере: те же тесты с `TORRENT_LIB=<libtorrent4j.dylib> TORRENT=<ссылка magnet>`.
 - Файл для установки: `flutter build apk --release --target-platform android-arm64`.
 - Сборка для iPhone (iOS 26 или новее): `flutter build ios --release`. Команда и имя приложения берутся из
   `../AxrTubeApp/Config/Secrets.xcconfig`, для этой версии к имени добавляется `.flutter`; другое имя можно задать

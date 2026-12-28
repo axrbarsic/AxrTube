@@ -4,21 +4,24 @@ import 'package:flutter/material.dart';
 
 import '../feed/wording.dart';
 import '../tv/axr_mark.dart';
-import 'film_desk.dart';
+import '../look/look.dart';
+import '../look/toast.dart';
+import 'film_shop.dart';
 import 'torrent.dart';
 
 /// Раздачи и фильмы в них. Нажатие на фильм включает его, докачан он или нет.
 class TorrentList extends StatelessWidget {
-  const TorrentList({required this.desk, super.key});
+  const TorrentList({required this.shop, required this.toasts, super.key});
 
-  final FilmDesk desk;
+  final FilmShop shop;
+  final Toasts toasts;
 
   Future<void> _remove(BuildContext context, Torrent torrent) async {
     final withFiles = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Убрать раздачу?'),
-        content: Text('${torrent.name}\n\nСкачанное можно оставить в папке «Фильмы» или удалить насовсем.'),
+        content: Text('${torrent.name}\n\nСкачанное можно оставить или удалить насовсем.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Убрать и удалить файлы')),
@@ -27,16 +30,16 @@ class TorrentList extends StatelessWidget {
       ),
     );
     if (withFiles == null) return;
-    await desk.torrents
+    await shop.torrents
         .remove(torrent, withFiles: withFiles)
-        .catchError((Object error) => desk.toasts.show('Не получилось: $error'));
+        .catchError((Object error) => toasts.show('Не получилось: $error'));
   }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final torrent in desk.torrents.all) ...[
+      for (final torrent in shop.torrents.all) ...[
         Row(
           children: [
             Expanded(
@@ -44,23 +47,23 @@ class TorrentList extends StatelessWidget {
                 torrent.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Look.of(context).primary),
               ),
             ),
             if (torrent.speed > 0)
               Text(
                 '↓ ${Wording.bytes(torrent.speed.round())}/с',
-                style: const TextStyle(fontSize: 13, color: Colors.white70),
+                style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
               ),
             IconButton(
               tooltip: 'Убрать',
-              icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+              icon: Icon(Icons.close, size: 18, color: Look.of(context).secondary),
               onPressed: () => unawaited(_remove(context, torrent)),
             ),
           ],
         ),
         if (torrent.problem case final problem?) Text(problem, style: const TextStyle(color: AxrMark.red)),
-        for (final file in torrent.films) _File(desk: desk, torrent: torrent, file: file),
+        for (final file in torrent.films) _File(shop: shop, torrent: torrent, file: file),
         const SizedBox(height: 18),
       ],
     ],
@@ -68,9 +71,9 @@ class TorrentList extends StatelessWidget {
 }
 
 class _File extends StatelessWidget {
-  const _File({required this.desk, required this.torrent, required this.file});
+  const _File({required this.shop, required this.torrent, required this.file});
 
-  final FilmDesk desk;
+  final FilmShop shop;
   final Torrent torrent;
   final TorrentFile file;
 
@@ -79,7 +82,7 @@ class _File extends StatelessWidget {
     final part = torrent.partOf(file);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => unawaited(desk.play(torrent, file)),
+      onTap: () => unawaited(shop.play(torrent, file)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         child: Row(
@@ -91,15 +94,20 @@ class _File extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
                 children: [
-                  Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    file.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: Look.of(context).primary),
+                  ),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
                     // Скачанное у нас везде синее.
                     child: LinearProgressIndicator(
                       value: part,
                       minHeight: 4,
-                      color: const Color(0xFF3EA6FF),
-                      backgroundColor: Colors.white12,
+                      color: Look.cached,
+                      backgroundColor: Look.of(context).track,
                     ),
                   ),
                 ],
@@ -107,7 +115,7 @@ class _File extends StatelessWidget {
             ),
             Text(
               part >= 1 ? Wording.bytes(file.size) : '${(part * 100).floor()}% из ${Wording.bytes(file.size)}',
-              style: const TextStyle(fontSize: 13, color: Colors.white70),
+              style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
             ),
           ],
         ),

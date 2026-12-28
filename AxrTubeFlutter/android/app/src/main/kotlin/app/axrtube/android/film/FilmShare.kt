@@ -5,8 +5,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.RequiresApi
-import java.io.FileInputStream
-import java.io.IOException
 
 /** Раздача фильма телевизору. Живёт дольше экрана: приложение можно свернуть, а телефон погасить. */
 @RequiresApi(33)
@@ -28,7 +26,7 @@ class FilmShare private constructor(private val context: Context) {
                 return@join done(null, reason)
             }
             server?.close()
-            val opened = runCatching { FilmServer(place.address) { open(film) } }.getOrElse {
+            val opened = runCatching { FilmServer(place.address) { FilmReader.open(context, film) } }.getOrElse {
                 stop()
                 return@join done(null, "файл не раздаётся: ${it.message}")
             }
@@ -46,9 +44,6 @@ class FilmShare private constructor(private val context: Context) {
             )
         }
     }
-
-    private fun open(film: Uri): FileInputStream =
-        context.contentResolver.openAssetFileDescriptor(film, "r")?.createInputStream() ?: throw IOException("файла нет")
 
     /** Телефон отошёл и вернулся: входим снова. Телевизор молчит слишком долго — раздача кончается сама. */
     private val watch = object : Runnable {

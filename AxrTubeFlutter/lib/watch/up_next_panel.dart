@@ -11,9 +11,10 @@ import 'comments_sheet.dart';
 
 /// «Далее»: автовоспроизведение, своя очередь и рекомендации. Касание включает ролик сразу.
 class UpNextPanel extends StatelessWidget {
-  const UpNextPanel({required this.onClose, super.key});
+  const UpNextPanel({this.onClose, super.key});
 
-  final VoidCallback onClose;
+  /// `null` — панель стоит рядом с роликом постоянно.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +30,7 @@ class UpNextPanel extends StatelessWidget {
             video: video,
             isRow: true,
             onSelect: () {
-              onClose();
+              onClose?.call();
               play();
             },
           );

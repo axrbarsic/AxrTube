@@ -34,6 +34,7 @@ class PlayerState {
     this.stats,
     this.pictures = const [],
     this.sounds = const [],
+    this.words = const [],
     this.error,
     this.receiver,
   });
@@ -91,6 +92,7 @@ class PlayerState {
         if (map case {'height': final int height, 'label': final int label}) (height: height, label: label),
     ],
     sounds: readSounds(data['sounds']),
+    words: readSounds(data['words']),
     error: data['error'] as String?,
     receiver: Receiver.read(data['tv']),
   );
@@ -127,6 +129,9 @@ class PlayerState {
   /// Из чего можно выбрать качество и звук.
   final List<PictureSize> pictures;
   final List<SoundTrack> sounds;
+
+  /// Субтитры внутри файла фильма.
+  final List<SoundTrack> words;
   final String? error;
 
   /// Телевизор или колонка, если выбраны.
@@ -153,6 +158,9 @@ abstract interface class Player {
   /// Предел высоты кадра и язык звука; `null` — на усмотрение плеера.
   Future<void> setQuality(int? height);
   Future<void> setSound(String? language);
+
+  /// Субтитры внутри файла; `null` — убрать.
+  Future<void> setWords(String? track);
 
   /// Предложить ролик телевизору ещё раз.
   Future<void> retryReceiver();
@@ -218,6 +226,9 @@ class SystemPlayer implements Player {
 
   @override
   Future<void> setSound(String? language) => _commands.invokeMethod('sound', language);
+
+  @override
+  Future<void> setWords(String? track) => _commands.invokeMethod('words', track);
 
   @override
   Future<void> retryReceiver() => _commands.invokeMethod('receiver');

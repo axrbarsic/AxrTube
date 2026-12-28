@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -7,7 +6,6 @@ import '../account/sign_in_screen.dart';
 import '../app/pages.dart';
 import '../app/services.dart';
 import '../channel/channels_screen.dart';
-import '../cinema/open_film.dart';
 import '../downloads/saved_screen.dart';
 import '../feed/paged_feed.dart';
 import '../feed/playlist_screen.dart';
@@ -15,6 +13,7 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../rss/rss_screen.dart';
+import '../torrents/films_screen.dart';
 import 'chrome.dart';
 import 'tab_scroll.dart';
 import 'you_shelves.dart';
@@ -116,10 +115,11 @@ class _YouTabState extends State<YouTab> with TabScroll {
               ],
               _row(Icons.people_outline, 'Все подписки', () => _open(const ChannelsScreen())),
               const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Divider(height: 1)),
-              _row(Icons.bookmark_outline, 'Сохранённое', () => _open(const SavedScreen()), count: saved),
+              if (!_services.isDesk)
+                _row(Icons.bookmark_outline, 'Сохранённое', () => _open(const SavedScreen()), count: saved),
               _row(Icons.playlist_play, 'Очередь', () => _open(const QueueScreen()), count: queued),
-              if (Platform.isAndroid)
-                _row(Icons.movie_outlined, 'Фильм с телефона', () => unawaited(_services.openFilm())),
+              if (_services.films != null && !_services.isDesk)
+                _row(Icons.movie_outlined, 'Фильмы и торренты', () => _open(const FilmsScreen())),
               _row(Icons.rss_feed, 'RSS-ленты', () => _open(const RssScreen())),
             ],
           );

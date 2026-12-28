@@ -15,6 +15,9 @@ import app.axrtube.android.film.FilmSource
 import app.axrtube.android.film.FilmTalk
 import app.axrtube.android.streams.StreamCache
 import app.axrtube.android.streams.StreamKeys
+import app.axrtube.android.torrent.TorrentEngine
+import app.axrtube.android.torrent.TorrentFilm
+import app.axrtube.android.torrent.TorrentSource
 
 /**
  * Откуда играет ролик: запись идёт через кэш просмотра, эфир и файлы с телефона напрямую.
@@ -31,6 +34,10 @@ class OpeningSources(
         // Фильм с телефона: адреса YouTube и кэш просмотра тут ни при чём.
         if (mediaItem.localConfiguration?.uri?.scheme == FilmTalk.SCHEME) {
             return ProgressiveMediaSource.Factory({ FilmSource() }, FilmExtractors).createMediaSource(mediaItem)
+        }
+        if (mediaItem.localConfiguration?.uri?.scheme == TorrentFilm.SCHEME) {
+            val engine = TorrentEngine.of(context)
+            return ProgressiveMediaSource.Factory({ TorrentSource(engine) }, FilmExtractors).createMediaSource(mediaItem)
         }
         val picture = usual.createMediaSource(mediaItem)
         val sound = extras?.getString(YouTubeData.SOUND) ?: return picture

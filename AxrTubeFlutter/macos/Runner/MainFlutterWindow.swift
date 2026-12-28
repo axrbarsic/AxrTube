@@ -3,14 +3,16 @@ import FlutterMacOS
 
 /// Главное окно. Фильм можно бросить в любое его место.
 final class MainFlutterWindow: NSWindow {
-    private var beacon: Beacon?
+    private var bridges: [AnyObject] = []
 
     override func awakeFromNib() {
         let screen = FlutterViewController()
         contentViewController = screen
-        setContentSize(NSSize(width: 980, height: 700))
-        contentMinSize = NSSize(width: 760, height: 520)
+        setContentSize(NSSize(width: 1280, height: 820))
+        contentMinSize = NSSize(width: 900, height: 600)
         center()
+        setFrameAutosaveName("AxrTube")
+        collectionBehavior.insert(.fullScreenPrimary)
         title = "AxrTube"
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
@@ -19,15 +21,40 @@ final class MainFlutterWindow: NSWindow {
         isReleasedWhenClosed = false
 
         let messenger = screen.engine.binaryMessenger
+        func news(_ name: String) -> NewsStream {
+            let stream = NewsStream()
+            FlutterEventChannel(name: name, binaryMessenger: messenger).setStreamHandler(stream)
+            return stream
+        }
         FlutterMethodChannel(name: "axrtube/device", binaryMessenger: messenger)
             .setMethodCallHandler { DeviceBridge.shared.obey($0, $1) }
+        FlutterMethodChannel(name: "axrtube/window", binaryMessenger: messenger)
+            .setMethodCallHandler { [weak self] call, result in
+                let isOn = call.arguments as? Bool ?? false
+                if call.method == "dark" {
+                    NSApp.appearance = NSAppearance(named: isOn ? .darkAqua : .aqua)
+                    self?.backgroundColor = isOn ? .black : .white
+                } else {
+                    self?.setFullScreen(isOn)
+                }
+                result(nil)
+            }
         FlutterEventChannel(name: "axrtube/gifts", binaryMessenger: messenger).setStreamHandler(gifts)
-        let found = NewsStream()
-        FlutterEventChannel(name: "axrtube/beacon", binaryMessenger: messenger).setStreamHandler(found)
-        beacon = Beacon(found)
+        let states = news("axrtube/player/state"), wide = news("axrtube/window/wide")
+        let player = PlayerBridge(screen.registrar(forPlugin: "AxrTube"), states)
+        DeviceBridge.shared.player = player
+        // Окошко рисует сама система, приложение под ним остаётся обычным: сообщать экранам нечего.
+        bridges = [player, StreamBridge(messenger), Beacon(news("axrtube/beacon")), news("axrtube/floating"), wide]
+        for (name, isWide) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)] {
+            NotificationCenter.default.addObserver(forName: name, object: self, queue: .main) { _ in wide.say(isWide) }
+        }
 
         registerForDraggedTypes([.fileURL, .URL, .string])
         super.awakeFromNib()
+    }
+
+    private func setFullScreen(_ isOn: Bool) {
+        if styleMask.contains(.fullScreen) != isOn { toggleFullScreen(nil) }
     }
 
     private var gifts: NewsStream? { (NSApp.delegate as? AppDelegate)?.gifts }
@@ -44,47 +71,5 @@ final class MainFlutterWindow: NSWindow {
             return false
         }
         return true
-    }
-}
-
-/// Слушает, какие AxrTube объявились в домашней сети. Сам Mac себя не объявляет.
-final class Beacon: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
-    private let news: NewsStream
-    private let browser = NetServiceBrowser()
-    private var found: [NetService] = []
-
-    init(_ news: NewsStream) {
-        self.news = news
-        super.init()
-        browser.delegate = self
-        news.onListen = { [weak self] in self?.browser.searchForServices(ofType: "_axrtube._tcp.", inDomain: "local.") }
-        news.onCancel = { [weak self] in self?.browser.stop() }
-    }
-
-    func netServiceBrowser(_: NetServiceBrowser, didFind service: NetService, moreComing _: Bool) {
-        found.append(service)
-        service.delegate = self
-        service.resolve(withTimeout: 10)
-    }
-
-    func netServiceBrowser(_: NetServiceBrowser, didRemove service: NetService, moreComing _: Bool) {
-        found.removeAll { $0 == service }
-    }
-
-    /// Все адреса: по какому из них роутер пропустит, заранее не узнать.
-    func netServiceDidResolveAddress(_ sender: NetService) {
-        for address in sender.addresses ?? [] {
-            if let host = Self.host(address) { news.say(["host": host, "port": sender.port]) }
-        }
-    }
-
-    /// Вместе с именем подключения: без него местный адрес IPv6 ничего не значит.
-    private static func host(_ address: Data) -> String? {
-        var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-        let code = address.withUnsafeBytes { bytes -> Int32 in
-            guard let place = bytes.baseAddress?.assumingMemoryBound(to: sockaddr.self) else { return -1 }
-            return getnameinfo(place, socklen_t(address.count), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST)
-        }
-        return code == 0 ? String(cString: text) : nil
     }
 }

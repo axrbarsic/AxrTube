@@ -1,3 +1,4 @@
+import '../cinema/cinema_file.dart';
 import '../feed/video.dart';
 import '../feed/watched.dart';
 import '../watch/watch_page.dart';
@@ -6,6 +7,7 @@ import 'sponsor_skipper.dart';
 
 /// Простые вопросы и просьбы к играющему ролику.
 extension PlaybackView on Playback {
+  bool get isFilm => isCinema(current?.id);
   bool get withPicture => !isSoundOnly;
   bool get hasNext =>
       queue.next != null || (page?.related.isNotEmpty ?? false) || current != null && settings.combatMode;

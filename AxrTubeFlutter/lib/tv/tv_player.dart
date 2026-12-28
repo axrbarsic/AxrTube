@@ -273,6 +273,10 @@ class TvPlayer extends ChangeNotifier implements Player {
     if (isNew) await _order({'do': 'sound', 'language': language});
   }
 
+  /// Телевизор субтитров из файла пока не показывает.
+  @override
+  Future<void> setWords(String? track) async => isOn ? null : await _phone.setWords(track);
+
   @override
   Future<void> retryReceiver() async {
     if (!isOn) return _phone.retryReceiver();

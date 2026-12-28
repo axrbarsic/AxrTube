@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVKit
 import Observation
 
@@ -11,7 +11,11 @@ final class PictureInPicture: NSObject {
     var isAvailable: Bool { isActive || isPossible }
     /// Включать ли окошко самому, когда приложение сворачивают.
     @ObservationIgnored var startsAutomatically = true {
-        didSet { controller?.canStartPictureInPictureAutomaticallyFromInline = startsAutomatically }
+        didSet {
+            #if os(iOS)
+            controller?.canStartPictureInPictureAutomaticallyFromInline = startsAutomatically
+            #endif
+        }
     }
 
     @ObservationIgnored private var controller: AVPictureInPictureController?
@@ -24,7 +28,9 @@ final class PictureInPicture: NSObject {
               let controller = AVPictureInPictureController(playerLayer: layer) else { return }
         self.onStart = onStart
         self.controller = controller
+        #if os(iOS)
         controller.canStartPictureInPictureAutomaticallyFromInline = startsAutomatically
+        #endif
         controller.delegate = self
         observation = controller.observe(\.isPictureInPicturePossible, options: .initial) { [weak self] controller, _ in
             let (sender, possible) = (ObjectIdentifier(controller), controller.isPictureInPicturePossible)

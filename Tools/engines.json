@@ -1,0 +1,46 @@
+{
+  "rqbit": {
+    "about": "торренты на Mac, Apache-2.0",
+    "version": "9.1.0",
+    "sha256": "de978a3ddd9732181745a76d054faccd4df3e3caaae98e487292fea6637f1f73",
+    "link": "https://github.com/ikatson/rqbit/releases/download/v{version}/rqbit-osx-universal",
+    "latest": {
+      "github": "ikatson/rqbit"
+    }
+  },
+  "vlckit": {
+    "about": "MKV, AVI и DTS на Mac, LGPL-2.1",
+    "version": "3.7.3-319ed2c0-79128878",
+    "sha256": "019afdae4e2e2d0f3ac325fac8f7ba0af25dca70b9d157df7d60db88e0be8e5d",
+    "link": "https://download.videolan.org/pub/cocoapods/prod/VLCKit-{version}.tar.xz",
+    "latest": {
+      "folder": "https://download.videolan.org/pub/cocoapods/prod/",
+      "file": "\"VLCKit-(3\\.[0-9.]+-[0-9a-f]+-[0-9a-f]+)\\.tar\\.xz"
+    }
+  },
+  "ffmpeg": {
+    "about": "звук DTS и TrueHD на Android, GPL-3.0",
+    "version": "1.9.0+1",
+    "place": "AxrTubeFlutter/android/app/build.gradle.kts",
+    "latest": {
+      "maven": "org/jellyfin/media3/media3-ffmpeg-decoder"
+    }
+  },
+  "libtorrent": {
+    "about": "торренты на Android, MIT",
+    "version": "2.1.0-39",
+    "place": "AxrTubeFlutter/android/app/build.gradle.kts",
+    "latest": {
+      "maven": "org/libtorrent4j/libtorrent4j"
+    }
+  },
+  "media3": {
+    "about": "плеер Android, Apache-2.0",
+    "version": "1.10.2",
+    "place": "AxrTubeFlutter/android/app/build.gradle.kts",
+    "latest": {
+      "google": "androidx.media3",
+      "name": "media3-exoplayer"
+    }
+  }
+}

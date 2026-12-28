@@ -10,6 +10,7 @@ import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.film.FilmChannel
 import app.axrtube.android.streams.StreamChannel
+import app.axrtube.android.torrent.TorrentChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private var beacon: BeaconChannel? = null
     private var air: AirChannel? = null
     private var films: FilmChannel? = null
+    private var torrents: TorrentChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -115,6 +117,7 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/beacon").setStreamHandler(BeaconChannel(applicationContext).also { beacon = it })
         air = AirChannel(this, messenger)
         films = FilmChannel(this, messenger)
+        torrents = TorrentChannel(applicationContext, messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -137,6 +140,8 @@ class MainActivity : FlutterActivity() {
         air = null
         films?.close()
         films = null
+        torrents?.close()
+        torrents = null
         effects?.release()
         effects = null
         player?.disconnect()

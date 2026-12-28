@@ -45,13 +45,14 @@ class WatchActions extends StatelessWidget {
             glow: isBright ? Glow.white : null,
           ),
           _button(Icons.ios_share, 'Поделиться', () => unawaited(shareVideo(services, video))),
-          Expanded(
-            child: GlowFlash(
-              tint: Glow.blue,
-              isOn: isBright,
-              child: Row(children: [_save(context, services)]),
+          if (!services.isDesk)
+            Expanded(
+              child: GlowFlash(
+                tint: Glow.blue,
+                isOn: isBright,
+                child: Row(children: [_save(context, services)]),
+              ),
             ),
-          ),
           _button(Icons.format_quote, 'Текст', () => openTranscript(context, video), label: 'Текст видео'),
         ],
       ),

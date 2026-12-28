@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import MediaPlayer
 
 enum RemoteCommand: Equatable, Sendable {

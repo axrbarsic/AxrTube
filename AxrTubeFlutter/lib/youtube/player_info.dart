@@ -128,7 +128,7 @@ class PlayerInfo {
     return captions.fold(null, (best, track) => best == null || rank(track) < rank(best) ? track : best);
   }
 
-  /// iPhone не играет WebM: такие дорожки ему не показываем вовсе.
+  /// Плеер Apple не играет WebM: такие дорожки ему не показываем вовсе.
   static bool skipsWebm = Platform.isIOS;
 
   static PlayerInfo read(Json answer, String videoId) {

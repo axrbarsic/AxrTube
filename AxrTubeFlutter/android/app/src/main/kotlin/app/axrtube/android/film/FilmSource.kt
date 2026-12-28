@@ -63,8 +63,8 @@ class FilmSource : BaseDataSource(true) {
             phone.receiveBufferSize = 1 shl 20
             phone.connect(InetSocketAddress(dataSpec.uri.host!!, dataSpec.uri.port), PATIENCE)
         }
-        // Торрент отдаёт кусок, только когда скачал его: ждать приходится дольше, чем телефон.
-        phone.soTimeout = if (dataSpec.uri.host == FilmDoor.HOST) LONG_PATIENCE else PATIENCE
+        // Торрент отдаёт кусок, только когда скачал его: ждать приходится дольше, чем соединения.
+        phone.soTimeout = LONG_PATIENCE
         phone.getOutputStream().write(FilmTalk.ask(dataSpec.uri.lastPathSegment.orEmpty(), dataSpec.position))
         return FilmTalk.length(phone.getInputStream().also { input = it })
     }

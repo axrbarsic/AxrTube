@@ -79,13 +79,16 @@ class _StageState extends State<Stage> {
                 )
               else if (!isCombat)
                 SoundCover(playback: playback),
-              StageGestures(
-                playback: playback,
-                hands: hands,
-                onSeek: _showHint,
-                onDrag: widget.onDrag,
-                onSwipe: ({required isDown}) => isDown ? widget.actions.minimize() : widget.actions.expand(),
-              ),
+              if (widget.actions.click case final click?)
+                GestureDetector(behavior: HitTestBehavior.opaque, onTap: click, child: const SizedBox.expand())
+              else
+                StageGestures(
+                  playback: playback,
+                  hands: hands,
+                  onSeek: _showHint,
+                  onDrag: widget.onDrag,
+                  onSwipe: ({required isDown}) => isDown ? widget.actions.minimize() : widget.actions.expand(),
+                ),
               if (isCombat) CombatDeck(playback: playback, hands: hands, isCovered: widget.isCovered),
               if (isBusy && !isCombat && playback.problem == null)
                 LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),

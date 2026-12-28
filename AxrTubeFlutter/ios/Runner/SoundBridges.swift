@@ -43,37 +43,6 @@ final class VoiceBridge {
     }
 }
 
-/// Кэш просмотра для экранов: сколько занято, предел, очистка и следующий ролик заранее.
-@MainActor
-final class StreamBridge {
-    init(_ registrar: any FlutterPluginRegistrar) {
-        let channel = FlutterMethodChannel(name: "axrtube/streams", binaryMessenger: registrar.messenger())
-        channel.setMethodCallHandler { call, result in
-            Task { @MainActor in result(await Self.answer(call)) }
-        }
-    }
-
-    private static func answer(_ call: FlutterMethodCall) async -> Any? {
-        switch call.method {
-        case "size": return await EmbeddedStreams.size()
-        case "has": return await EmbeddedStreams.has(call.arguments as? String ?? "")
-        case "isWhole": 
-            let asked = call.arguments as? [String: Any] ?? [:]
-            return await EmbeddedStreams.isWhole(asked["id"] as? String ?? "", sound: asked["sound"] as? Bool == true)
-        case "limit": await EmbeddedStreams.setLimit(megabytes: (call.arguments as? NSNumber)?.intValue ?? 4096)
-        case "clear": await EmbeddedStreams.clear()
-        case "prepare":
-            let words = Words(call.arguments)
-            guard var source = EmbeddedSource(words) else { return nil }
-            source.keeps = true
-            // Ответ сразу: минута ролика качается долго, а экрану ждать её незачем.
-            Task { [source] in await EmbeddedStreams.prepare(source, maxHeight: nil) }
-        default: return FlutterMethodNotImplemented
-        }
-        return nil
-    }
-}
-
 /// Перевод стенограммы средствами iOS.
 @MainActor
 final class TranslationBridge {

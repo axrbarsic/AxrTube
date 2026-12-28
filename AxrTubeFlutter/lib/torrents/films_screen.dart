@@ -1,0 +1,137 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app/services.dart';
+import '../cinema/open_film.dart';
+import '../home/chrome.dart';
+import '../look/look.dart';
+import '../look/press.dart';
+import 'film_shop.dart';
+import 'torrent_list.dart';
+
+/// Фильмы и торренты на телефоне: страница поверх вкладки.
+class FilmsScreen extends StatelessWidget {
+  const FilmsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => SubPage(
+    title: 'Фильмы и торренты',
+    builder: (_, insets) => FilmsPage(insets: insets),
+  );
+}
+
+/// Куда вставить ссылку, выбор файла и всё, что качается. Нажали на фильм — он пошёл, докачан или нет.
+class FilmsPage extends StatefulWidget {
+  const FilmsPage({required this.insets, super.key});
+
+  final EdgeInsets insets;
+
+  @override
+  State<FilmsPage> createState() => _FilmsPageState();
+}
+
+class _FilmsPageState extends State<FilmsPage> {
+  late final _services = Scope.of(context);
+  late final FilmShop _shop = _services.films!;
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _text.clear();
+    unawaited(_shop.take(text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_shop, _shop.torrents]),
+      builder: (context, _) => ListView(
+        padding: widget.insets + const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Text(
+            _services.isDesk ? 'Перетащите в окно фильм или файл .torrent' : 'Фильм из файла или торрента',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: look.primary),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Торрент можно смотреть сразу и перематывать: нужные куски докачаются первыми.',
+            style: TextStyle(fontSize: 14, color: look.secondary),
+          ),
+          const SizedBox(height: 16),
+          if (_shop.work case final work?)
+            SizedBox(
+              height: 48,
+              child: Row(
+                spacing: 14,
+                children: [
+                  const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  Text(work, style: TextStyle(fontSize: 16, color: look.primary)),
+                ],
+              ),
+            )
+          else ...[
+            Container(
+              height: 48,
+              padding: const EdgeInsets.only(left: 16, right: 4),
+              decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      autocorrect: false,
+                      onSubmitted: (_) => _send(),
+                      style: TextStyle(fontSize: 16, color: look.primary),
+                      decoration: InputDecoration(
+                        hintText: 'Ссылка magnet',
+                        hintStyle: TextStyle(color: look.secondary),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  IconPress(Icons.play_arrow_rounded, label: 'Смотреть', color: look.primary, size: 28, onTap: _send),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Press(
+                onTap: () => unawaited(_services.openFilm()),
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(20)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      Icon(Icons.folder_open, size: 20, color: look.primary),
+                      Text(
+                        'Выбрать файл',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: look.primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          TorrentList(shop: _shop, toasts: _services.toasts),
+        ],
+      ),
+    );
+  }
+}

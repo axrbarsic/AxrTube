@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVFoundation
 import AxrTubeCore
 
@@ -13,6 +13,8 @@ public final class EmbeddedPlayer {
     let screen: EmbeddedScreen
     private let remote = RemoteCommands()
     private let hosts = NSHashTable<AnyObject>.weakObjects()
+    /// Пока играет он, кнопки на клавиатуре и наушниках слушается он.
+    public weak var standIn: (any EmbeddedStandIn)?
 
     /// Свежие сведения для экранов.
     public var onReport: (([String: Any]) -> Void)?
@@ -56,7 +58,7 @@ public final class EmbeddedPlayer {
     var player: AVPlayer { engine.player }
 
     public init() {
-        route = RouteController(audio: DeviceAudioSystem(), engine: engine)
+        route = RouteController(audio: Self.audio(), engine: engine)
         tracks = AudioTrackModel(player: engine.player)
         screen = EmbeddedScreen(player: engine.player)
         route.host = self
@@ -65,6 +67,23 @@ public final class EmbeddedPlayer {
         observePlayer()
         watchReturn()
         remote.install { [weak self] in self?.obey($0) }
+    }
+
+    private static func audio() -> any AudioSystem {
+        #if os(iOS)
+        DeviceAudioSystem()
+        #else
+        DesktopAudioSystem()
+        #endif
+    }
+
+    /// Имя телевизора или колонки; Mac его не сообщает.
+    static var receiverName: String {
+        #if os(iOS)
+        DeviceAudioSystem.receiverName ?? ""
+        #else
+        ""
+        #endif
     }
 
     public var videoID: String? { source?.id }
@@ -158,6 +177,7 @@ public final class EmbeddedPlayer {
     }
 
     private func obey(_ command: RemoteCommand) {
+        if let standIn { return obey(command, standIn) }
         switch command {
         case .play: play("remote")
         case .pause: route.remotePause(reason: "remote"); refreshLockScreen()
@@ -171,10 +191,15 @@ public final class EmbeddedPlayer {
 
     // MARK: - Кто следит за сменой ролика
 
+    #if os(iOS)
     func add(_ effect: EmbeddedEffect) { hosts.add(effect) }
 
     func tellEffects() {
         for case let effect as EmbeddedEffect in hosts.allObjects { effect.refresh() }
     }
+    #else
+    /// Живых эффектов на Mac нет.
+    func tellEffects() {}
+    #endif
 }
 #endif

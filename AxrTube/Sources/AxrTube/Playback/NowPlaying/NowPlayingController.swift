@@ -1,6 +1,10 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import MediaPlayer
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 import AxrTubeCore
 
 /// Что показать на экране блокировки.
@@ -21,7 +25,7 @@ struct NowPlayingSnapshot: Equatable {
 
 // MediaPlayer зовёт это замыкание со своей очереди. Созданное внутри метода
 // @MainActor, оно унаследовало бы изоляцию и роняло приложение.
-private func artworkProvider(_ image: UIImage) -> (CGSize) -> UIImage { { _ in image } }
+private func artworkProvider(_ image: SystemImage) -> (CGSize) -> SystemImage { { _ in image } }
 
 /// Экран блокировки и Dynamic Island: единственный, кто пишет в `MPNowPlayingInfoCenter`.
 /// Данные хранятся здесь: чтение обратно из системы во время её работы роняет приложение.
@@ -29,7 +33,7 @@ private func artworkProvider(_ image: UIImage) -> (CGSize) -> UIImage { { _ in i
 final class NowPlayingController {
     private(set) var info: [String: Any] = [:]
     private(set) var artworkVideoID: String?
-    var artwork: UIImage?
+    var artwork: SystemImage?
     private var source = NowPlayingSourceState()
     private var artworkTask: Task<Void, Never>?
 
@@ -53,7 +57,7 @@ final class NowPlayingController {
             }
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(
                 boundsSize: CGSize(width: 600, height: 600),
-                requestHandler: artworkProvider(artwork ?? UIImage()))
+                requestHandler: artworkProvider(artwork ?? SystemImage()))
         }
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = snapshot.hasNext
@@ -84,7 +88,7 @@ final class NowPlayingController {
         artworkTask?.cancel()
         artworkTask = Task { [weak self] in
             guard let (data, _) = try? await TrafficSession.shared.data(from: url, .artwork),
-                  let image = UIImage(data: data), let self, !Task.isCancelled,
+                  let image = SystemImage(data: data), let self, !Task.isCancelled,
                   self.source.accepts(generation: generation, itemKey: videoID) else { return }
             self.artwork = image
             self.info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(

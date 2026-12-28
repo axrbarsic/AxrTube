@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
-import 'package:axrtube/mac/torrents.dart';
+import 'package:axrtube/mac/film_bytes.dart';
+import 'package:axrtube/mac/rqbit.dart';
+import 'package:axrtube/torrents/torrents.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Живая проверка движка торрентов: `RQBIT=путь TORRENT=ссылка или файл flutter test tool/check_torrents.dart`.
@@ -11,7 +13,7 @@ void main() {
     'раздача открывается, читается с любого места, не докачавшись, и убирается вместе с файлами',
     () async {
       final folder = Directory.systemTemp.createTempSync('axr-torrents'), what = Platform.environment['TORRENT']!;
-      final engine = Torrents(
+      final engine = Rqbit(
         File(Platform.environment['RQBIT']!),
         Directory('${folder.path}/films'),
         Directory('${folder.path}/state'),
@@ -26,7 +28,7 @@ void main() {
       say('${torrent.name}: ${[for (final one in torrent.films) one.name]}');
       await engine.choose(torrent, {film.index});
       await engine.resume(torrent);
-      final bytes = engine.bytes(torrent, film);
+      final bytes = TorrentFilm(engine.locate(Torrents.addressOf(torrent, film)), film.size);
       for (final part in [0.0, 0.7, 0.3]) {
         var got = 0;
         await for (final piece in bytes.from((film.size * part).round())) {

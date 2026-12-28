@@ -1,17 +1,27 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVFoundation
 import AxrTubeCore
+#if os(iOS)
 import UIKit
+#else
+import AppKit
+#endif
 
 private let log = AppLog(category: "Player")
 
 /// За долгую паузу iOS отбирает порт у сервера, который отдаёт плееру звук из кэша. Без этих мер
 /// ролик после ночи отвечал бы «не удалось подключиться к серверу».
 extension EmbeddedPlayer {
+    #if os(iOS)
+    private static let returned = UIApplication.didBecomeActiveNotification
+    #else
+    private static let returned = NSApplication.didBecomeActiveNotification
+    #endif
+
     /// Приложение снова на экране: сервер проверяется до того, как нажмут «Пуск».
     func watchReturn() {
         Task { [weak self] in
-            let returns = NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map { _ in }
+            let returns = NotificationCenter.default.notifications(named: Self.returned).map { _ in }
             for await _ in returns {
                 guard let self else { return }
                 checkServer()

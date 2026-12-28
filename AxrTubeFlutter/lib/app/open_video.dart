@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../channel/channel_screen.dart';
 import '../feed/video.dart';
+import '../mac/mac_player_screen.dart';
 import '../player/player_screen.dart';
 import 'services.dart';
 
@@ -23,7 +24,10 @@ void openPlayer(BuildContext context) {
   final services = Scope.of(context);
   if (services.isPlayerOpen) return;
   services.isPlayerOpen = true;
-  final screen = MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => const PlayerScreen());
+  final screen = MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => services.isDesk ? const MacPlayerScreen() : const PlayerScreen(),
+  );
   unawaited(Navigator.of(context, rootNavigator: true).push(screen).whenComplete(() => services.isPlayerOpen = false));
 }
 

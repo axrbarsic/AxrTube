@@ -20,3 +20,27 @@ final class PlayerPictureView: UIView {
     required init?(coder: NSCoder) { nil }
 }
 #endif
+
+#if os(macOS)
+import AppKit
+import AVFoundation
+
+/// Картинка плеера: одна на всё приложение, переезжает туда, где её видно.
+final class PlayerPictureView: NSView {
+    let playerLayer = AVPlayerLayer()
+
+    init(player: AVPlayer) {
+        super.init(frame: .zero)
+        playerLayer.player = player
+        playerLayer.backgroundColor = .black
+        layer = playerLayer
+        wantsLayer = true
+    }
+
+    /// Мышь над видео достаётся кнопкам, которые рисует Flutter.
+    override func hitTest(_: NSPoint) -> NSView? { nil }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+}
+#endif

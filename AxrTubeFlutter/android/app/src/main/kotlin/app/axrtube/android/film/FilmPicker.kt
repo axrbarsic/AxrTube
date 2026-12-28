@@ -22,7 +22,7 @@ class FilmPicker(private val activity: Activity) {
         waiting = result
         // Скачанное торрентом система часто не узнаёт и зовёт просто файлом.
         val request = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "application/octet-stream", "application/x-matroska"))
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "application/octet-stream", "application/x-matroska", "application/x-bittorrent"))
         @Suppress("DEPRECATION")
         try {
             activity.startActivityForResult(request, REQUEST)

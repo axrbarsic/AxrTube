@@ -12,6 +12,7 @@ import '../channel/followed.dart';
 import '../cinema/cinema.dart';
 import '../cinema/cinema_file.dart';
 import '../cinema/cinema_link.dart';
+import '../cinema/open_film.dart';
 import '../core/calm.dart';
 import '../core/device.dart';
 import '../core/saved_map.dart';
@@ -31,6 +32,9 @@ import '../journal/journal.dart';
 import '../journal/metered_client.dart';
 import '../look/picture_store.dart';
 import '../look/toast.dart';
+import '../mac/mac_cinema.dart';
+import '../mac/mac_link.dart';
+import '../mac/mac_services.dart';
 import '../neighbours/beacon.dart';
 import '../neighbours/neighbourhood.dart';
 import '../player/background_pause.dart';
@@ -45,9 +49,13 @@ import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
 import '../settings/settings.dart';
+import '../torrents/film_shop.dart';
+import '../torrents/phone_torrents.dart';
+import '../torrents/torrents.dart';
 import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
+import '../tv/tv_finder.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
@@ -67,11 +75,20 @@ class Services {
     required http.Client client,
     required Directory folder,
     StreamStore streams = const SystemStreams(),
+    CinemaLink cinemaLink = const SystemCinemaLink(),
     bool isApart = false,
-  }) : this._(device, player, MeteredClient(client), folder, streams, Calm(onFail: _notDone), isApart);
+  }) : this._(device, player, MeteredClient(client), folder, streams, Calm(onFail: _notDone), cinemaLink, isApart);
 
-  Services._(this.device, Player player, MeteredClient client, Directory folder, this.streams, this.calm, bool isApart)
-    : memory = SavedMap(File('${folder.path}/settings.json'), calm: calm),
+  Services._(
+    this.device,
+    Player player,
+    MeteredClient client,
+    Directory folder,
+    this.streams,
+    this.calm,
+    CinemaLink cinemaLink,
+    bool isApart,
+  ) : memory = SavedMap(File('${folder.path}/settings.json'), calm: calm),
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'), calm: calm);
     tube = InnerTube(client, token: account.token, networkName: device.network, isApart: isApart);
@@ -112,7 +129,7 @@ class Services {
     saves = Saves(feeds, library, account, memory, toasts)
       ..wantsPicture = () async => !settings.isSoundOnly(isMetered: !await device.isUnmetered());
     tv = TvPlayer(player);
-    cinema = Cinema(const SystemCinemaLink(), file('cinema'), hash: device.sha256, keyOf: () => profile.key);
+    cinema = Cinema(cinemaLink, file('cinema'), hash: device.sha256, keyOf: () => profile.key);
     playback = Playback(
       player: tv,
       resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async => tv.isOn
@@ -161,16 +178,20 @@ class Services {
 
   static void _notDone(Object error) => const AppLog('Calm').error('отложенное не сделано: $error');
 
-  static Future<Services> start(Device device) async {
+  static Future<Services> start(Device device, {bool isDesk = false}) async {
     final folder = Directory(await device.folder());
     Journal.shared = Journal(Directory('${folder.path}/journal'));
-    final services = Services(
-      device: device,
-      player: SystemPlayer(),
-      client: http.Client(),
-      folder: folder,
-      isApart: true,
-    )..isTv = await device.isTelevision();
+    final services =
+        Services(
+            device: device,
+            player: SystemPlayer(),
+            client: http.Client(),
+            folder: folder,
+            isApart: true,
+            cinemaLink: isDesk ? const MacCinema(MacLink()) : const SystemCinemaLink(),
+          )
+          ..isTv = await device.isTelevision()
+          ..isDesk = isDesk;
     unawaited(AppWatch(device, services.memory).start());
     services.sense = Sense(
       services.playback,
@@ -183,11 +204,17 @@ class Services {
     services.library.resume();
     unawaited(services.streams.setLimit(services.settings.streamLimit));
     services.background = BackgroundPause(services.playback, services.settings);
+    if (isDesk) {
+      unawaited(services.profile.load());
+      services.startMac(folder);
+      return services;
+    }
     services._meetNeighbours(Directory('${folder.path}/sounds'));
     services.meetTv();
     unawaited(services.profile.load());
     // Телевизор только показывает: места под закачки на нём нет.
     if (services.isTv) return services;
+    if (Platform.isAndroid) services.openShop(PhoneTorrents());
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.newsCheck.run());
@@ -230,6 +257,21 @@ class Services {
 
   /// Это приложение само стоит на телевизоре.
   bool isTv = false;
+
+  /// Это приложение для Mac: только просмотр, телевизор и торренты, без закачек и боевого режима.
+  bool isDesk = false;
+
+  /// Телевизор, который нашёл Mac: сам Mac соседом не объявляется.
+  TvFinder? finder;
+
+  /// Фильмы из файлов и торрентов.
+  FilmShop? films;
+
+  void openShop(Torrents torrents) {
+    films = FilmShop(device, cinema, torrents, toasts, show: showFilm);
+    unawaited(torrents.start());
+  }
+
   late final PlaybackStats stats;
   late final WatchTime watchTime;
   late final NextAhead nextAhead;

@@ -12,3 +12,6 @@ PRODUCT_BUNDLE_IDENTIFIER = app.axrtube.mac
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = GPL-3.0
+
+// Имя AxrTube занято пакетом с плеером, поэтому код окна собирается под своим.
+PRODUCT_MODULE_NAME = Runner

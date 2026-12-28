@@ -1,6 +1,6 @@
 import '../feed/video.dart';
 
-/// Фильм с телефона, а не ролик YouTube: спрашивать о нём YouTube нельзя, имя файла никуда не уходит.
+/// Фильм из файла, а не ролик YouTube: спрашивать о нём YouTube нельзя, имя файла никуда не уходит.
 bool isCinema(String? id) => id != null && id.startsWith(CinemaFile.mark);
 
 /// Файл, который выбрал человек. Сам он остаётся на своём месте.
@@ -50,5 +50,5 @@ class CinemaFile {
     return bare.contains(' ') ? bare : bare.replaceAll(RegExp('[._]+'), ' ').trim();
   }
 
-  Video get video => Video(id: id, title: title, channel: 'Фильм с телефона', duration: duration);
+  Video get video => Video(id: id, title: title, channel: 'Фильм', duration: duration);
 }

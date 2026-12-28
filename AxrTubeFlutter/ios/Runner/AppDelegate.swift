@@ -12,7 +12,7 @@ import UIKit
         let player = EmbeddedPlayer()
         bridges = [
             PlayerBridge(registrar, player), EffectBridge(registrar, player), ScopeBridge(registrar, player),
-            StreamBridge(registrar), DeviceBridge(registrar, player), VoiceBridge(registrar),
+            StreamBridge(registrar.messenger()), DeviceBridge(registrar, player), VoiceBridge(registrar),
             TranslationBridge(registrar), BeaconBridge(registrar), AirBridge(registrar),
         ]
     }

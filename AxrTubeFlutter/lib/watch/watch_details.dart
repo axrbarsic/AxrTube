@@ -24,6 +24,7 @@ class WatchDetails extends StatelessWidget {
     required this.onSpoken,
     this.isCovered = false,
     this.isTight = false,
+    this.showsRelated = true,
     super.key,
   });
 
@@ -35,6 +36,9 @@ class WatchDetails extends StatelessWidget {
 
   /// Экран невысокий: всё немного поджимается, чтобы стенограмма поместилась целиком.
   final bool isTight;
+
+  /// Похожие ролики здесь же, а не сбоку.
+  final bool showsRelated;
 
   /// Ниже этого в стенограмме не видно и трёх строк: тогда пусть страница прокручивается.
   static const _lowest = 160.0;
@@ -75,14 +79,15 @@ class WatchDetails extends StatelessWidget {
                 );
               },
             ),
-          SliverList.builder(
-            itemCount: related.length,
-            itemBuilder: (_, index) => VideoCard(
-              key: ValueKey(related[index].id),
-              video: related[index],
-              onSelect: () => unawaited(services.playback.open(related[index])),
+          if (showsRelated)
+            SliverList.builder(
+              itemCount: related.length,
+              itemBuilder: (_, index) => VideoCard(
+                key: ValueKey(related[index].id),
+                video: related[index],
+                onSelect: () => unawaited(services.playback.open(related[index])),
+              ),
             ),
-          ),
           SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom)),
         ],
       );

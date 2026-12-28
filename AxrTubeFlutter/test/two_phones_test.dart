@@ -44,7 +44,7 @@ void main() {
     await until(() => !first.services.tv.isOn);
     expect(
       (first.services.playback.current, first.services.toasts.value),
-      (null, 'Телевизором теперь управляет другой телефон'),
+      (null, 'Телевизором теперь управляют с другого устройства'),
     );
     expect(first.player.toggles, 0);
     expect((tv.services.playback.current?.id, tv.player.opened.length, tv.player.stops), ('a', opened, 0));

@@ -48,21 +48,24 @@ class _PressState extends State<Press> {
     return Semantics(
       button: true,
       label: widget.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap == null ? null : _tap,
-        onLongPress: widget.onLongPress,
-        onTapDown: (_) => _set(isDown: true),
-        onTapUp: (_) => _set(isDown: false),
-        onTapCancel: () => _set(isDown: false),
-        child: AnimatedScale(
-          scale: isDown ? 0.97 : 1,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutBack,
-          child: AnimatedOpacity(
-            opacity: isDown ? 0.85 : 1,
-            duration: const Duration(milliseconds: 120),
-            child: widget.child,
+      child: MouseRegion(
+        cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap == null ? null : _tap,
+          onLongPress: widget.onLongPress,
+          onTapDown: (_) => _set(isDown: true),
+          onTapUp: (_) => _set(isDown: false),
+          onTapCancel: () => _set(isDown: false),
+          child: AnimatedScale(
+            scale: isDown ? 0.97 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutBack,
+            child: AnimatedOpacity(
+              opacity: isDown ? 0.85 : 1,
+              duration: const Duration(milliseconds: 120),
+              child: widget.child,
+            ),
           ),
         ),
       ),

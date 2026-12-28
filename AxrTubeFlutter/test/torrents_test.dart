@@ -1,0 +1,118 @@
+import 'dart:io';
+
+import 'package:axrtube/cinema/cinema.dart';
+import 'package:axrtube/cinema/cinema_file.dart';
+import 'package:axrtube/core/saved_map.dart';
+import 'package:axrtube/feed/video.dart';
+import 'package:axrtube/look/toast.dart';
+import 'package:axrtube/torrents/film_shop.dart';
+import 'package:axrtube/torrents/phone_torrents.dart';
+import 'package:axrtube/torrents/torrent.dart';
+import 'package:axrtube/torrents/torrents.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'cinema_test.dart' show PaperLink;
+import 'fakes.dart';
+import 'neighbours_test.dart' show hash;
+
+const id = '08ada5a7a6183aae1e09d831df6748d566095a10';
+
+/// Движок на бумаге: помнит, о чём просили.
+class PaperTorrents extends Torrents {
+  final asked = <String>[];
+  final torrent = Torrent(id, 'Сериал', const [
+    (index: 0, name: 'poster.jpg', size: 10),
+    (index: 1, name: 'S01E01.mkv', size: 3 << 30),
+    (index: 2, name: 'S01E02.mkv', size: 3 << 30),
+  ]);
+
+  @override
+  List<Torrent> get all => [torrent];
+  @override
+  Future<void> start() async {}
+  @override
+  Future<Torrent> add(List<int> what) async => torrent;
+  @override
+  Future<void> choose(Torrent torrent, Set<int> files) async => asked.add('choose $files');
+  @override
+  Future<void> resume(Torrent torrent) async => asked.add('resume');
+  @override
+  Future<void> pause(Torrent torrent) async => asked.add('pause');
+  @override
+  Future<void> remove(Torrent torrent, {required bool withFiles}) async => asked.add('remove');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late PaperTorrents torrents;
+  late Cinema cinema;
+  late FakeDevice device;
+  late Toasts toasts;
+  late List<Video> shown;
+  late FilmShop shop;
+
+  setUp(() {
+    final folder = temporaryFolder();
+    (torrents, device, toasts, shown) = (PaperTorrents(), FakeDevice(folder), Toasts(), []);
+    cinema = Cinema(PaperLink(), SavedMap(File('${folder.path}/cinema.json')), hash: hash, keyOf: () => 'ключ');
+    shop = FilmShop(device, cinema, torrents, toasts, show: (film) async => shown.add(film));
+  });
+  tearDown(() => toasts.dispose());
+
+  test('ссылка magnet сразу открывает первую серию и качает только её', () async {
+    device.free = 100 << 30;
+    await shop.take(' magnet:?xt=urn:btih:$id ');
+    expect(torrents.asked, ['choose {1}', 'resume']);
+    expect(isCinema(shown.single.id), isTrue);
+    expect('${cinema.source(shown.single.id).url}', 'torrent:$id/1');
+    expect(shop.work, isNull);
+  });
+
+  test('начатая серия докачивается вместе с новой', () async {
+    device.free = 100 << 30;
+    torrents.torrent.done = [0, 1 << 30, 0];
+    await shop.play(torrents.torrent, torrents.torrent.films.last);
+    expect(torrents.asked.first, 'choose {2, 1}');
+  });
+
+  test('без места фильм не открывается и ничего не качает', () async {
+    device.free = 1 << 30;
+    await shop.take('magnet:?xt=urn:btih:$id');
+    expect(torrents.asked, ['pause']);
+    expect(shown, isEmpty);
+    expect(toasts.value, contains('Не хватает места'));
+  });
+
+  test('чужой файл не открывается', () async {
+    await shop.take('/tmp/letter.pdf');
+    expect(shown, isEmpty);
+    expect(toasts.value, contains('Нужен фильм'));
+  });
+
+  test('Android рассказывает о раздачах, ошибка доходит словами', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('axrtube/torrents');
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'add') throw PlatformException(code: 'torrent', message: 'Торренты качаются только по Wi-Fi');
+      return {
+        'info_hash': id,
+        'name': 'Sintel',
+        'order': 0,
+        'files': [
+          {'name': 'Sintel.mp4', 'length': 100},
+        ],
+        'done': [40],
+        'live': true,
+        'speed': 1.5,
+        'peers': 7,
+        'problem': null,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final phone = PhoneTorrents(), sintel = await phone.add([1]);
+    expect((sintel.id, sintel.isLive, sintel.speed, sintel.peers), (id, true, 1.5, 7));
+    expect(sintel.partOf(sintel.films.single), 0.4);
+    expect(() => phone.resume(sintel), throwsA(predicate((Object error) => '$error'.contains('только по Wi-Fi'))));
+  });
+}

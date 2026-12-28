@@ -9,6 +9,7 @@ enum AppTab {
   home('Главная', Icons.home_outlined, Icons.home),
   shorts('Shorts', Icons.subscriptions_outlined, Icons.subscriptions),
   subscriptions('Подписки', Icons.video_library_outlined, Icons.video_library),
+  films('Фильмы', Icons.movie_outlined, Icons.movie),
   downloads('Скачанное', Icons.arrow_circle_down_outlined, Icons.arrow_circle_down),
   you('Вы', Icons.account_circle_outlined, Icons.account_circle);
 
@@ -16,10 +17,13 @@ enum AppTab {
   final String title;
   final IconData icon, chosenIcon;
 
-  /// «Скачанное» есть только в боевом режиме: в обычном нижняя панель как в YouTube.
+  /// Разделы Mac: только смотреть.
+  static const desk = [home, subscriptions, films, you];
+
+  /// «Фильмы» на телефоне открываются со вкладки «Вы». «Скачанное» есть только в боевом режиме: в обычном нижняя панель как в YouTube.
   static List<AppTab> visible(Settings settings) => [
     for (final tab in values)
-      if ((tab != shorts || settings.showShorts) && (tab != downloads || settings.combatMode)) tab,
+      if (tab != films && (tab != shorts || settings.showShorts) && (tab != downloads || settings.combatMode)) tab,
   ];
 }
 

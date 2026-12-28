@@ -46,6 +46,9 @@ class FakePlayer implements Player {
   Future<void> setQuality(int? height) async => qualities.add(height);
   @override
   Future<void> setSound(String? language) async => sounds.add(language);
+  final words = <String?>[];
+  @override
+  Future<void> setWords(String? track) async => words.add(track);
   int receiverRetries = 0;
   @override
   Future<bool> chooseReceiver() async => true;

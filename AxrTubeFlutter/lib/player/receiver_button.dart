@@ -46,8 +46,23 @@ class ReceiverButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!Platform.isIOS) return const SizedBox.shrink();
+    final isMac = defaultTargetPlatform == TargetPlatform.macOS;
+    if (!Platform.isIOS && !isMac) return const SizedBox.shrink();
     final tint = color.toARGB32();
+    if (isMac) {
+      return SizedBox.square(
+        dimension: size,
+        child: Padding(
+          padding: EdgeInsets.all(size * 0.2),
+          child: AppKitView(
+            key: ValueKey(tint),
+            viewType: 'axrtube/receivers',
+            creationParams: tint,
+            creationParamsCodec: const StandardMessageCodec(),
+          ),
+        ),
+      );
+    }
     return SizedBox.square(
       dimension: size,
       child: UiKitView(

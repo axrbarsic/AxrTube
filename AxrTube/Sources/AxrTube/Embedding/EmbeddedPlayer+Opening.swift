@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVFoundation
 import AxrTubeCore
 
@@ -53,7 +53,9 @@ extension EmbeddedPlayer {
 
     /// Элемент готов: перейти на место, выбрать язык и только потом дать звук.
     private func arrive(_ item: AVPlayerItem, session: PlaybackSession, plays: Bool) async throws {
+        #if os(iOS)
         await listen(to: item)
+        #endif
         try session.check()
         // Конец настоящий, а не из заголовка файла: иначе после ролика шла бы тишина.
         if item.duration.seconds > duration + 2 { item.forwardPlaybackEndTime = CMTime(seconds: duration, preferredTimescale: 600) }

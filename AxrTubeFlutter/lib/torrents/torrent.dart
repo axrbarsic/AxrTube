@@ -5,22 +5,25 @@ typedef TorrentFile = ({int index, String name, int size});
 
 /// Одна раздача: что внутри и сколько уже скачано.
 class Torrent {
-  Torrent(this.id, this.name, this.folder, this.files);
+  Torrent(this.id, this.name, this.files, {this.order = 0});
 
   /// Ответ движка на новую раздачу и на вопрос о старой устроены одинаково.
-  factory Torrent.read(int id, Json details, String? folder) =>
-      Torrent(id, details['name'].string ?? 'Раздача', folder, [
+  factory Torrent.read(Json details, {int order = 0}) =>
+      Torrent(details['info_hash'].string ?? '', details['name'].string ?? 'Раздача', [
         for (final (index, file) in (details['files'].list).indexed)
           (index: index, name: file['name'].string ?? '', size: file['length'].integer ?? 0),
-      ]);
+      ], order: order);
 
   static const _kinds = {'mkv', 'mp4', 'avi', 'm4v', 'mov', 'ts', 'm2ts', 'webm', 'mpg', 'mpeg', 'flv'};
 
   static bool isFilm(String name) => _kinds.contains(name.split('.').last.toLowerCase());
 
-  final int id;
+  /// Отпечаток раздачи: у одной и той же он одинаков везде и всегда.
+  final String id;
   final String name;
-  final String? folder;
+
+  /// Какой по счёту её добавили.
+  final int order;
   final List<TorrentFile> files;
 
   /// Что из этого можно смотреть, по порядку серий. Короткие пробники в стороне.

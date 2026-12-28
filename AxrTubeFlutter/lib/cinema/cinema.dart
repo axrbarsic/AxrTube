@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import '../core/saved_map.dart';
 import '../journal/journal.dart';
@@ -37,21 +38,32 @@ class Cinema {
 
   bool _isLending = false;
 
+  /// Где сейчас лежит то, что ещё качает торрент.
+  Uri Function(Uri address) locate = (address) => address;
+  Future<int> sizeOf(String path) => File(path).length();
+
+  /// Файл, который человек выбрал в системном окне; `null` — передумал.
+  Future<Map<Object?, Object?>?> choose() => _link.pick();
+
   Future<CinemaFile?> pick() async {
-    final about = await _link.pick();
-    if (about == null) return null;
+    final about = await choose();
+    return about == null ? null : keep(about);
+  }
+
+  /// Запоминает файл, чтобы к нему можно было вернуться.
+  Future<CinemaFile> keep(Map<Object?, Object?> about) async {
     final file = await CinemaFile.of(about, _hash);
     if (_shelf.keys.length >= _remembered && _shelf[file.id] == null) _shelf[_shelf.keys.first] = null;
     _shelf[file.id] = file.toMap();
     return file;
   }
 
-  CinemaFile _file(String id) =>
+  CinemaFile fileOf(String id) =>
       CinemaFile.read(id, _shelf[id]) ?? (throw const Unavailable('Этот файл лежит на другом телефоне'));
 
   /// Просит телевизор открыть свою сеть, входит в неё и открывает файл. В ответе — всё, что нужно телевизору.
   Future<Map<String, Object?>> lend(String id, Future<Object?> Function(Map<String, Object?> order) ask) async {
-    final file = _file(id), veil = _veil, net = await _net(veil, ask);
+    final file = fileOf(id), veil = _veil, net = await _net(veil, ask);
     _isLending = true;
     final place = await _link.lend({...net, 'uri': file.uri, 'title': file.title});
     _log.notice('[film] телефон в сети телевизора, частота ${place['frequency']}');
@@ -148,7 +160,7 @@ class Cinema {
   // MARK: Плеер
 
   PlayableSource source(String id) {
-    final uri = _tickets[id] ?? Uri.parse(_file(id).uri), file = CinemaFile.read(id, _shelf[id]);
+    final uri = _tickets[id] ?? locate(Uri.parse(fileOf(id).uri)), file = CinemaFile.read(id, _shelf[id]);
     return PlayableSource(
       info: PlayerInfo(
         videoId: id,

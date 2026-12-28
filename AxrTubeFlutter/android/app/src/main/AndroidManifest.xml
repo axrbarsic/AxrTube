@@ -59,6 +59,13 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
             </intent-filter>
+            <!-- Нажали на торрент в браузере: фильм открывается сразу. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="magnet"/>
+            </intent-filter>
         </activity>
         <!-- Служба с плеером открыта системе: через неё работают кнопки на блокировке и на наушниках. -->
         <service
@@ -81,6 +88,10 @@
         </provider>
         <service
             android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name=".torrent.TorrentService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
         <service

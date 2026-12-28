@@ -68,6 +68,7 @@ class TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), settings = services.settings, look = Look.of(context);
+    if (services.isDesk) return const _DeskBar();
     return SizedBox(
       height: height,
       child: Padding(
@@ -104,6 +105,56 @@ class TopBar extends StatelessWidget {
                 color: look.primary,
                 onTap: () => services.pages.open(const SettingsScreen()),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// На Mac логотип и разделы сбоку, а сверху остаются поиск и телевизор.
+class _DeskBar extends StatelessWidget {
+  const _DeskBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Scope.of(context), look = Look.of(context);
+    return SizedBox(
+      height: TopBar.height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Press(
+                    label: 'Поиск',
+                    squeezes: false,
+                    onTap: () => services.pages.open(const SearchScreen()),
+                    child: Container(
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(8)),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Icon(Icons.search, size: 18, color: look.secondary),
+                          Expanded(
+                            child: Text('Поиск', style: TextStyle(fontSize: 14, color: look.secondary)),
+                          ),
+                          Text('⌘F', style: TextStyle(fontSize: 12, color: look.secondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            TvButton(color: look.primary, picksUp: true),
           ],
         ),
       ),

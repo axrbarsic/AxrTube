@@ -98,22 +98,22 @@ AxrTube/Sources/AxrTube/Account/SiteCookie.swift	7c4d3f77d5c0	нет	нет	Не
 AxrTube/Sources/AxrTube/AppNotifications.swift	5ef25fe7c3dd	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
 AxrTube/Sources/AxrTube/Embedding/EmbeddedArtist.swift	4d1a73e270b4	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedEffect.swift	85bba7b4e9a0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPicture.swift	3cf6e6c99ec6	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Opening.swift	555697c329ca	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Receiver.swift	1ff4aac85b9f	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Report.swift	203ce19db09a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Revival.swift	032e787cb31b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	084290cd319c	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer.swift	70f4eb586da0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPicture.swift	51afd4681da1	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Opening.swift	fb772abcbe7a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Receiver.swift	ab7085c029ad	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Report.swift	a19dee7c1bdc	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Revival.swift	85595ed58ade	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	f0745cfbe990	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer.swift	f658d7a1836a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedRoutePicker.swift	099c1bb62c09	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedScreen.swift	74a62fd292d0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedServices.swift	862d57a4650a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedSource.swift	cbadde34a73e	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedScreen.swift	0bb9a282626b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedServices.swift	cfbc9ca333a0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedSource.swift	c852e6a6d523	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedTranslator.swift	487f271f6bce	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverPlan.swift	3bd2d6737e1b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverProbe.swift	7eafb4043f1c	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Playback/NowPlaying/NowPlayingController.swift	f1b05814f37a	есть	есть	
-AxrTube/Sources/AxrTube/Playback/NowPlaying/RemoteCommands.swift	04fdf75dbd74	есть	есть	
+AxrTube/Sources/AxrTube/Playback/NowPlaying/NowPlayingController.swift	d9706faf6067	есть	есть	
+AxrTube/Sources/AxrTube/Playback/NowPlaying/RemoteCommands.swift	79ba5e42fc9d	есть	есть	
 AxrTube/Sources/AxrTube/Playback/PlaybackEngine.swift	e78fadca11de	есть	есть	
 AxrTube/Sources/AxrTube/Playback/PlaybackSession.swift	b874e98a71bf	есть	есть	
 AxrTube/Sources/AxrTube/Playback/Route/AudioSystem.swift	a5a194279b09	есть	есть	
@@ -244,13 +244,13 @@ AxrTube/Sources/AxrTube/Views/MainTabView.swift	f06976c36ba9	есть	есть
 AxrTube/Sources/AxrTube/Views/Navigation/AppScreen.swift	6056a45f1b87	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/EndCardsLayer.swift	95827e2d0623	частично	частично	Метка «просмотрено» есть только у досмотренных: длительность ролика на заставке неизвестна
 AxrTube/Sources/AxrTube/Views/Player/MiniPlayerView.swift	b2cca5635e8a	есть	есть	
-AxrTube/Sources/AxrTube/Views/Player/PictureInPicture.swift	9b456317a890	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PictureInPicture.swift	2b25d1d9c63e	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlaybackStatsView.swift	95ca6fd0a739	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerCover.swift	d878dfef528a	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerGestures.swift	57ec260a052c	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerNotes.swift	104b044353fd	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerPictureHost.swift	d769b1439507	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
-AxrTube/Sources/AxrTube/Views/Player/PlayerPictureView.swift	819a10db6a2b	есть	есть	
+AxrTube/Sources/AxrTube/Views/Player/PlayerPictureView.swift	56f64d8b99d4	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerSheet.swift	21001d89e213	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerStateStore.swift	248ac5a394c6	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/PlayerTranscriptPanel.swift	0958d2ac0df3	есть	есть	

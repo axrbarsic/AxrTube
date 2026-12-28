@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(macOS)
 import AVKit
 import AxrTubeCore
 
@@ -10,8 +10,8 @@ private let log = AppLog(category: "Player")
 final class EmbeddedScreen {
     private let picture: PlayerPictureView
     private let floating = PictureInPicture()
-    private let places = NSHashTable<UIView>.weakObjects()
-    private weak var last: UIView?
+    private let places = NSHashTable<SystemView>.weakObjects()
+    private weak var last: SystemView?
     private var check: Task<Void, Never>?
 
     /// Уходить ли в окошко, когда приложение сворачивают.
@@ -22,12 +22,22 @@ final class EmbeddedScreen {
     init(player: AVPlayer) {
         picture = PlayerPictureView(player: player)
         picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        #if os(iOS)
         picture.isUserInteractionEnabled = false
+        #endif
         floating.startsAutomatically = false
     }
 
+    private static var isInFront: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        NSApp.isActive
+        #endif
+    }
+
     /// Место появилось, исчезло или сменило размер.
-    func update(_ place: UIView, isNew: Bool = false) {
+    func update(_ place: SystemView, isNew: Bool = false) {
         if place.window == nil { places.remove(place) } else { places.add(place) }
         if isNew { last = place }
         settle()
@@ -42,7 +52,7 @@ final class EmbeddedScreen {
         floating.attach(to: picture.playerLayer) {}
     }
 
-    private func rank(_ place: UIView) -> (CGFloat, Int) {
+    private func rank(_ place: SystemView) -> (CGFloat, Int) {
         (place.bounds.width * place.bounds.height, place === last ? 1 : 0)
     }
 
@@ -64,7 +74,7 @@ final class EmbeddedScreen {
         check?.cancel()
         check = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, let self, UIApplication.shared.applicationState == .active else { return }
+            guard !Task.isCancelled, let self, Self.isInFront else { return }
             let layer = picture.playerLayer, size = layer.player?.currentItem?.presentationSize ?? .zero
             let state = "видео \(Int(size.width))×\(Int(size.height)), место \(Int(picture.bounds.width))×\(Int(picture.bounds.height)), мест \(places.allObjects.count)"
             if layer.isReadyForDisplay, picture.window != nil {

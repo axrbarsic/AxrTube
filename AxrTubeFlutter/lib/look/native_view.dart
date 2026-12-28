@@ -26,7 +26,15 @@ class NativeView extends StatelessWidget {
   final String _type;
 
   @override
-  Widget build(BuildContext context) => Platform.isIOS
+  Widget build(BuildContext context) => defaultTargetPlatform == TargetPlatform.macOS
+      ? AppKitView(
+          key: ValueKey((_type, id)),
+          viewType: _type,
+          creationParams: id,
+          creationParamsCodec: const StandardMessageCodec(),
+          hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+        )
+      : Platform.isIOS
       ? UiKitView(
           key: ValueKey((_type, id)),
           viewType: _type,

@@ -43,11 +43,13 @@ class PlayerControls extends StatelessWidget {
     double side(double inset, double least) => inset > least ? inset : least;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: hands.toggle,
-      onVerticalDragEnd: (drag) {
-        final speed = drag.primaryVelocity ?? 0;
-        if (speed.abs() > 200) speed > 0 ? actions.minimize() : actions.expand();
-      },
+      onTap: actions.click ?? hands.toggle,
+      onVerticalDragEnd: actions.click != null
+          ? null
+          : (drag) {
+              final speed = drag.primaryVelocity ?? 0;
+              if (speed.abs() > 200) speed > 0 ? actions.minimize() : actions.expand();
+            },
       child: ColoredBox(
         color: Colors.black.withValues(alpha: dimming),
         child: Padding(
@@ -285,9 +287,13 @@ class StageActions {
     required this.upNext,
     required this.rate,
     required this.rating,
+    this.click,
   });
 
   final VoidCallback minimize, expand, float, captions, settings, comments, share, upNext;
+
+  /// Щелчок мышью по видео. На телефоне мыши нет: касание там показывает кнопки.
+  final VoidCallback? click;
   final ValueChanged<Rating> rate;
   final Rating rating;
 }

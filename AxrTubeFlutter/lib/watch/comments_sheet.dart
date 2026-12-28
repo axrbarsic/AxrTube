@@ -149,7 +149,9 @@ class PanelHeader extends StatelessWidget {
   const PanelHeader({required this.title, required this.onClose, this.extra, this.top = 8, this.bottom = 8, super.key});
 
   final String title;
-  final VoidCallback onClose;
+
+  /// `null` — закрывать нечего.
+  final VoidCallback? onClose;
   final double top, bottom;
   final Widget? extra;
 
@@ -162,7 +164,15 @@ class PanelHeader extends StatelessWidget {
           child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ),
         ?extra,
-        IconPress(Icons.close, label: 'Закрыть', size: 20.4, side: 40, color: Look.of(context).primary, onTap: onClose),
+        if (onClose != null)
+          IconPress(
+            Icons.close,
+            label: 'Закрыть',
+            size: 20.4,
+            side: 40,
+            color: Look.of(context).primary,
+            onTap: onClose,
+          ),
       ],
     ),
   );

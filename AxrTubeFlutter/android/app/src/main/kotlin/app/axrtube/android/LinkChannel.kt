@@ -3,14 +3,18 @@ package app.axrtube.android
 import android.content.Intent
 import io.flutter.plugin.common.EventChannel
 
-/** Ссылки из «Поделиться» других приложений. */
+/** Ссылки из «Поделиться» других приложений и нажатые в браузере. */
 class LinkChannel : EventChannel.StreamHandler {
     private var sink: EventChannel.EventSink? = null
     private var waiting: String? = null
 
     fun receive(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val text = when (intent?.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            // Ссылка magnet из браузера.
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> null
+        } ?: return
         // Экран ещё может загружаться: тогда ссылка его дождётся.
         sink?.success(text) ?: run { waiting = text }
     }

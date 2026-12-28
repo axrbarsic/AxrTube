@@ -41,10 +41,9 @@ class SettingsScreen extends StatelessWidget {
           padding: insets.copyWith(bottom: insets.bottom + 24),
           children: [
             _account(context, services),
-            _general(context, services.settings),
-            _playback(services.settings),
-            NetworkSection(settings: services.settings),
-            _saved(services),
+            _general(context, services),
+            _playback(services),
+            if (!services.isDesk) ...[NetworkSection(settings: services.settings), _saved(services)],
             _app(services),
           ],
         ),
@@ -71,7 +70,8 @@ class SettingsScreen extends StatelessWidget {
         : [ActionRow(title: 'Войти в аккаунт', onTap: () => openSignIn(context))],
   );
 
-  Widget _general(BuildContext context, Settings settings) {
+  Widget _general(BuildContext context, Services services) {
+    final settings = services.settings, isPhone = !services.isDesk;
     final look = Look.of(context);
     final now = settings.appearance ?? (look.isDark ? Appearance.dark : Appearance.light);
     return SettingsSection(
@@ -90,11 +90,12 @@ class SettingsScreen extends StatelessWidget {
             value: settings.greenCovers,
             onChanged: (isOn) => settings.greenCovers = isOn,
           ),
-        SwitchRow(
-          title: 'Показывать Shorts',
-          value: settings.showShorts,
-          onChanged: (isOn) => settings.showShorts = isOn,
-        ),
+        if (isPhone)
+          SwitchRow(
+            title: 'Показывать Shorts',
+            value: settings.showShorts,
+            onChanged: (isOn) => settings.showShorts = isOn,
+          ),
         SwitchRow(
           title: 'Показывать фильмы',
           note: 'И из каталога YouTube, и целые фильмы от обычных каналов на Главной. Каналы из подписок видны всегда.',
@@ -107,13 +108,14 @@ class SettingsScreen extends StatelessWidget {
           value: settings.hideWatched,
           onChanged: (isOn) => settings.hideWatched = isOn,
         ),
-        SwitchRow(
-          title: 'Бегущая стенограмма',
-          note: 'В боевом режиме текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.',
-          value: settings.spokenTranscript,
-          onChanged: (isOn) => settings.spokenTranscript = isOn,
-        ),
-        if (settings.spokenTranscript)
+        if (isPhone)
+          SwitchRow(
+            title: 'Бегущая стенограмма',
+            note: 'В боевом режиме текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.',
+            value: settings.spokenTranscript,
+            onChanged: (isOn) => settings.spokenTranscript = isOn,
+          ),
+        if (isPhone && settings.spokenTranscript)
           ChoiceRow(
             title: 'Вид стенограммы',
             value: settings.transcriptStyle,
@@ -129,39 +131,48 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _playback(Settings settings) => SettingsSection(
-    title: 'Воспроизведение',
-    children: [
-      SwitchRow(title: 'Автовоспроизведение', value: settings.autoplay, onChanged: (isOn) => settings.autoplay = isOn),
-      ChoiceRow(
-        title: 'Качество видео',
-        value: settings.quality ?? 0,
-        options: {0: 'Авто', for (final height in Settings.qualities) height: '${height}p'},
-        onChanged: (height) => settings.quality = height == 0 ? null : height,
-      ),
-      ChoiceRow(
-        title: 'Скорость по умолчанию',
-        value: settings.speed,
-        options: {for (final speed in Settings.speeds) speed: speedTitle(speed)},
-        onChanged: (speed) => settings.speed = speed,
-      ),
-      SwitchRow(
-        title: 'Фоновое воспроизведение',
-        value: settings.playsInBackground,
-        onChanged: (isOn) => settings.playsInBackground = isOn,
-      ),
-      SwitchRow(
-        title: 'Картинка в картинке',
-        value: settings.allowsFloating,
-        onChanged: (isOn) => settings.allowsFloating = isOn,
-      ),
-      SwitchRow(
-        title: 'Осциллограф в сохранённом',
-        value: settings.savedWave,
-        onChanged: (isOn) => settings.savedWave = isOn,
-      ),
-    ],
-  );
+  Widget _playback(Services services) {
+    final settings = services.settings, isPhone = !services.isDesk;
+    return SettingsSection(
+      title: 'Воспроизведение',
+      children: [
+        SwitchRow(
+          title: 'Автовоспроизведение',
+          value: settings.autoplay,
+          onChanged: (isOn) => settings.autoplay = isOn,
+        ),
+        ChoiceRow(
+          title: 'Качество видео',
+          value: settings.quality ?? 0,
+          options: {0: 'Авто', for (final height in Settings.qualities) height: '${height}p'},
+          onChanged: (height) => settings.quality = height == 0 ? null : height,
+        ),
+        ChoiceRow(
+          title: 'Скорость по умолчанию',
+          value: settings.speed,
+          options: {for (final speed in Settings.speeds) speed: speedTitle(speed)},
+          onChanged: (speed) => settings.speed = speed,
+        ),
+        if (isPhone)
+          SwitchRow(
+            title: 'Фоновое воспроизведение',
+            value: settings.playsInBackground,
+            onChanged: (isOn) => settings.playsInBackground = isOn,
+          ),
+        SwitchRow(
+          title: 'Картинка в картинке',
+          value: settings.allowsFloating,
+          onChanged: (isOn) => settings.allowsFloating = isOn,
+        ),
+        if (isPhone)
+          SwitchRow(
+            title: 'Осциллограф в сохранённом',
+            value: settings.savedWave,
+            onChanged: (isOn) => settings.savedWave = isOn,
+          ),
+      ],
+    );
+  }
 
   Widget _saved(Services services) {
     final skipped = services.fresh.skipped.length;

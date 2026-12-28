@@ -53,7 +53,9 @@ class VideoMenu extends StatelessWidget {
       item(Icons.playlist_add, 'Добавить в очередь', () {
         if (!services.playback.enqueue(video)) services.toasts.show('Очередь заполнена');
       }),
-      if (saves.isSaved(video.id) || playlistId == 'WL')
+      if (services.isDesk)
+        ...[]
+      else if (saves.isSaved(video.id) || playlistId == 'WL')
         item(
           Icons.bookmark_remove_outlined,
           'Удалить из сохранённого',

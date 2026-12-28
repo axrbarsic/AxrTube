@@ -47,19 +47,6 @@ final class PlayerBridge {
     }
 }
 
-extension EmbeddedSource {
-    init?(_ words: Words) {
-        guard let id = words.text("id"), let url = words.text("url").flatMap(URL.init(string:)) else { return nil }
-        self.init(
-            id: id, url: url, sound: words.text("sound").flatMap(URL.init(string:)), agent: words.text("agent") ?? "",
-            isHLS: words.text("mime") != nil || words.isOn("hls"), keeps: words.isOn("keep"), isOffline: words.isOn("offline"),
-            title: words.text("title") ?? "", channel: words.text("artist") ?? "",
-            artwork: words.text("artwork").flatMap(URL.init(string:)),
-            start: (words.number("start") ?? 0) / 1000, duration: (words.number("duration") ?? 0) / 1000
-        )
-    }
-}
-
 /// Место, где Flutter показывает видео.
 private final class PictureFactory: NSObject, FlutterPlatformViewFactory {
     private let player: EmbeddedPlayer

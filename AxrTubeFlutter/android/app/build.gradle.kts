@@ -24,6 +24,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // Готовые движки приезжают сразу под все процессоры, а файл собирается под один: чужое только раздувало бы его.
+    packaging {
+        val target = when (project.findProperty("target-platform")) {
+            "android-arm" -> "armeabi-v7a"
+            "android-arm64" -> "arm64-v8a"
+            else -> null
+        }
+        // Библиотеки внутри файла сжаты: вдвое меньше качать.
+        jniLibs.useLegacyPackaging = true
+        if (target != null) {
+            jniLibs.excludes += (setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") - target).map { "lib/$it/**" }
+        }
+    }
+
     buildTypes {
         release {
             // Проба ставится только на свой телефон, поэтому хватает отладочной подписи.
@@ -70,5 +84,9 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     // Звук DTS и TrueHD: сами телефоны и телевизоры его чаще всего не умеют. Лицензия GPL-3.0, как и у нас.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+    // Торренты, лицензия MIT. Нужны только телефону, а телефоны все на arm64.
+    val torrents = "2.1.0-39"
+    implementation("org.libtorrent4j:libtorrent4j:$torrents")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:$torrents")
     testImplementation("junit:junit:4.13.2")
 }

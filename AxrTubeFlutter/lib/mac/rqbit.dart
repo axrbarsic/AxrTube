@@ -3,19 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
-
 import '../core/json.dart';
 import '../core/saved_map.dart';
 import '../journal/journal.dart';
+import '../torrents/torrent.dart';
+import '../torrents/torrents.dart';
 import '../youtube/errors.dart';
-import 'film_bytes.dart';
-import 'torrent.dart';
 
 /// Торренты качает отдельная программа rqbit, она лежит внутри приложения. Слушает она только этот компьютер
 /// и только с паролем, который каждый запуск новый.
-class Torrents extends ChangeNotifier {
-  Torrents(this._tool, this._films, this._state, this._memory, {this.onStart});
+class Rqbit extends Torrents {
+  Rqbit(this._tool, this._films, this._state, this._memory, {this.onStart});
 
   static const _log = AppLog('Torrents');
   static const _patience = Duration(seconds: 20), _search = Duration(minutes: 3);
@@ -29,7 +27,7 @@ class Torrents extends ChangeNotifier {
   final Directory _films, _state;
   final SavedMap _memory;
   final _client = HttpClient();
-  final _known = <int, Torrent>{};
+  final _known = <String, Torrent>{};
   late final String _pass = () {
     final chance = Random.secure();
     return [for (var part = 0; part < 4; part++) chance.nextInt(1 << 32).toRadixString(16)].join();
@@ -40,8 +38,10 @@ class Torrents extends ChangeNotifier {
   int _port = 0;
   bool _isAsking = false, _isClosed = false;
 
-  List<Torrent> get all => _known.values.toList()..sort((one, other) => other.id.compareTo(one.id));
+  @override
+  List<Torrent> get all => _known.values.toList()..sort((one, other) => other.order.compareTo(one.order));
 
+  @override
   Future<void> start() async {
     if (!_tool.existsSync()) return _log.error('движка торрентов в приложении нет');
     await _stopOld();
@@ -131,13 +131,13 @@ class Torrents extends ChangeNotifier {
     );
   }
 
-  /// Ссылка magnet или содержимое файла .torrent. Скачиваться сразу начнёт только то, что смотрят.
+  @override
   Future<Torrent> add(List<int> what) async {
     await _wake();
     final answer = await _ask('POST', _link('/torrents', {'overwrite': 'true'}), body: what, patience: _search);
-    final id = answer['id'].integer;
-    if (id == null) throw const Unavailable('Эту раздачу открыть не удалось');
-    final torrent = _known[id] = Torrent.read(id, answer['details'], answer['output_folder'].string);
+    final torrent = Torrent.read(answer['details'], order: answer['id'].integer ?? 0);
+    if (torrent.id.isEmpty) throw const Unavailable('Эту раздачу открыть не удалось');
+    _known[torrent.id] = torrent;
     if (torrent.films.isEmpty) {
       await remove(torrent, withFiles: true);
       throw const Unavailable('В этой раздаче нет фильма');
@@ -159,7 +159,7 @@ class Torrents extends ChangeNotifier {
     throw const Unavailable('Движок торрентов не запустился. Откройте AxrTube заново');
   }
 
-  /// Качаем только выбранное: остальные серии подождут, пока их не попросят.
+  @override
   Future<void> choose(Torrent torrent, Set<int> files) => _ask(
     'POST',
     _link('/torrents/${torrent.id}/update_only_files'),
@@ -167,30 +167,37 @@ class Torrents extends ChangeNotifier {
     isJson: true,
   );
 
+  @override
   Future<void> resume(Torrent torrent) async {
     if (!torrent.isLive) await _ask('POST', _link('/torrents/${torrent.id}/start')).catchError((_) => const Json(null));
   }
 
+  @override
   Future<void> pause(Torrent torrent) => _ask('POST', _link('/torrents/${torrent.id}/pause'));
 
+  @override
   Future<void> remove(Torrent torrent, {required bool withFiles}) async {
     await _ask('POST', _link('/torrents/${torrent.id}/${withFiles ? 'delete' : 'forget'}'));
     _known.remove(torrent.id);
     notifyListeners();
   }
 
-  FilmBytes bytes(Torrent torrent, TorrentFile file) =>
-      TorrentFilm(_link('/torrents/${torrent.id}/stream/${file.index}'), file.size, _header);
+  @override
+  Uri locate(Uri address) {
+    if (!address.isScheme(Torrents.scheme)) return address;
+    final [torrent, file] = address.path.split('/');
+    return _link('/torrents/$torrent/stream/$file').replace(userInfo: 'axr:$_pass');
+  }
 
   Future<void> refresh() async {
     if (_isAsking || _process == null) return;
     _isAsking = true;
     try {
       final list = (await _ask('GET', _link('/torrents')))['torrents'].list;
-      final ids = {for (final one in list) ?one['id'].integer};
-      _known.removeWhere((id, _) => !ids.contains(id));
-      for (final id in ids) {
-        final torrent = _known[id] ??= Torrent.read(id, await _ask('GET', _link('/torrents/$id')), null);
+      final ids = {for (final one in list) ?one['info_hash'].string: one['id'].integer ?? 0};
+      _known.removeWhere((id, _) => !ids.containsKey(id));
+      for (final MapEntry(key: id, value: order) in ids.entries) {
+        final torrent = _known[id] ??= Torrent.read(await _ask('GET', _link('/torrents/$id')), order: order);
         _update(torrent, await _ask('GET', _link('/torrents/$id/stats/v1')));
       }
       notifyListeners();
