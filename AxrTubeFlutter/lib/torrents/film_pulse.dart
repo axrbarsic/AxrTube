@@ -40,6 +40,27 @@ class FilmPulse {
 
   bool get isWhole => part >= 1;
 
+  /// Пульс с другого устройства. Скорость там уже посчитана, поэтому счётчика [got] в рассказе нет.
+  static FilmPulse? read(Object? map) {
+    final news = Json(map);
+    final part = news['part'].number, size = news['size'].integer;
+    if (part == null || size == null) return null;
+    final speed = news['speed'].number ?? 0;
+    return FilmPulse(speed: speed.toDouble(), part: part.toDouble(), size: size).told(news);
+  }
+
+  Map<String, Object?> toMap({required double speed}) => {
+    'peers': peers,
+    'tries': tries,
+    'speed': speed.round(),
+    'part': part,
+    'size': size,
+    'piece': piece,
+    'have': [for (final mark in have) mark ? '1' : '0'].join(),
+    'loading': {for (final MapEntry(:key, :value) in loading.entries) '$key': (value * 100).round() / 100},
+    'reading': reading,
+  };
+
   /// Подробности от движка, который умеет их рассказывать.
   FilmPulse told(Json news) => FilmPulse(
     peers: news['peers'].integer ?? peers,

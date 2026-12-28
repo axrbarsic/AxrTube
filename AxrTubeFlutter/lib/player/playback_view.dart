@@ -36,9 +36,12 @@ extension PlaybackView on Playback {
     return left.isNegative ? Duration.zero : left;
   }
 
+  /// Играет AxrTube на телевизоре: адрес у телефона условный, а качает телевизор.
+  bool get _isOnTv => state.value.receiver?.isApp ?? false;
+
   /// Сеть до конца ролика больше не понадобится.
   bool get isFullyLoaded =>
-      (source?.url.isScheme('file') ?? false) ||
+      !_isOnTv && (source?.url.isScheme('file') ?? false) ||
       state.value.isWhole ||
       length > Duration.zero && state.value.buffered >= length - const Duration(milliseconds: 500);
 
@@ -53,7 +56,7 @@ extension PlaybackView on Playback {
 
   /// Ролик играет из сети и вот-вот останется без запаса: закачкам пора уступить ему канал.
   bool get needsNetwork {
-    if (current == null || problem != null || isFullyLoaded || source?.info.isLive == true) return false;
+    if (current == null || problem != null || _isOnTv || isFullyLoaded || source?.info.isLive == true) return false;
     // Открывающемуся ролику сеть нужнее всего: запаса у него ещё нет совсем.
     if (isOpening || state.value.isLoading) return true;
     return state.value.isPlaying && source != null && supply < const Duration(seconds: 15);

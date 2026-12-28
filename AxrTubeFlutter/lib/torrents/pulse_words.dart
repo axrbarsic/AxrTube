@@ -5,8 +5,15 @@ import 'film_pulse.dart';
 /// Пульс фильма простыми словами.
 abstract final class PulseWords {
   /// Что происходит прямо сейчас. Пока ждём, видно, чего именно.
-  static String now(FilmPulse? pulse, {required bool isWaiting, required double speed, required Duration supply}) {
-    if (pulse == null) return 'Спрашиваю движок…';
+  static String now(
+    FilmPulse? pulse, {
+    required bool isWaiting,
+    required double speed,
+    required Duration supply,
+    bool isFar = false,
+  }) {
+    if (pulse == null) return isFar ? 'Спрашиваю телевизор…' : 'Спрашиваю движок…';
+    if (pulse.isWhole && isFar) return isWaiting ? 'Открываю на телевизоре' : 'Фильм целиком на телевизоре';
     if (pulse.isWhole) return isWaiting ? 'Открываю с телефона' : 'Фильм целиком на телефоне';
     if (isWaiting) return _waiting(pulse, speed);
     if (pulse.peers == 0) return pulse.tries > 0 ? 'Дозваниваюсь до раздающих: ${pulse.tries}' : 'Ищу раздающих';

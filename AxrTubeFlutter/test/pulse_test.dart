@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
@@ -6,13 +7,16 @@ import 'package:axrtube/core/json.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/playback_view.dart';
 import 'package:axrtube/player/player.dart';
+import 'package:axrtube/player/receiver.dart';
 import 'package:axrtube/storage/room_use.dart';
 import 'package:axrtube/torrents/film_pulse.dart';
 import 'package:axrtube/torrents/piece_map.dart';
 import 'package:axrtube/torrents/pulse_panel.dart';
+import 'package:axrtube/torrents/pulse_watch.dart';
 import 'package:axrtube/torrents/pulse_words.dart';
 import 'package:axrtube/torrents/torrent.dart';
 import 'package:axrtube/torrents/torrents.dart';
+import 'package:axrtube/tv/air.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +105,22 @@ void main() {
     expect(told(from: 60, to: 75).ahead, 5 * (8 << 20));
     expect(told(from: 0, to: 60).ahead, 0);
     expect(told(from: 0, to: 60).wanted?.index, 70);
+  });
+
+  test('рассказ о раздаче помещается в посылку Bluetooth и читается обратно', () {
+    final big = const FilmPulse(size: 9, part: 0.5).told(
+      Json({
+        'piece': 4,
+        'have': [for (var i = 0; i < 6000; i++) i % 7 == 0 ? '0' : '1'].join(),
+        'reading': 3,
+      }),
+    );
+    final sent = jsonEncode(big.toMap(speed: 5));
+    expect(Parcel.wrap(sent).length, lessThan(1000));
+    final again = FilmPulse.read(jsonDecode(sent))!;
+    expect(again.have, big.have);
+    expect((again.reading, again.speed, again.got), (3, 5.0, null));
+    expect(FilmPulse.read({'peers': 1}), isNull);
   });
 
   test('тысячи мелких кусков складываются в клетки, пальцем попадаем в нужную', () {
@@ -201,6 +221,52 @@ void main() {
       final asked = torrents.asked;
       await tester.pump(const Duration(seconds: 3));
       expect(torrents.asked, asked);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('фильм идёт на телевизоре: панель та же, данные его, а полоса не врёт', (tester) async {
+      // Часы проверки, а не настоящие: между ответами телевизора проходит полторы секунды.
+      services.pulse = PulseWatch(torrents, services.playback, services.cinema, now: tester.binding.clock.now);
+      await start(tester);
+      unawaited(services.films!.play(torrents.torrent, torrents.torrent.films[2]));
+      await tester.pump(const Duration(milliseconds: 400));
+      final id = services.playback.current!.id, asked = <int>[];
+      FilmPulse? far = told(from: 70, to: 90, reading: 72, loading: {'90': 0.5});
+      services.pulse!
+        ..isFarFilm = ((_) => true)
+        ..askFar = () async {
+          asked.add(1);
+          // Туда и обратно тем же путём, что и между устройствами.
+          return FilmPulse.read(jsonDecode(jsonEncode(far?.toMap(speed: 3000000))));
+        };
+      player.say(
+        PlayerState(
+          videoId: id,
+          isPlaying: true,
+          position: const Duration(minutes: 24),
+          buffered: const Duration(minutes: 25),
+          duration: const Duration(minutes: 49),
+          receiver: const Receiver(ReceiverStage.playing, '', isApp: true),
+        ),
+      );
+      final own = torrents.asked;
+      for (var step = 0; step < 12; step++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Можно смотреть, качаю наперёд'), findsOneWidget);
+      expect(find.text('раздающих'), findsOneWidget);
+      expect(find.byType(PieceMap), findsOneWidget);
+      expect(torrents.asked, own, reason: 'движок телефона тут ни при чём');
+      expect(asked.length, lessThan(6), reason: 'Bluetooth не забиваем');
+      expect(services.playback.isFullyLoaded, isFalse);
+      expect(services.playback.needsNetwork, isFalse);
+      await shoot(tester, 'pulse-tv');
+      far = null;
+      for (var step = 0; step < 14; step++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Спрашиваю телевизор…'), findsOneWidget);
+      await services.playback.close();
       await tester.pumpWidget(const SizedBox());
     });
 

@@ -14,23 +14,40 @@ class PulseWatch extends ChangeNotifier {
 
   static const _every = Duration(milliseconds: 500);
 
+  /// По Bluetooth чаще незачем: там идут ещё и команды пульта.
+  static const farEvery = Duration(milliseconds: 1500);
+  static const _farPatience = 3;
+
   final Torrents _torrents;
   final Playback _playback;
   final Cinema _cinema;
   final DateTime Function() _now;
+
+  /// Раздачу качает телевизор: спрашиваем его. `null` — он качать не умеет или не отозвался.
+  Future<FilmPulse?> Function()? askFar;
+
+  /// Возьмёт ли телевизор этот фильм из раздачи сам.
+  bool Function(String id) isFarFilm = (_) => false;
 
   final traffic = Traffic();
 
   /// Когда пришёл каждый кусок: свежий на карте вспыхивает.
   final arrived = <int, DateTime>{};
   FilmPulse? pulse;
-  DateTime? _waiting, _asked;
+  DateTime? _waiting, _asked, _farAsked;
   String? _id;
+  int _misses = 0;
   Timer? _timer;
-  bool _isAsking = false, _isClosed = false;
+  bool _isAsking = false, _isClosed = false, _wasFar = false;
 
   /// Фильм идёт из раздачи, и показывать есть что.
   bool get isOn => _address != null && _playback.state.value.receiver == null;
+
+  /// Фильм из раздачи идёт на телевизоре, и качает его он.
+  bool get isFar {
+    final id = _playback.current?.id;
+    return askFar != null && id != null && (_playback.state.value.receiver?.isApp ?? false) && isFarFilm(id);
+  }
 
   bool get isWaiting => _playback.isOpening || _playback.state.value.isLoading;
 
@@ -71,23 +88,46 @@ class PulseWatch extends ChangeNotifier {
 
   Future<void> beat() async {
     final address = _address, id = _playback.current?.id;
-    if (_id != id) {
+    final isFar = this.isFar;
+    if (_id != id || _wasFar != isFar) {
       _id = id;
+      _wasFar = isFar;
       pulse = null;
       _asked = null;
       arrived.clear();
     }
-    _waiting = isWaiting && isOn ? _waiting ?? _now() : null;
-    if (address == null || _isAsking) return;
+    _waiting = isWaiting && (isOn || isFar) ? _waiting ?? _now() : null;
+    if (!isFar && address == null || _isAsking) return;
+    if (isFar && _farAsked != null && _now().difference(_farAsked!) < farEvery) return _flow();
+    _farAsked = isFar ? _now() : null;
     _isAsking = true;
     try {
-      final fresh = await _torrents.pulse(address.$1, address.$2);
-      if (_isClosed || _id != id || fresh == null) return;
+      final fresh = isFar ? await askFar!() : await _torrents.pulse(address!.$1, address.$2);
+      if (_isClosed || _id != id || _wasFar != isFar) return;
+      if (fresh == null) return isFar ? _missed() : null;
+      _misses = 0;
       _take(fresh);
       notifyListeners();
     } finally {
       _isAsking = false;
     }
+  }
+
+  /// Между ответами телевизора закачка продолжается с прежней скоростью: иначе график рвался бы.
+  void _flow() {
+    if (pulse case final last?) {
+      final now = _now();
+      traffic.add((last.speed * now.difference(_asked ?? now).inMilliseconds / 1000).round(), now);
+      _asked = now;
+    }
+    notifyListeners();
+  }
+
+  /// Один потерянный ответ не беда, а давно устаревшее показывать нельзя.
+  void _missed() {
+    if (++_misses < _farPatience) return;
+    pulse = null;
+    notifyListeners();
   }
 
   void _take(FilmPulse fresh) {

@@ -50,7 +50,13 @@ class _PulsePanelState extends State<PulsePanel> {
                 children: [
                   Expanded(
                     child: Text(
-                      PulseWords.now(pulse, isWaiting: isWaiting, speed: watch.speed, supply: watch.supply),
+                      PulseWords.now(
+                        pulse,
+                        isWaiting: isWaiting,
+                        speed: watch.speed,
+                        supply: watch.supply,
+                        isFar: watch.isFar,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.primary),

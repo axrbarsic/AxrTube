@@ -47,6 +47,7 @@ class TvHost {
   Future<Object?> obey(Object? order) async {
     if (order is! Map<String, Object?>) return null;
     final hand = order['hand'] as String? ?? '', what = order['do'];
+    if (what == 'pulse') return {'pulse': await pulse()};
     if (what != 'look') {
       // Прежние версии приложения пульт не просят, а сразу присылают ролик.
       if (what == 'take' ||
@@ -154,6 +155,9 @@ class TvHost {
 
   /// Чего ждёт фильм из раздачи: телефон покажет это у себя.
   String? Function() says = () => null;
+
+  /// Как качается раздача: телефон рисует ту же панель, что и у себя.
+  Future<Map<String, Object?>?> Function() pulse = () async => null;
 
   TvNews get news {
     final state = _playback.state.value, video = _playback.current, isOwn = state.videoId == video?.id;

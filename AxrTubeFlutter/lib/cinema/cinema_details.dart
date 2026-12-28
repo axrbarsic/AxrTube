@@ -45,7 +45,7 @@ class CinemaDetails extends StatelessWidget {
                 : 'Телевизор читает фильм отсюда. Экран можно погасить.',
             style: TextStyle(fontSize: 14, color: look.secondary),
           ),
-          if (pulse case final pulse? when pulse.isOn) PulsePanel(watch: pulse, playback: playback),
+          if (pulse case final pulse? when pulse.isOn || pulse.isFar) PulsePanel(watch: pulse, playback: playback),
           if (sounds.isNotEmpty && !sounds.any((sound) => sound.isSelected)) ...[
             const SizedBox(height: 16),
             Text(

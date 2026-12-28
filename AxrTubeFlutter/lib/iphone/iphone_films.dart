@@ -4,10 +4,12 @@ import 'dart:io';
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
 import '../neighbours/beacon.dart';
+import '../torrents/film_pulse.dart';
 import '../torrents/rqbit.dart';
 import '../torrents/torrent.dart';
 import '../torrents/torrents.dart';
 import '../tv/film_lend.dart';
+import '../tv/tv_link.dart';
 import '../tv/tv_ticket.dart';
 import '../youtube/errors.dart';
 import 'iphone_link.dart';
@@ -49,6 +51,12 @@ extension IphoneFilms on Services {
         unawaited(link.leave());
       },
     );
+    pulse!
+      ..isFarFilm = ((id) => tvTakes(id))
+      ..askFar = () async => switch (await tellTv(const {'do': 'pulse'})) {
+        {'pulse': final Object told} => FilmPulse.read(told),
+        _ => null,
+      };
     final lend = tv.lendFilm!;
     tv.lendFilm = (id, ask) => tvTakes(id) ? _ticket(id) : lend(id, ask);
   }

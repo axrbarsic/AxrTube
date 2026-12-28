@@ -106,6 +106,16 @@ void main() {
     expect(torrents.asked.length, 1);
   });
 
+  test('о раздаче телевизор рассказывает любому своему телефону и пульт при этом не отдаёт', () async {
+    final tv = await home(), host = TvHost(tv.services.playback, cinema: tv.services.cinema);
+    expect(await host.obey({'do': 'pulse', 'hand': 'гость'}), {'pulse': null});
+    host.pulse = () async => {'part': 0.5, 'size': 9};
+    expect(await host.obey({'do': 'pulse', 'hand': 'гость'}), {
+      'pulse': {'part': 0.5, 'size': 9},
+    });
+    expect((await host.obey({'do': 'look', 'hand': 'гость'}))! as Map, containsPair('whose', 'none'));
+  });
+
   test('записку с чужим ключом телевизор не берёт', () async {
     final tv = await home();
     final stranger = Cinema(

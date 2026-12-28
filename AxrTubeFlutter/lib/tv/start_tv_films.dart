@@ -17,5 +17,11 @@ extension StartTvFilms on Services {
     tvHost.says = () => watch.isOn && watch.isWaiting && playback.problem == null
         ? PulseWords.now(watch.pulse, isWaiting: true, speed: watch.speed, supply: watch.supply)
         : null;
+    tvHost.pulse = () async {
+      // Пока фильм идёт без задержек, на телевизоре за пульсом никто не следит.
+      if (!watch.isOn) return null;
+      await watch.beat();
+      return watch.pulse?.toMap(speed: watch.speed);
+    };
   }
 }
