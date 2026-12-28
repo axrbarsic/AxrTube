@@ -149,16 +149,7 @@ public final class FilmPlayer: NSObject {
     private func release() {
         guard let old = player else { return }
         player = nil
-        old.delegate = nil
-        // Остановка ждёт сеть, а торрент может молчать: экран при этом замирать не должен.
-        old.drawable = nil
-        let held = Held(old)
-        DispatchQueue.global(qos: .utility).async { held.player.stop() }
-    }
-
-    private struct Held: @unchecked Sendable {
-        let player: VLCMediaPlayer
-        init(_ player: VLCMediaPlayer) { self.player = player }
+        FilmFarewell.bid(old)
     }
 
     /// За свёрнутым приложением идёт только звук: рисовать система там не даёт, а батарею это бережёт.
@@ -181,9 +172,10 @@ public final class FilmPlayer: NSObject {
             if isWanted { fail() }
             return
         }
-        let broken = player
+        // Сам плеер просьбе не отдаём: удаляться в главном потоке ему нельзя.
+        let broken = player.map(ObjectIdentifier.init)
         DispatchQueue.main.asyncAfter(deadline: .now() + Double(breaks)) { [weak self] in
-            guard let self, isBroken, isWanted, player === broken, broken != nil else { return }
+            guard let self, isBroken, isWanted, broken != nil, player.map(ObjectIdentifier.init) == broken else { return }
             restart(at: place)
         }
     }

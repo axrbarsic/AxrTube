@@ -153,6 +153,7 @@ class _MacPlayerScreenState extends State<MacPlayerScreen> {
       child: child,
     ),
     child: Stage(
+      pulse: _services.pulse,
       playback: _playback,
       hands: _hands,
       actions: _actions,
@@ -196,7 +197,7 @@ class _MacPlayerScreenState extends State<MacPlayerScreen> {
       Positioned.fill(
         top: height,
         child: _playback.isFilm
-            ? CinemaDetails(playback: _playback)
+            ? CinemaDetails(playback: _playback, pulse: _services.pulse)
             : WatchDetails(
                 model: _model,
                 onDescription: () => _show(_Side.description),

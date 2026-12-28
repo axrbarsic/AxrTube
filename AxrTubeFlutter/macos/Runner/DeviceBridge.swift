@@ -19,6 +19,7 @@ final class DeviceBridge {
         case "freeSpace":
             let values = try? Self.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             result(Int(values?.volumeAvailableCapacityForImportantUsage ?? 0))
+        case "footprint": result(nil)
         case "readSecret": result(Secrets.read(text ?? ""))
         case "writeSecret":
             Secrets.write(words["name"] as? String ?? "", words["value"] as? String)

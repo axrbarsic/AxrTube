@@ -1,10 +1,40 @@
+diff -ruN rq-a/src/api.rs rq-b/src/api.rs
+--- rq-a/src/api.rs	2026-12-27 23:26:57
++++ rq-b/src/api.rs	2026-12-27 23:36:46
+@@ -498,6 +498,19 @@
+         Ok(mgr.stats())
+     }
+ 
++    pub fn api_sweep(&self, idx: TorrentIdOrHash) -> Result<u64> {
++        let mgr = self.mgr_handle(idx)?;
++        Ok(tokio::task::block_in_place(|| mgr.trim(0))?)
++    }
++
++    pub fn api_pulse(
++        &self,
++        idx: TorrentIdOrHash,
++        file_id: usize,
++    ) -> Result<impl serde::Serialize + use<>> {
++        Ok(self.mgr_handle(idx)?.pulse(file_id)?)
++    }
++
+     pub fn api_dump_haves(&self, idx: TorrentIdOrHash) -> Result<(BF, u32)> {
+         let mgr = self.mgr_handle(idx)?;
+         mgr.with_chunk_tracker(|chunks| {
 diff -ruN rq-a/src/chunk_tracker.rs rq-b/src/chunk_tracker.rs
---- rq-a/src/chunk_tracker.rs	2026-12-27 23:07:28
-+++ rq-b/src/chunk_tracker.rs	2026-12-27 23:07:28
-@@ -286,6 +286,18 @@
+--- rq-a/src/chunk_tracker.rs	2026-12-27 23:26:57
++++ rq-b/src/chunk_tracker.rs	2026-12-27 23:27:21
+@@ -286,6 +286,25 @@
          }
      }
  
++    /// AxrTube: how much of the piece has arrived.
++    pub(crate) fn part_of(&self, piece: ValidPieceIndex) -> f32 {
++        self.chunk_status
++            .get(self.lengths.chunk_range(piece))
++            .map_or(0.0, |s| s.count_ones() as f32 / s.len().max(1) as f32)
++    }
++
 +    /// AxrTube: these pieces are about to be erased from disk.
 +    pub(crate) fn forget_pieces(&mut self, pieces: &[ValidPieceIndex], file_infos: &FileInfos) {
 +        for piece in pieces {
@@ -20,13 +50,69 @@ diff -ruN rq-a/src/chunk_tracker.rs rq-b/src/chunk_tracker.rs
      pub fn is_chunk_ready_to_upload(&self, chunk: &ChunkInfo) -> bool {
          self.have
              .as_slice()
+diff -ruN rq-a/src/http_api/handlers/mod.rs rq-b/src/http_api/handlers/mod.rs
+--- rq-a/src/http_api/handlers/mod.rs	2026-12-27 23:26:57
++++ rq-b/src/http_api/handlers/mod.rs	2026-12-27 23:36:46
+@@ -86,6 +86,8 @@
+         .route("/torrents", get(torrents::h_torrents_list))
+         .route("/torrents/{id}", get(torrents::h_torrent_details))
+         .route("/torrents/{id}/haves", get(torrents::h_torrent_haves))
++        .route("/torrents/{id}/pulse/{file_id}", get(torrents::h_torrent_pulse))
++        .route("/torrents/{id}/sweep", post(torrents::h_torrent_sweep))
+         .route("/torrents/{id}/metadata", get(torrents::h_metadata))
+         .route("/torrents/{id}/stats", get(torrents::h_torrent_stats_v0))
+         .route("/torrents/{id}/stats/v1", get(torrents::h_torrent_stats_v1))
+diff -ruN rq-a/src/http_api/handlers/torrents.rs rq-b/src/http_api/handlers/torrents.rs
+--- rq-a/src/http_api/handlers/torrents.rs	2026-12-27 23:26:57
++++ rq-b/src/http_api/handlers/torrents.rs	2026-12-27 23:36:46
+@@ -86,6 +86,22 @@
+     state.api.api_torrent_details(idx).map(axum::Json)
+ }
+ 
++/// AxrTube: see pulse.rs
++pub async fn h_torrent_pulse(
++    State(state): State<ApiState>,
++    Path((idx, file_id)): Path<(TorrentIdOrHash, usize)>,
++) -> Result<impl IntoResponse> {
++    state.api.api_pulse(idx, file_id).map(axum::Json)
++}
++
++/// AxrTube: erase what was only watched and is not needed right now.
++pub async fn h_torrent_sweep(
++    State(state): State<ApiState>,
++    Path(idx): Path<TorrentIdOrHash>,
++) -> Result<impl IntoResponse> {
++    state.api.api_sweep(idx).map(axum::Json)
++}
++
+ pub async fn h_torrent_haves(
+     State(state): State<ApiState>,
+     Path(idx): Path<TorrentIdOrHash>,
+diff -ruN rq-a/src/lib.rs rq-b/src/lib.rs
+--- rq-a/src/lib.rs	2026-12-27 23:26:57
++++ rq-b/src/lib.rs	2026-12-27 23:31:13
+@@ -97,8 +97,8 @@
+ };
+ pub use stream_connect::ConnectionOptions;
+ pub use torrent_state::{
+-    ManagedTorrent, ManagedTorrentShared, ManagedTorrentState, TorrentMetadata, TorrentStats,
+-    TorrentStatsState,
++    ManagedTorrent, ManagedTorrentShared, ManagedTorrentState, STREAM_AHEAD, TorrentMetadata,
++    TorrentStats, TorrentStatsState,
+ };
+ pub use type_aliases::FileInfos;
+ 
 diff -ruN rq-a/src/piece_tracker.rs rq-b/src/piece_tracker.rs
---- rq-a/src/piece_tracker.rs	2026-12-27 23:07:28
-+++ rq-b/src/piece_tracker.rs	2026-12-27 23:07:28
-@@ -97,6 +97,10 @@
+--- rq-a/src/piece_tracker.rs	2026-12-27 23:26:57
++++ rq-b/src/piece_tracker.rs	2026-12-27 23:27:21
+@@ -97,6 +97,14 @@
          &self.chunks
      }
  
++    pub(crate) fn inflight_pieces(&self) -> impl Iterator<Item = ValidPieceIndex> + '_ {
++        self.inflight.keys().copied()
++    }
++
 +    pub(crate) fn chunks_mut(&mut self) -> &mut ChunkTracker {
 +        &mut self.chunks
 +    }
@@ -35,8 +121,8 @@ diff -ruN rq-a/src/piece_tracker.rs rq-b/src/piece_tracker.rs
      ///
      /// This is used when pausing a torrent - any pieces that were being downloaded
 diff -ruN rq-a/src/storage/filesystem/fs.rs rq-b/src/storage/filesystem/fs.rs
---- rq-a/src/storage/filesystem/fs.rs	2026-12-27 23:07:28
-+++ rq-b/src/storage/filesystem/fs.rs	2026-12-27 23:07:28
+--- rq-a/src/storage/filesystem/fs.rs	2026-12-27 23:26:57
++++ rq-b/src/storage/filesystem/fs.rs	2026-12-27 23:26:57
 @@ -87,6 +87,32 @@
          return of.lock_read()?.pwrite_all_vectored(offset, bufs);
      }
@@ -71,8 +157,8 @@ diff -ruN rq-a/src/storage/filesystem/fs.rs rq-b/src/storage/filesystem/fs.rs
          Ok(std::fs::remove_file(self.output_folder.join(filename))?)
      }
 diff -ruN rq-a/src/storage/mod.rs rq-b/src/storage/mod.rs
---- rq-a/src/storage/mod.rs	2026-12-27 23:07:28
-+++ rq-b/src/storage/mod.rs	2026-12-27 23:07:28
+--- rq-a/src/storage/mod.rs	2026-12-27 23:26:57
++++ rq-b/src/storage/mod.rs	2026-12-27 23:26:57
 @@ -175,6 +175,11 @@
      /// This is used to make the underlying object useless when e.g. pausing the torrent.
      fn take(&self) -> anyhow::Result<Box<dyn TorrentStorage>>;
@@ -97,8 +183,8 @@ diff -ruN rq-a/src/storage/mod.rs rq-b/src/storage/mod.rs
          (**self).pread_exact(file_id, offset, buf)
      }
 diff -ruN rq-a/src/torrent_state/live/mod.rs rq-b/src/torrent_state/live/mod.rs
---- rq-a/src/torrent_state/live/mod.rs	2026-12-27 23:07:28
-+++ rq-b/src/torrent_state/live/mod.rs	2026-12-27 23:09:07
+--- rq-a/src/torrent_state/live/mod.rs	2026-12-27 23:26:57
++++ rq-b/src/torrent_state/live/mod.rs	2026-12-27 23:26:57
 @@ -198,7 +198,7 @@
      peer_queue_tx: UnboundedSender<SocketAddr>,
  
@@ -180,17 +266,28 @@ diff -ruN rq-a/src/torrent_state/live/mod.rs rq-b/src/torrent_state/live/mod.rs
                  }
              }
 diff -ruN rq-a/src/torrent_state/mod.rs rq-b/src/torrent_state/mod.rs
---- rq-a/src/torrent_state/mod.rs	2026-12-27 23:07:28
-+++ rq-b/src/torrent_state/mod.rs	2026-12-27 23:08:42
-@@ -3,6 +3,7 @@
+--- rq-a/src/torrent_state/mod.rs	2026-12-27 23:26:57
++++ rq-b/src/torrent_state/mod.rs	2026-12-27 23:31:13
+@@ -2,7 +2,9 @@
+ pub mod live;
  pub mod paused;
  pub mod stats;
++mod pulse;
  mod streaming;
 +mod trim;
  pub mod utils;
  
  use std::collections::HashSet;
-@@ -500,10 +501,43 @@
+@@ -53,7 +55,7 @@
+ 
+ use self::paused::TorrentStatePaused;
+ pub use self::stats::{TorrentStats, TorrentStatsState};
+-pub use self::streaming::FileStream;
++pub use self::streaming::{FileStream, STREAM_AHEAD};
+ 
+ // State machine transitions.
+ //
+@@ -500,10 +502,43 @@
          }
      }
  
@@ -234,9 +331,77 @@ diff -ruN rq-a/src/torrent_state/mod.rs rq-b/src/torrent_state/mod.rs
              total_bytes: self
                  .metadata
                  .load()
+diff -ruN rq-a/src/torrent_state/pulse.rs rq-b/src/torrent_state/pulse.rs
+--- rq-a/src/torrent_state/pulse.rs	1969-12-31 19:00:00
++++ rq-b/src/torrent_state/pulse.rs	2026-12-27 23:41:09
+@@ -0,0 +1,64 @@
++//! AxrTube: what is happening with one file right now, for people to look at.
++
++use std::collections::BTreeMap;
++
++use anyhow::Context;
++use serde::Serialize;
++
++use super::{ManagedTorrent, ManagedTorrentState};
++
++#[derive(Serialize, Default)]
++pub struct Pulse {
++    /// Bytes received since the torrent was started.
++    pub got: u64,
++    pub peers: usize,
++    /// Addresses we are connecting to or waiting to try.
++    pub tries: usize,
++    pub piece: u32,
++    /// One character per piece of the file: 1 - here, 0 - not.
++    pub have: String,
++    /// Pieces on their way and how much of each has arrived.
++    pub loading: BTreeMap<u32, f32>,
++    /// The piece the player is reading or waiting for.
++    pub reading: Option<u32>,
++}
++
++impl ManagedTorrent {
++    pub fn pulse(&self, file_id: usize) -> anyhow::Result<Pulse> {
++        let metadata = self.metadata.load_full().context("no metadata")?;
++        let file = metadata.file_infos.get(file_id).context("no such file")?;
++        let pieces = file.piece_range.clone();
++        let mut pulse = Pulse {
++            piece: metadata.lengths().default_piece_length(),
++            ..Default::default()
++        };
++        let place = self.with_state(|s| match s {
++            ManagedTorrentState::Paused(p) => p.streams.latest(file_id),
++            ManagedTorrentState::Live(l) => l.streams.latest(file_id),
++            _ => None,
++        });
++        pulse.reading = place
++            .map(|at| ((file.offset_in_torrent + at) / pulse.piece as u64) as u32)
++            .filter(|id| pieces.contains(id))
++            .map(|id| id - pieces.start);
++        pulse.have = self.with_chunk_tracker(|chunks| {
++            let have = chunks.get_have_pieces().as_slice();
++            pieces.clone().map(|id| if have[id as usize] { '1' } else { '0' }).collect()
++        })?;
++        if let Some(live) = self.live() {
++            let stats = live.stats_snapshot();
++            pulse.got = stats.fetched_bytes;
++            pulse.peers = stats.peer_stats.live as usize;
++            pulse.tries = (stats.peer_stats.connecting + stats.peer_stats.queued) as usize;
++            let state = live.lock_read("pulse");
++            let tracker = state.get_pieces()?;
++            pulse.loading = tracker
++                .inflight_pieces()
++                // A finished piece may still be listed for a peer that was too late with it.
++                .filter(|id| pieces.contains(&id.get()) && !tracker.chunks().is_piece_have(*id))
++                .map(|id| (id.get() - pieces.start, tracker.chunks().part_of(id)))
++                .collect();
++        }
++        Ok(pulse)
++    }
++}
 diff -ruN rq-a/src/torrent_state/stats.rs rq-b/src/torrent_state/stats.rs
---- rq-a/src/torrent_state/stats.rs	2026-12-27 23:07:28
-+++ rq-b/src/torrent_state/stats.rs	2026-12-27 23:08:42
+--- rq-a/src/torrent_state/stats.rs	2026-12-27 23:26:57
++++ rq-b/src/torrent_state/stats.rs	2026-12-27 23:26:57
 @@ -70,6 +70,8 @@
  
  #[derive(Serialize, Debug)]
@@ -255,9 +420,38 @@ diff -ruN rq-a/src/torrent_state/stats.rs rq-b/src/torrent_state/stats.rs
              file_progress: vec![],
              error: None,
 diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.rs
---- rq-a/src/torrent_state/streaming.rs	2026-12-27 23:07:28
-+++ rq-b/src/torrent_state/streaming.rs	2026-12-27 23:07:28
-@@ -55,9 +55,38 @@
+--- rq-a/src/torrent_state/streaming.rs	2026-12-27 23:26:57
++++ rq-b/src/torrent_state/streaming.rs	2026-12-27 23:31:04
+@@ -3,7 +3,7 @@
+     io::SeekFrom,
+     sync::{
+         Arc,
+-        atomic::{AtomicUsize, Ordering},
++        atomic::{AtomicU64, AtomicUsize, Ordering},
+     },
+     task::{Poll, Waker},
+     time::Instant,
+@@ -25,8 +25,8 @@
+ 
+ type StreamId = usize;
+ 
+-// 32 mb lookahead by default.
+-const PER_STREAM_BUF_DEFAULT: u64 = 32 * 1024 * 1024;
++// AxrTube: how far ahead of the viewer to fetch, 32 mb by default. The application widens it while there is room.
++pub static STREAM_AHEAD: AtomicU64 = AtomicU64::new(32 * 1024 * 1024);
+ 
+ struct StreamState {
+     file_id: usize,
+@@ -43,7 +43,7 @@
+ 
+     fn queue<'a>(&self, lengths: &'a Lengths) -> impl Iterator<Item = ValidPieceIndex> + use<'a> {
+         let start = self.file_abs_offset + self.position;
+-        let end = (start + PER_STREAM_BUF_DEFAULT).min(self.file_abs_offset + self.file_len);
++        let end = (start + STREAM_AHEAD.load(Ordering::Relaxed)).min(self.file_abs_offset + self.file_len);
+         let dpl = lengths.default_piece_length();
+         let start_id = (start / dpl as u64).try_into().unwrap();
+         let end_id = end.div_ceil(dpl as u64).try_into().unwrap();
+@@ -55,9 +55,47 @@
  pub(crate) struct TorrentStreams {
      next_stream_id: AtomicUsize,
      streams: DashMap<StreamId, StreamState>,
@@ -283,6 +477,15 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
 +            .is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(30))
 +    }
 +
++    /// Where the newest reader of the file is.
++    pub(crate) fn latest(&self, file_id: usize) -> Option<u64> {
++        self.streams
++            .iter()
++            .filter(|s| s.file_id == file_id)
++            .max_by_key(|s| *s.key())
++            .map(|s| s.position)
++    }
++
 +    pub(crate) fn watched(&self) -> Vec<Watched> {
 +        self.streams
 +            .iter()
@@ -296,7 +499,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
      fn next_id(&self) -> usize {
          self.next_stream_id.fetch_add(1, Ordering::Relaxed)
      }
-@@ -122,6 +151,7 @@
+@@ -122,6 +160,7 @@
  
      fn drop_stream(&self, stream_id: StreamId) -> Option<StreamState> {
          debug!(stream_id, "dropping stream");
@@ -304,7 +507,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          self.streams.remove(&stream_id).map(|s| s.1)
      }
  
-@@ -263,6 +293,7 @@
+@@ -263,6 +302,7 @@
          }
  
          self.as_mut().set_position(map_io_err!(new_pos.try_into())?);
@@ -312,7 +515,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          debug!(stream_id = self.stream_id, position = self.position, "seek");
          Ok(())
      }
-@@ -323,6 +354,13 @@
+@@ -323,6 +363,13 @@
          true
      }
  
@@ -326,7 +529,7 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
      fn is_file_finished(&self, file_id: usize) -> bool {
          let metadata = self.metadata.load();
          let metadata = match metadata.as_ref() {
-@@ -373,6 +411,8 @@
+@@ -373,6 +420,8 @@
              },
          );
  
@@ -337,8 +540,8 @@ diff -ruN rq-a/src/torrent_state/streaming.rs rq-b/src/torrent_state/streaming.r
          Ok(s)
 diff -ruN rq-a/src/torrent_state/trim.rs rq-b/src/torrent_state/trim.rs
 --- rq-a/src/torrent_state/trim.rs	1969-12-31 19:00:00
-+++ rq-b/src/torrent_state/trim.rs	2026-12-27 23:07:28
-@@ -0,0 +1,103 @@
++++ rq-b/src/torrent_state/trim.rs	2026-12-27 23:41:09
+@@ -0,0 +1,108 @@
 +//! AxrTube: watching without downloading. Pieces of files that were not selected exist only for the viewer, so the ones
 +//! far from the current place are erased and the disk space is returned to the system.
 +
@@ -346,11 +549,13 @@ diff -ruN rq-a/src/torrent_state/trim.rs rq-b/src/torrent_state/trim.rs
 +
 +use crate::{chunk_tracker::ChunkTracker, storage::TorrentStorage, type_aliases::FileInfos};
 +
-+use super::streaming::{TorrentStreams, Watched};
++use std::sync::atomic::Ordering;
++
++use super::streaming::{STREAM_AHEAD, TorrentStreams, Watched};
 +
 +/// Never erased around the current place: short rewinds are instant, and the queue ahead is not fetched twice.
 +const BEHIND: u64 = 32 << 20;
-+const AHEAD: u64 = 48 << 20;
++const MARGIN: u64 = 16 << 20;
 +/// The beginning and the end of a file hold its index: every reopening reads them.
 +const EDGE: u64 = 4 << 20;
 +
@@ -368,13 +573,13 @@ diff -ruN rq-a/src/torrent_state/trim.rs rq-b/src/torrent_state/trim.rs
 +}
 +
 +/// How far the piece is from what is being watched; `None` if it must stay.
-+fn distance(piece: std::ops::Range<u64>, watched: &[Watched]) -> Option<u64> {
++fn distance(piece: std::ops::Range<u64>, watched: &[Watched], ahead: u64) -> Option<u64> {
 +    let mut nearest = u64::MAX;
 +    for one in watched {
 +        if piece.end <= one.file.start || piece.start >= one.file.end {
 +            continue;
 +        }
-+        let near = one.position.saturating_sub(BEHIND)..one.position + AHEAD;
++        let near = one.position.saturating_sub(BEHIND)..one.position + ahead;
 +        if piece.start < near.end && piece.end > near.start {
 +            return None;
 +        }
@@ -399,14 +604,17 @@ diff -ruN rq-a/src/torrent_state/trim.rs rq-b/src/torrent_state/trim.rs
 +    }
 +    let watched = streams.watched();
 +    // Between two streams of one seek the place is unknown.
-+    if watched.is_empty() && streams.is_lingering() {
++    let is_forced = budget == 0;
++    if watched.is_empty() && streams.is_lingering() && !is_forced {
 +        return Ok(0);
 +    }
++    // Asked to erase everything: only the nearest pieces stay.
++    let ahead = if is_forced { BEHIND } else { STREAM_AHEAD.load(Ordering::Relaxed) + MARGIN };
 +    let size = chunks.get_lengths().default_piece_length() as u64;
 +    let mut found: Vec<_> = unselected(chunks)
 +        .filter_map(|(id, len)| {
 +            let start = id.get() as u64 * size;
-+            Some((distance(start..start + len, &watched)?, id, len))
++            Some((distance(start..start + len, &watched, ahead)?, id, len))
 +        })
 +        .collect();
 +    found.sort_unstable_by_key(|(far, id, _)| (std::cmp::Reverse(*far), id.get()));

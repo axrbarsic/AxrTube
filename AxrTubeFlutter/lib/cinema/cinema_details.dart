@@ -4,11 +4,16 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
 import '../player/player.dart';
+import '../torrents/pulse_panel.dart';
+import '../torrents/pulse_watch.dart';
 import '../tv/axr_mark.dart';
 
 /// Под плеером у фильма с телефона: название и озвучки. Лайков, комментариев и похожих у файла нет.
 class CinemaDetails extends StatelessWidget {
-  const CinemaDetails({required this.playback, super.key});
+  const CinemaDetails({required this.playback, this.pulse, super.key});
+
+  /// Есть у фильма из раздачи.
+  final PulseWatch? pulse;
 
   final Playback playback;
 
@@ -29,6 +34,7 @@ class CinemaDetails extends StatelessWidget {
             state.receiver == null ? 'Фильм' : 'Телевизор читает фильм отсюда. Экран можно погасить.',
             style: TextStyle(fontSize: 14, color: look.secondary),
           ),
+          if (pulse case final pulse? when pulse.isOn) PulsePanel(watch: pulse, playback: playback),
           if (sounds.isNotEmpty && !sounds.any((sound) => sound.isSelected)) ...[
             const SizedBox(height: 16),
             Text(

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'film_pulse.dart';
 import 'torrent.dart';
 
 /// Движок торрентов: на Mac это отдельная программа внутри приложения, на телефонах — библиотека.
@@ -31,6 +32,17 @@ abstract class Torrents extends ChangeNotifier {
   Future<void> resume(Torrent torrent);
   Future<void> pause(Torrent torrent);
   Future<void> remove(Torrent torrent, {required bool withFiles});
+
+  /// Что прямо сейчас происходит с этим файлом; `null` — сказать нечего.
+  Future<FilmPulse?> pulse(String torrent, int file) async {
+    final one = all.where((one) => one.id == torrent).firstOrNull;
+    final about = one?.files.where((one) => one.index == file).firstOrNull;
+    if (one == null || about == null) return null;
+    return FilmPulse(peers: one.peers, speed: one.speed, part: one.partOf(about), size: about.size);
+  }
+
+  /// Стереть всё, что только смотрели. Скачанное по просьбе остаётся.
+  Future<void> sweep() async {}
 
   /// Где плеер возьмёт этот адрес прямо сейчас.
   Uri locate(Uri address) => address;

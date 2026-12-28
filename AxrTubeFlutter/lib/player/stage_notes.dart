@@ -11,10 +11,13 @@ import 'playback.dart';
 
 /// Крутилка, пока ролик открывается.
 class LoadingNote extends StatelessWidget {
-  const LoadingNote({this.text, super.key});
+  const LoadingNote({this.text, this.part, super.key});
 
   /// Пояснение, если ролик открывается долго.
   final String? text;
+
+  /// Сколько уже готово, если это известно: кольцо заполняется, пока крутится.
+  final double? part;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -23,11 +26,34 @@ class LoadingNote extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 12,
         children: [
-          const SizedBox.square(
+          SizedBox.square(
             dimension: 36,
-            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3, semanticsLabel: 'Загрузка'),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (part case final part?)
+                  CircularProgressIndicator(
+                    value: part,
+                    color: Look.cached,
+                    strokeWidth: 6,
+                    strokeCap: StrokeCap.round,
+                  ),
+                const CircularProgressIndicator(color: Colors.white, strokeWidth: 3, semanticsLabel: 'Загрузка'),
+              ],
+            ),
           ),
-          if (text case final text?) Text(text, style: const TextStyle(fontSize: 12, color: Color(0xBFFFFFFF))),
+          if (text case final text?)
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: Color(0xE6FFFFFF),
+                shadows: [Shadow(blurRadius: 6)],
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
         ],
       ),
     ),

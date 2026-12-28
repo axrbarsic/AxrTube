@@ -190,6 +190,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Widget _stage() => Stage(
+    pulse: _services.pulse,
     playback: _playback,
     hands: _hands,
     actions: _actions,
@@ -218,7 +219,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               fit: StackFit.expand,
               children: [
                 if (isCinema(_playback.current?.id))
-                  CinemaDetails(playback: _playback)
+                  CinemaDetails(playback: _playback, pulse: _services.pulse)
                 else
                   WatchDetails(
                     model: _model,

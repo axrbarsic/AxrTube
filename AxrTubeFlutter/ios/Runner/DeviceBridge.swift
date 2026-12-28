@@ -1,5 +1,6 @@
 import AxrTube
 import CryptoKit
+import FilmStage
 import Flutter
 import Network
 
@@ -29,6 +30,7 @@ final class DeviceBridge {
         switch call.method {
         case "folder": result(Self.folder.path)
         case "freeSpace": result(Self.freeSpace)
+        case "footprint": DiskUse.measure(films: Self.folder.appending(path: "films")) { result($0) }
         case "isUnmetered":
             let path = network.currentPath
             result(path.status == .satisfied && !path.isExpensive && !path.isConstrained)

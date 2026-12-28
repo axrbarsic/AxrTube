@@ -51,6 +51,7 @@ import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
 import '../settings/settings.dart';
 import '../torrents/film_shop.dart';
+import '../torrents/pulse_watch.dart';
 import '../torrents/phone_torrents.dart';
 import '../torrents/torrents.dart';
 import '../transcript/phone_translator.dart';
@@ -276,11 +277,15 @@ class Services {
   /// Фильмы из файлов и торрентов.
   FilmShop? films;
 
+  /// Что происходит с фильмом из раздачи.
+  PulseWatch? pulse;
+
   /// Дойдёт ли этот фильм до телевизора прямо сейчас.
   bool Function(String id) mayLend = (_) => true;
 
   void openShop(Torrents torrents) {
     films = FilmShop(device, cinema, torrents, toasts, show: showFilm);
+    pulse = PulseWatch(torrents, playback, cinema);
     unawaited(torrents.start());
   }
 

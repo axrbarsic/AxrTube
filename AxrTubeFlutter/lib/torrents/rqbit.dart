@@ -6,6 +6,7 @@ import 'dart:math';
 import '../core/json.dart';
 import '../journal/journal.dart';
 import '../youtube/errors.dart';
+import 'film_pulse.dart';
 import 'rqbit_host.dart';
 import 'torrent.dart';
 import 'torrents.dart';
@@ -104,6 +105,7 @@ class Rqbit extends Torrents {
     Uri link, {
     List<int>? body,
     bool isJson = false,
+    bool isQuiet = false,
     Duration patience = _patience,
   }) async {
     Future<Json> send() async {
@@ -116,7 +118,7 @@ class Rqbit extends Torrents {
       }
       final answer = await request.close(), text = await utf8.decodeStream(answer);
       if (answer.statusCode != HttpStatus.ok) {
-        _log.error('${link.path}: ${answer.statusCode}');
+        if (!isQuiet) _log.error('${link.path}: ${answer.statusCode}');
         throw const Unavailable('Эту раздачу открыть не удалось');
       }
       return Json(text.isEmpty ? null : jsonDecode(text));
@@ -230,6 +232,26 @@ class Rqbit extends Torrents {
     } finally {
       _isAsking = false;
     }
+  }
+
+  @override
+  Future<FilmPulse?> pulse(String torrent, int file) async {
+    final plain = await super.pulse(torrent, file);
+    if (!canStream || plain == null || !_isUp || !(_known[torrent]?.isLive ?? false)) return plain;
+    try {
+      return plain.told(await _ask('GET', _link('/torrents/$torrent/pulse/$file'), isQuiet: true));
+    } on Exception {
+      return plain;
+    }
+  }
+
+  @override
+  Future<void> sweep() async {
+    if (!canStream || !_isUp) return;
+    for (final torrent in all) {
+      await _ask('POST', _link('/torrents/${torrent.id}/sweep')).catchError((_) => const Json(null));
+    }
+    await refresh();
   }
 
   /// На телефоне раздача работает, только пока её качают или смотрят и есть Wi-Fi.

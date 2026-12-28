@@ -38,6 +38,7 @@ class DeviceChannel(
                 result.success(null)
             }
             "freeSpace" -> result.success(context.filesDir.usableSpace)
+            "footprint" -> DiskUse.measure(context) { result.success(it) }
             "isUnmetered" -> result.success(isUnmetered())
             "readSecret" -> result.success(secrets.read(call.arguments as String))
             "writeSecret" -> result.success(secrets.write(call.argument<String>("name")!!, call.argument("value")))

@@ -79,6 +79,9 @@ class FakeDevice implements Device {
   @override
   Future<void> comeForward() async => forwards++;
   int free = 10 << 30;
+  ({int total, int films})? disk;
+  @override
+  Future<({int total, int films})?> footprint() async => disk;
 
   @override
   Future<String> folder() async => _folder!.path;

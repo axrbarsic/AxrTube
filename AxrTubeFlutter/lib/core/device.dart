@@ -21,6 +21,10 @@ abstract interface class Device {
   Future<void> comeForward();
   Future<int> freeSpace();
 
+  /// Сколько места приложение занимает на диске вместе с самим собой и сколько из него фильмы.
+  /// `null` — на этом устройстве не меряем.
+  Future<({int total, int films})?> footprint();
+
   /// Безлимитная сеть: обычно домашний Wi-Fi.
   Future<bool> isUnmetered();
 
@@ -80,6 +84,12 @@ class SystemDevice implements Device {
   Future<void> comeForward() => _channel.invokeMethod('comeForward');
   @override
   Future<int> freeSpace() async => await _channel.invokeMethod<int>('freeSpace') ?? 0;
+  @override
+  Future<({int total, int films})?> footprint() async {
+    final about = await _channel.invokeMapMethod<String, int>('footprint');
+    return about == null ? null : (total: about['total'] ?? 0, films: about['films'] ?? 0);
+  }
+
   @override
   Future<bool> isUnmetered() async => await _channel.invokeMethod<bool>('isUnmetered') ?? false;
   @override

@@ -8,7 +8,8 @@ import '../feed/wording.dart';
 import '../home/chrome.dart';
 import '../journal/journal.dart';
 import '../look/dialogs.dart';
-import '../look/look.dart';
+import '../storage/room_card.dart';
+import '../storage/room_use.dart';
 import 'rows.dart';
 import 'settings.dart';
 
@@ -110,37 +111,39 @@ class _StorageScreenState extends State<StorageScreen> {
         builder: (context, _) => ListView(
           padding: insets,
           children: [
-            SettingsSection(
-              title: 'Занято · ${Wording.bytes(library.size + _pictures + _streams)}',
-              children: [
-                SettingsRow(
-                  title: 'Сохранённое',
-                  icon: Icons.bookmark,
-                  iconColor: Look.cached,
-                  trailing: Text(Wording.bytes(library.size)),
-                ),
-                SettingsRow(
-                  title: 'Кэш просмотра',
-                  icon: Icons.history,
-                  iconColor: Colors.orange,
-                  trailing: Text(Wording.bytes(_streams)),
-                ),
-                SettingsRow(
-                  title: 'Обложки',
-                  icon: Icons.image_outlined,
-                  iconColor: Colors.orange,
-                  trailing: Text(Wording.bytes(_pictures)),
-                ),
-                ActionRow(
-                  title: 'Очистить всё скачанное',
-                  icon: Icons.delete_outline,
-                  isDangerous: true,
-                  onTap: library.size + _streams == 0
-                      ? null
-                      : () => unawaited(askToClearDownloads(context, streams: _streams).then((_) => _measure())),
-                ),
-                ActionRow(title: 'Очистить обложки', onTap: _pictures == 0 ? null : _dropPictures),
-              ],
+            RoomWatch(
+              builder: (context, use) => SettingsSection(
+                title: use.parts.isEmpty
+                    ? 'Считаю место…'
+                    : 'Занято ${Wording.bytes(use.total)} · свободно ${Wording.bytes(use.free)}',
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                    child: Column(
+                      children: [
+                        RoomBar(use),
+                        const SizedBox(height: 10),
+                        for (final MapEntry(key: part, value: size) in use.parts.entries)
+                          if (size > 0) RoomLine(part, size),
+                      ],
+                    ),
+                  ),
+                  if ((use.parts[RoomPart.supply] ?? 0) > 0)
+                    ActionRow(
+                      title: 'Стереть запас просмотра фильмов',
+                      onTap: () => unawaited(_services.films!.torrents.sweep().then((_) => use.measure())),
+                    ),
+                  ActionRow(
+                    title: 'Очистить всё скачанное',
+                    icon: Icons.delete_outline,
+                    isDangerous: true,
+                    onTap: library.size + _streams == 0
+                        ? null
+                        : () => unawaited(askToClearDownloads(context, streams: _streams).then((_) => _measure())),
+                  ),
+                  ActionRow(title: 'Очистить обложки', onTap: _pictures == 0 ? null : _dropPictures),
+                ],
+              ),
             ),
             SettingsSection(
               note:

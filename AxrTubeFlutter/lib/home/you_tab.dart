@@ -13,6 +13,8 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../rss/rss_screen.dart';
+import '../settings/storage_screen.dart';
+import '../storage/room_card.dart';
 import '../torrents/films_screen.dart';
 import 'chrome.dart';
 import 'tab_scroll.dart';
@@ -121,6 +123,7 @@ class _YouTabState extends State<YouTab> with TabScroll {
               if (_services.films != null && !_services.isDesk)
                 _row(Icons.movie_outlined, 'Фильмы и торренты', () => _open(const FilmsScreen())),
               _row(Icons.rss_feed, 'RSS-ленты', () => _open(const RssScreen())),
+              if (!_services.isDesk) RoomCard(onTap: () => _open(const StorageScreen())),
             ],
           );
         },

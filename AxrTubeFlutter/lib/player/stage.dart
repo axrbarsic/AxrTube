@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../look/look.dart';
+import '../torrents/pulse_note.dart';
+import '../torrents/pulse_watch.dart';
 import '../transcript/captions_model.dart';
 import '../watch/end_cards.dart';
 import '../look/native_view.dart';
@@ -27,6 +29,7 @@ class Stage extends StatefulWidget {
     required this.stats,
     required this.isCovered,
     required this.onDrag,
+    this.pulse,
     super.key,
   });
 
@@ -36,6 +39,9 @@ class Stage extends StatefulWidget {
   final CaptionsModel captions;
   final EndCardsModel endCards;
   final PlaybackStats stats;
+
+  /// Чего ждёт фильм из раздачи.
+  final PulseWatch? pulse;
 
   /// Поверх раскрыта стенограмма на весь экран.
   final bool isCovered;
@@ -77,7 +83,7 @@ class _StageState extends State<Stage> {
                     child: NativeView.video(state.picture!.texture),
                   ),
                 )
-              else if (!isCombat)
+              else if (!isCombat && !playback.isFilm)
                 SoundCover(playback: playback),
               if (widget.actions.click case final click?)
                 GestureDetector(behavior: HitTestBehavior.opaque, onTap: click, child: const SizedBox.expand())
@@ -91,7 +97,10 @@ class _StageState extends State<Stage> {
                 ),
               if (isCombat) CombatDeck(playback: playback, hands: hands, isCovered: widget.isCovered),
               if (isBusy && !isCombat && playback.problem == null)
-                LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),
+                if (widget.pulse case final pulse? when pulse.isOn)
+                  PulseNote(pulse)
+                else
+                  LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),
               if (hands.isHurrying) const HurryBadge(),
               if (caption != null) CaptionLine(caption, isRaised: hands.areControlsVisible),
               IgnorePointer(
