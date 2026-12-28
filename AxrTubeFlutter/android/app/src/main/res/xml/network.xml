@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Без шифрования разговариваем только сами с собой: с движком торрентов на этом же устройстве. -->
+<!-- Само приложение ходит в сеть только с шифрованием. Без него открываются лишь сайты во встроенном браузере, у которых
+     шифрования нет, и движок торрентов на этом же устройстве. Об открытом сайте браузер предупреждает в строке адреса. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true"/>
 </network-security-config>

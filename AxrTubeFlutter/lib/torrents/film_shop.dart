@@ -60,6 +60,9 @@ class FilmShop extends ChangeNotifier {
     await _play({'uri': '${Uri.file(place)}', 'name': name, 'size': await _cinema.sizeOf(place)});
   });
 
+  /// Содержимое файла .torrent, который отдал сайт.
+  Future<void> takeTorrent(List<int> what) => _doing('Открываю…', () => _openTorrent(what));
+
   Future<void> takeSample() => _doing('Открываю…', () async => _openTorrent(await Sample.read()));
 
   /// Файл, который уже описала система.

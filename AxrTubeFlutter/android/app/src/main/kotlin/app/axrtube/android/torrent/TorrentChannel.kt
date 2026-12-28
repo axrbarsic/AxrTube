@@ -55,6 +55,7 @@ class TorrentChannel(private val context: Context, messenger: BinaryMessenger) :
         "resume" -> engine.resume(call.arguments as String)
         "pause" -> engine.pause(call.arguments as String)
         "remove" -> engine.remove(call.argument("id")!!, call.argument("files")!!)
+        "roam" -> engine.setRoaming(call.arguments as Boolean)
         "read" -> read(Uri.parse(call.arguments as String))
         else -> MISSING
     }

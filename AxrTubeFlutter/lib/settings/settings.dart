@@ -93,6 +93,10 @@ class Settings extends ChangeNotifier {
   bool get filmsNeedWifi => _flag('filmsNeedWifi');
   set filmsNeedWifi(bool value) => _set('filmsNeedWifi', value);
 
+  /// Торренты качаются и через мобильный интернет: только если человек сам разрешил.
+  bool get torrentsOnCellular => _flag('torrentsOnCellular');
+  set torrentsOnCellular(bool value) => _set('torrentsOnCellular', value);
+
   /// Качество картинки для закачки: меньшая сторона кадра.
   int get filmSide => quality ?? 1080;
 

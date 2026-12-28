@@ -4,12 +4,17 @@ import 'package:flutter/services.dart';
 
 import '../core/json.dart';
 import '../journal/journal.dart';
+import '../settings/settings.dart';
 import '../youtube/errors.dart';
 import 'torrent.dart';
 import 'torrents.dart';
 
 /// Торренты на Android: качает библиотека внутри приложения, а плеер и телевизор читают файл прямо у неё.
 class PhoneTorrents extends Torrents {
+  PhoneTorrents([this._settings]);
+
+  final Settings? _settings;
+  bool? _mayRoam;
   static const _channel = MethodChannel('axrtube/torrents');
   static const _news = EventChannel('axrtube/torrents/news');
   static const _log = AppLog('Torrents');
@@ -22,10 +27,22 @@ class PhoneTorrents extends Torrents {
 
   /// Раз в секунду, пока приложение на экране, система рассказывает обо всех раздачах.
   @override
-  Future<void> start() async => _hearing ??= _news.receiveBroadcastStream().listen(
-    (news) => _heard(Json(news)),
-    onError: (Object error) => _log.error('движок торрентов: $error'),
-  );
+  Future<void> start() async {
+    _settings?.addListener(_tellRoaming);
+    _tellRoaming();
+    _hearing ??= _news.receiveBroadcastStream().listen(
+      (news) => _heard(Json(news)),
+      onError: (Object error) => _log.error('движок торрентов: $error'),
+    );
+  }
+
+  /// Мобильный интернет разрешает только человек.
+  void _tellRoaming() {
+    final may = _settings?.torrentsOnCellular ?? false;
+    if (_mayRoam == may) return;
+    _mayRoam = may;
+    _ask('roam', may).ignore();
+  }
 
   void _heard(Json news) {
     final seen = <String>{};
@@ -91,6 +108,7 @@ class PhoneTorrents extends Torrents {
 
   @override
   void dispose() {
+    _settings?.removeListener(_tellRoaming);
     unawaited(_hearing?.cancel());
     super.dispose();
   }

@@ -54,10 +54,10 @@ class Pages extends ChangeNotifier {
   void open(Widget screen) =>
       unawaited(_current?.push(MaterialPageRoute<void>(builder: (_) => screen)) ?? Future.value());
 
-  /// Системная кнопка «назад». `false` — закрывать нечего.
+  /// Системная кнопка «назад». Страница может распорядиться ею сама. `false` — закрывать нечего.
   bool back() {
     if (!(_current?.canPop() ?? false)) return false;
-    _current!.pop();
+    unawaited(_current!.maybePop());
     return true;
   }
 }

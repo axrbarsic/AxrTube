@@ -11,6 +11,7 @@ import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.film.FilmChannel
 import app.axrtube.android.streams.StreamChannel
 import app.axrtube.android.torrent.TorrentChannel
+import app.axrtube.android.web.WebWindows
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
@@ -47,6 +48,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onStop() {
         Farewell.visible--
+        WebWindows.saveSignIns()
         super.onStop()
     }
 
@@ -122,7 +124,9 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
         val effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer, fastScreen).also { effects = it }
-        flutterEngine.platformViewsController.registry.registerViewFactory("axrtube/effect", EffectWindows(effects::stage))
+        val windows = flutterEngine.platformViewsController.registry
+        windows.registerViewFactory("axrtube/effect", EffectWindows(effects::stage))
+        windows.registerViewFactory("axrtube/web", WebWindows(this, messenger))
         MethodChannel(messenger, "axrtube/device").setMethodCallHandler(
             DeviceChannel(applicationContext, floating, files) { isNeeded ->
                 if (isNeeded) window.addFlags(KEEP_SCREEN_ON) else window.clearFlags(KEEP_SCREEN_ON)

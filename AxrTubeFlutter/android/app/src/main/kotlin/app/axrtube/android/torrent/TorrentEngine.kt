@@ -46,7 +46,10 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
     private val changing = ConcurrentHashMap<String, CountDownLatch>()
     private var session: SessionManager? = null
 
-    /** Мобильный интернет фильмом не тратим. */
+    private var isOnWifi = true
+    private var mayRoam = false
+
+    /** Можно ли качать сейчас: мобильный интернет фильмом не тратим, пока человек сам не разрешил. */
     @Volatile var hasWifi = true
         private set
 
@@ -73,7 +76,7 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
 
     /** Ссылка magnet или содержимое файла .torrent. */
     fun add(what: ByteArray): TorrentNews {
-        if (!hasWifi) throw IOException("Торренты качаются только по Wi-Fi")
+        if (!hasWifi) throw IOException("Торренты качаются только по Wi-Fi. Мобильный интернет разрешает переключатель в «Фильмах и торрентах»")
         val session = start()
         val params = if (what.startsWith("magnet:")) {
             AddTorrentParams.parseMagnetUri(String(what).trim())
@@ -177,6 +180,19 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
     /** Сеть сменилась. */
     @Synchronized
     fun setWifi(has: Boolean) {
+        isOnWifi = has
+        look()
+    }
+
+    /** Человек разрешил или запретил мобильный интернет. */
+    @Synchronized
+    fun setRoaming(may: Boolean) {
+        mayRoam = may
+        look()
+    }
+
+    private fun look() {
+        val has = isOnWifi || mayRoam
         if (has == hasWifi) return
         hasWifi = has
         val session = session ?: return

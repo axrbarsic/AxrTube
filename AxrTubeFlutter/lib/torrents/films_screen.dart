@@ -7,6 +7,8 @@ import '../cinema/open_film.dart';
 import '../home/chrome.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../settings/rows.dart';
+import '../web/web_screen.dart';
 import 'film_shop.dart';
 import 'sample.dart';
 import 'series_screen.dart';
@@ -111,10 +113,24 @@ class _FilmsPageState extends State<FilmsPage> {
               spacing: 10,
               runSpacing: 10,
               children: [
+                if (hasBrowser)
+                  _button(look, Icons.language, 'Браузер', () async => _services.pages.open(const WebScreen())),
                 _button(look, Icons.folder_open, 'Выбрать файл', _services.openFilm),
                 if (_shop.torrents.all.every((torrent) => torrent.id != Sample.id))
                   _button(look, Icons.movie_outlined, 'Пробный сериал ${Sample.name}', _shop.takeSample),
               ],
+            ),
+          ],
+          if (hasBrowser) ...[
+            const SizedBox(height: 10),
+            ListenableBuilder(
+              listenable: _services.settings,
+              builder: (_, _) => SwitchRow(
+                title: 'Качать через мобильный интернет',
+                note: 'Фильм может занять несколько гигабайт',
+                value: _services.settings.torrentsOnCellular,
+                onChanged: (isOn) => _services.settings.torrentsOnCellular = isOn,
+              ),
             ),
           ],
           const SizedBox(height: 24),
