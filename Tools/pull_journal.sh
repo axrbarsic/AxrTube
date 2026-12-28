@@ -45,6 +45,12 @@ python3 Tools/journal_report.py $from ${1:-1}
 if fetch "$flutter" flutter/journal $to-flutter; then
   echo "\n######## Версия на Flutter"
   python3 Tools/journal_report.py $to-flutter ${1:-1}
+  # Звуковая часть Flutter-версии ведёт на iPhone свой журнал: прерывания, маршрут звука, кэш.
+  if fetch "$flutter" AxrTube/Journal $to-sound; then
+    echo "\n######## Звук версии на Flutter"
+    python3 Tools/journal_report.py $to-sound ${1:-1}
+  fi
+  fetch "$flutter" AxrTube/Diagnostics $to-diagnostics || true
   echo "\n######## Flutter против Swift"
   python3 Tools/compare_apps.py $from $to-flutter ${1:-1}
 fi

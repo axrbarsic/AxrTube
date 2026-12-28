@@ -38,9 +38,12 @@ final class FakeAudioSystem: AudioSystem {
     func beginBackgroundTime(onExpiry: @escaping @MainActor () -> Void) -> Int? {
         let id = (backgroundTimes.max() ?? 0) + 1
         backgroundTimes.insert(id)
+        expiry = onExpiry
         return id
     }
     func endBackgroundTime(_ id: Int) { backgroundTimes.remove(id) }
+    private var expiry: (@MainActor () -> Void)?
+    func expireBackgroundTime() { expiry?() }
 
     func send(_ event: AudioSystemEvent) { onEvent?(event) }
 

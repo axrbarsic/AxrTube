@@ -44,6 +44,10 @@ public final class EmbeddedPlayer {
     /// Место, с которого откроется ещё не готовый ролик, и заиграет ли он сразу.
     var opening: TimeInterval?
     var opensPlaying = false
+    /// Не даёт уснуть, пока звук молчит не по воле человека.
+    let hold: SilenceHold
+    var breathed: LastBreath?
+    var farewell: (any NSObjectProtocol)?
 
     /// Телевизор или колонка. Остальное про них в `EmbeddedPlayer+Receiver`.
     var receiver = ReceiverPlan()
@@ -58,7 +62,9 @@ public final class EmbeddedPlayer {
     var player: AVPlayer { engine.player }
 
     public init() {
-        route = RouteController(audio: Self.audio(), engine: engine)
+        let audio = Self.audio()
+        route = RouteController(audio: audio, engine: engine)
+        hold = SilenceHold(audio)
         tracks = AudioTrackModel(player: engine.player)
         screen = EmbeddedScreen(player: engine.player)
         route.host = self
@@ -66,6 +72,9 @@ public final class EmbeddedPlayer {
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         observePlayer()
         watchReturn()
+        // Прошлый запуск читаем раньше, чем новый ролик запишет своё.
+        _ = Self.lastFall
+        watchFarewell()
         remote.install { [weak self] in self?.obey($0) }
     }
 

@@ -54,7 +54,9 @@ final class DeviceBridge {
         case "openPage":
             if let page = text.flatMap(URL.init(string:)) { UIApplication.shared.open(page) }
             result(nil)
-        case "exits": result([Any]())
+        case "exits":
+            let seen = (call.arguments as? NSNumber)?.intValue ?? 0
+            result(EmbeddedPlayer.lastFall.flatMap { $0.at > seen ? [["at": $0.at, "reason": $0.reason]] : nil } ?? [])
         case "share":
             sheets.share([text ?? ""])
             result(nil)

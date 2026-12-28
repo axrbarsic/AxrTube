@@ -110,6 +110,7 @@ extension EmbeddedPlayer {
 
     /// Повторять прежнее незачем: экраны перестраиваются от каждого сообщения.
     func report() {
+        survive()
         let fresh = snapshot()
         guard lastReport?.isEqual(to: fresh) != true else { return }
         lastReport = fresh as NSDictionary
