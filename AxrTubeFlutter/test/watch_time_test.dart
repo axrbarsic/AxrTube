@@ -91,6 +91,17 @@ void main() {
     expect(sent.first.headers['Authorization'], 'Bearer мой');
   });
 
+  test('ролик попадает в историю через десять секунд, не дожидаясь паузы', () async {
+    await playback.open(video('a'));
+    await say('a', 5, isPlaying: true);
+    expect(sent, isEmpty);
+    await say('a', 12, isPlaying: true);
+    await say('a', 60, isPlaying: true);
+    expect([for (final request in sent) request.url.pathSegments.last], ['playback', 'watchtime']);
+    await say('a', 140, isPlaying: true);
+    expect((sent.length, sent.last.url.queryParameters['st']), (3, '12.000'));
+  });
+
   test('сайт отклонил вход: отметка идёт по запасному адресу, лишний раз не спрашиваем', () async {
     refuses = true;
     for (final id in ['a', 'b']) {
@@ -104,7 +115,8 @@ void main() {
       ('playback', 'b'),
       ('watchtime', 'b'),
     ]);
-    expect((questions, sent.first.url.host), (1, 'www.youtube.com'));
+    // По разу на каждый сервер, и только при первом ролике.
+    expect((questions, sent.first.url.host), (2, 'www.youtube.com'));
   });
 
   test('без входа, при выключенной истории и на чужой адрес ничего не уходит', () async {

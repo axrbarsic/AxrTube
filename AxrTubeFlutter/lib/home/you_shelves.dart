@@ -12,16 +12,27 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
+import '../watch/recent.dart';
 import 'chrome.dart';
 
 /// Полка на вкладке «Вы»: заголовок, «Все» и первые карточки. В боевом режиме — без обложек.
 class YouShelf extends StatelessWidget {
-  const YouShelf({required this.title, required this.feed, required this.onAll, this.isPlaylists = false, super.key});
+  const YouShelf({
+    required this.title,
+    required this.feed,
+    required this.onAll,
+    this.isPlaylists = false,
+    this.recent,
+    super.key,
+  });
 
   final String title;
   final PagedFeed feed;
   final VoidCallback onAll;
   final bool isPlaylists;
+
+  /// Просмотренное в этом приложении встаёт в историю сразу.
+  final Recent? recent;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +68,7 @@ class YouShelf extends StatelessWidget {
               ],
             ),
           ),
-          ListenableBuilder(listenable: feed, builder: (context, _) => _content(context)),
+          ListenableBuilder(listenable: Listenable.merge([feed, recent]), builder: (context, _) => _content(context)),
         ],
       ),
     );
@@ -65,7 +76,9 @@ class YouShelf extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     final isCombat = Scope.of(context).settings.combatMode;
-    final videos = [...feed.videos.where((video) => !isCombat || !isPlaylists || video.id != 'LL')];
+    final videos = [
+      ...(recent?.into(feed.videos) ?? feed.videos).where((video) => !isCombat || !isPlaylists || video.id != 'LL'),
+    ];
     if (videos.isEmpty) return _Note(feed: feed);
     if (!isCombat) {
       return SizedBox(
@@ -251,6 +264,7 @@ class SectionScreen extends StatefulWidget {
 
 class _SectionScreenState extends State<SectionScreen> {
   late final Services _services = Scope.of(context);
+  late final _recent = widget.section == YouSection.history ? _services.recent : null;
   late final _feed = PagedFeed(
     widget.section == YouSection.history ? _services.feeds.history : _services.feeds.playlists,
     shelf: _services.shelf,
@@ -273,11 +287,15 @@ class _SectionScreenState extends State<SectionScreen> {
   Widget build(BuildContext context) => SubPage(
     title: widget.section.title,
     builder: (context, insets) => ListenableBuilder(
-      listenable: Listenable.merge([_feed, _services.settings]),
+      listenable: Listenable.merge([_feed, _recent, _services.settings]),
       builder: (_, _) => FeedList(
         feed: _feed,
         insets: insets,
-        videos: [..._feed.videos.where((video) => _services.settings.showShorts || !video.isShort)],
+        videos: [
+          ...(_recent?.into(_feed.videos) ?? _feed.videos).where(
+            (video) => _services.settings.showShorts || !video.isShort,
+          ),
+        ],
       ),
     ),
   );

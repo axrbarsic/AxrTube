@@ -35,6 +35,9 @@ class _YouTabState extends State<YouTab> with TabScroll {
   late bool _wasSignedIn = _services.account.isSignedIn;
   bool _isLoaded = false;
 
+  /// Чаще спрашивать YouTube незачем: своё просмотренное видно и так.
+  static const _fresh = Duration(minutes: 2);
+
   @override
   AppTab get tab => AppTab.you;
 
@@ -42,7 +45,7 @@ class _YouTabState extends State<YouTab> with TabScroll {
   Future<void> reload() async {
     if (!_services.account.isSignedIn) return;
     if (!_services.settings.keepsHistory) _services.shelf.forget('history');
-    await Future.wait([if (_services.settings.keepsHistory) _history.refresh(), _playlists.refresh()]);
+    await Future.wait([if (_services.settings.keepsHistory) _refreshHistory(), _playlists.refresh()]);
   }
 
   @override
@@ -51,7 +54,21 @@ class _YouTabState extends State<YouTab> with TabScroll {
     if (_isLoaded) return;
     _isLoaded = true;
     _services.account.addListener(_accountChanged);
+    _services.pages.addListener(_shown);
     unawaited(reload());
+  }
+
+  Future<void> _refreshHistory() async {
+    await _history.refresh();
+    if (mounted && _history.problem == null) _services.recent.check(_history.videos);
+  }
+
+  /// Вернулись на вкладку: пока её не было видно, историю могли пополнить и другие устройства.
+  void _shown() {
+    final loaded = _history.loadedAt;
+    if (_services.pages.tab != tab || !_services.account.isSignedIn || !_services.settings.keepsHistory) return;
+    if (_history.isLoading || loaded != null && DateTime.now().difference(loaded) < _fresh) return;
+    unawaited(_refreshHistory());
   }
 
   void _accountChanged() {
@@ -65,6 +82,7 @@ class _YouTabState extends State<YouTab> with TabScroll {
   @override
   void dispose() {
     _services.account.removeListener(_accountChanged);
+    _services.pages.removeListener(_shown);
     _history.dispose();
     _playlists.dispose();
     super.dispose();
@@ -101,6 +119,7 @@ class _YouTabState extends State<YouTab> with TabScroll {
                   YouShelf(
                     title: 'История',
                     feed: _history,
+                    recent: _services.recent,
                     onAll: () => _open(const SectionScreen(section: YouSection.history)),
                   ),
                 YouShelf(

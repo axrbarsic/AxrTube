@@ -21,9 +21,13 @@ class WatchReports {
 
   final SavedMap _memory;
 
-  /// Сайт не принимает вход по коду: спрашивать его при каждом запуске незачем, хватит раза в месяц.
-  static const _restMs = 30 * 24 * 3600 * 1000;
-  bool get _isRefused => switch (_memory['reportsRefusedAt']) {
+  /// Адреса даёт тот клиент, под которым вошли, то есть телевизор. На разных серверах он отвечает по-разному.
+  static const _ways = [ClientProfile.tvSite, ClientProfile.tv];
+
+  /// Отказали все: спрашивать при каждом ролике незачем, хватит раза в день.
+  static const _restMs = 24 * 3600 * 1000;
+  static const _refused = 'historyRefusedAt';
+  bool get _isRefused => switch (_memory[_refused]) {
     final int at => DateTime.now().millisecondsSinceEpoch - at < _restMs,
     _ => false,
   };
@@ -36,21 +40,27 @@ class WatchReports {
     return [for (var index = 0; index < 16; index++) _letters[random.nextInt(_letters.length)]].join();
   }
 
-  /// Адреса, привязанные к аккаунту, выдаёт только сайт; `null` — не дал, тогда годятся [spare].
+  /// Адреса, привязанные к аккаунту; `null` — не дали, тогда годятся [spare].
   Future<ReportLinks?> links(String videoId) async {
-    try {
-      final account = await _tube.token();
-      if (account == null || _isRefused) return null;
-      final answer = await _tube.playerAnswer(videoId, ClientProfile.safari, account: account);
-      return _filled(PlayerInfo.readReports(answer), videoId);
-    } on Exception catch (error) {
-      if (error is HttpFailure && error.status ~/ 100 == 4 && error.status != 429) {
-        _memory['reportsRefusedAt'] = DateTime.now().millisecondsSinceEpoch;
+    var refusals = 0;
+    for (final client in _ways) {
+      try {
+        final account = await _tube.token();
+        if (account == null || _isRefused) return null;
+        final found = PlayerInfo.readReports(await _tube.playerAnswer(videoId, client, account: account));
+        if (found.start != null && found.watched != null) return _filled(found, videoId);
+        refusals++;
+        _log.notice('Адресов для истории нет: ${Uri.parse(client.host).host} их не прислал');
+      } on Exception catch (error) {
+        if (error is HttpFailure && error.status ~/ 100 == 4 && error.status != 429) refusals++;
+        _log.notice('Адресов для истории нет: ${Uri.parse(client.host).host}, $error');
       }
-      const AppLog('Watchtime').notice('Адресов для истории нет: $error');
-      return null;
     }
+    if (refusals == _ways.length) _memory[_refused] = DateTime.now().millisecondsSinceEpoch;
+    return null;
   }
+
+  static const _log = AppLog('Watchtime');
 
   /// Адреса из ответа плееру: чей это просмотр, YouTube узнаёт по ключу входа.
   static ReportLinks spare(String videoId, PlayerInfo? info) =>
@@ -93,12 +103,14 @@ class WatchReports {
         final account = await _tube.token();
         if (account == null) return;
         final answer = await _http
-            .get(link, headers: {'User-Agent': ClientProfile.safari.agent, 'Authorization': 'Bearer $account'})
+            .get(link, headers: {'User-Agent': ClientProfile.tvSite.agent, 'Authorization': 'Bearer $account'})
             .timeout(InnerTube.patience);
-        const AppLog('Watchtime').notice('${address.pathSegments.last}: ответ ${answer.statusCode}');
+        _log.notice(
+          '${address.pathSegments.last}: ответ ${answer.statusCode}, адрес ${address.queryParameters.containsKey('ei') ? 'выдан' : 'запасной'}',
+        );
         return;
       } on Exception catch (error) {
-        const AppLog('Watchtime').notice('Отметка о просмотре не ушла: $error');
+        _log.notice('Отметка о просмотре не ушла: $error');
       }
     }
   }

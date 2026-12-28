@@ -65,6 +65,7 @@ import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
 import '../watch/comments.dart';
 import '../watch/watch_page.dart';
+import '../watch/recent.dart';
 import '../watch/watch_reports.dart';
 import '../watch/watch_time.dart';
 import '../youtube/innertube.dart';
@@ -163,6 +164,7 @@ class Services {
     playback.state.addListener(() => hints.see(playback.state.value.receiver));
     library.mustYield = () => playback.needsNetwork;
     nextAhead = NextAhead(playback, settings, resolver.resolve, streams);
+    recent = Recent(playback, settings, file('recent'));
     watchTime = WatchTime(playback, settings, WatchReports(client, tube, memory));
     client.onBytes = (bytes) => playback.traffic.add(bytes, DateTime.now());
     stats = PlaybackStats(playback);
@@ -300,6 +302,7 @@ class Services {
 
   late final PlaybackStats stats;
   late final WatchTime watchTime;
+  late final Recent recent;
   late final NextAhead nextAhead;
   late final BackgroundPause background;
 
@@ -320,6 +323,7 @@ class Services {
       if (account.isSignedIn == wasSignedIn) return;
       wasSignedIn = account.isSignedIn;
       shelf.forgetEverything();
+      recent.forgetEverything();
     });
   }
 

@@ -87,6 +87,7 @@ class VideoMenu extends StatelessWidget {
   /// Ролик исчезает из ленты сразу, даже если отзыв до YouTube не дошёл.
   Future<void> _dislike(Services services) async {
     PagedFeed.hide(video.id);
+    services.recent.forget(video.id);
     try {
       await services.feeds.dislikeTopic(video.id);
     } on Exception catch (error) {

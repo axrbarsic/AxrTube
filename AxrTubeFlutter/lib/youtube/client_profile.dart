@@ -77,7 +77,18 @@ class ClientProfile {
     fields: {'hl': 'ru', 'gl': 'RU'},
   );
 
-  /// Сайт в Safari: выдаёт адреса, по которым ролик попадает в историю аккаунта.
+  /// Тот же телевизор, но через сайт: вход по коду он принимает, а адреса отметок о просмотре отдаёт вместе с роликом.
+  static const tvSite = ClientProfile(
+    name: 'TVHTML5',
+    id: '7',
+    version: '7.20260311.12.00',
+    agent: _chrome,
+    html5: true,
+    timestamp: true,
+    visitor: true,
+  );
+
+  /// Сайт в Safari: под ним спрашиваем подписи адресов.
   static const safari = ClientProfile(
     name: 'WEB',
     id: '1',

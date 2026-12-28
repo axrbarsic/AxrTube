@@ -29,6 +29,8 @@ class WatchTime {
     _playback.state.addListener(_moved);
   }
 
+  static const _soon = Duration(seconds: 10), _every = Duration(minutes: 2);
+
   final Playback _playback;
   final Settings _settings;
   final WatchReports _reports;
@@ -52,8 +54,11 @@ class WatchTime {
     final now = _playback.state.value, visit = _visit;
     if (visit == null || now.videoId != visit.video || _isElsewhere) return;
     visit.position = now.position;
-    visit.info ??= _playback.source?.info;
-    if (_wasPlaying && !now.isPlaying && !now.isLoading) unawaited(checkpoint());
+    if (_playback.source?.info case final info? when info.videoId == visit.video) visit.info ??= info;
+    // Не только на паузе: приложение могут закрыть, а ролик уже должен быть в истории.
+    final isDue =
+        now.isPlaying && now.position - (visit.from ?? Duration.zero) >= (visit.from == null ? _soon : _every);
+    if (isDue || _wasPlaying && !now.isPlaying && !now.isLoading) unawaited(checkpoint());
     if (!now.isLoading) _wasPlaying = now.isPlaying;
   }
 
