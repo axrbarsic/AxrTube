@@ -23,12 +23,13 @@ enum TranscriptStyle {
 
   bool get isOffered => this == code ? hasCode : this != flight || hasFlight;
 
-  /// Кнопка на стенограмме перебирает живые виды по кругу, спокойный выбирают в настройках.
+  /// Кнопка на стенограмме перебирает все виды по кругу: в настройках выбора вида нет.
   TranscriptStyle get next => switch (this) {
     sheet when hasFlight => flight,
     sheet || flight => sea,
     sea => wall,
     wall when hasCode => code,
-    wall || code || calm => sheet,
+    wall || code => calm,
+    calm => sheet,
   };
 }

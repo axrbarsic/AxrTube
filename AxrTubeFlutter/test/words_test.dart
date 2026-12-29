@@ -95,7 +95,7 @@ void main() {
     expect(told('corner')['corner'], [74, 38]);
   });
 
-  testWidgets('кнопка перебирает живые виды, на весь экран полотно крупнее', (tester) async {
+  testWidgets('кнопка перебирает все виды и доходит до спокойного, на весь экран полотно крупнее', (tester) async {
     await show(tester, isStage: true);
     await play(tester);
     final kinds = <Object?>[];
@@ -105,7 +105,13 @@ void main() {
       await settle(tester);
     }
     expect(kinds, ['sheetStage', 'sea', 'wall']);
+    expect(services.settings.transcriptStyle, TranscriptStyle.calm);
+    expect(find.byType(LivingWords), findsNothing);
+    // Из спокойного вида та же кнопка возвращает к первому.
+    await tester.tap(find.bySemanticsLabel(RegExp('^Вид стенограммы')));
+    await settle(tester);
     expect(services.settings.transcriptStyle, TranscriptStyle.sheet);
+    expect(find.byType(LivingWords), findsOneWidget);
   });
 
   testWidgets('«Полёт» стоит в круге видов сразу за «Желе» и рисуется своим эффектом', (tester) async {
@@ -139,9 +145,11 @@ void main() {
       expect((calls.first.arguments as Map)['kind'], 'code');
       expect(services.transcripts.languageOf('video000001'), isNull);
       // Вернули стенограмму: тогда текст и понадобился.
-      await tester.tap(find.bySemanticsLabel(RegExp('^Вид стенограммы')));
-      await settle(tester);
-      expect(services.settings.transcriptStyle, TranscriptStyle.sheet);
+      for (final style in [TranscriptStyle.calm, TranscriptStyle.sheet]) {
+        await tester.tap(find.bySemanticsLabel(RegExp('^Вид стенограммы')));
+        await settle(tester);
+        expect(services.settings.transcriptStyle, style);
+      }
       expect(told('phrases')['phrases'], isNotEmpty);
     });
 

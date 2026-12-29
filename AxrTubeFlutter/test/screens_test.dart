@@ -312,8 +312,8 @@ void main() {
     await tester.tap(find.text('Счётчик кадров в плеере'));
     await tester.pumpAndSettle();
     expect(services.settings.showsFrames, isTrue);
-    await tester.scrollUntilVisible(find.text('Боевой режим, эффекты и загрузки'), -200, scrollable: list);
-    await tester.tap(find.text('Боевой режим, эффекты и загрузки'));
+    await tester.scrollUntilVisible(find.text('Настройки AXR'), -200, scrollable: list);
+    await tester.tap(find.text('Настройки AXR'));
     await tester.pumpAndSettle();
     expect(find.byType(AxrSettingsScreen), findsOneWidget, reason: 'настройки ведут к своим функциям');
   });
@@ -335,10 +335,15 @@ void main() {
     await tester.pumpAndSettle();
     await shoot(tester, 'axr_settings');
     final list = find.descendant(of: find.byType(AxrSettingsScreen), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.text('Боевой режим').last, 200, scrollable: list);
-    await tester.tap(find.text('Боевой режим').last);
+    // Режим включают молнией, а виды выбирают в плеере: здесь этих строк нет.
+    expect(find.textContaining('Осциллограф боевого'), findsNothing);
+    expect(find.text('Вид стенограммы'), findsNothing);
+    await tester.tap(find.text('Бегущая стенограмма'));
     await tester.pumpAndSettle();
-    expect((services.settings.combatMode, find.byType(AxrSettingsScreen).evaluate().length), (true, 1));
+    expect((services.settings.spokenTranscript, services.settings.combatMode), (false, false));
+    services.settings.combatMode = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(AxrSettingsScreen), findsOneWidget);
     await shoot(tester, 'axr_combat');
     await tester.pump(const Duration(seconds: 5));
     await tester.scrollUntilVisible(find.text('Яркие эффекты'), 300, scrollable: list);

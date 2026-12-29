@@ -130,12 +130,7 @@ class SettingsScreen extends StatelessWidget {
         if (!services.isDesk)
           SettingsSection(
             title: 'AXR',
-            children: [
-              LinkRow(
-                title: 'Боевой режим, эффекты и загрузки',
-                onTap: () => services.pages.open(const AxrSettingsScreen()),
-              ),
-            ],
+            children: [LinkRow(title: 'Настройки AXR', onTap: () => services.pages.open(const AxrSettingsScreen()))],
           ),
         SettingsSection(
           title: 'Конфиденциальность',

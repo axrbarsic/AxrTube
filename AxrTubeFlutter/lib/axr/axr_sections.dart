@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import '../downloads/saves.dart';
-import '../effects/scope_style.dart';
 import '../look/look.dart';
 import '../settings/rows.dart';
 import '../settings/sponsor_screen.dart';
-import '../transcript/transcript_style.dart';
 
-/// Боевой режим: только звук и минимум трафика.
+/// Что показывать в боевом режиме. Сам он включается молнией вверху экрана,
+/// а вид осциллографа и стенограммы меняют кнопками в плеере.
 class CombatSection extends StatelessWidget {
   const CombatSection({required this.services, super.key});
 
@@ -21,38 +20,23 @@ class CombatSection extends StatelessWidget {
       title: 'Боевой режим',
       children: [
         SwitchRow(
-          title: 'Боевой режим',
-          icon: Icons.offline_bolt,
-          color: Look.of(context).accent,
-          value: settings.combatMode,
-          onChanged: (isOn) => settings.combatMode = isOn,
-        ),
-        SwitchRow(
-          title: 'Обложки в боевом режиме',
-          note: 'Мелкая картинка за текстом карточки, около 14 КБ на ролик.',
+          title: 'Мелкие обложки',
+          note: 'Картинка за текстом карточки, около 14 КБ на ролик.',
           value: settings.combatCovers,
           onChanged: (isOn) => settings.combatCovers = isOn,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Text(
-            'Только звук на любой сети. Без видеопотока и предзагрузки следующих роликов. '
-            'После выключения вернутся обычные настройки.',
-            style: TextStyle(fontSize: 13, color: Look.of(context).secondary),
-          ),
-        ),
-        ChoiceRow(
-          title: 'Осциллограф боевого режима',
-          value: settings.scopeStyle,
-          options: {for (final style in ScopeStyle.values) style: style.title},
-          onChanged: (style) => settings.scopeStyle = style,
+        SwitchRow(
+          title: 'Бегущая стенограмма',
+          note: 'Текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.',
+          value: settings.spokenTranscript,
+          onChanged: (isOn) => settings.spokenTranscript = isOn,
         ),
       ],
     );
   }
 }
 
-/// Живые эффекты и бегущая стенограмма.
+/// Живые эффекты вне плеера боевого режима.
 class EffectsSection extends StatelessWidget {
   const EffectsSection({required this.services, super.key});
 
@@ -64,20 +48,6 @@ class EffectsSection extends StatelessWidget {
     return SettingsSection(
       title: 'Эффекты',
       children: [
-        if (!services.isDesk)
-          SwitchRow(
-            title: 'Бегущая стенограмма',
-            note: 'В боевом режиме текст под плеером идёт вместе со звуком. Расходует около 3 КБ в минуту.',
-            value: settings.spokenTranscript,
-            onChanged: (isOn) => settings.spokenTranscript = isOn,
-          ),
-        if (!services.isDesk && settings.spokenTranscript)
-          ChoiceRow(
-            title: 'Вид стенограммы',
-            value: settings.transcriptStyle,
-            options: {for (final style in TranscriptStyle.offered) style: style.title},
-            onChanged: (style) => settings.transcriptStyle = style,
-          ),
         SwitchRow(
           title: 'Яркие эффекты',
           value: settings.brightEffects,

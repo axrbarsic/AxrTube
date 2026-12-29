@@ -79,7 +79,7 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
             AxrTile(
               icon: Icons.tune,
               title: 'Настройки AXR',
-              note: 'Эффекты и загрузки',
+              note: 'Вид и загрузки',
               onTap: () => _open(const AxrSettingsScreen()),
             ),
           ],
