@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../app/services.dart';
 import '../neighbours/beacon.dart';
 import '../torrents/rqbit.dart';
+import '../torrents/torrent_road.dart';
 import '../tv/film_lend.dart';
 import '../tv/tv_finder.dart';
 import '../tv/tv_link.dart';
@@ -45,6 +46,7 @@ extension MacServices on Services {
           memory,
           onStart: (process) => unawaited(const MacLink().closeWithUs(process)),
         ),
+        find: () => TorrentRoad.find(needsVpn: settings.torrentsNeedVpn, tunnel: device.tunnel),
       ),
     );
   }

@@ -2,7 +2,7 @@ import '../torrents/torrents.dart';
 
 /// Записка телевизору: какую раздачу открыть, у кого её брать и под какими номерами телефон помнит серии.
 class TvTicket {
-  const TvTicket(this.hash, this.files, this.way);
+  const TvTicket(this.hash, this.files, this.way, {this.needsVpn = true});
 
   static TvTicket? read(Map<String, Object?>? map) {
     if (map case {'torrent': final String hash, 'files': final Map<String, Object?> files} when _hash.hasMatch(hash)) {
@@ -13,6 +13,7 @@ class TvTicket {
             if (value is int) key: value,
         },
         (trackers: _words(map['trackers']), peers: _words(map['peers'])),
+        needsVpn: map['bare'] != true,
       );
     }
     return null;
@@ -34,11 +35,15 @@ class TvTicket {
   final Map<String, int> files;
   final TorrentWay way;
 
+  /// Без VPN телевизору эту раздачу не качать.
+  final bool needsVpn;
+
   Map<String, Object?> toMap() => {
     'torrent': hash,
     'files': files,
     'trackers': [...way.trackers.take(_trackers)],
     'peers': [...way.peers.take(_peers)],
+    if (!needsVpn) 'bare': true,
   };
 
   /// С адресами тех, кто уже раздаёт телефону, фильм начинается сразу, без поиска.

@@ -1,5 +1,5 @@
 //! Проба на компьютере: поднимает движок, через полминуты перезапускает, как после сна телефона, и закрывает.
-//! cargo run --example live -- ПАПКА ПОРТ ПАРОЛЬ [МЕГАБАЙТ ДЛЯ ПРОСМОТРЕННОГО]
+//! cargo run --example live -- ПАПКА ПОРТ ПАРОЛЬ [МЕГАБАЙТ ДЛЯ ПРОСМОТРЕННОГО] [ДОРОГА: any, none или интерфейс]
 //! С последним числом не перезапускается: так проверяют просмотр без закачки.
 
 use std::{env, thread::sleep, time::Duration};
@@ -14,6 +14,7 @@ fn main() -> anyhow::Result<()> {
             port: args[2].parse().expect("порт"),
             pass: args[3].clone(),
             upload: 1 << 20,
+            net: args.get(5).map_or(axr_torrents::Net::Any, |net| net.clone().into()),
             room: room.map_or(axr_torrents::room::MOST, |size| size << 20),
         })
     };

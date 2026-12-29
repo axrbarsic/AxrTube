@@ -2,10 +2,14 @@ package app.axrtube.android.torrent
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import java.io.File
+import java.io.IOException
+import java.net.DatagramSocket
+import java.net.InetAddress
 import java.nio.file.Files
 
 /**
@@ -22,7 +26,7 @@ class TorrentLiveTest {
         val memory = File(home, "memory")
         val room = File(home, "films")
         try {
-            var engine = TorrentEngine(memory, room)
+            var engine = TorrentEngine(memory, room).apply { setRules(mayRoam = false, needsVpn = false) }
             val from = System.nanoTime()
             fun tell(what: String) = println("[live] $what: ${(System.nanoTime() - from) / 1_000_000} мс, ${engine.news().map { "${it.peers} чел., ${it.speed.toInt() shr 10} КБ/с" }}")
             val news = engine.add(magnet!!.toByteArray())
@@ -57,7 +61,7 @@ class TorrentLiveTest {
             Thread.sleep(1500)
             engine.stop()
 
-            engine = TorrentEngine(memory, room)
+            engine = TorrentEngine(memory, room).apply { setRules(mayRoam = false, needsVpn = false) }
             val again = engine.news().single()
             assertEquals(news.name, again.name)
             assertEquals(false, again.isLive)
@@ -72,6 +76,51 @@ class TorrentLiveTest {
             assertEquals(emptyList<String>(), room.walk().filter(File::isFile).map(File::getName).toList())
             engine.stop()
         } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    /** Домашний адрес компьютера играет туннель VPN: включили, выключили, сменили на мёртвый. */
+    @Test fun `без VPN у движка нет ни одного соединения`() {
+        val library = System.getenv("TORRENT_LIB")
+        val magnet = System.getenv("TORRENT")
+        assumeNotNull(library, magnet)
+        System.setProperty("libtorrent4j.jni.path", library!!)
+        val mine = DatagramSocket().use {
+            it.connect(InetAddress.getByName("1.1.1.1"), 9)
+            it.localAddress.hostAddress!!
+        }
+        val home = Files.createTempDirectory("torrent").toFile()
+        val engine = TorrentEngine(File(home, "memory"), File(home, "films"))
+        val me = ProcessBuilder("sh", "-c", "echo \$PPID").start().inputStream.bufferedReader().readText().trim()
+        fun outside() = ProcessBuilder("lsof", "-nP", "-a", "-p", me, "-i").start()
+            .inputStream.bufferedReader().readLines().drop(1).filter { "127.0.0.1" !in it && "[::1]" !in it && "CLOSED" !in it }
+        fun busiest(seconds: Int) = (1..seconds).maxOf {
+            Thread.sleep(1000)
+            outside().size
+        }
+        try {
+            assertThrows(IOException::class.java) { engine.add(magnet!!.toByteArray()) }
+            engine.setNet(true, listOf(mine))
+            val news = engine.add(magnet!!.toByteArray())
+            engine.choose(news.id, setOf(news.files.indices.maxBy { news.files[it].size }))
+            engine.resume(news.id)
+            busiest(12)
+            val got = engine.news().single().done.sum()
+            println("[live] через туннель пришло ${got shr 10} КБ")
+            assertTrue(got > 0)
+            engine.setNet(true, emptyList())
+            Thread.sleep(1000)
+            assertEquals(emptyList<String>(), outside())
+            assertEquals(0, busiest(8))
+            assertEquals("Жду VPN", engine.news().single().problem)
+            engine.setNet(true, listOf(mine))
+            busiest(12)
+            assertTrue(engine.news().single().done.sum().also { println("[live] туннель вернулся: ${it shr 10} КБ") } > got)
+            engine.setNet(true, listOf("10.99.0.2"))
+            assertEquals(0, busiest(8))
+        } finally {
+            engine.stop()
             home.deleteRecursively()
         }
     }

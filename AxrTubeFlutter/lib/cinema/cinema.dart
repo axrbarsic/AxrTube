@@ -120,6 +120,9 @@ class Cinema {
 
   /// Раздача, которую просит открыть телефон.
   String magnet = '';
+
+  /// Качать её только через VPN; иначе решил телефон.
+  bool needsVpn = true;
   Map<String, Object?>? net;
   String? netProblem;
   bool _isOpening = false, _hasDoor = false;
@@ -162,6 +165,7 @@ class Cinema {
       // Сеть для прежнего фильма с телефона больше не нужна.
       closeNet();
       magnet = film.magnet;
+      needsVpn = film.needsVpn;
       _tickets
         ..clear()
         ..addAll({

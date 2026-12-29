@@ -25,13 +25,13 @@ class RqbitTv extends RqbitHost {
   bool get hasWork => false;
 
   @override
-  Future<void> start(int port, String pass) async {
+  Future<void> start(int port, String pass, String net) async {
     await _close();
     final tool = File('${await _programs()}/libaxr_torrents_tv.so');
     if (!tool.existsSync()) throw const FileSystemException('в приложении нет движка торрентов');
     final films = Directory('${_folder.path}/films')..createSync(recursive: true);
     final state = Directory('${_folder.path}/torrents')..createSync(recursive: true);
-    final process = _process = await Process.start(tool.path, [films.path, state.path, '$port']);
+    final process = _process = await Process.start(tool.path, [films.path, state.path, '$port', net]);
     process.stdin.writeln(pass);
     final isReady = Completer<void>();
     for (final words in [process.stdout, process.stderr]) {

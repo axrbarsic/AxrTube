@@ -11,10 +11,12 @@ abstract final class PulseWords {
     required double speed,
     required Duration supply,
     bool isFar = false,
+    String? problem,
   }) {
     if (pulse == null) return isFar ? 'Спрашиваю телевизор…' : 'Спрашиваю движок…';
     if (pulse.isWhole && isFar) return isWaiting ? 'Открываю на телевизоре' : 'Фильм целиком на телевизоре';
     if (pulse.isWhole) return isWaiting ? 'Открываю с телефона' : 'Фильм целиком на телефоне';
+    if (problem != null) return problem;
     if (isWaiting) return _waiting(pulse, speed);
     if (pulse.peers == 0) return pulse.tries > 0 ? 'Дозваниваюсь до раздающих: ${pulse.tries}' : 'Ищу раздающих';
     if (pulse.reachesEnd) return 'Скачано до самого конца';

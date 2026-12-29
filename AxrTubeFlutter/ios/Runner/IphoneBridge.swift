@@ -27,7 +27,8 @@ final class IphoneBridge {
             do {
                 try await TorrentEngine.start(
                     films: words.text("films") ?? "", state: words.text("state") ?? "",
-                    port: UInt16(words.number("port") ?? 0), pass: words.text("pass") ?? "", upload: UInt32(words.number("upload") ?? 0)
+                    port: UInt16(words.number("port") ?? 0), pass: words.text("pass") ?? "", upload: UInt32(words.number("upload") ?? 0),
+                    net: words.text("net") ?? "none"
                 )
                 return nil
             } catch {

@@ -56,6 +56,7 @@ class _PulsePanelState extends State<PulsePanel> {
                         speed: watch.speed,
                         supply: watch.supply,
                         isFar: watch.isFar,
+                        problem: watch.isFar ? null : watch.problem,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

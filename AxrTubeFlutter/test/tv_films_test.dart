@@ -74,6 +74,9 @@ void main() {
     expect((again.hash, again.magnet), (_hash, ticket.magnet));
     expect(again.files, ticket.files);
     expect(Uri.parse(again.magnet).queryParametersAll['x.pe'], way.peers);
+    expect(again.needsVpn, isTrue);
+    final bare = TvTicket(_hash, const {'film-a': 1}, way, needsVpn: false);
+    expect(TvTicket.read(bare.toMap())!.needsVpn, isFalse);
     expect(TvTicket.read({'torrent': '../../etc', 'files': <String, Object?>{}}), isNull);
     expect(TvTicket.read({'address': '10.0.0.7'}), isNull);
     expect(TvTicket.read(null), isNull);

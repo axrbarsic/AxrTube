@@ -13,6 +13,7 @@ import 'film_shop.dart';
 import 'sample.dart';
 import 'series_screen.dart';
 import 'torrent_list.dart';
+import 'vpn_row.dart';
 
 /// Фильмы и торренты на телефоне: страница поверх вкладки.
 class FilmsScreen extends StatelessWidget {
@@ -121,8 +122,9 @@ class _FilmsPageState extends State<FilmsPage> {
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          const VpnRow(),
           if (hasBrowser) ...[
-            const SizedBox(height: 10),
             ListenableBuilder(
               listenable: _services.settings,
               builder: (_, _) => SwitchRow(

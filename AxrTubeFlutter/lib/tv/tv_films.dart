@@ -1,6 +1,7 @@
 import '../cinema/cinema.dart';
 import '../journal/journal.dart';
 import '../torrents/torrent.dart';
+import '../torrents/torrent_road.dart';
 import '../torrents/torrents.dart';
 import '../youtube/errors.dart';
 
@@ -12,6 +13,7 @@ class TvFilms {
   }
 
   static const _log = AppLog('TV');
+  static const _noVpn = 'На телевизоре выключен VPN, а без него торрент не качается. Включите VPN на телевизоре';
 
   final Torrents _torrents;
   final Cinema _cinema;
@@ -35,7 +37,11 @@ class TvFilms {
       await _torrents.remove(old, withFiles: true);
     }
     _log.notice('[film] открываю раздачу на телевизоре');
-    final torrent = await _torrents.add(_cinema.magnet.codeUnits);
+    final torrent = await _torrents
+        .add(_cinema.magnet.codeUnits)
+        .onError<Unavailable>(
+          (error, _) => throw error.message == TorrentStop.vpn.reason ? const Unavailable(_noVpn) : error,
+        );
     _log.notice('[film] раздача открыта, файлов ${torrent.files.length}');
     return torrent;
   }

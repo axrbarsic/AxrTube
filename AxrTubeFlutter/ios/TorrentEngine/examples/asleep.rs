@@ -24,6 +24,7 @@ fn main() -> anyhow::Result<()> {
         port: args[2].parse()?,
         pass: "проба".into(),
         upload: 1 << 20,
+        net: axr_torrents::Net::Any,
         room: axr_torrents::room::MOST,
     })?;
     sleep(Duration::from_secs(3));

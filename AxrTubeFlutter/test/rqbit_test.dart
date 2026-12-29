@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:axrtube/torrents/rqbit.dart';
 import 'package:axrtube/torrents/rqbit_host.dart';
+import 'package:axrtube/torrents/torrent_road.dart';
 import 'package:axrtube/youtube/errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,6 +20,7 @@ class PaperHost extends RqbitHost {
   HttpServer? server;
   int starts = 0, stops = 0;
   final ports = <int>{};
+  final nets = <String>[];
   final asked = <String>[];
   String state = 'live';
 
@@ -28,8 +30,9 @@ class PaperHost extends RqbitHost {
   List<int> done = [40, 0];
 
   @override
-  Future<void> start(int port, String pass) async {
+  Future<void> start(int port, String pass, String net) async {
     starts++;
+    nets.add(net);
     ports.add(port);
     await server?.close(force: true);
     final mine = server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
@@ -85,11 +88,14 @@ class PaperHost extends RqbitHost {
 void main() {
   late PaperHost host;
   late Rqbit engine;
-  var hasWifi = true, isOpen = false;
+  var hasWifi = true, isOpen = false, needsVpn = false;
+  String? vpn;
   var now = DateTime(2026, 12, 27);
 
   Rqbit make() {
-    final made = Rqbit(host, mayLoad: () async => hasWifi, now: () => now, isOpen: () => isOpen);
+    Future<TorrentRoad> find() =>
+        TorrentRoad.find(needsVpn: needsVpn, tunnel: () async => vpn, mayLoad: () async => hasWifi);
+    final made = Rqbit(host, find: find, now: () => now, isOpen: () => isOpen);
     addTearDown(made.dispose);
     return made;
   }
@@ -97,7 +103,8 @@ void main() {
   setUp(() {
     host = PaperHost();
     hasWifi = true;
-    isOpen = false;
+    isOpen = needsVpn = false;
+    vpn = null;
     engine = make();
   });
 
@@ -234,6 +241,57 @@ void main() {
     expect(host.state, 'live');
     await engine.tick();
     expect(engine.all.single.problem, isNull);
+  });
+
+  test('без VPN движок поднимается без сети, а с ним привязан к туннелю', () async {
+    needsVpn = true;
+    await engine.start();
+    await engine.tick();
+    expect(host.nets, ['none']);
+    expect((host.state, engine.all.single.problem), ('paused', 'Жду VPN'));
+    await expectLater(engine.add([1]), throwsA(isA<Unavailable>()));
+    await expectLater(engine.resume(engine.all.single), throwsA(isA<Unavailable>()));
+    expect(host.asked.where((one) => one.startsWith('torrents') || one == 'start'), isEmpty);
+    vpn = 'utun9';
+    for (var second = 0; second < 3; second++) {
+      await engine.tick();
+    }
+    expect(host.nets, ['none', 'utun9']);
+    expect((host.state, engine.all.single.problem), ('live', null));
+  });
+
+  test('VPN пропал или сменил туннель посреди закачки: на прежней дороге не остаёмся', () async {
+    needsVpn = true;
+    vpn = 'utun9';
+    await engine.start();
+    await engine.tick();
+    vpn = null;
+    await engine.tick();
+    expect((host.nets.last, host.ports.length), ('none', 1));
+    vpn = 'utun4';
+    await engine.tick();
+    expect(host.nets, ['utun9', 'none', 'utun4']);
+    needsVpn = false;
+    await engine.tick();
+    expect(host.nets.last, 'any');
+  });
+
+  test('на Mac без VPN докачанное играет, а новое не начинается', () async {
+    needsVpn = true;
+    host = PaperHost(isPhone: false);
+    engine = make();
+    await engine.start();
+    await engine.tick();
+    expect((host.nets.single, engine.all.single.problem), ('none', 'Жду VPN'));
+    await expectLater(engine.add([1]), throwsA(isA<Unavailable>()));
+    host.isDone = true;
+    await engine.tick();
+    expect(engine.all.single.problem, isNull);
+  });
+
+  test('не смогли узнать про VPN — значит, его нет', () async {
+    final road = await TorrentRoad.find(needsVpn: true, tunnel: () async => throw Exception('нет ответа'));
+    expect((road.net, road.stop), ('none', TorrentStop.vpn));
   });
 
   test('Mac раздаёт докачанное дальше', () async {

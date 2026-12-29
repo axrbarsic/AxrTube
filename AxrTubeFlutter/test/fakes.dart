@@ -91,6 +91,9 @@ class FakeDevice implements Device {
   Future<int> freeSpace() async => free;
   @override
   Future<bool> isUnmetered() async => unmetered;
+  String? vpn;
+  @override
+  Future<String?> tunnel() async => vpn;
   @override
   Future<String?> readSecret(String name) async => secrets[name];
   @override

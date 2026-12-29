@@ -14,7 +14,7 @@ class PhoneTorrents extends Torrents {
   PhoneTorrents([this._settings]);
 
   final Settings? _settings;
-  bool? _mayRoam;
+  bool? _mayRoam, _needsVpn;
   static const _channel = MethodChannel('axrtube/torrents');
   static const _news = EventChannel('axrtube/torrents/news');
   static const _log = AppLog('Torrents');
@@ -28,20 +28,21 @@ class PhoneTorrents extends Torrents {
   /// Раз в секунду, пока приложение на экране, система рассказывает обо всех раздачах.
   @override
   Future<void> start() async {
-    _settings?.addListener(_tellRoaming);
-    _tellRoaming();
+    _settings?.addListener(_tellRules);
+    _tellRules();
     _hearing ??= _news.receiveBroadcastStream().listen(
       (news) => _heard(Json(news)),
       onError: (Object error) => _log.error('движок торрентов: $error'),
     );
   }
 
-  /// Мобильный интернет разрешает только человек.
-  void _tellRoaming() {
-    final may = _settings?.torrentsOnCellular ?? false;
-    if (_mayRoam == may) return;
+  /// Мобильный интернет и дорогу мимо VPN разрешает только человек.
+  void _tellRules() {
+    final may = _settings?.torrentsOnCellular ?? false, needsVpn = _settings?.torrentsNeedVpn ?? true;
+    if (_mayRoam == may && _needsVpn == needsVpn) return;
     _mayRoam = may;
-    _ask('roam', may).ignore();
+    _needsVpn = needsVpn;
+    _ask('rules', {'roam': may, 'vpn': needsVpn}).ignore();
   }
 
   void _heard(Json news) {
@@ -108,7 +109,7 @@ class PhoneTorrents extends Torrents {
 
   @override
   void dispose() {
-    _settings?.removeListener(_tellRoaming);
+    _settings?.removeListener(_tellRules);
     unawaited(_hearing?.cancel());
     super.dispose();
   }

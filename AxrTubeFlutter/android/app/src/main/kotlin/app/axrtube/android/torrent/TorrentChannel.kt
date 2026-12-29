@@ -1,9 +1,6 @@
 package app.axrtube.android.torrent
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
@@ -26,7 +23,6 @@ class TorrentChannel(private val context: Context, messenger: BinaryMessenger) :
     /** Раздача может отвечать полторы минуты: остальные просьбы её не ждут. */
     private val opening = HandlerThread("torrent-open").apply { start() }
     private val door = Handler(opening.looper)
-    private val net = context.getSystemService(ConnectivityManager::class.java)
     private var sink: EventChannel.EventSink? = null
     private var turns = 0
 
@@ -55,7 +51,7 @@ class TorrentChannel(private val context: Context, messenger: BinaryMessenger) :
         "resume" -> engine.resume(call.arguments as String)
         "pause" -> engine.pause(call.arguments as String)
         "remove" -> engine.remove(call.argument("id")!!, call.argument("files")!!)
-        "roam" -> engine.setRoaming(call.arguments as Boolean)
+        "rules" -> engine.setRules(call.argument("roam")!!, call.argument("vpn")!!)
         "read" -> read(Uri.parse(call.arguments as String))
         else -> MISSING
     }
@@ -96,23 +92,14 @@ class TorrentChannel(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
-    private val road = object : ConnectivityManager.NetworkCallback() {
-        override fun onCapabilitiesChanged(network: Network, able: NetworkCapabilities) {
-            val has = !able.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-            work.post { engine.setWifi(has) }
-        }
-    }
-
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         sink = events
-        runCatching { net.registerDefaultNetworkCallback(road) }
         work.post(watch)
     }
 
     override fun onCancel(arguments: Any?) {
         if (sink == null) return
         sink = null
-        runCatching { net.unregisterNetworkCallback(road) }
         work.removeCallbacks(watch)
     }
 

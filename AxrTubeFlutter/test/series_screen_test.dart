@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
 import 'package:axrtube/main.dart';
+import 'package:axrtube/torrents/films_screen.dart';
 import 'package:axrtube/torrents/torrent.dart';
 import 'package:axrtube/torrents/torrents.dart';
 import 'package:flutter/material.dart';
@@ -85,6 +86,26 @@ void main() {
     await tester.tap(find.text('Остановить'));
     await tester.pumpAndSettle();
     expect(torrents.torrent.wanted, {0, 1});
+  });
+
+  testWidgets('над торрентами видно, включён ли VPN, и сторожа можно отпустить', (tester) async {
+    torrents.torrent.problem = 'Жду VPN';
+    await start(tester);
+    services.pages.open(const FilmsScreen());
+    await tester.pumpAndSettle();
+    expect(find.text('VPN выключен, торренты стоят'), findsOneWidget);
+    await shoot(tester, 'films');
+    device.vpn = 'utun9';
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('VPN включён, провайдер торрентов не видит'), findsOneWidget);
+    device.vpn = null;
+    await tester.tap(find.text('Торренты только через VPN'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(services.settings.torrentsNeedVpn, isFalse);
+    expect(find.text('VPN выключен, провайдер видит торренты'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('серия ищется по названию и открывается, за ней стоят остальные', (tester) async {

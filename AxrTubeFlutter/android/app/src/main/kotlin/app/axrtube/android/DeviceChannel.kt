@@ -10,6 +10,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.core.content.FileProvider
+import app.axrtube.android.torrent.TorrentGate
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -40,6 +41,7 @@ class DeviceChannel(
             "freeSpace" -> result.success(context.filesDir.usableSpace)
             "footprint" -> DiskUse.measure(context) { result.success(it) }
             "isUnmetered" -> result.success(isUnmetered())
+            "tunnel" -> result.success(TorrentGate.tunnel(context))
             "readSecret" -> result.success(secrets.read(call.arguments as String))
             "writeSecret" -> result.success(secrets.write(call.argument<String>("name")!!, call.argument("value")))
             "sha256" -> result.success(sha256(call.arguments as String))

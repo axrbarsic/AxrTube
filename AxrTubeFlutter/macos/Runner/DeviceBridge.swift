@@ -29,6 +29,7 @@ final class DeviceBridge {
             keepAwake(call.arguments as? Bool ?? false)
             result(nil)
         case "isUnmetered": result(true)
+        case "tunnel": result(Tunnel.current)
         // Экран не гасит сам плеер, а в окошко видео на Mac уходит только по кнопке.
         case "keepScreenOn", "allowFloating": result(nil)
         case "float": result(player?.float() ?? false)

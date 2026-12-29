@@ -15,7 +15,7 @@ class PulseNote extends StatelessWidget {
     listenable: watch,
     builder: (context, _) {
       final pulse = watch.pulse, speed = watch.speed;
-      final now = PulseWords.now(pulse, isWaiting: true, speed: speed, supply: watch.supply);
+      final now = PulseWords.now(pulse, isWaiting: true, speed: speed, supply: watch.supply, problem: watch.problem);
       return LoadingNote(
         text: pulse == null || pulse.isWhole ? now : '$now\n${PulseWords.brief(pulse, speed)}',
         part: pulse?.wanted?.part,

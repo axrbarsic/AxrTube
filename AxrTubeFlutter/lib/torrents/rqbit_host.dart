@@ -9,7 +9,8 @@ abstract class RqbitHost {
   /// Телефон не сервер: докачанное не раздаёт, без Wi-Fi не качает, а после сна поднимает движок заново.
   bool get isPhone => false;
 
-  /// Слушать на этом порту и только с этим паролем. Работающий движок запускается заново.
-  Future<void> start(int port, String pass);
+  /// Слушать на этом порту и только с этим паролем, а в сеть ходить дорогой [net] из `TorrentRoad`.
+  /// Работающий движок запускается заново.
+  Future<void> start(int port, String pass, String net);
   void stop();
 }

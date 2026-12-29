@@ -52,7 +52,7 @@ class RqbitInside extends RqbitHost {
   bool get hasWork => _state.existsSync() && _state.listSync().any((file) => file.path.endsWith('.torrent'));
 
   @override
-  Future<void> start(int port, String pass) async {
+  Future<void> start(int port, String pass, String net) async {
     _films.createSync(recursive: true);
     _state.createSync(recursive: true);
     await _channel.invokeMethod<void>('start', {
@@ -61,6 +61,7 @@ class RqbitInside extends RqbitHost {
       'port': port,
       'pass': pass,
       'upload': _upload,
+      'net': net,
     });
   }
 

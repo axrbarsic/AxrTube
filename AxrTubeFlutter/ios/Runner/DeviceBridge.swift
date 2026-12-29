@@ -34,6 +34,7 @@ final class DeviceBridge {
         case "isUnmetered":
             let path = network.currentPath
             result(path.status == .satisfied && !path.isExpensive && !path.isConstrained)
+        case "tunnel": result(Tunnel.current)
         case "readSecret": result(Secrets.read(text ?? ""))
         case "writeSecret":
             Secrets.write(words.text("name") ?? "", words.text("value"))

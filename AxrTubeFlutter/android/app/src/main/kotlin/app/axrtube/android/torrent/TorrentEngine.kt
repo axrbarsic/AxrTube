@@ -21,6 +21,7 @@ import org.libtorrent4j.alerts.TorrentAlert
 import org.libtorrent4j.swig.error_code
 import org.libtorrent4j.swig.settings_pack.bool_types
 import org.libtorrent4j.swig.settings_pack.int_types
+import org.libtorrent4j.swig.settings_pack.string_types
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -46,29 +47,31 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
     private val changing = ConcurrentHashMap<String, CountDownLatch>()
     private var session: SessionManager? = null
 
-    private var isOnWifi = true
-    private var mayRoam = false
-
-    /** Можно ли качать сейчас: мобильный интернет фильмом не тратим, пока человек сам не разрешил. */
-    @Volatile var hasWifi = true
-        private set
+    @Volatile private var road = TorrentRoad()
 
     @Synchronized
     fun start(): SessionManager = session ?: SessionManager(false).also { fresh ->
         val settings = SettingsPack()
             .setBoolean(bool_types.enable_upnp.swigValue(), false)
             .setBoolean(bool_types.enable_natpmp.swigValue(), false)
-            .listenInterfaces("0.0.0.0:0,[::]:0")
             .uploadRateLimit(1 shl 20)
             .connectionsLimit(120)
             // Просим у каждого понемногу: иначе после перемотки ждали бы всё, что заказано для прежнего места.
             .setInteger(int_types.request_queue_time.swigValue(), 1)
+            // Трекеру не говорим, что уходим: с пропавшим VPN эти слова ушли бы мимо него.
+            .setInteger(int_types.stop_tracker_timeout.swigValue(), 0)
+            // VPN вернулся — к прежним раздающим возвращаемся через секунды, а не через минуту.
+            .setInteger(int_types.min_reconnect_time.swigValue(), 5)
+            // И соседям по дому о своих раздачах не рассказываем.
+            .setBoolean(bool_types.enable_lsd.swigValue(), false)
+            .follow(road)
         fresh.addListener(this)
         // Память телефона через обычные чтение и запись: так записанный кусок виден плееру сразу.
         fresh.start(SessionParams(settings).apply { setPosixDiskIO() })
         session = fresh
+        // Прежние раздачи возвращаем уже на стоящий движок: ни одна не успеет подать голос.
+        if (road.wait != null) fresh.pause()
         for (known in store.all()) runCatching { add(fresh, store.read(known) ?: return@runCatching) }
-        if (!hasWifi) fresh.pause()
     }
 
     /** Есть что показывать или докачивать. */
@@ -76,7 +79,7 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
 
     /** Ссылка magnet или содержимое файла .torrent. */
     fun add(what: ByteArray): TorrentNews {
-        if (!hasWifi) throw IOException("Торренты качаются только по Wi-Fi. Мобильный интернет разрешает переключатель в «Фильмах и торрентах»")
+        road.reason?.let { throw IOException(it) }
         val session = start()
         val params = if (what.startsWith("magnet:")) {
             AddTorrentParams.parseMagnetUri(String(what).trim())
@@ -127,6 +130,7 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
     }
 
     fun resume(id: String) {
+        road.reason?.let { throw IOException(it) }
         problems.remove(id)
         find(id)?.resume()
     }
@@ -152,7 +156,7 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
     fun folder(torrent: TorrentHandle): String = torrent.savePath()
 
     /** Качается ли что-нибудь прямо сейчас. */
-    fun isBusy(all: List<TorrentNews>) = hasWifi && all.any { it.isLive }
+    fun isBusy(all: List<TorrentNews>) = road.wait == null && all.any { it.isLive }
 
     fun news(): List<TorrentNews> = if (!hasWork()) emptyList() else store.all().mapNotNull { find(it)?.let(::news) }
 
@@ -173,31 +177,38 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
             }.orEmpty(),
             if (files == null) LongArray(0) else torrent.fileProgress(),
             isLive, status.downloadPayloadRate().toDouble(), status.numPeers(),
-            problems[id] ?: if (!hasWifi && isLive) "Жду Wi-Fi" else null,
+            problems[id] ?: if (isLive) road.wait else null,
         )
     }
 
     /** Сеть сменилась. */
-    @Synchronized
-    fun setWifi(has: Boolean) {
-        isOnWifi = has
-        look()
-    }
+    fun setNet(isOnWifi: Boolean, tunnel: List<String>) = turn { it.copy(isOnWifi = isOnWifi, tunnel = tunnel) }
 
-    /** Человек разрешил или запретил мобильный интернет. */
-    @Synchronized
-    fun setRoaming(may: Boolean) {
-        mayRoam = may
-        look()
-    }
+    /** Что человек разрешил: мобильный интернет и дорогу мимо VPN. */
+    fun setRules(mayRoam: Boolean, needsVpn: Boolean) = turn { it.copy(mayRoam = mayRoam, needsVpn = needsVpn) }
 
-    private fun look() {
-        val has = isOnWifi || mayRoam
-        if (has == hasWifi) return
-        hasWifi = has
+    @Synchronized
+    private fun turn(change: (TorrentRoad) -> TorrentRoad) {
+        val old = road
+        road = change(old)
         val session = session ?: return
-        if (has) session.resume() else session.pause()
+        val isMoved = road.listen != old.listen || road.from != old.from
+        // Сначала закрываем дорогу, потом останавливаем: последние слова движка уже никуда не уйдут.
+        if (isMoved) session.applySettings(SettingsPack().follow(road))
+        // Остановка нужна и при смене одной дороги на другую: иначе прежние соединения так и жили бы на старой.
+        if (isMoved || road.wait != null) session.pause()
+        if (road.wait != null || !isMoved) return
+        session.resume()
+        // На новой дороге ищем раздающих сразу, не дожидаясь своей очереди у трекеров.
+        for (id in store.all()) session.find(Sha1Hash.parseHex(id))?.takeIf { it.isValid }?.let {
+            it.forceReannounce()
+            it.forceDHTAnnounce()
+        }
     }
+
+    private fun SettingsPack.follow(road: TorrentRoad) = listenInterfaces(road.listen)
+        .setString(string_types.outgoing_interfaces.swigValue(), road.from)
+        .setBoolean(bool_types.enable_dht.swigValue(), road.wait == null)
 
     /** Приложение выгрузили: без него ничего качаться не должно. Скачанное остаётся. */
     @Synchronized
@@ -241,7 +252,10 @@ class TorrentEngine(memory: File, private val room: File) : AlertListener {
         fun of(context: Context) = known ?: TorrentEngine(
             File(context.filesDir, "torrents"),
             context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: File(context.filesDir, "films"),
-        ).also { known = it }
+        ).also {
+            known = it
+            TorrentGate(context.applicationContext, it::setNet)
+        }
 
         private fun ByteArray.startsWith(text: String) =
             size > text.length && String(this, 0, text.length, Charsets.US_ASCII).equals(text, ignoreCase = true)

@@ -7,6 +7,7 @@ import '../neighbours/beacon.dart';
 import '../torrents/film_pulse.dart';
 import '../torrents/rqbit.dart';
 import '../torrents/torrent.dart';
+import '../torrents/torrent_road.dart';
 import '../torrents/torrents.dart';
 import '../tv/film_lend.dart';
 import '../tv/tv_link.dart';
@@ -21,7 +22,11 @@ extension IphoneFilms on Services {
     openShop(
       Rqbit(
         RqbitInside(Directory('${folder.path}/films'), Directory('${folder.path}/torrents')),
-        mayLoad: () async => settings.torrentsOnCellular || await device.isUnmetered(),
+        find: () => TorrentRoad.find(
+          needsVpn: settings.torrentsNeedVpn,
+          tunnel: device.tunnel,
+          mayLoad: () async => settings.torrentsOnCellular || await device.isUnmetered(),
+        ),
         isOpen: () => cinema.isStream(playback.current?.id ?? ''),
       ),
     );
@@ -68,7 +73,9 @@ extension IphoneFilms on Services {
       final address = cinema.isStream(one) ? cinema.addressOf(one)! : null;
       if (address != null && address.path.startsWith('$hash/')) files[one] = int.parse(address.path.split('/').last);
     }
-    return cinema.hide(TvTicket(hash, files, await films!.torrents.wayOf(hash)).toMap());
+    return cinema.hide(
+      TvTicket(hash, files, await films!.torrents.wayOf(hash), needsVpn: settings.torrentsNeedVpn).toMap(),
+    );
   }
 
   static const _following = 30;

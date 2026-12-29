@@ -49,6 +49,12 @@ class PulseWatch extends ChangeNotifier {
     return askFar != null && id != null && (_playback.state.value.receiver?.isApp ?? false) && isFarFilm(id);
   }
 
+  /// Что мешает раздаче: нет VPN, нет Wi-Fi или сама раздача сломалась.
+  String? get problem {
+    final hash = _address?.$1;
+    return hash == null ? null : _torrents.all.where((one) => one.id == hash).firstOrNull?.problem;
+  }
+
   bool get isWaiting => _playback.isOpening || _playback.state.value.isLoading;
 
   /// Сколько уже ждём картинку.

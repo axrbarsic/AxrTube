@@ -46,8 +46,43 @@ pub struct Settings {
     pub port: u16,
     pub pass: String,
     pub upload: u32,
+    pub net: Net,
     /// Сколько просмотренного хранить самое большее.
     pub room: u64,
+}
+
+/// Какой дорогой движку можно в сеть.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Net {
+    Any,
+    /// Только этот интерфейс: туннель VPN. Пропал он, и другой дороги у движка нет.
+    Only(String),
+    /// Никакой: отдаёт плееру то, что уже скачано.
+    None,
+}
+
+impl From<String> for Net {
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "any" => Net::Any,
+            // Просьбу без имени понимаем строго.
+            "none" | "" => Net::None,
+            _ => Net::Only(name),
+        }
+    }
+}
+
+impl Net {
+    /// Без сети привязываем к самому телефону: наружу оттуда не уйдёт ничего. Android привязывать программе не даёт,
+    /// там без сети движок просто никого не ищет.
+    fn device(&self) -> Option<String> {
+        match self {
+            _ if !cfg!(target_vendor = "apple") => None,
+            Net::Any => None,
+            Net::Only(name) => Some(name.clone()),
+            Net::None => Some("lo0".into()),
+        }
+    }
 }
 
 pub fn start(settings: Settings) -> anyhow::Result<()> {
@@ -72,7 +107,9 @@ pub fn start(settings: Settings) -> anyhow::Result<()> {
 async fn open(settings: Settings, cancel: CancellationToken) -> anyhow::Result<Arc<Session>> {
     let options = SessionOptions {
         // Состояние поиска не храним. Входящих не ждём и роутер ни о чём не просим.
-        dht: Some(librqbit::DhtSessionConfig { persistence: None, ..Default::default() }),
+        dht: (settings.net != Net::None).then(|| librqbit::DhtSessionConfig { persistence: None, ..Default::default() }),
+        disable_trackers: settings.net == Net::None,
+        bind_device_name: settings.net.device(),
         listen: None,
         disable_local_service_discovery: true,
         connect: Some(ConnectionOptions {
@@ -134,8 +171,9 @@ unsafe fn text(from: *const c_char) -> String {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn axr_torrents_start(
     films: *const c_char, state: *const c_char, port: u16, pass: *const c_char, upload: u32,
+    net: *const c_char,
 ) -> i32 {
-    let settings = unsafe { Settings { films: text(films).into(), state: text(state).into(), port, pass: text(pass), upload, room: room::MOST } };
+    let settings = unsafe { Settings { films: text(films).into(), state: text(state).into(), port, pass: text(pass), upload, net: text(net).into(), room: room::MOST } };
     HOOK.call_once(remember_falls);
     // Падение движка не должно уносить с собой приложение.
     let problem = match std::panic::catch_unwind(move || start(settings)) {
@@ -169,5 +207,17 @@ pub extern "C" fn axr_torrents_problem() -> *mut c_char {
 pub unsafe extern "C" fn axr_torrents_free(text: *mut c_char) {
     if !text.is_null() {
         drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unnamed_net_is_closed() {
+        assert_eq!(Net::from(String::new()), Net::None);
+        assert_eq!(Net::from("any".to_string()), Net::Any);
+        assert_eq!(Net::from("utun7".to_string()), Net::Only("utun7".into()));
     }
 }

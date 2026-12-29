@@ -97,6 +97,10 @@ class Settings extends ChangeNotifier {
   bool get torrentsOnCellular => _flag('torrentsOnCellular');
   set torrentsOnCellular(bool value) => _set('torrentsOnCellular', value);
 
+  /// Торренты ходят в сеть только через VPN, чтобы их не видел провайдер. Нет VPN — стоят.
+  bool get torrentsNeedVpn => _flag('torrentsNeedVpn', orElse: true);
+  set torrentsNeedVpn(bool value) => _set('torrentsNeedVpn', value);
+
   /// Качество картинки для закачки: меньшая сторона кадра.
   int get filmSide => quality ?? 1080;
 

@@ -31,6 +31,9 @@ abstract interface class Device {
   /// Безлимитная сеть: обычно домашний Wi-Fi.
   Future<bool> isUnmetered();
 
+  /// Имя туннеля VPN, через который сейчас идёт интернет приложения; `null` — VPN выключен или нас обходит.
+  Future<String?> tunnel();
+
   /// Через что телефон в сети: имена интерфейсов. Меняется вместе с Wi-Fi, сотовой связью и VPN.
   Future<String> network();
   Future<String?> readSecret(String name);
@@ -97,6 +100,8 @@ class SystemDevice implements Device {
 
   @override
   Future<bool> isUnmetered() async => await _channel.invokeMethod<bool>('isUnmetered') ?? false;
+  @override
+  Future<String?> tunnel() => _channel.invokeMethod<String>('tunnel');
   @override
   Future<String> network() async => ([for (final one in await NetworkInterface.list()) one.name]..sort()).join(' ');
   @override
