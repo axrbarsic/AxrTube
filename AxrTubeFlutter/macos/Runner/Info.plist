@@ -32,10 +32,31 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Чтобы найти телевизор с AxrTube и показать на нём фильм.</string>
+	<string>Чтобы показать фильм на телевизоре с AxrTube и передавать файлы между вашими устройствами.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_axrtube._tcp</string>
+		<string>_axrdrop._tcp</string>
+	</array>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Отправить через AxrTube</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>sendFiles</string>
+			<key>NSPortName</key>
+			<string>AxrTube</string>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+			<key>NSRequiredContext</key>
+			<dict/>
+		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

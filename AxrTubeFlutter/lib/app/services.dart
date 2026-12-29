@@ -38,6 +38,8 @@ import '../mac/mac_link.dart';
 import '../mac/mac_services.dart';
 import '../neighbours/beacon.dart';
 import '../neighbours/neighbourhood.dart';
+import '../parcels/parcels.dart';
+import '../parcels/start_parcels.dart';
 import '../player/background_pause.dart';
 import '../player/kept_streams.dart';
 import '../player/next_ahead.dart';
@@ -71,6 +73,8 @@ import '../watch/watch_time.dart';
 import '../youtube/innertube.dart';
 import '../youtube/source_resolver.dart';
 import 'pages.dart';
+
+export 'scope.dart';
 
 /// Всё, из чего собрано приложение. Экраны берут отсюда готовые части.
 class Services {
@@ -220,7 +224,9 @@ class Services {
     services.background = BackgroundPause(services.playback, services.settings);
     if (isDesk) {
       unawaited(services.profile.load());
-      services.startMac(folder);
+      services
+        ..startMac(folder)
+        ..startParcels();
       return services;
     }
     services._meetNeighbours(Directory('${folder.path}/sounds'));
@@ -229,7 +235,11 @@ class Services {
     // Телевизор ничего не хранит: раздачу он держит, только пока её смотрят.
     if (services.isTv) return services..startTvFilms(folder);
     if (Platform.isAndroid) services.openShop(PhoneTorrents(services.settings));
-    if (Platform.isIOS) services.startIphoneFilms(folder);
+    if (Platform.isIOS) {
+      services
+        ..startIphoneFilms(folder)
+        ..startParcels();
+    }
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.newsCheck.run());
@@ -281,6 +291,7 @@ class Services {
 
   /// Фильмы из файлов и торрентов.
   FilmShop? films;
+  Parcels? parcels;
 
   /// Что происходит с фильмом из раздачи.
   PulseWatch? pulse;
@@ -385,16 +396,4 @@ class Services {
   void _played() {
     if (playback.current?.id case final id?) news.markOpened(id);
   }
-}
-
-/// Раздаёт [Services] экранам.
-class Scope extends InheritedWidget {
-  const Scope({required this.services, required super.child, super.key});
-
-  final Services services;
-
-  static Services of(BuildContext context) => context.getInheritedWidgetOfExactType<Scope>()!.services;
-
-  @override
-  bool updateShouldNotify(Scope old) => old.services != services;
 }

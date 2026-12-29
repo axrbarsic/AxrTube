@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import UniformTypeIdentifiers
 
 /// Главное окно. Фильм можно бросить в любое его место.
 final class MainFlutterWindow: NSWindow {
@@ -31,7 +32,9 @@ final class MainFlutterWindow: NSWindow {
         FlutterMethodChannel(name: "axrtube/window", binaryMessenger: messenger)
             .setMethodCallHandler { [weak self] call, result in
                 let isOn = call.arguments as? Bool ?? false
-                if call.method == "dark" {
+                if call.method == "takesAll" {
+                    self?.takesAll = isOn
+                } else if call.method == "dark" {
                     NSApp.appearance = NSAppearance(named: isOn ? .darkAqua : .aqua)
                     self?.backgroundColor = isOn ? .black : .white
                 } else {
@@ -44,7 +47,8 @@ final class MainFlutterWindow: NSWindow {
         let player = PlayerBridge(screen.registrar(forPlugin: "AxrTube"), states)
         DeviceBridge.shared.player = player
         // Окошко рисует сама система, приложение под ним остаётся обычным: сообщать экранам нечего.
-        bridges = [player, StreamBridge(messenger), Beacon(news("axrtube/beacon")), news("axrtube/floating"), wide]
+        bridges = [player, StreamBridge(messenger), Beacon(news("axrtube/beacon")), news("axrtube/floating"), wide,
+                   ParcelDesk(messenger, news("axrtube/parcels/news"))]
         for (name, isWide) in [(NSWindow.willEnterFullScreenNotification, true), (NSWindow.willExitFullScreenNotification, false)] {
             NotificationCenter.default.addObserver(forName: name, object: self, queue: .main) { _ in wide.say(isWide) }
         }
@@ -57,13 +61,25 @@ final class MainFlutterWindow: NSWindow {
         if styleMask.contains(.fullScreen) != isOn { toggleFullScreen(nil) }
     }
 
+    /// Открыта страница передачи: туда бросают и фильмы.
+    var takesAll = false
+
+    private static func isFilm(_ file: URL) -> Bool {
+        file.pathExtension.lowercased() == "torrent" || UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true
+            || ["mkv", "avi", "ts", "m2ts", "webm", "flv", "wmv"].contains(file.pathExtension.lowercased())
+    }
+
     private var gifts: NewsStream? { (NSApp.delegate as? AppDelegate)?.gifts }
 
     @objc func draggingEntered(_: any NSDraggingInfo) -> NSDragOperation { .copy }
 
     @objc func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         let board = sender.draggingPasteboard
-        if let url = (board.readObjects(forClasses: [NSURL.self]) as? [URL])?.first {
+        let urls = board.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
+        // Один фильм или торрент открываем, а несколько файлов, папку и всё прочее предлагаем отправить.
+        if !urls.isEmpty, urls.allSatisfy(\.isFileURL), takesAll || urls.count > 1 || !Self.isFilm(urls[0]) {
+            CourierBridge.offer(urls)
+        } else if let url = urls.first {
             gifts?.say(url.isFileURL ? url.path : url.absoluteString)
         } else if let text = board.string(forType: .string) {
             gifts?.say(text)

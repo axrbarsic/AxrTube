@@ -8,6 +8,7 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
+import '../parcels/parcels_screen.dart';
 import '../settings/settings_screen.dart';
 
 /// Меню сбоку. Сверху место под кнопки окна.
@@ -38,6 +39,8 @@ class SideBar extends StatelessWidget {
               isOn: pages.tab == tab,
               onTap: () => pages.select(tab),
             ),
+          if (services.parcels != null)
+            _Item(icon: Icons.swap_vert, title: 'Передача файлов', onTap: () => pages.open(const ParcelsScreen())),
           const Spacer(),
           _Item(icon: Icons.settings_outlined, title: 'Настройки', onTap: () => pages.open(const SettingsScreen())),
           ListenableBuilder(

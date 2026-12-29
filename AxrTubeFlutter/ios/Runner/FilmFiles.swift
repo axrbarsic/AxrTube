@@ -109,7 +109,14 @@ final class Gifts {
         }
     }
 
-    func take(_ link: URL) {
+    /// Торрент открываем сразу. Остальные файлы присылают и ради отправки на другое устройство: что с ними делать, спросит экран.
+    func take(_ links: [URL]) {
+        let files = links.filter { $0.isFileURL && $0.pathExtension.lowercased() != "torrent" }
+        links.filter { !files.contains($0) }.forEach(take)
+        CourierBridge.offer(files)
+    }
+
+    private func take(_ link: URL) {
         guard link.isFileURL else { return tell(link.absoluteString) }
         Task {
             _ = try? await FilmFiles.meet(link)

@@ -14,7 +14,7 @@ import UIKit
             PlayerBridge(registrar, player), EffectBridge(registrar, player), ScopeBridge(registrar, player),
             StreamBridge(registrar.messenger()), DeviceBridge(registrar, player), VoiceBridge(registrar),
             TranslationBridge(registrar), BeaconBridge(registrar), AirBridge(registrar), FilmFiles(registrar),
-            IphoneBridge(registrar.messenger()), WebBridge(registrar),
+            IphoneBridge(registrar.messenger()), WebBridge(registrar), ParcelDesk(registrar),
         ]
     }
 }

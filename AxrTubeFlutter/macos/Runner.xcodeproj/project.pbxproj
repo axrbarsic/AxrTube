@@ -28,11 +28,14 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		5A4E0966F6631B0AA3B493CE /* Words.swift in Sources */ = {isa = PBXBuildFile; fileRef = A612DB7CBC72493AED782862 /* Words.swift */; };
+		F11A00000000000000000406 /* CourierBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000405 /* CourierBridge.swift */; };
+		F11A00000000000000000408 /* ParcelDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000407 /* ParcelDesk.swift */; };
 		DE10B7E44601F911BA33E223 /* DeviceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D86904A4F4B0D372C650F1D8 /* DeviceBridge.swift */; };
 		6C1C2E686FDB6FE5F3319310 /* PlayerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF9D5FE3AD03463A24EB4BDC /* PlayerBridge.swift */; };
 		3EBC00F3FC36766076ED72EE /* Beacon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB500FBB058415FB1899DBED /* Beacon.swift */; };
 		AC820824EF39AF6A63FF79B1 /* AxrTube in Frameworks */ = {isa = PBXBuildFile; productRef = 0EFCC87A9048563F28B0F53D /* AxrTube */; };
 		097B1FFE1FF9F38F3B30E403 /* FilmStage in Frameworks */ = {isa = PBXBuildFile; productRef = 4BD3156EF37BEBBF8B1B92BA /* FilmStage */; };
+		F11A00000000000000000404 /* Courier in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000403 /* Courier */; };
 		F11A00000000000000000102 /* PlayerStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000101 /* PlayerStage.swift */; };
 /* End PBXBuildFile section */
 
@@ -86,6 +89,8 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		A612DB7CBC72493AED782862 /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Words.swift; path = ../../apple/Words.swift; sourceTree = "<group>"; };
+		F11A00000000000000000405 /* CourierBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CourierBridge.swift; path = ../../apple/CourierBridge.swift; sourceTree = "<group>"; };
+		F11A00000000000000000407 /* ParcelDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ParcelDesk.swift; path = ParcelDesk.swift; sourceTree = "<group>"; };
 		D86904A4F4B0D372C650F1D8 /* DeviceBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceBridge.swift; sourceTree = "<group>"; };
 		AF9D5FE3AD03463A24EB4BDC /* PlayerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerBridge.swift; sourceTree = "<group>"; };
 		AB500FBB058415FB1899DBED /* Beacon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Beacon.swift; sourceTree = "<group>"; };
@@ -106,6 +111,7 @@
 			files = (
 				AC820824EF39AF6A63FF79B1 /* AxrTube in Frameworks */,
 				097B1FFE1FF9F38F3B30E403 /* FilmStage in Frameworks */,
+				F11A00000000000000000404 /* Courier in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,6 +187,8 @@
 				AF9D5FE3AD03463A24EB4BDC /* PlayerBridge.swift */,
 				D86904A4F4B0D372C650F1D8 /* DeviceBridge.swift */,
 				A612DB7CBC72493AED782862 /* Words.swift */,
+				F11A00000000000000000405 /* CourierBridge.swift */,
+				F11A00000000000000000407 /* ParcelDesk.swift */,
 				F11A00000000000000000101 /* PlayerStage.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -238,6 +246,7 @@
 			packageProductDependencies = (
 				0EFCC87A9048563F28B0F53D /* AxrTube */,
 				4BD3156EF37BEBBF8B1B92BA /* FilmStage */,
+				F11A00000000000000000403 /* Courier */,
 			);
 			productName = Runner;
 			productReference = 33CC10ED2044A3C60003C045 /* axrtube.app */;
@@ -286,6 +295,7 @@
 			packageReferences = (
 				CC819C790C621C1F96004460 /* XCLocalSwiftPackageReference "../../AxrTube" */,
 				6E33F777299BE9493BDFFE80 /* XCLocalSwiftPackageReference "FilmStage" */,
+				F11A00000000000000000402 /* XCLocalSwiftPackageReference "Courier" */,
 			);
 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
 			projectDirPath = "";
@@ -377,6 +387,8 @@
 				6C1C2E686FDB6FE5F3319310 /* PlayerBridge.swift in Sources */,
 				DE10B7E44601F911BA33E223 /* DeviceBridge.swift in Sources */,
 				5A4E0966F6631B0AA3B493CE /* Words.swift in Sources */,
+				F11A00000000000000000406 /* CourierBridge.swift in Sources */,
+				F11A00000000000000000408 /* ParcelDesk.swift in Sources */,
 				F11A00000000000000000102 /* PlayerStage.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
@@ -742,6 +754,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = FilmStage;
 		};
+		F11A00000000000000000402 /* XCLocalSwiftPackageReference "Courier" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../apple/Courier;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -752,6 +768,10 @@
 		4BD3156EF37BEBBF8B1B92BA /* FilmStage */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FilmStage;
+		};
+		F11A00000000000000000403 /* Courier */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Courier;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

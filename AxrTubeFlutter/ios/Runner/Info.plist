@@ -22,6 +22,20 @@
 				<string>public.movie</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Файл для отправки</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>None</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+				<string>public.folder</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
@@ -36,6 +50,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UTImportedTypeDeclarations</key>
@@ -113,12 +129,13 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_axrtube._tcp</string>
+		<string>_axrdrop._tcp</string>
 		<string>_airplay._tcp</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>AxrTube находит рядом телевизор, на котором открыт AxrTube, и передаёт ему ролики и команды.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку, и проверяет, отвечает ли телевизор.</string>
+	<string>AxrTube находит ваш второй телефон в домашнем Wi-Fi, чтобы делить загрузку, передаёт файлы между вашими устройствами и проверяет, отвечает ли телевизор.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AxrTube слушает микрофон только во время голосового поиска.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
