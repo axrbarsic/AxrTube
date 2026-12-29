@@ -12,6 +12,8 @@ import 'watched.dart';
 import 'wording.dart';
 
 /// Карточка боевого режима: текст поверх мелкой обложки, которая растворяется в цвете темы.
+/// В светлой теме белая дымка стирала и картинку, и буквы. Поэтому там карточка с обложкой тёмная, как кадр фильма,
+/// скруглена и лежит на белом.
 /// Высота у всех одинаковая: место под каждую строку занято, даже если YouTube её не прислал.
 class CombatCard extends StatelessWidget {
   const CombatCard({required this.video, required this.playing, required this.watched, required this.menu, super.key});
@@ -21,8 +23,30 @@ class CombatCard extends StatelessWidget {
   final Watched? watched;
   final Widget menu;
 
+  static final _night = Look.frame.theme;
+
+  /// Тёмная ли карточка внутри светлой темы.
+  static bool isNight(BuildContext context) => !Look.of(context).isDark && Scope.of(context).settings.combatCovers;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => isNight(context)
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: ColoredBox(
+              // Видно, пока обложка не пришла: серо-синее не так тяжело на белом, как чёрное.
+              color: const Color(0xFF4A5260),
+              child: Theme(
+                data: _night,
+                child: Builder(builder: (context) => _card(context, isInset: true)),
+              ),
+            ),
+          ),
+        )
+      : _card(context, isInset: false);
+
+  Widget _card(BuildContext context, {required bool isInset}) {
     final services = Scope.of(context), look = Look.of(context), library = services.library;
     final part = library.progress(video.id), hasCover = services.settings.combatCovers;
     final isFinished = watched?.isFinished ?? false, details = Wording.details(video);
@@ -113,9 +137,9 @@ class CombatCard extends StatelessWidget {
             shades: hasCover
                 ? [Shadow(color: look.background, blurRadius: 6), Shadow(color: look.background, blurRadius: 3)]
                 : const [],
-            child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 10, 12), child: text),
+            child: Padding(padding: EdgeInsets.fromLTRB(isInset ? 12 : 16, 14, isInset ? 6 : 10, 12), child: text),
           ),
-          if (part == 1) const Positioned.fill(child: _SavedFrame()),
+          if (part == 1) Positioned.fill(child: _SavedFrame(isInset: isInset)),
           Positioned(left: 0, right: 0, bottom: 0, child: _bars(services, look)),
         ],
       ),
@@ -201,12 +225,15 @@ class CombatCard extends StatelessWidget {
 
 /// Тонкое окаймление скачанного ролика. Снизу проходит полоса просмотра, рамка её не касается.
 class _SavedFrame extends StatelessWidget {
-  const _SavedFrame();
+  const _SavedFrame({required this.isInset});
+
+  /// У скруглённой карточки рамка идёт вдоль самого края.
+  final bool isInset;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Container(
-      margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      margin: isInset ? const EdgeInsets.fromLTRB(3, 3, 3, 8) : const EdgeInsets.fromLTRB(8, 4, 8, 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Look.cached, width: 1.5),

@@ -35,8 +35,9 @@ class VideoCard extends StatelessWidget {
       pick: () => _state(services),
       builder: (context, _) {
         final playing = NowPlaying.of(video, services.playback), watched = services.playback.watched(video);
-        final menu = VideoMenu(video: video, playlistId: playlistId);
         if (services.settings.combatMode) {
+          final tint = CombatCard.isNight(context) ? Look.frame.primary : null;
+          final menu = VideoMenu(video: video, playlistId: playlistId, tint: tint);
           return CardSwipe(
             video: video,
             child: Press(
@@ -45,6 +46,7 @@ class VideoCard extends StatelessWidget {
             ),
           );
         }
+        final menu = VideoMenu(video: video, playlistId: playlistId);
         final body = isRow ? _row(context, playing, watched, menu) : _large(context, playing, watched, menu);
         return Press(
           onTap: onSelect,

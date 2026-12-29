@@ -11,10 +11,13 @@ import 'video.dart';
 
 /// Кнопка «⋮» на карточке с действиями YouTube.
 class VideoMenu extends StatelessWidget {
-  const VideoMenu({required this.video, this.playlistId, super.key});
+  const VideoMenu({required this.video, this.playlistId, this.tint, super.key});
 
   final Video video;
   final String? playlistId;
+
+  /// Цвет кнопки, когда карточка темнее самой темы.
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -25,7 +28,7 @@ class VideoMenu extends StatelessWidget {
       color: Look.of(context).elevated,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      icon: Icon(Icons.more_vert, size: 20, color: Look.of(context).primary),
+      icon: Icon(Icons.more_vert, size: 20, color: tint ?? Look.of(context).primary),
       onSelected: (action) => action(),
       itemBuilder: _items,
     ),

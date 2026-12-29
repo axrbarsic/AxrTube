@@ -10,6 +10,7 @@ import 'package:axrtube/look/glass.dart';
 import 'package:axrtube/look/halo.dart';
 import 'package:axrtube/look/look.dart';
 import 'package:axrtube/look/picked.dart';
+import 'package:axrtube/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,10 +29,12 @@ void main() {
     folder.deleteSync(recursive: true);
   });
 
-  Future<Services> show(WidgetTester tester, Widget screen, {bool isCombat = false}) async {
+  Future<Services> show(WidgetTester tester, Widget screen, {bool isCombat = false, Appearance? theme}) async {
     final client = MockClient((_) async => http.Response('', 404));
     final services = Services(device: FakeDevice(folder), player: FakePlayer(), client: client, folder: folder);
-    services.settings.combatMode = isCombat;
+    services.settings
+      ..combatMode = isCombat
+      ..appearance = theme;
     await tester.pumpWidget(
       MaterialApp(
         theme: Look.choose(services.settings, Brightness.dark).theme,
@@ -172,6 +175,45 @@ void main() {
     services.library.cancel(video.id);
     await tester.pump();
     expect(find.text('В очереди'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 5));
+  });
+
+  testWidgets('в светлой теме боевая карточка с обложкой тёмная, без обложки светлая', (tester) async {
+    const video = Video(id: 'video000001', title: 'Ночной джаз', channel: 'Канал', duration: Duration(minutes: 9));
+    Future<Services> card(Appearance theme) async {
+      final services = await show(
+        tester,
+        Center(
+          child: VideoCard(video: video, onSelect: () {}),
+        ),
+        isCombat: true,
+        theme: theme,
+      );
+      await tester.pumpAndSettle();
+      return services;
+    }
+
+    Color? title() => tester.widget<Text>(find.text('Ночной джаз')).style?.color;
+    Color? dots() => tester.widget<Icon>(find.byIcon(Icons.more_vert)).color;
+    CombatVeil veil() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => paint.foregroundPainter)
+        .whereType<CombatVeil>()
+        .single;
+
+    final services = await card(Appearance.light);
+    expect((title(), dots()), (Look.frame.primary, Look.frame.primary));
+    expect((veil().color, veil().isLit), (Look.frame.background, true));
+    services.settings.combatCovers = false;
+    await tester.pumpAndSettle();
+    expect((title(), dots()), (Look.light.primary, Look.light.primary));
+    expect(find.byType(CombatCover), findsNothing);
+    services.settings.combatCovers = true;
+
+    await tester.pumpWidget(const SizedBox());
+    await card(Appearance.dark);
+    expect((title(), veil().isLit), (Look.dark.primary, false));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 5));
   });

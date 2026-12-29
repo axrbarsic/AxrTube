@@ -15,7 +15,11 @@ class CombatCover extends StatelessWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: CustomPaint(
-          foregroundPainter: CombatVeil(look.background, isDeep: look.hasGreenCovers),
+          foregroundPainter: CombatVeil(
+            look.background,
+            isDeep: look.hasGreenCovers,
+            isLit: identical(look, Look.frame),
+          ),
           child: Picture(links, isCover: true, placeholder: const SizedBox.expand()),
         ),
       ),
@@ -25,12 +29,15 @@ class CombatCover extends StatelessWidget {
 
 /// Вся дымка над обложкой за два прохода: слои одного цвета складываются в один заранее.
 class CombatVeil extends CustomPainter {
-  const CombatVeil(this.color, {required this.isDeep});
+  const CombatVeil(this.color, {required this.isDeep, this.isLit = false});
 
   final Color color;
 
   /// Зелёное на зелёном: без лишней темноты буквы сливаются с картинкой.
   final bool isDeep;
+
+  /// На белом экране сплошная темнота тяжела: картинка справа почти открыта.
+  final bool isLit;
 
   static const _extra = 0.27;
 
@@ -43,7 +50,9 @@ class CombatVeil extends CustomPainter {
     Color veil(double opacity) => color.withValues(alpha: opacity);
     final all = Offset.zero & size;
     final across = LinearGradient(
-      colors: [veil(depth(0.86)), veil(depth(0.68)), veil(depth(0.34))],
+      colors: [
+        for (final opacity in isLit ? const [0.78, 0.52, 0.14] : const [0.86, 0.68, 0.34]) veil(depth(opacity)),
+      ],
       stops: const [0, 0.45, 1],
     );
     canvas.drawRect(all, Paint()..shader = across.createShader(all));
@@ -54,5 +63,5 @@ class CombatVeil extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CombatVeil old) => old.color != color || old.isDeep != isDeep;
+  bool shouldRepaint(CombatVeil old) => old.color != color || old.isDeep != isDeep || old.isLit != isLit;
 }

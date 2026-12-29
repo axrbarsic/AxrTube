@@ -38,6 +38,21 @@ class Look extends ThemeExtension<Look> {
     track: Color(0xFF3F3F3F),
   );
 
+  /// Карточка-кадр поверх обложки в светлой теме: тёмная, но с яркой картинкой.
+  static const frame = Look(
+    background: Color(0xFF0F0F0F),
+    elevated: Color(0xFF212121),
+    chip: Color(0xFF272727),
+    chipSelected: Color(0xFFF1F1F1),
+    chipSelectedText: Color(0xFF0F0F0F),
+    primary: Color(0xFFFFFFFF),
+    secondary: Color(0xFFD0D0D0),
+    placeholder: Color(0xFF272727),
+    divider: Color(0x00000000),
+    accent: Color(0xFF5AB4FF),
+    track: Color(0xFF5A5A5A),
+  );
+
   static const light = Look(
     background: Color(0xFFFFFFFF),
     elevated: Color(0xFFFFFFFF),
