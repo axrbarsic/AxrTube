@@ -32,7 +32,7 @@ final class CourierBridge {
 
     init(_ messenger: any FlutterBinaryMessenger, _ news: NewsStream, name: String, home: URL, target: URL, _ system: System) {
         (self.news, self.system) = (news, system)
-        courier = Courier(home: home, target: target, name: name)
+        courier = Courier(home: home, target: target, name: name, hasAir: true)
         Self.shared = self
         news.onListen = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.say() } } }
         courier.onChange = { [weak self] in self?.sayLater() }
@@ -133,6 +133,7 @@ final class CourierBridge {
         if tray.count == 1 { state["path"] = tray[0].path }
         state["question"] = courier.question?.peer.name
         state["problem"] = courier.problem
+        state["air"] = courier.airStep
         state["arrived"] = arrived
         arrived = nil
         news.say(state)

@@ -7,11 +7,17 @@ public final class Courier {
     public struct Question: Equatable, Sendable { public let peer: Peer }
 
     public private(set) var problem: String?
+    /// Для журнала: на каком шаге связь по Bluetooth.
+    public var airStep: String? { air?.step }
     public private(set) var question: Question?
     public var onChange: () -> Void = {}
     /// Пришло целиком.
     public var onArrival: (Parcel) -> Void = { _ in }
-    public var peers: [Peer] { (radio?.peers.values.map(\.peer) ?? []).sorted { $0.name < $1.name } }
+    public var peers: [Peer] {
+        var all = radio?.peers.mapValues(\.peer) ?? [:]
+        if let near = air?.near?.peer { all[near.id] = near }
+        return all.values.sorted { $0.name < $1.name }
+    }
     public var parcels: [Parcel] { ledger.parcels }
     public var isMoving: Bool { ledger.parcels.contains { $0.stage == .moving } }
 
@@ -19,15 +25,20 @@ public final class Courier {
     private var ledger: Ledger { didSet { onChange() } }
     private var file: URL { home.appending(path: "ledger.json") }
     private var inbox: URL { home.appending(path: "inbox") }
-    private var radio: Radio?, secret: Secret?, word: String?
+    private var radio: Radio?, air: Air?, secret: Secret?, word: String?
     private var sessions: [String: (line: Line, task: Task<Void, Never>)] = [:]
     private var arrivals: [String: Line] = [:]
     private var tries: [String: (count: Int, next: Date)] = [:]
+    /// К кому сеть не пускает: сразу звоним по Bluetooth.
+    private var closed = Set<String>()
     private var answer: CheckedContinuation<Bool, Never>?
     private var clock: Task<Void, Never>?
 
-    public init(home: URL, target: URL, name: String) {
-        (self.home, self.target, self.name) = (home, target, name)
+    private let hasAir: Bool
+
+    /// [hasAir] — искать и по Bluetooth.
+    public init(home: URL, target: URL, name: String, hasAir: Bool = false) {
+        (self.home, self.target, self.name, self.hasAir) = (home, target, name, hasAir)
         ledger = Ledger.load(home.appending(path: "ledger.json"))
         // Своё имя в сети помним с первого запуска.
         ledger.save(home.appending(path: "ledger.json"))
@@ -43,12 +54,7 @@ public final class Courier {
         guard let word else { return }
         let secret = Secret(word), radio = Radio(me: ledger.me, name: name, secret: secret)
         (self.secret, self.radio) = (secret, radio)
-        radio.onPeers = { [weak self] in
-            // Устройство появилось: ждать больше нечего.
-            self?.tries = [:]
-            self?.onChange()
-            self?.kick()
-        }
+        radio.onPeers = { [weak self] in self?.met() }
         radio.onCall = { [weak self] in self?.receive($0) }
         radio.onProblem = { [weak self] in
             guard self?.problem != $0 else { return }
@@ -56,6 +62,14 @@ public final class Courier {
             self?.onChange()
         }
         radio.start()
+        if hasAir {
+            let air = Air(me: Peer(id: ledger.me, name: name), secret: secret)
+            self.air = air
+            air.door = { [weak radio] in radio?.port }
+            air.onChange = { [weak self] in self?.met() }
+            air.onStep = { [weak self] in self?.onChange() }
+            air.start()
+        }
         clock = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
@@ -64,10 +78,18 @@ public final class Courier {
         }
     }
 
+    /// Устройство появилось: ждать больше нечего.
+    private func met() {
+        tries = [:]
+        onChange()
+        kick()
+    }
+
     public func stop() {
         clock?.cancel()
         radio?.stop()
-        radio = nil
+        air?.stop()
+        (radio, air, closed) = (nil, nil, [])
         for session in sessions.values { Task { await session.line.close() } }
         for line in arrivals.values { Task { await line.close() } }
         onChange()
@@ -132,9 +154,12 @@ public final class Courier {
         guard let radio, let secret else { return }
         var busy = Set(ledger.parcels.filter { sessions[$0.id] != nil }.map(\.peer))
         for parcel in ledger.parcels.reversed() where parcel.isMine && parcel.stage == .waiting && !busy.contains(parcel.peer) {
-            guard let place = radio.peers[parcel.peer]?.place, sessions[parcel.id] == nil, (tries[parcel.id]?.next ?? .distantPast) <= Date() else { continue }
+            let near = air?.near.flatMap { $0.peer.id == parcel.peer ? $0.place : nil }, wide = radio.peers[parcel.peer]?.place
+            let isAir = near != nil && (wide == nil || closed.contains(parcel.peer))
+            guard let place = isAir ? near : wide, sessions[parcel.id] == nil, (tries[parcel.id]?.next ?? .distantPast) <= Date() else { continue }
             busy.insert(parcel.peer)
-            deliver(parcel, Line(NWConnection(to: place, using: Secret.road()), secret, isCaller: true))
+            // Есть и другая дорога: у закрытой двери долго не стоим.
+            deliver(parcel, Line(NWConnection(to: place, using: Secret.road()), secret, isCaller: true, meeting: near != nil && !isAir ? 4 : nil))
         }
     }
 
@@ -165,6 +190,7 @@ public final class Courier {
         guard let parcel = ledger.parcels.first(where: { $0.id == id }) else { return }
         if let trouble {
             let count = (tries[id]?.count ?? 0) + 1
+            if air?.near?.peer.id == parcel.peer, parcel.stage == .waiting { closed.insert(parcel.peer) }
             tries[id] = (count, Date().addingTimeInterval(min(15, pow(2, Double(count - 1)))))
             change(id) { ($0.stage, $0.problem) = trouble.isFinal ? (.stuck, trouble.text) : (.waiting, count > 1 ? trouble.text : nil) }
         } else {

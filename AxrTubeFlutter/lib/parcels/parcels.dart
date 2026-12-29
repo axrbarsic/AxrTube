@@ -25,6 +25,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
 
   StreamSubscription<Object?>? _heard;
   Timer? _again, _bell;
+  String? _air;
   bool _isShown = false;
 
   List<Peer> peers = const [];
@@ -83,6 +84,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     final near = [for (final one in maps('peers')) (id: '${one['id']}', name: '${one['name']}')];
     final list = [for (final one in maps('parcels')) Parcel.read(one)];
     _note(near, list, news['problem'] as String?);
+    if (news['air'] case final String step when step != _air) _log.notice('[parcel] Bluetooth: ${_air = step}');
     _chime(list, isArrived: news['arrived'] != null);
     peers = near;
     all = list;

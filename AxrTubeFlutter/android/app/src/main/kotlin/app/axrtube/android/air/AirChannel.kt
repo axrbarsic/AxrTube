@@ -71,7 +71,8 @@ class AirChannel(private val activity: Activity, messenger: BinaryMessenger) : E
     private fun needed(): Array<String> = when {
         Build.VERSION.SDK_INT < 31 -> emptyArray()
         isTv -> arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
-        else -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        // Объявляет себя телефон ради передачи файлов: `parcel/AirRoad.kt`.
+        else -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
     }
 
     private fun isAllowed() = needed().all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }

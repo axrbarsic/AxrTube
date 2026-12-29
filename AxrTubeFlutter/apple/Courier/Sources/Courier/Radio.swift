@@ -11,6 +11,8 @@ final class Radio {
     private let me: String, name: String, secret: Secret
     private var listener: NWListener?, browser: NWBrowser?
     private(set) var peers: [String: (peer: Peer, place: NWEndpoint)] = [:]
+    /// Дверь, в которую стучат.
+    var port: NWEndpoint.Port? { listener?.port }
     var onPeers: () -> Void = {}
     var onCall: (NWConnection) -> Void = { _ in }
     /// Система не пускает в сеть; `nil` — всё хорошо.

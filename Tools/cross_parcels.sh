@@ -13,11 +13,13 @@ head -c 3000000 /dev/zero > "$PARCEL_DESK/Дом/нули.dat"
 # Сначала собираем обе стороны, иначе одна устанет ждать другую.
 (cd apple/Courier && swift build --build-tests >/dev/null)
 (cd android && ./gradlew -q :app:compileDebugUnitTestKotlin)
-(cd apple/Courier && swift test --skip-build --filter CrossTests > "$PARCEL_DESK/apple.log" 2>&1) & apple=$!
+(cd apple/Courier && swift test --skip-build --filter 'CrossTests' > "$PARCEL_DESK/apple.log" 2>&1) & apple=$!
 code=0
 (cd android && ./gradlew -q :app:testDebugUnitTest --rerun --tests '*CrossTest*') || code=1
 wait $apple || { cat "$PARCEL_DESK/apple.log"; code=1; }
 [[ $code == 0 ]] || exit 1
 diff -r "$PARCEL_DESK/Дом" "$PARCEL_DESK/apple-got/Дом"
 diff -r "$PARCEL_DESK/Дом" "$PARCEL_DESK/android-got/Дом"
-echo "Android и Apple понимают друг друга: $(find "$PARCEL_DESK/Дом" -type f | wc -l | tr -d ' ') файлов в обе стороны, после обрыва докачано"
+diff -r "$PARCEL_DESK/Дом" "$PARCEL_DESK/air-apple/Дом"
+diff -r "$PARCEL_DESK/Дом" "$PARCEL_DESK/air-android/Дом"
+echo "Android и Apple понимают друг друга: $(find "$PARCEL_DESK/Дом" -type f | wc -l | tr -d ' ') файлов в обе стороны, после обрыва докачано, по дороге Bluetooth тоже"

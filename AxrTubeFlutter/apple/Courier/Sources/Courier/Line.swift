@@ -22,7 +22,7 @@ actor Line {
     static let piece = 512 * 1024
     private static let most = 64 << 20, inFlight = 6
     /// Молчит дольше — связи нет, даже если система этого ещё не заметила.
-    private let patience: TimeInterval
+    private let patience: TimeInterval, meeting: TimeInterval
 
     private let link: NWConnection, secret: Secret, isCaller: Bool
     private var cipher: Cipher?
@@ -36,8 +36,9 @@ actor Line {
     private var pulse: Task<Void, Never>?
     private var heardAt = Date(), saidAt = Date()
 
-    /// [isCaller] — звоним мы, а не нам.
-    init(_ link: NWConnection, _ secret: Secret, isCaller: Bool, patience: TimeInterval = 15) {
+    /// [isCaller] — звоним мы, а не нам. [meeting] — сколько ждать ответа на звонок.
+    init(_ link: NWConnection, _ secret: Secret, isCaller: Bool, patience: TimeInterval = 15, meeting: TimeInterval? = nil) {
+        self.meeting = meeting ?? patience
         (self.link, self.secret, self.isCaller, self.patience) = (link, secret, isCaller, patience)
     }
 
@@ -46,8 +47,8 @@ actor Line {
             guard let self else { return }
             Task { await self.changed(state) }
         }
-        let deadline = Task { [weak self, patience] in
-            try await Task.sleep(for: .seconds(patience))
+        let deadline = Task { [weak self, meeting] in
+            try await Task.sleep(for: .seconds(meeting))
             await self?.isLate()
         }
         defer { deadline.cancel() }

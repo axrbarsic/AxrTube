@@ -21,6 +21,15 @@ interface Radio {
     fun stop()
 }
 
+/** Другая дорога, когда сеть к устройству не пускает. */
+interface Road {
+    fun start(me: String, name: String, secret: Secret, port: Int, onPeers: (List<Peer>) -> Unit)
+    fun stop()
+
+    /** `null` — так до него сейчас не добраться. */
+    fun call(id: String): Socket?
+}
+
 /** Что показывать человеку. */
 class Desk(val peers: List<Peer>, val parcels: List<Parcel>, val question: String?)
 
@@ -28,13 +37,15 @@ class Desk(val peers: List<Peer>, val parcels: List<Parcel>, val question: Strin
  * Файлы и папки между своими устройствами: очередь, разрешения, повторы. Всё состояние живёт в одном потоке [desk],
  * сами разговоры — в своих. Близнец `Courier.swift`.
  */
-class Courier(private val name: String, home: File, private val places: Places, private val radio: Radio, private val gather: (String, List<String>) -> Source) {
+class Courier(private val name: String, home: File, private val places: Places, private val radio: Radio, private val road: Road?, private val gather: (String, List<String>) -> Source) {
     private val desk = Executors.newSingleThreadScheduledExecutor { Thread(it, "parcel-desk").apply { isDaemon = true } }
     private val ledger = Ledger(File(home, "ledger.json"))
     private var word: String? = null
     private var secret: Secret? = null
     private var door: ServerSocket? = null
-    private var peers = listOf<Peer>()
+    private var wide = listOf<Peer>()
+    private var near = listOf<Peer>()
+    private val peers get() = wide + near.filter { one -> wide.none { it.id == one.id } }
     private val sessions = mutableMapOf<String, Line?>()
     private val arrivals = mutableMapOf<String, Line>()
     private val tries = mutableMapOf<String, Pair<Int, Long>>()
@@ -81,24 +92,28 @@ class Courier(private val name: String, home: File, private val places: Places, 
         thread(name = "parcel-door", isDaemon = true) {
             while (true) receive(Line(runCatching { door.accept() }.getOrNull() ?: break, secret, isCaller = false))
         }
+        fun met(old: List<Peer>, new: List<Peer>) {
+            // Устройство появилось: ждать больше нечего.
+            if (new.any { one -> old.none { it.id == one.id && it.port == one.port } }) tries.clear()
+            tell()
+            kick()
+        }
         radio.start(ledger.me, name, secret::tag, door.localPort) { found ->
-            later {
-                if (this.door !== door) return@later
-                // Устройство появилось: ждать больше нечего.
-                if (found.any { new -> peers.none { it.id == new.id && it.port == new.port } }) tries.clear()
-                peers = found
-                tell()
-                kick()
-            }
+            later { if (this.door === door) met(wide.also { wide = found }, found) }
+        }
+        road?.start(ledger.me, name, secret, door.localPort) { found ->
+            later { if (this.door === door) met(near.also { near = found }, found) }
         }
         tell()
     }
 
     private fun silence() {
         radio.stop()
+        road?.stop()
         runCatching { door?.close() }
         door = null
-        peers = emptyList()
+        wide = emptyList()
+        near = emptyList()
         (sessions.values.filterNotNull() + arrivals.values).forEach(Line::close)
         tell()
     }
@@ -185,12 +200,13 @@ class Courier(private val name: String, home: File, private val places: Places, 
         for (host in peer.hosts) {
             val socket = Socket()
             try {
-                socket.connect(InetSocketAddress(host, peer.port), 5000)
+                socket.connect(InetSocketAddress(host, peer.port), if (road == null) 5000 else 2500)
                 return socket
             } catch (_: IOException) {
                 runCatching { socket.close() }
             }
         }
+        road?.call(peer.id)?.let { return it }
         throw Trouble("${peer.name} рядом, но сеть к нему не пускает")
     }
 
