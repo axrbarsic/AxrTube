@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// Окна iPhone для передачи файлов: «Файлы», папки и «Фото». Принятое ложится в папку AxrTube в «Файлах».
 @MainActor
 final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate {
-    private let work = LongWork()
+    private let work = LongWork(), guest = PhoneGuest()
     private var bridge: CourierBridge?
     private var picked: (([URL], Bool) -> Void)?
 
@@ -18,7 +18,8 @@ final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControll
         bridge = CourierBridge(
             registrar.messenger(), NewsStream("axrtube/parcels/news", registrar), name: UIDevice.current.model,
             home: .applicationSupportDirectory.appending(path: "courier"), target: .documentsDirectory,
-            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, work: { [weak self] in self?.keep($0) }, chime: Self.chime)
+            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, work: { [weak self] in self?.keep($0) }, chime: Self.chime,
+                  join: { [guest] in try await guest.join($0, $1, $2) })
         )
     }
 

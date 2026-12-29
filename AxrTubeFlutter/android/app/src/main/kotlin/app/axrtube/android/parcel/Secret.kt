@@ -21,6 +21,17 @@ class Secret(word: String) {
     /** По этой метке свои узнают друг друга в списке сети, а посторонним она ничего не говорит. */
     fun tag(id: String) = hmac(key, id.toByteArray()).copyOf(12).hex()
 
+    /** Короткая записка вне разговора: пароль сети по открытому Bluetooth. */
+    fun wrap(text: String): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        iv + doFinal(text.toByteArray())
+    }
+
+    fun unwrap(data: ByteArray): String = Cipher.getInstance("AES/GCM/NoPadding").run {
+        init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(Seal.TAG * 8, data, 0, 12))
+        String(doFinal(data, 12, data.size - 12))
+    }
+
     companion object {
         fun hmac(key: ByteArray, data: ByteArray): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data)

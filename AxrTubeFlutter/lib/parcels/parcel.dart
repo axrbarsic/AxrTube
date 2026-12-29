@@ -51,6 +51,8 @@ class Parcel {
       ParcelStage.done => '${isMine ? 'Отправлено на $peer' : 'Получено с $peer'}$tail',
       ParcelStage.stuck => problem ?? 'Не получилось',
       ParcelStage.asking => 'Подтвердите на $peer, это нужно один раз',
+      // О простом обрыве понятнее говорят строки ниже.
+      ParcelStage.waiting when problem != null && problem != 'Связь прервалась' => problem!,
       ParcelStage.waiting when done > 0 => 'Прервано на ${(part * 100).floor()} %, продолжу, когда $peer будет рядом',
       ParcelStage.waiting => 'Жду $peer: откройте на нём AxrTube',
       ParcelStage.moving => [

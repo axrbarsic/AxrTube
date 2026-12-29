@@ -69,9 +69,13 @@ class AirChannel(private val activity: Activity, messenger: BinaryMessenger) : E
     }
 
     private fun needed(): Array<String> = when {
+        // Объявляет себя и открывает свою сеть телефон ради передачи файлов: `parcel/AirRoad.kt`, `parcel/OwnWifi.kt`.
+        !isTv && Build.VERSION.SDK_INT >= 33 -> arrayOf(
+            Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE,
+            Manifest.permission.NEARBY_WIFI_DEVICES,
+        )
         Build.VERSION.SDK_INT < 31 -> emptyArray()
         isTv -> arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
-        // Объявляет себя телефон ради передачи файлов: `parcel/AirRoad.kt`.
         else -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
     }
 

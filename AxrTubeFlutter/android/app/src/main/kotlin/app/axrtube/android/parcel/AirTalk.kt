@@ -15,14 +15,16 @@ import kotlin.concurrent.thread
 
 /**
  * Одна дорога по Bluetooth, на обоих концах одинаковая (`AirTalk.swift`). Сначала стороны называют себя, потом дорога ждёт.
- * Звонящий говорит «C», ему отвечают «K», и дальше идут байты обычного зашифрованного разговора. Кончился — кончилась и дорога.
+ * Звонящий говорит «C», ему отвечают «K», и дальше идут байты обычного зашифрованного разговора. До звонка можно обменяться записками ([Shortcut]). Кончился — кончилась и дорога.
  */
 class AirTalk(input: InputStream, private val output: OutputStream, private val road: Closeable) {
     private val input = DataInputStream(input)
+    private var secret: Secret? = null
     private var answer: CompletableFuture<Boolean>? = null
 
     /** Кто на том конце; `null` — чужой. */
     fun meet(me: String, name: String, secret: Secret): Peer? {
+        this.secret = secret
         val card = JSONObject(mapOf("id" to me, "name" to name, "tag" to secret.tag(me))).toString().toByteArray()
         output.write(byteArrayOf((card.size shr 8).toByte(), card.size.toByte()) + card)
         output.flush()
@@ -34,9 +36,13 @@ class AirTalk(input: InputStream, private val output: OutputStream, private val 
     }
 
     /** Ждёт звонка, нашего или к нам, и проводит разговор до конца. [port] — дверь, в которую стучат по сети. */
-    fun serve(port: Int) {
+    fun serve(port: Int, onNote: (word: Char, text: String) -> Unit = { _, _ -> }) {
         while (true) {
-            when (input.read()) {
+            when (val word = input.read()) {
+                in NOTES -> {
+                    val text = secret!!.unwrap(ByteArray(input.readUnsignedShort()).also(input::readFully))
+                    onNote(word.toChar(), text)
+                }
                 WELCOME -> return synchronized(this) { answer }?.takeIf { it.complete(true) }?.let { move(near) } ?: Unit
                 CALL -> {
                     // Позвали друг друга разом: та сторона уступит.
@@ -51,6 +57,16 @@ class AirTalk(input: InputStream, private val output: OutputStream, private val 
     }
 
     private lateinit var near: Socket
+
+    /** `false` — дорога занята разговором. */
+    fun tell(word: Char, text: String): Boolean = synchronized(this) {
+        if (answer != null) return false
+        val note = secret!!.wrap(text)
+        runCatching {
+            output.write(byteArrayOf(word.code.toByte(), (note.size shr 8).toByte(), note.size.toByte()) + note)
+            output.flush()
+        }.isSuccess
+    }
 
     /** Пустить по дороге наш разговор: байты этого соединения уйдут по Bluetooth. `null` — занята или оборвалась. */
     fun call(): Socket? {
@@ -115,6 +131,7 @@ class AirTalk(input: InputStream, private val output: OutputStream, private val 
     }
 
     private companion object {
+        val NOTES = "nNJX".map { it.code }
         const val CALL = 'C'.code
         const val WELCOME = 'K'.code
         val HERE: InetAddress = InetAddress.getByName("127.0.0.1")

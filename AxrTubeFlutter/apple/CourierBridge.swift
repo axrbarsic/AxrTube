@@ -23,6 +23,8 @@ final class CourierBridge {
         var work: (_ parcel: Parcel?) -> Void
         /// Короткий сигнал поверх всего, что играет.
         var chime: (_ sound: URL) -> Void
+        /// Войти в сеть Wi-Fi телефона Android; `nil` — это устройство не умеет.
+        var join: ((_ name: String, _ secret: String, _ isIn: @escaping () async -> Bool) async throws -> Void)?
     }
 
     private let courier: Courier, news: NewsStream, system: System
@@ -32,7 +34,7 @@ final class CourierBridge {
 
     init(_ messenger: any FlutterBinaryMessenger, _ news: NewsStream, name: String, home: URL, target: URL, _ system: System) {
         (self.news, self.system) = (news, system)
-        courier = Courier(home: home, target: target, name: name, hasAir: true)
+        courier = Courier(home: home, target: target, name: name, hasAir: true, join: system.join)
         Self.shared = self
         news.onListen = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.say() } } }
         courier.onChange = { [weak self] in self?.sayLater() }
@@ -87,7 +89,7 @@ final class CourierBridge {
         case "answer": courier.answer(call.arguments as? Bool ?? false)
         case "retry": courier.retry(text ?? "")
         case "forget": courier.forget(text ?? "")
-        case "chime": system.chime(Self.sound(text ?? ""))
+        case "chime": chime(text ?? "")
         case "show":
             let places = courier.parcels.first { $0.id == text }?.places ?? []
             system.show(places.map { URL(fileURLWithPath: $0) })
@@ -95,6 +97,9 @@ final class CourierBridge {
         }
         return nil
     }
+
+    /// «ask» или «done».
+    func chime(_ name: String) { system.chime(Self.sound(name)) }
 
     /// Звуки лежат среди файлов Flutter, общие с Android; на Mac у этой папки другое место.
     private static func sound(_ name: String) -> URL {

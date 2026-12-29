@@ -23,8 +23,11 @@ interface Radio {
 
 /** Другая дорога, когда сеть к устройству не пускает. */
 interface Road {
-    fun start(me: String, name: String, secret: Secret, port: Int, onPeers: (List<Peer>) -> Unit)
+    fun start(me: String, name: String, secret: Secret, port: Int, onPeers: (List<Peer>) -> Unit, onNote: (id: String, word: Char, text: String) -> Unit)
     fun stop()
+
+    /** Записка; `false` — сейчас не передать. */
+    fun tell(id: String, word: Char, text: String): Boolean
 
     /** `null` — так до него сейчас не добраться. */
     fun call(id: String): Socket?
@@ -37,12 +40,16 @@ class Desk(val peers: List<Peer>, val parcels: List<Parcel>, val question: Strin
  * Файлы и папки между своими устройствами: очередь, разрешения, повторы. Всё состояние живёт в одном потоке [desk],
  * сами разговоры — в своих. Близнец `Courier.swift`.
  */
-class Courier(private val name: String, home: File, private val places: Places, private val radio: Radio, private val road: Road?, private val gather: (String, List<String>) -> Source) {
+class Courier(
+    private val name: String, home: File, private val places: Places, private val radio: Radio, private val road: Road?, private val wifi: Wifi?,
+    private val gather: (String, List<String>) -> Source,
+) {
     private val desk = Executors.newSingleThreadScheduledExecutor { Thread(it, "parcel-desk").apply { isDaemon = true } }
     private val ledger = Ledger(File(home, "ledger.json"))
     private var word: String? = null
     private var secret: Secret? = null
     private var door: ServerSocket? = null
+    private var shortcut: Shortcut? = null
     private var wide = listOf<Peer>()
     private var near = listOf<Peer>()
     private val peers get() = wide + near.filter { one -> wide.none { it.id == one.id } }
@@ -57,7 +64,10 @@ class Courier(private val name: String, home: File, private val places: Places, 
     var freeSpace: (File) -> Long = File::getUsableSpace
 
     init {
-        desk.scheduleWithFixedDelay({ runCatching(::kick) }, 1, 1, TimeUnit.SECONDS)
+        desk.scheduleWithFixedDelay({
+            runCatching(::kick)
+            shortcut?.rest(sessions.isNotEmpty() || arrivals.isNotEmpty())
+        }, 1, 1, TimeUnit.SECONDS)
     }
 
     private fun later(work: () -> Unit) = desk.execute { runCatching(work).onFailure { it.printStackTrace() } }
@@ -74,7 +84,7 @@ class Courier(private val name: String, home: File, private val places: Places, 
 
     /** Приложение вернулось на экран: пока его не было, сеть могла смениться. */
     fun wake() = later {
-        if (ledger.parcels.any { it.stage == Stage.moving } || word == null) return@later
+        if (sessions.isNotEmpty() || arrivals.isNotEmpty() || word == null) return@later
         silence()
         begin()
     }
@@ -101,15 +111,22 @@ class Courier(private val name: String, home: File, private val places: Places, 
         radio.start(ledger.me, name, secret::tag, door.localPort) { found ->
             later { if (this.door === door) met(wide.also { wide = found }, found) }
         }
-        road?.start(ledger.me, name, secret, door.localPort) { found ->
-            later { if (this.door === door) met(near.also { near = found }, found) }
-        }
+        if (road == null) return tell()
+        val shortcut = wifi?.let { Shortcut(it, ledger.me, secret, door.localPort, road::tell) }
+        this.shortcut = shortcut
+        road.start(
+            ledger.me, name, secret, door.localPort,
+            onPeers = { found -> later { if (this.door === door) met(near.also { near = found }, found) } },
+            onNote = { id, word, text -> thread(name = "parcel-note") { runCatching { shortcut?.heard(id, word, text) } } },
+        )
         tell()
     }
 
     private fun silence() {
         radio.stop()
         road?.stop()
+        shortcut?.end()
+        shortcut = null
         runCatching { door?.close() }
         door = null
         wide = emptyList()
@@ -123,11 +140,13 @@ class Courier(private val name: String, home: File, private val places: Places, 
     fun send(chosen: List<String>, title: String, peer: Peer) = later {
         ledger.parcels = listOf(Parcel(UUID.randomUUID().toString().uppercase(), true, peer.id, peer.name, title, chosen = chosen)) + ledger.parcels
         ledger.save()
+        shortcut?.forgive(peer.id)
         tell()
         kick()
     }
 
     fun retry(id: String) = later {
+        ledger.parcels.find { it.id == id }?.let { shortcut?.forgive(it.peer) }
         change(id) { it.copy(stage = Stage.waiting, problem = null) }
         tries -= id
         kick()
@@ -181,7 +200,7 @@ class Courier(private val name: String, home: File, private val places: Places, 
                 change(id) { it.copy(files = source.cargo.items.size, size = source.cargo.size) }
                 Hello(ledger.me, name, ledger.held[peer.id])
             }
-            line = Line(connect(peer), secret, isCaller = true)
+            line = Line(connect(peer, id, source.cargo.size), secret, isCaller = true)
             val mine = line
             if (!now { (ledger.parcels.any { it.id == id }).also { if (it) sessions[id] = mine } }) throw Trouble.lost()
             Sending(line, me, source).apply {
@@ -196,7 +215,7 @@ class Courier(private val name: String, home: File, private val places: Places, 
         later { ended(id, trouble) }
     }
 
-    private fun connect(peer: Peer): Socket {
+    private fun connect(peer: Peer, id: String, size: Long): Socket {
         for (host in peer.hosts) {
             val socket = Socket()
             try {
@@ -205,6 +224,10 @@ class Courier(private val name: String, home: File, private val places: Places, 
             } catch (_: IOException) {
                 runCatching { socket.close() }
             }
+        }
+        if (size > BIG && now { near.any { it.id == peer.id } }) {
+            later { change(id) { it.copy(problem = "Жду, пока ${peer.name} войдёт в Wi-Fi этого телефона") } }
+            shortcut?.call(peer.id)?.let { return it }
         }
         road?.call(peer.id)?.let { return it }
         throw Trouble("${peer.name} рядом, но сеть к нему не пускает")
@@ -294,5 +317,10 @@ class Courier(private val name: String, home: File, private val places: Places, 
             ledger.parcels.find { it.id == id }?.let { onArrival(it, ready) }
         }
         ledger.save()
+    }
+
+    private companion object {
+        /** По Bluetooth такое шло бы слишком долго. */
+        const val BIG = 10_000_000
     }
 }

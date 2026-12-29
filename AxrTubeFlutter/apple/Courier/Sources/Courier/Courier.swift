@@ -34,10 +34,11 @@ public final class Courier {
     private var answer: CheckedContinuation<Bool, Never>?
     private var clock: Task<Void, Never>?
 
-    private let hasAir: Bool
+    private let hasAir: Bool, shortcut: Shortcut?
 
-    /// [hasAir] — искать и по Bluetooth.
-    public init(home: URL, target: URL, name: String, hasAir: Bool = false) {
+    /// [hasAir] — искать и по Bluetooth. [join] — войти в сеть Wi-Fi, которую откроет телефон Android.
+    public init(home: URL, target: URL, name: String, hasAir: Bool = false, join: ((_ name: String, _ secret: String, _ isIn: @escaping () async -> Bool) async throws -> Void)? = nil) {
+        shortcut = join.map { Shortcut($0) }
         (self.home, self.target, self.name, self.hasAir) = (home, target, name, hasAir)
         ledger = Ledger.load(home.appending(path: "ledger.json"))
         // Своё имя в сети помним с первого запуска.
@@ -67,6 +68,14 @@ public final class Courier {
             self.air = air
             air.door = { [weak radio] in radio?.port }
             air.onChange = { [weak self] in self?.met() }
+            shortcut?.door = air.door
+            shortcut?.tell = { [weak air] in air?.tell($0, $1) ?? false }
+            shortcut?.onChange = { [weak self] in self?.met() }
+            air.onRoad = { [weak self] in self?.shortcut?.remind() }
+            air.onNote = { [weak self, weak air] word, text in
+                guard let shortcut = self?.shortcut else { _ = word == "N" && air?.tell("X", "Это устройство в сеть телефона не входит") ?? false; return }
+                shortcut.heard(word, text)
+            }
             air.onStep = { [weak self] in self?.onChange() }
             air.start()
         }
@@ -97,7 +106,8 @@ public final class Courier {
 
     /// Приложение вернулось на экран: пока оно спало, система закрыла соединения.
     public func wake() {
-        guard !isMoving else { return }
+        // Человек ходил в «Настройки» выбрать сеть телефона.
+        guard !isMoving, shortcut?.isJoining != true else { return }
         let word = word
         stop()
         start(word: word)
@@ -111,6 +121,8 @@ public final class Courier {
         var parcel = Parcel(id: UUID().uuidString, isMine: true, peer: peer.id, peerName: peer.name, title: Self.title(chosen))
         parcel.marks = try chosen.map(Marks.make)
         parcel.isCopy = isCopy ? true : nil
+        parcel.isBig = Self.isBig(chosen)
+        shortcut?.forgive()
         ledger.parcels.insert(parcel, at: 0)
         ledger.save(file)
         kick()
@@ -121,7 +133,18 @@ public final class Courier {
         chosen.count == 1 ? chosen[0].lastPathComponent : "\(chosen.first?.lastPathComponent ?? "") и ещё \(chosen.count - 1)"
     }
 
+    private static func isBig(_ chosen: [URL]) -> Bool {
+        var size = 0
+        for url in chosen {
+            let about = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            if about?.isDirectory == true { return true }
+            size += about?.fileSize ?? 0
+        }
+        return size > 10_000_000
+    }
+
     public func retry(_ id: String) {
+        shortcut?.forgive()
         change(id) { ($0.stage, $0.problem) = (.waiting, nil) }
         tries[id] = nil
         kick()
@@ -156,7 +179,15 @@ public final class Courier {
         for parcel in ledger.parcels.reversed() where parcel.isMine && parcel.stage == .waiting && !busy.contains(parcel.peer) {
             let near = air?.near.flatMap { $0.peer.id == parcel.peer ? $0.place : nil }, wide = radio.peers[parcel.peer]?.place
             let isAir = near != nil && (wide == nil || closed.contains(parcel.peer))
-            guard let place = isAir ? near : wide, sessions[parcel.id] == nil, (tries[parcel.id]?.next ?? .distantPast) <= Date() else { continue }
+            var fast: NWEndpoint?
+            if isAir, parcel.isBig == true, sessions[parcel.id] == nil, let shortcut {
+                fast = shortcut.place
+                if fast == nil, shortcut.ask() {
+                    change(parcel.id) { $0.problem = "Готовлю прямой Wi-Fi" }
+                    continue
+                }
+            }
+            guard let place = fast ?? (isAir ? near : wide), sessions[parcel.id] == nil, (tries[parcel.id]?.next ?? .distantPast) <= Date() else { continue }
             busy.insert(parcel.peer)
             // Есть и другая дорога: у закрытой двери долго не стоим.
             deliver(parcel, Line(NWConnection(to: place, using: Secret.road()), secret, isCaller: true, meeting: near != nil && !isAir ? 4 : nil))
@@ -190,6 +221,7 @@ public final class Courier {
         guard let parcel = ledger.parcels.first(where: { $0.id == id }) else { return }
         if let trouble {
             let count = (tries[id]?.count ?? 0) + 1
+            if parcel.isBig == true { shortcut?.lose() }
             if air?.near?.peer.id == parcel.peer, parcel.stage == .waiting { closed.insert(parcel.peer) }
             tries[id] = (count, Date().addingTimeInterval(min(15, pow(2, Double(count - 1)))))
             change(id) { ($0.stage, $0.problem) = trouble.isFinal ? (.stuck, trouble.text) : (.waiting, count > 1 ? trouble.text : nil) }

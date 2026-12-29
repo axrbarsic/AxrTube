@@ -35,6 +35,7 @@
 		F11A00000000000000000404 /* Courier in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000403 /* Courier */; };
 		F11A00000000000000000108 /* LongWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000107 /* LongWork.swift */; };
 		F11A00000000000020000108 /* TvGuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000020000107 /* TvGuest.swift */; };
+		F11A00000000000020000410 /* PhoneGuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000020000409 /* PhoneGuest.swift */; };
 		F11A0000000000000000010B /* FilmStage in Frameworks */ = {isa = PBXBuildFile; productRef = F11A0000000000000000010A /* FilmStage */; };
 		F11A0000000000000000010D /* TorrentEngine in Frameworks */ = {isa = PBXBuildFile; productRef = F11A0000000000000000010C /* TorrentEngine */; };
 /* End PBXBuildFile section */
@@ -97,6 +98,7 @@
 		F11A00000000000000000200 /* WebBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebBridge.swift; path = WebBridge.swift; sourceTree = "<group>"; };
 		F11A00000000000000000107 /* LongWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LongWork.swift; path = LongWork.swift; sourceTree = "<group>"; };
 		F11A00000000000020000107 /* TvGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TvGuest.swift; path = TvGuest.swift; sourceTree = "<group>"; };
+		F11A00000000000020000409 /* PhoneGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhoneGuest.swift; path = PhoneGuest.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -161,6 +163,7 @@
 				99EA9A57FE5AA24D51AD6A1D /* Words.swift */,
 				F11A00000000000000000107 /* LongWork.swift */,
 				F11A00000000000020000107 /* TvGuest.swift */,
+				F11A00000000000020000409 /* PhoneGuest.swift */,
 				F11A00000000000000000105 /* IphoneBridge.swift */,
 				F11A00000000000000000200 /* WebBridge.swift */,
 				F11A00000000000000000103 /* FilmFiles.swift */,
@@ -346,6 +349,7 @@
 				E5DA1765464F332C5C9D387D /* Words.swift in Sources */,
 				F11A00000000000000000108 /* LongWork.swift in Sources */,
 				F11A00000000000020000108 /* TvGuest.swift in Sources */,
+				F11A00000000000020000410 /* PhoneGuest.swift in Sources */,
 				F11A00000000000000000106 /* IphoneBridge.swift in Sources */,
 				F11A00000000000000000201 /* WebBridge.swift in Sources */,
 				F11A00000000000000000104 /* FilmFiles.swift in Sources */,

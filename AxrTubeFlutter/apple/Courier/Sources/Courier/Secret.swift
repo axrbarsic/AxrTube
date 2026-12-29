@@ -17,6 +17,14 @@ struct Secret: Sendable {
         HMAC<SHA256>.authenticationCode(for: Data(id.utf8), using: key).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Короткая записка вне разговора: пароль сети по открытому Bluetooth.
+    func wrap(_ text: String) -> Data { (try? AES.GCM.seal(Data(text.utf8), using: key).combined) ?? Data() }
+
+    func unwrap(_ data: Data) -> String? {
+        guard let box = try? AES.GCM.SealedBox(combined: data), let plain = try? AES.GCM.open(box, using: key) else { return nil }
+        return String(data: plain, encoding: .utf8)
+    }
+
     /// Шифруем сами (`Cipher`): общего для Apple и Android вида TLS с ключом аккаунта нет.
     static func road() -> NWParameters {
         let tcp = NWProtocolTCP.Options()

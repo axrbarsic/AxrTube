@@ -30,6 +30,8 @@ public struct Parcel: Codable, Equatable, Sendable, Identifiable {
     var marks: [Data]?
     /// Копия, сделанная ради отправки: после неё не нужна.
     var isCopy: Bool?
+    /// По Bluetooth такое шло бы слишком долго.
+    var isBig: Bool?
 }
 
 public struct Peer: Equatable, Sendable, Identifiable {

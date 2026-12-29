@@ -2,13 +2,14 @@ import Foundation
 import Network
 
 /// Одна дорога по Bluetooth, на обоих концах одинаковая (`AirTalk.kt`). Сначала стороны называют себя, потом дорога ждёт.
-/// Звонящий говорит «C», ему отвечают «K», и дальше идут байты обычного зашифрованного разговора. Кончился — кончилась и дорога.
+/// Звонящий говорит «C», ему отвечают «K», и дальше идут байты обычного зашифрованного разговора. До звонка можно обменяться записками (`Shortcut`). Кончился — кончилась и дорога.
 @MainActor
 final class AirTalk: NSObject {
     struct Card: Codable { var id, name, tag: String }
 
     private enum Stage { case meeting, idle, calling(NWConnection), moving(NWConnection), over }
 
+    private static let notes = Set("nNJX".utf8)
     private static let call = UInt8(ascii: "C"), welcome = UInt8(ascii: "K")
 
     private let input: InputStream, output: OutputStream, secret: Secret
@@ -19,6 +20,7 @@ final class AirTalk: NSObject {
     /// Дверь, в которую стучат по сети: звонок по Bluetooth приходит туда же.
     var door: () -> NWEndpoint.Port? = { nil }
     var onPeer: (Peer) -> Void = { _ in }
+    var onNote: (_ word: Character, _ text: String) -> Void = { _, _ in }
     var onEnd: (_ isStrange: Bool) -> Void = { _ in }
 
     init(_ input: InputStream, _ output: OutputStream, me: Peer, _ secret: Secret) {
@@ -40,6 +42,14 @@ final class AirTalk: NSObject {
         guard isIdle else { return false }
         stage = .calling(link)
         say(Data([Self.call]))
+        return true
+    }
+
+    /// `false` — дорога занята разговором.
+    func tell(_ word: Character, _ text: String) -> Bool {
+        guard isIdle, let sign = word.asciiValue else { return false }
+        let note = secret.wrap(text)
+        say(Data([sign, UInt8(note.count >> 8), UInt8(note.count & 255)]) + note)
         return true
     }
 
@@ -121,9 +131,12 @@ final class AirTalk: NSObject {
             onPeer(Peer(id: card.id, name: card.name))
             chew()
         case .idle:
+            if note() { return chew() }
+            if hasNote { return }
             if let word = next() { word == Self.call ? take() : end() }
         case .calling(let link):
-            guard let word = next() else { return }
+            if note() { return chew() }
+            guard !hasNote, let word = next() else { return }
             if word == Self.welcome { return move(link) }
             // Позвали друг друга разом: уступаем мы, а свой звонок повторим потом.
             link.cancel()
@@ -140,6 +153,19 @@ final class AirTalk: NSObject {
             heard = Data()
         case .over: break
         }
+    }
+
+    /// Записка начата, но пришла не вся.
+    private var hasNote: Bool { heard.first.map(Self.notes.contains) ?? false }
+
+    private func note() -> Bool {
+        guard hasNote, heard.count >= 3 else { return false }
+        let size = Int(heard[1]) << 8 | Int(heard[2])
+        guard heard.count >= 3 + size else { return false }
+        let word = Character(UnicodeScalar(heard[0])), text = secret.unwrap(heard.subdata(in: 3..<3 + size))
+        heard = Data(heard.dropFirst(3 + size))
+        if let text { onNote(word, text) }
+        return true
     }
 
     private func next() -> UInt8? {

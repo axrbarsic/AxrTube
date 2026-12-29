@@ -25,6 +25,9 @@ final class Air: NSObject {
     private(set) var step = "" { didSet { if step != oldValue { onStep() } } }
     var door: () -> NWEndpoint.Port? = { nil }
     var onChange: () -> Void = {}
+    var onNote: (_ word: Character, _ text: String) -> Void = { _, _ in }
+    /// Дорога легла и свободна.
+    var onRoad: () -> Void = {}
     var onStep: () -> Void = {}
 
     init(me: Peer, secret: Secret) { (self.me, self.secret) = (me, secret) }
@@ -51,6 +54,8 @@ final class Air: NSObject {
         leave()
         central = nil
     }
+
+    func tell(_ word: Character, _ text: String) -> Bool { talk?.tell(word, text) ?? false }
 
     // MARK: Поиск
 
@@ -97,6 +102,7 @@ final class Air: NSObject {
         let isNew = near?.peer != peer
         step = "рядом \(peer.name)"
         near = (peer, .hostPort(host: "127.0.0.1", port: port))
+        onRoad()
         if isNew { onChange() }
     }
 }
@@ -147,6 +153,7 @@ extension Air: @preconcurrency CBPeripheralDelegate {
         // Дорога живёт, пока жив сам канал.
         (self.channel, self.talk) = (channel, talk)
         talk.door = { [weak self] in self?.door() }
+        talk.onNote = { [weak self] in self?.onNote($0, $1) }
         talk.onPeer = { [weak self] in self?.met($0) }
         talk.onEnd = { [weak self, weak talk] isStrange in
             guard let self, self.talk === talk else { return }

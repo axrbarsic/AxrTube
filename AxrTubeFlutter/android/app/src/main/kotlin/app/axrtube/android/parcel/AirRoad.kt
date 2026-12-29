@@ -28,10 +28,10 @@ class AirRoad(private val context: Context) : Road {
     private var shift: Shift? = null
 
     @Synchronized
-    override fun start(me: String, name: String, secret: Secret, port: Int, onPeers: (List<Peer>) -> Unit) {
+    override fun start(me: String, name: String, secret: Secret, port: Int, onPeers: (List<Peer>) -> Unit, onNote: (String, Char, String) -> Unit) {
         stop()
         // Раньше Android 10 таких дорог нет.
-        if (Build.VERSION.SDK_INT >= 29 && manager?.adapter != null) shift = Shift(me, name, secret, port, onPeers)
+        if (Build.VERSION.SDK_INT >= 29 && manager?.adapter != null) shift = Shift(me, name, secret, port, onPeers, onNote)
     }
 
     @Synchronized
@@ -41,8 +41,10 @@ class AirRoad(private val context: Context) : Road {
     }
 
     override fun call(id: String): Socket? = synchronized(this) { shift }?.call(id)
+    override fun tell(id: String, word: Char, text: String) = synchronized(this) { shift }?.tell(id, word, text) ?: false
 
-    private inner class Shift(val me: String, val name: String, val secret: Secret, val port: Int, val onPeers: (List<Peer>) -> Unit) {
+    private inner class Shift(val me: String, val name: String, val secret: Secret, val port: Int, val onPeers: (List<Peer>) -> Unit,
+        val onNote: (String, Char, String) -> Unit) {
         private val guests = ConcurrentHashMap<String, Pair<Peer, AirTalk>>()
         private val open = ConcurrentHashMap.newKeySet<BluetoothSocket>()
         @Volatile private var door: BluetoothServerSocket? = null
@@ -59,6 +61,7 @@ class AirRoad(private val context: Context) : Road {
         }
 
         fun call(id: String) = guests[id]?.second?.call()
+        fun tell(id: String, word: Char, text: String) = guests[id]?.second?.tell(word, text) ?: false
 
         fun end() {
             isOver = true
@@ -107,7 +110,8 @@ class AirRoad(private val context: Context) : Road {
                 if (peer != null && !isOver) {
                     guests.put(peer.id, peer to talk)?.second?.close()
                     tell()
-                    talk.serve(port)
+                    val id = peer.id
+                    talk.serve(port) { word, text -> onNote(id, word, text) }
                 }
             } catch (_: Exception) {
                 // Гость ушёл.
