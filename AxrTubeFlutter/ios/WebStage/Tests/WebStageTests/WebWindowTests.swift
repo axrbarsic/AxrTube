@@ -22,6 +22,10 @@ struct WebWindowTests {
             """, more: ["Set-Cookie": "who=me; Max-Age=9999"])
         case "/second": .page("<title>Вторая</title><body>2")
         case "/night": .page("<title>Ночь</title><style>body{background:#000;color:#eee}</style><body>3")
+        case "/tones": .page("""
+            <title>Тона</title><style>body{margin:0;background:#000;color:#eee}div{height:100px}</style>
+            <div style="background:#fff"></div><div style="background:#5e5e5e"></div><div></div>
+            """)
         case "/get.php?id=1" where head.contains("who=me"):
             .init(type: "application/octet-stream", more: ["Content-Disposition": "attachment; filename=\"a.torrent\""], body: torrent)
         case "/guest": .init(more: ["Content-Disposition": "attachment; filename=\"a.torrent\""], body: Data(" <html>войдите".utf8))
@@ -131,6 +135,24 @@ struct WebWindowTests {
         #expect(filter.contains("invert") == turns)
         #expect(filter.contains("sepia") == (style == "matrix"))
         #expect(try await window.page.evaluateJavaScript("typeof window.axrPaint") as? String == "undefined")
+    }
+
+    /// На снимке страницы белое, серое и чёрное стоят в тонах «Матрицы»: текст, линии и фон приложения.
+    @Test func matrixTonesMatchTheApp() async throws {
+        let (window, _) = try await open("/tones", style: "matrix")
+        try await Task.sleep(for: .milliseconds(500))
+        let shot = try await window.page.takeSnapshot(configuration: nil)
+        let picture = try #require(shot.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        var bytes = [UInt8](repeating: 0, count: 390 * 700 * 4)
+        let canvas = try #require(CGContext(
+            data: &bytes, width: 390, height: 700, bitsPerComponent: 8, bytesPerRow: 390 * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        canvas.draw(picture, in: CGRect(x: 0, y: 0, width: 390, height: 700))
+        for (y, wanted) in [(50, [150, 245, 174]), (150, [48, 104, 58]), (250, [1, 5, 4])] {
+            let start = (y * 390 + 195) * 4, seen = bytes[start..<start + 3].map(Int.init)
+            #expect(zip(seen, wanted).allSatisfy { abs($0 - $1) <= 14 }, "на высоте \(y) вышло \(seen), нужно \(wanted)")
+        }
     }
 
     @Test func rulesTellTorrentsFromOtherFiles() {

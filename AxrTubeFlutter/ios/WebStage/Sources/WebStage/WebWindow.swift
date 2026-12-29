@@ -37,7 +37,9 @@ public final class WebWindow: NSObject {
         page.scrollView.contentInsetAdjustmentBehavior = .never
         page.scrollView.keyboardDismissMode = .interactive
         if paint.isDark {
-            let night = UIColor(white: 0.06, alpha: 1)
+            // Фон темы: его видно, пока страница грузится и когда её тянут за край.
+            let night = paint == .matrix
+                ? UIColor(red: 1 / 255, green: 5 / 255, blue: 4 / 255, alpha: 1) : UIColor(white: 0.06, alpha: 1)
             (page.isOpaque, page.backgroundColor, page.underPageBackgroundColor) = (false, night, night)
         }
         #endif

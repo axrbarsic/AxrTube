@@ -106,11 +106,14 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
     private companion object {
         val DARK = Color.rgb(15, 15, 15)
 
-        /** «Матрица»: яркость остаётся, а цвет один, зелёный. Белое становится цветом текста этой темы. */
+        /**
+         * «Матрица»: яркость остаётся, а цвет один, зелёный. Белое становится цветом текста этой темы (#96F5AE).
+         * Тёмно-серый фон, который даёт сайтам система, опускается до почти чёрного фона приложения, а тёмные тона зеленее.
+         */
         val green = ColorMatrixColorFilter(
-            ColorMatrix(floatArrayOf(*tint(0.59f), *tint(0.96f), *tint(0.68f), 0f, 0f, 0f, 1f, 0f)),
+            ColorMatrix(floatArrayOf(*tint(0.66f, 0.07f), *tint(1.02f, 0.06f), *tint(0.73f, 0.05f), 0f, 0f, 0f, 1f, 0f)),
         )
 
-        fun tint(share: Float) = floatArrayOf(0.30f * share, 0.59f * share, 0.11f * share, 0f, 0f)
+        fun tint(share: Float, less: Float) = floatArrayOf(0.30f * share, 0.59f * share, 0.11f * share, 0f, -255f * less)
     }
 }

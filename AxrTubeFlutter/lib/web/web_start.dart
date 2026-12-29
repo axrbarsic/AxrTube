@@ -65,6 +65,7 @@ class _Site extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context), site = WebAddress.site(mark.url);
+    final letter = look.isMatrix ? look.primary : Colors.white;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Press(
@@ -87,9 +88,9 @@ class _Site extends StatelessWidget {
                 child: icon == null
                     ? Text(
                         site.isEmpty ? '?' : site[0].toUpperCase(),
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: letter),
                       )
-                    : Icon(icon, size: 21, color: Colors.white),
+                    : Icon(icon, size: 21, color: letter),
               ),
               Expanded(
                 child: Column(

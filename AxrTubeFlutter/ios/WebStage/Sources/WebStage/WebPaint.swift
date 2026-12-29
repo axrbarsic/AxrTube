@@ -9,12 +9,17 @@ enum WebPaint: String {
 
     var scripts: [WKUserScript] {
         guard isDark else { return [] }
-        let green = self == .matrix ? "grayscale(1) sepia(1) hue-rotate(65deg) saturate(2.4) brightness(.92)" : ""
+        let green = self == .matrix ? Self.green : ""
         return [
             script(Self.start.replacingOccurrences(of: "GREEN", with: green), .atDocumentStart),
             script(Self.look, .atDocumentEnd),
         ]
     }
+
+    /// Числа подобраны под тему приложения: белое становится цветом её текста (#96F5AE), тёмно-серое — цветом плашек,
+    /// чёрное остаётся чёрным. Первое затемнение не даёт светлым тонам упереться в предел и выцвести.
+    private static let green =
+        "grayscale(1) brightness(.51) sepia(1) hue-rotate(78.9deg) saturate(1.944) brightness(1.54) contrast(1.04)"
 
     /// Свой мир: страница этих слов не видит и не мешает им.
     private func script(_ text: String, _ time: WKUserScriptInjectionTime) -> WKUserScript {
