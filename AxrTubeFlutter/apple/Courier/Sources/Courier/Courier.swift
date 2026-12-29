@@ -115,6 +115,13 @@ public final class Courier {
 
     // MARK: Просьбы человека
 
+    /// Где принятое лежит сейчас: после обновления приложения iPhone переселяет его папку, и прежний путь неверен.
+    public func places(_ id: String) -> [URL] {
+        let places = ledger.parcels.first { $0.id == id }?.places ?? []
+        return places.map { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : target.appending(path: ($0 as NSString).lastPathComponent) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// [isCopy] — файл сделан ради отправки, потом его можно убрать.
     @discardableResult
     public func send(_ chosen: [URL], to peer: Peer, isCopy: Bool = false) throws -> String {

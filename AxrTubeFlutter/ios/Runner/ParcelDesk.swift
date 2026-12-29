@@ -3,12 +3,13 @@ import Courier
 import FilmStage
 import Flutter
 import PhotosUI
+import QuickLook
 import UIKit
 import UniformTypeIdentifiers
 
 /// Окна iPhone для передачи файлов: «Файлы», папки и «Фото». Принятое ложится в папку AxrTube в «Файлах».
 @MainActor
-final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate {
+final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate, QLPreviewControllerDataSource {
     private let work = LongWork(), guest = PhoneGuest()
     private var bridge: CourierBridge?
     private var picked: (([URL], Bool) -> Void)?
@@ -18,7 +19,7 @@ final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControll
         bridge = CourierBridge(
             registrar.messenger(), NewsStream("axrtube/parcels/news", registrar), name: UIDevice.current.model,
             home: .applicationSupportDirectory.appending(path: "courier"), target: .documentsDirectory,
-            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, work: { [weak self] in self?.keep($0) }, chime: Self.chime,
+            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, open: { [weak self] in self?.open($0) }, work: { [weak self] in self?.keep($0) }, chime: Self.chime,
                   join: { [guest] in try await guest.join($0, $1, $2) })
         )
     }
@@ -68,6 +69,20 @@ final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControll
             }
         }
     }
+
+    private var seen: URL?
+
+    /// Быстрый просмотр: там же «Поделиться» и «Сохранить в „Фото“».
+    private func open(_ file: URL) {
+        seen = file
+        let preview = QLPreviewController()
+        preview.dataSource = self
+        SystemSheets.top?.present(preview, animated: true)
+    }
+
+    func numberOfPreviewItems(in _: QLPreviewController) -> Int { seen == nil ? 0 : 1 }
+
+    func previewController(_: QLPreviewController, previewItemAt _: Int) -> any QLPreviewItem { seen! as NSURL }
 
     /// Одно открываем в «Файлах» на его месте.
     private static func show(_ places: [URL]) {

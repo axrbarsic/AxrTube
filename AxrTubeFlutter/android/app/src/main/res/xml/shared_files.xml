@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Наружу отдаётся только журнал. -->
+<!-- Наружу отдаются журнал и принятые файлы, каждый раз только тот, который открывает человек. -->
 <paths>
     <files-path name="journal" path="journal/"/>
+    <external-path name="got" path="Download/AxrTube/"/>
+    <external-files-path name="got_own" path="Принято/"/>
 </paths>

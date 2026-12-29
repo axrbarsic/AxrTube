@@ -14,10 +14,16 @@ final class ParcelDesk: NSObject {
         bridge = CourierBridge(
             messenger, news, name: Self.name, home: .applicationSupportDirectory.appending(path: "app.axrtube.mac/courier"),
             target: .downloadsDirectory,
-            .init(pick: Self.pick, show: { NSWorkspace.shared.activateFileViewerSelecting($0) }, work: { [weak self] in self?.keep($0 != nil) },
+            .init(pick: Self.pick, show: Self.show, open: { if !NSWorkspace.shared.open($0) { Self.show([$0]) } },
+                  work: { [weak self] in self?.keep($0 != nil) },
                   chime: { [weak self] in self?.chime($0) })
         )
         NSApp.servicesProvider = self
+    }
+
+    /// Finder с уже выделенным файлом; саму папку «Загрузки» просто открываем.
+    private static func show(_ places: [URL]) {
+        if places == [.downloadsDirectory] { NSWorkspace.shared.open(places[0]) } else { NSWorkspace.shared.activateFileViewerSelecting(places) }
     }
 
     /// Род компьютера без имени владельца: его видят все в сети.

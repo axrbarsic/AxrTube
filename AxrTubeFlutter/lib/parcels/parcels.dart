@@ -94,7 +94,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     question = news['question'] as String?;
     problem = news['problem'] as String?;
     question == null ? _hush() : _ring();
-    if (news['arrived'] case final String title) _toasts.show('Получено: $title');
+    if (news['arrived'] case final String title) _greet(title);
     _measure();
     notifyListeners();
     if (!asked && (question != null || tray.isNotEmpty)) _come();
@@ -105,6 +105,16 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     _again?.cancel();
     if (_isShown || question == null && tray.isEmpty || turn > 20 || _open()) return;
     _again = Timer(const Duration(milliseconds: 300), () => _come(turn + 1));
+  }
+
+  /// Где бы человек ни был в приложении, до принятого одно нажатие.
+  void _greet(String title) {
+    final got = all.where((one) => !one.isMine && one.stage == ParcelStage.done && one.title == title).firstOrNull;
+    _toasts.show(
+      'Получено: $title',
+      time: const Duration(seconds: 10),
+      action: got == null ? null : ('Показать', () => show(got)),
+    );
   }
 
   /// Файлы дошли: и сюда, и отсюда.
@@ -161,7 +171,15 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
   void answer({required bool isWelcome}) => _do('answer', isWelcome);
   void retry(Parcel parcel) => _do('retry', parcel.id);
   void forget(Parcel parcel) => _do('forget', parcel.id);
+
+  /// Папка с уже видимым принятым.
   void show(Parcel parcel) => _do('show', parcel.id);
+
+  /// Сам файл в подходящем приложении.
+  void open(Parcel parcel) => _do('open', parcel.id);
+
+  /// Папка, куда ложится всё принятое.
+  void openFolder() => _do('folder');
 
   void _do(String what, [Object? about]) => unawaited(_ask(what, about));
 

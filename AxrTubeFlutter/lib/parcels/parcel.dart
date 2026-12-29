@@ -17,6 +17,7 @@ class Parcel {
     this.size = 0,
     this.done = 0,
     this.problem,
+    this.path,
   });
 
   factory Parcel.read(Map<Object?, Object?> map) => Parcel(
@@ -29,6 +30,7 @@ class Parcel {
     size: map['size'] as int? ?? 0,
     done: map['done'] as int? ?? 0,
     problem: map['problem'] as String?,
+    path: map['path'] as String?,
   );
 
   final String id, title, peer;
@@ -36,6 +38,9 @@ class Parcel {
   final int files, size, done;
   final ParcelStage stage;
   final String? problem;
+
+  /// Где лежит принятый файл, если он один и приложение может открыть его само.
+  final String? path;
 
   double get part => size == 0 ? (stage == ParcelStage.done ? 1 : 0) : (done / size).clamp(0, 1).toDouble();
 

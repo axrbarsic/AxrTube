@@ -120,6 +120,10 @@ final class Inbox {
         for root in cargo.roots where note.placed[root] == nil {
             let place = Names.free(root, in: target)
             do { try FileManager.default.moveItem(at: tree.appending(path: root), to: place) } catch { throw Self.words(error) }
+            // С датой исходника система прятала бы только что принятое в глубине «Недавних».
+            if !place.hasDirectoryPath, (try? place.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory != true {
+                try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: place.path)
+            }
             note.placed[root] = place.lastPathComponent
             try JSONEncoder().encode(note).write(to: noteFile, options: .atomic)
         }

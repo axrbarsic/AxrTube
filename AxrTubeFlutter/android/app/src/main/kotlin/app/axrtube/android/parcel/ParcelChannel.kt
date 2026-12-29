@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -51,7 +53,13 @@ class ParcelChannel(private val activity: Activity, messenger: BinaryMessenger) 
             "answer" -> desk.answer(call.arguments == true)
             "retry" -> desk.retry(text.orEmpty())
             "forget" -> desk.forget(text.orEmpty())
-            "show" -> show(desk.places(text.orEmpty()))
+            "show", "open" -> {
+                val places = desk.places(text.orEmpty())
+                val first = places.firstOrNull() ?: return result.error("show", "Этого файла здесь больше нет", null)
+                val isShown = call.method == "open" && places.size == 1 && first.isFile && open(first)
+                if (!isShown) show(if (first.isDirectory && places.size == 1) first else first.parentFile!!)
+            }
+            "folder" -> show(desk.target.apply { mkdirs() })
             "chime" -> desk.chime(text.orEmpty())
             else -> return result.notImplemented()
         }
@@ -93,10 +101,15 @@ class ParcelChannel(private val activity: Activity, messenger: BinaryMessenger) 
 
     private fun all(data: Intent) = data.clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull() }?.ifEmpty { null }
 
+    /** Открыть файл в подходящем приложении; `false` — такого нет. */
+    private fun open(file: File): Boolean = runCatching {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+        val kind = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+        activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, kind).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }.isSuccess
+
     /** Папка с принятым в «Файлах»; если их нет — список загрузок. */
-    private fun show(places: List<String>) {
-        val first = places.firstOrNull()?.let(::File) ?: return
-        val folder = if (first.isDirectory) first else first.parentFile!!
+    private fun show(folder: File) {
         val inside = folder.path.removePrefix(Environment.getExternalStorageDirectory().path).trimStart('/')
         val place = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$inside")
         try {

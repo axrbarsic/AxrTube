@@ -20,7 +20,11 @@ import kotlin.concurrent.thread
 class ParcelDesk private constructor(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val documents = Documents(context.contentResolver)
-    private val courier = Courier(Build.MODEL, File(context.filesDir, "courier"), places(), NsdRadio(context), AirRoad(context), OwnWifi(context), documents::gather)
+    private val room = places()
+
+    /** Папка с принятым. */
+    val target get() = room.target
+    private val courier = Courier(Build.MODEL, File(context.filesDir, "courier"), room, NsdRadio(context), AirRoad(context), OwnWifi(context), documents::gather)
     private val screens = mutableSetOf<(Map<String, Any?>) -> Unit>()
     private var desk = Desk(emptyList(), emptyList(), null)
     private var tray = listOf<Pair<Uri, String>>()
@@ -54,7 +58,7 @@ class ParcelDesk private constructor(private val context: Context) {
     fun answer(isWelcome: Boolean) = courier.answer(isWelcome)
     fun retry(id: String) = courier.retry(id)
     fun forget(id: String) = courier.forget(id)
-    fun places(id: String) = desk.parcels.find { it.id == id }?.places.orEmpty()
+    fun places(id: String) = desk.parcels.find { it.id == id }?.places.orEmpty().map(::File).filter { it.exists() }
 
     /** Человек выбрал, что отправить; куда — спросит экран. */
     fun offer(chosen: List<Uri>) {

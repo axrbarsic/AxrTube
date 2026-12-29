@@ -109,14 +109,30 @@ void main() {
     expect(find.text('Прервано на 50 %, продолжу, когда iMac будет рядом'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.refresh));
     expect(calls.last, ('retry', '4'));
-    await tester.tap(find.byIcon(Icons.folder_open));
+    await tester.tap(find.text('Показать в папке'));
     expect(calls.last, ('show', '3'));
+    expect(find.text('Открыть'), findsNothing, reason: 'папку открывать нечем, её показывают');
     await shoot(tester, 'parcels-list');
     sink.success({
-      ...state(parcels: [parcel('1', 'Отпуск', 'done', 4200000000)]),
+      ...state(
+        parcels: [
+          parcel('1', 'Отпуск', 'done', 4200000000),
+          {...parcel('5', 'Отчёт.pdf', 'done', 4200000000, mine: false), 'files': 1},
+        ],
+      ),
+      'arrived': 'Отчёт.pdf',
     });
-    await tester.pump(const Duration(seconds: 10));
+    await tester.pump(const Duration(milliseconds: 50));
     expect(calls.last, ('chime', 'done'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await shoot(tester, 'parcels-got');
+    await tester.tap(find.text('Показать'));
+    expect(calls.last, ('show', '5'));
+    await tester.tap(find.text('Открыть'));
+    expect(calls.last, ('open', '5'));
+    await tester.tap(find.text('Принятое'));
+    expect(calls.last, ('folder', null));
+    await tester.pump(const Duration(seconds: 11));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

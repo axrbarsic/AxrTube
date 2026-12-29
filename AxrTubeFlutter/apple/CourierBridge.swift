@@ -19,6 +19,8 @@ final class CourierBridge {
         /// «files», «folder» или «photos». Копии, сделанные ради отправки, помечены.
         var pick: (_ what: String, _ done: @escaping (_ chosen: [URL], _ isCopy: Bool) -> Void) -> Void
         var show: (_ places: [URL]) -> Void
+        /// Открыть сам файл.
+        var open: (_ file: URL) -> Void
         /// Идёт передача: не засыпать.
         var work: (_ parcel: Parcel?) -> Void
         /// Короткий сигнал поверх всего, что играет.
@@ -27,13 +29,13 @@ final class CourierBridge {
         var join: ((_ name: String, _ secret: String, _ isIn: @escaping () async -> Bool) async throws -> Void)?
     }
 
-    private let courier: Courier, news: NewsStream, system: System
+    private let target: URL, courier: Courier, news: NewsStream, system: System
     private var tray: [URL] = [], isCopy = false
     private var arrived: String?
     private var isDue = false
 
     init(_ messenger: any FlutterBinaryMessenger, _ news: NewsStream, name: String, home: URL, target: URL, _ system: System) {
-        (self.news, self.system) = (news, system)
+        (self.news, self.system, self.target) = (news, system, target)
         courier = Courier(home: home, target: target, name: name, hasAir: true, join: system.join)
         Self.shared = self
         news.onListen = { [weak self] in DispatchQueue.main.async { MainActor.assumeIsolated { self?.say() } } }
@@ -90,9 +92,11 @@ final class CourierBridge {
         case "retry": courier.retry(text ?? "")
         case "forget": courier.forget(text ?? "")
         case "chime": chime(text ?? "")
-        case "show":
-            let places = courier.parcels.first { $0.id == text }?.places ?? []
-            system.show(places.map { URL(fileURLWithPath: $0) })
+        case "show", "open":
+            let places = courier.places(text ?? "")
+            guard let first = places.first else { return FlutterError(code: "show", message: "Этого файла здесь больше нет", details: nil) }
+            call.method == "open" && places.count == 1 ? system.open(first) : system.show(places)
+        case "folder": system.show([target])
         default: return FlutterMethodNotImplemented
         }
         return nil
@@ -132,6 +136,7 @@ final class CourierBridge {
                     "size": one.size, "done": one.done, "stage": one.stage.rawValue,
                 ]
                 about["problem"] = one.problem
+                if !one.isMine, one.stage == .done, one.places.count == 1 { about["path"] = courier.places(one.id).first?.path }
                 return about
             },
         ]

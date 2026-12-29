@@ -60,6 +60,7 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
                 key: ValueKey(parcel.id),
                 speed: _parcels.speedOf(parcel),
                 onShow: () => _parcels.show(parcel),
+                onOpen: () => _open(parcel),
                 onRetry: () => _parcels.retry(parcel),
                 onForget: () => _parcels.forget(parcel),
               ),
@@ -68,6 +69,13 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
       },
     ),
   );
+
+  /// Фильм сразу играет здесь же, остальное открывает система.
+  void _open(Parcel parcel) {
+    final path = parcel.path;
+    if (path != null && _services.films != null && Torrent.isFilm(path)) return unawaited(_services.films!.take(path));
+    _parcels.open(parcel);
+  }
 
   List<Widget> _choice(Look look) => [
     Text(
@@ -95,6 +103,7 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
           () => _parcels.pick('files'),
         ),
         if (!_services.isDesk) _button(look, Icons.folder_outlined, 'Папка', () => _parcels.pick('folder')),
+        _button(look, Icons.folder_open, _services.isDesk ? 'Загрузки' : 'Принятое', _parcels.openFolder),
       ],
     ),
   ];

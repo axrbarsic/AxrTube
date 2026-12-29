@@ -132,6 +132,8 @@ class Inbox(private val cargo: Cargo, notes: File, yard: File, private val targe
             val place = generateSequence(1) { it + 1 }.map { File(target, if (it == 1) from.name else Names.numbered(from.name, it)) }
                 .first { !it.exists() }
             move(from, place)
+            // С датой исходника система прятала бы только что принятое в глубине «Недавних».
+            if (place.isFile) place.setLastModified(System.currentTimeMillis())
             placed.put(root, place.name)
             noteFile.writeText(placed.toString())
         }
