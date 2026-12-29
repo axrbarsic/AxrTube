@@ -2,8 +2,10 @@ import 'dart:io';
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:axrtube/app/services.dart';
+import 'package:axrtube/feed/combat_banner.dart';
 import 'package:axrtube/feed/combat_card.dart';
 import 'package:axrtube/feed/combat_cover.dart';
+import 'package:axrtube/feed/thumbnail.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/feed/video_card.dart';
 import 'package:axrtube/look/glass.dart';
@@ -179,41 +181,35 @@ void main() {
     await tester.pump(const Duration(minutes: 5));
   });
 
-  testWidgets('в светлой теме боевая карточка с обложкой тёмная, без обложки светлая', (tester) async {
-    const video = Video(id: 'video000001', title: 'Ночной джаз', channel: 'Канал', duration: Duration(minutes: 9));
-    Future<Services> card(Appearance theme) async {
-      final services = await show(
-        tester,
-        Center(
-          child: VideoCard(video: video, onSelect: () {}),
-        ),
-        isCombat: true,
-        theme: theme,
-      );
-      await tester.pumpAndSettle();
-      return services;
-    }
-
-    Color? title() => tester.widget<Text>(find.text('Ночной джаз')).style?.color;
-    Color? dots() => tester.widget<Icon>(find.byIcon(Icons.more_vert)).color;
-    CombatVeil veil() => tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((paint) => paint.foregroundPainter)
-        .whereType<CombatVeil>()
-        .single;
-
-    final services = await card(Appearance.light);
-    expect((title(), dots()), (Look.frame.primary, Look.frame.primary));
-    expect((veil().color, veil().isLit), (Look.frame.background, true));
+  testWidgets('в светлой теме обложка боевой карточки стоит слева от текста, высота у всех одна', (tester) async {
+    const long = Video(
+      id: 'video000001',
+      title: 'Очень длинное название ролика, которое не помещается в две строки и поэтому обрывается',
+      channel: 'Канал',
+      views: 5,
+      duration: Duration(minutes: 9),
+    );
+    const short = Video(id: 'video000002', title: 'Джаз');
+    final services = await show(
+      tester,
+      Column(
+        children: [
+          for (final video in [long, short]) VideoCard(video: video, onSelect: () {}),
+        ],
+      ),
+      isCombat: true,
+      theme: Appearance.light,
+    );
+    await tester.pump();
+    final banners = find.byType(CombatBanner);
+    expect(banners, findsNWidgets(2));
+    expect(tester.getSize(banners.first), tester.getSize(banners.last));
+    expect(tester.getRect(find.byType(Thumbnail).last).right, lessThan(tester.getRect(find.text('Джаз')).left));
+    expect(tester.widget<Thumbnail>(find.byType(Thumbnail).first).isLight, isTrue, reason: 'обложка мелкая');
+    // Обложки выключены: остаётся карточка из одного текста.
     services.settings.combatCovers = false;
-    await tester.pumpAndSettle();
-    expect((title(), dots()), (Look.light.primary, Look.light.primary));
-    expect(find.byType(CombatCover), findsNothing);
-    services.settings.combatCovers = true;
-
-    await tester.pumpWidget(const SizedBox());
-    await card(Appearance.dark);
-    expect((title(), veil().isLit), (Look.dark.primary, false));
+    await tester.pump();
+    expect((banners.evaluate().length, find.byType(CombatCard).evaluate().length), (0, 2));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 5));
   });

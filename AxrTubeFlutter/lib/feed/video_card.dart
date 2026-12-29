@@ -4,12 +4,13 @@ import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
 import '../look/picked.dart';
-import '../look/pictures.dart';
 import '../look/press.dart';
 import '../player/playback.dart';
 import 'card_swipe.dart';
+import 'combat_banner.dart';
 import 'combat_card.dart';
 import 'marks.dart';
+import 'thumbnail.dart';
 import 'video.dart';
 import 'video_menu.dart';
 import 'watched.dart';
@@ -35,18 +36,19 @@ class VideoCard extends StatelessWidget {
       pick: () => _state(services),
       builder: (context, _) {
         final playing = NowPlaying.of(video, services.playback), watched = services.playback.watched(video);
+        final menu = VideoMenu(video: video, playlistId: playlistId);
         if (services.settings.combatMode) {
-          final tint = CombatCard.isNight(context) ? Look.frame.primary : null;
-          final menu = VideoMenu(video: video, playlistId: playlistId, tint: tint);
           return CardSwipe(
             video: video,
             child: Press(
               onTap: onSelect,
-              child: CombatCard(video: video, playing: playing, watched: watched, menu: menu),
+              // На белом дымка поверх обложки стирает и картинку, и буквы: там обложка стоит рядом с текстом.
+              child: services.settings.combatCovers && !Look.of(context).isDark
+                  ? CombatBanner(video: video, playing: playing, watched: watched, menu: menu)
+                  : CombatCard(video: video, playing: playing, watched: watched, menu: menu),
             ),
           );
         }
-        final menu = VideoMenu(video: video, playlistId: playlistId);
         final body = isRow ? _row(context, playing, watched, menu) : _large(context, playing, watched, menu);
         return Press(
           onTap: onSelect,
@@ -76,7 +78,7 @@ class VideoCard extends StatelessWidget {
     children: [
       AspectRatio(
         aspectRatio: 16 / 9,
-        child: _Thumbnail(video: video, playing: playing, watched: watched, isCompact: false),
+        child: Thumbnail(video: video, playing: playing, watched: watched, isCompact: false),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
@@ -106,7 +108,7 @@ class VideoCard extends StatelessWidget {
           child: SizedBox(
             width: 168,
             height: 94.5,
-            child: _Thumbnail(video: video, playing: playing, watched: watched, isCompact: true),
+            child: Thumbnail(video: video, playing: playing, watched: watched, isCompact: true),
           ),
         ),
         Expanded(
@@ -180,59 +182,6 @@ class _Title extends StatelessWidget {
           style: TextStyle(fontSize: 12, color: look.secondary),
         ),
       ],
-    );
-  }
-}
-
-/// Обложка с длительностью и полоской просмотренного.
-class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.video, required this.playing, required this.watched, required this.isCompact});
-
-  final Video video;
-  final NowPlaying? playing;
-  final Watched? watched;
-  final bool isCompact;
-
-  @override
-  Widget build(BuildContext context) {
-    final (mark, color) = switch (video) {
-      Video(isLive: true) => ('В ЭФИРЕ', Look.liveRed),
-      Video(:final duration?) => (Wording.clock(duration), const Color(0xCC000000)),
-      _ => (null, null),
-    };
-    return ColoredBox(
-      color: Look.of(context).placeholder,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Picture(video.covers, isCover: true),
-          if (playing case final state?) PlayingCover(state: state, isCompact: isCompact),
-          if (mark != null)
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Container(
-                margin: const EdgeInsets.all(6),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
-                child: Text(
-                  mark,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: playing != null
-                ? PlayingBar(playback: Scope.of(context).playback)
-                : (watched == null ? null : WatchedBar(part: watched!.fraction)),
-          ),
-        ],
-      ),
     );
   }
 }
