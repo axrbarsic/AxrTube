@@ -32,9 +32,6 @@ class Feeds {
   /// Продолжение понимает только тот, кто его выдал, поэтому найденное поиском помечено.
   static const _foundBySearch = 'search:';
 
-  /// Фильтр поиска «короче четырёх минут».
-  static const _short = 'EgIYAQ==';
-
   final InnerTube _tube;
 
   /// Без входа отвечает сайт, со входом телевизионный клиент.
@@ -93,17 +90,6 @@ class Feeds {
       after == null ? {'browseId': id} : {'continuation': after},
       account: account,
     );
-  }
-
-  /// Ленту Shorts YouTube закрыл для всех клиентов, остался поиск по метке.
-  Future<VideoPage> shorts({String? after}) async {
-    final body = after == null ? {'query': '#shorts', 'params': _short} : {'continuation': after};
-    final page = FeedReader.page(await _tube.send('search', ClientProfile.search, body));
-    const longest = Duration(minutes: 3);
-    return VideoPage([
-      for (final video in page.videos)
-        if (video.isShort || (video.duration ?? const Duration(days: 1)) <= longest) video.asShort,
-    ], next: page.next);
   }
 
   Future<VideoPage> search(String query, {String? after, SearchFilter filter = const SearchFilter()}) async {

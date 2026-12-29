@@ -9,7 +9,6 @@
  {"name": "description", "title": "Описание", "steps": ["нажать ...ещё"]},
  {"name": "comments", "title": "Комментарии", "steps": ["назад", "нажать Комментарии"]},
  {"name": "channel", "title": "Канал", "steps": ["назад", "нажать Канал 2, 1,2 млн"]},
- {"name": "shorts", "title": "Shorts", "steps": ["заново", "нажать Shorts"]},
  {"name": "dark-home", "title": "Тёмная тема: Главная", "steps": ["заново", "тема dark"]},
  {"name": "dark-player", "title": "Тёмная тема: плеер", "steps": ["нажать Ночной джаз для работы"]},
  {"name": "dark-settings", "title": "Тёмная тема: Настройки", "steps": ["свернуть", "нажать Вы", "нажать Настройки"]},

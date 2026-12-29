@@ -12,12 +12,7 @@ import '../feed/playlist_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
-import '../parcels/parcels_screen.dart';
 import '../rss/rss_screen.dart';
-import '../settings/storage_screen.dart';
-import '../storage/room_card.dart';
-import '../torrents/films_screen.dart';
-import '../web/web_screen.dart';
 import 'chrome.dart';
 import 'tab_scroll.dart';
 import 'you_shelves.dart';
@@ -141,14 +136,8 @@ class _YouTabState extends State<YouTab> with TabScroll {
               if (!_services.isDesk)
                 _row(Icons.bookmark_outline, 'Сохранённое', () => _open(const SavedScreen()), count: saved),
               _row(Icons.playlist_play, 'Очередь', () => _open(const QueueScreen()), count: queued),
-              if (_services.films != null && !_services.isDesk)
-                _row(Icons.movie_outlined, 'Фильмы и торренты', () => _open(const FilmsScreen())),
-              if (_services.films != null && hasBrowser)
-                _row(Icons.language, 'Браузер', () => _open(const WebScreen())),
-              if (_services.parcels != null)
-                _row(Icons.swap_vert, 'Передача файлов', () => _open(const ParcelsScreen())),
-              _row(Icons.rss_feed, 'RSS-ленты', () => _open(const RssScreen())),
-              if (!_services.isDesk) RoomCard(onTap: () => _open(const StorageScreen())),
+              // На телефоне ленты вместе со всем своим на вкладке «AXR».
+              if (_services.isDesk) _row(Icons.rss_feed, 'RSS-ленты', () => _open(const RssScreen())),
             ],
           );
         },

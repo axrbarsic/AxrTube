@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../app/pages.dart';
+import '../axr/axr_tab.dart';
 import '../downloads/downloads_tab.dart';
 import '../look/glass.dart';
-import '../shorts/shorts_tab.dart';
 import '../torrents/films_tab.dart';
 import 'home_tab.dart';
 import 'subscriptions_tab.dart';
@@ -21,7 +21,7 @@ class TabStack extends StatefulWidget {
 
   static Widget root(AppTab tab) => switch (tab) {
     AppTab.home => const HomeTab(),
-    AppTab.shorts => const ShortsTab(),
+    AppTab.axr => const AxrTab(),
     AppTab.subscriptions => const SubscriptionsTab(),
     AppTab.films => const FilmsTab(),
     AppTab.downloads => const DownloadsTab(),

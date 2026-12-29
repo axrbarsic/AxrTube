@@ -8,7 +8,6 @@ import '../channel/channel.dart';
 import '../channel/relation_model.dart';
 import '../feed/marks.dart';
 import '../feed/video.dart';
-import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
@@ -30,11 +29,11 @@ void openShorts(BuildContext context, List<Video> videos, Video first) =>
 
 /// Лента Shorts во весь экран: играет одна страница, остальные показывают обложку.
 class ShortsPager extends StatefulWidget {
-  const ShortsPager({required this.videos, this.first, this.onNearEnd, this.onClose, super.key});
+  const ShortsPager({required this.videos, this.first, this.onClose, super.key});
 
   final List<Video> videos;
   final Video? first;
-  final VoidCallback? onNearEnd, onClose;
+  final VoidCallback? onClose;
 
   @override
   State<ShortsPager> createState() => _ShortsPagerState();
@@ -58,7 +57,6 @@ class _ShortsPagerState extends State<ShortsPager> {
     if (!mounted) return;
     setState(() => _place = place);
     unawaited(_services.playback.openShort(widget.videos[place]));
-    if (place >= widget.videos.length - 3) widget.onNearEnd?.call();
   }
 
   @override
@@ -290,24 +288,6 @@ class _ActionsState extends State<_Actions> {
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white, shadows: _shade),
           ),
         ],
-      ),
-    ),
-  );
-}
-
-/// Вкладка Shorts: лента с продолжением.
-class ShortsTabMessage extends StatelessWidget {
-  const ShortsTabMessage({required this.onRetry, super.key});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: TextButton(
-      onPressed: onRetry,
-      child: Text(
-        'Не удалось загрузить Shorts. Повторить',
-        style: TextStyle(color: Look.of(context).accent, fontSize: 16),
       ),
     ),
   );

@@ -13,49 +13,6 @@ import '../storage/room_use.dart';
 import 'rows.dart';
 import 'settings.dart';
 
-/// Строка настроек «Хранилище»: скачанное вместе с запасом просмотра.
-class StorageRow extends StatefulWidget {
-  const StorageRow({super.key});
-
-  @override
-  State<StorageRow> createState() => _StorageRowState();
-}
-
-class _StorageRowState extends State<StorageRow> {
-  int _streams = 0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    unawaited(_measure());
-  }
-
-  Future<void> _measure() async {
-    try {
-      final size = await Scope.of(context).streams.size();
-      if (mounted) setState(() => _streams = size);
-    } on Exception catch (error) {
-      const AppLog('Streams').notice('Кэш не измерен: $error');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final services = Scope.of(context);
-    return ListenableBuilder(
-      listenable: services.library,
-      builder: (context, _) => LinkRow(
-        title: 'Хранилище',
-        value: Wording.bytes(services.library.size + _streams),
-        onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StorageScreen()));
-          if (mounted) await _measure();
-        },
-      ),
-    );
-  }
-}
-
 /// «Хранилище»: всё, что приложение держит на телефоне.
 class StorageScreen extends StatefulWidget {
   const StorageScreen({super.key});

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
+import 'package:axrtube/axr/axr_tab.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/player_screen.dart';
@@ -231,9 +232,9 @@ void main() {
     expect(find.byType(WatchDetails), findsOneWidget);
   });
 
-  testWidgets('комментарии, шортсы и подписки открываются без ошибок', (tester) async {
+  testWidgets('комментарии и подписки открываются без ошибок', (tester) async {
     await start(tester);
-    for (final tab in ['Shorts', 'Подписки', 'Главная']) {
+    for (final tab in ['Подписки', 'Главная']) {
       await tester.tap(find.text(tab).last);
       await settle(tester);
       await shoot(tester, 'tab_$tab');
@@ -288,17 +289,13 @@ void main() {
     expect(page, findsOneWidget);
   });
 
-  testWidgets('«Вы», настройки, сохранённое, хранилище и RSS открываются', (tester) async {
+  testWidgets('«Вы», настройки и сохранённое открываются', (tester) async {
     await start(tester);
     await tester.tap(find.text('Вы'));
     await tester.pumpAndSettle();
     expect(find.text('Вы не вошли в аккаунт'), findsOneWidget);
     await shoot(tester, 'you');
-    for (final (row, text) in [
-      ('Сохранённое', 'Здесь пусто'),
-      ('Очередь', 'Очередь пуста'),
-      ('RSS-ленты', 'Добавить канал'),
-    ]) {
+    for (final (row, text) in [('Сохранённое', 'Здесь пусто'), ('Очередь', 'Очередь пуста')]) {
       await tester.tap(find.text(row));
       await tester.pumpAndSettle();
       expect(find.text(text), findsOneWidget, reason: row);
@@ -315,7 +312,40 @@ void main() {
     await tester.tap(find.text('Счётчик кадров в плеере'));
     await tester.pumpAndSettle();
     expect(services.settings.showsFrames, isTrue);
-    await tester.scrollUntilVisible(find.text('SponsorBlock'), -200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Боевой режим, эффекты и загрузки'), -200, scrollable: list);
+    await tester.tap(find.text('Боевой режим, эффекты и загрузки'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AxrTab), findsOneWidget, reason: 'настройки ведут к своим функциям');
+  });
+
+  testWidgets('всё своё собрано на вкладке «AXR», она есть и в боевом режиме', (tester) async {
+    await start(tester);
+    expect(find.text('Shorts'), findsNothing);
+    await tester.tap(find.text('AXR'));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'axr');
+    await tester.tap(find.text('RSS-ленты'));
+    await tester.pumpAndSettle();
+    expect(find.text('Добавить канал'), findsOneWidget);
+    services.pages.back();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Телевизор'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Включите телевизор и откройте на нём AxrTube'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    final list = find.descendant(of: find.byType(AxrTab), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Боевой режим').last, 200, scrollable: list);
+    await tester.tap(find.text('Боевой режим').last);
+    await tester.pumpAndSettle();
+    expect((services.settings.combatMode, find.byType(AxrTab).evaluate().length), (true, 1));
+    await shoot(tester, 'axr_combat');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.scrollUntilVisible(find.text('Яркие эффекты'), 300, scrollable: list);
+    await tester.pumpAndSettle();
+    await shoot(tester, 'axr_effects');
+    await tester.scrollUntilVisible(find.text('SponsorBlock'), 200, scrollable: list);
+    await tester.drag(list, const Offset(0, -150));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('SponsorBlock'));
     await tester.pumpAndSettle();
     expect(find.text('Просьба подписаться'), findsOneWidget);

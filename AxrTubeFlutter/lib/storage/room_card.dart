@@ -103,7 +103,7 @@ class RoomLine extends StatelessWidget {
   }
 }
 
-/// На вкладке «Вы»: сколько места занял AxrTube, чем и сколько ещё свободно.
+/// На вкладке «AXR»: сколько места занял AxrTube, чем и сколько ещё свободно.
 class RoomCard extends StatelessWidget {
   const RoomCard({required this.onTap, super.key});
 

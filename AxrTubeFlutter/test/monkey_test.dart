@@ -216,7 +216,7 @@ void main() {
       expect(after.print, before.print, reason: '$way: было ${before.title}, стало ${after.title}');
     }
 
-    for (final tab in ['Shorts', 'Подписки', 'Вы']) {
+    for (final tab in ['AXR', 'Подписки', 'Вы']) {
       await tester.tap(find.text(tab).last);
       await monkey.rest();
       await tester.tap(find.text('Главная').last);

@@ -19,8 +19,7 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  PagedFeed feed(Future<VideoPage> Function() load, {bool onlyOffline = false}) =>
-      PagedFeed(({after}) => load(), shelf: shelf, name: () => 'home', onlyOffline: onlyOffline);
+  PagedFeed feed(Future<VideoPage> Function() load) => PagedFeed(({after}) => load(), shelf: shelf, name: () => 'home');
   List<String> ids(PagedFeed feed) => [for (final video in feed.videos) video.id];
 
   test('прошлая лента видна сразу, без сети остаётся на экране', () async {
@@ -43,16 +42,6 @@ void main() {
     next.isBrowsing = false;
     expect(ids(next), ['c']);
     expect((next.showsSaved, next.replaced), (false, 1));
-  });
-
-  test('Shorts берут прошлую ленту, только когда новой нет', () async {
-    await feed(() async => VideoPage([video('a')])).refresh();
-    final answer = Completer<VideoPage>(), next = feed(() => answer.future, onlyOffline: true);
-    final loading = next.refresh();
-    expect(next.videos, isEmpty);
-    answer.completeError(const SocketException('нет сети'));
-    await loading;
-    expect(ids(next), ['a']);
   });
 
   test('чужая лента не видна, опоздавшая запись отбрасывается', () {

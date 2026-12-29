@@ -330,7 +330,7 @@ class SoundLibrary extends ChangeNotifier {
       pictureSide: _films.contains(id) ? filmSide() : null,
       isCancelled: () => _active[id] != loading,
       isFresh: () => _fresh.contains(id),
-      mustYield: () => mustYield(),
+      mustYield: () => !_isGone && mustYield(),
       hands: () => _hands,
       rest: _calm.rest,
       isWifiOnly: () => _films.contains(id) && filmsNeedWifi(),

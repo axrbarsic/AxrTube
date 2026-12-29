@@ -7,7 +7,9 @@ import '../settings/settings.dart';
 /// Вкладки нижней панели.
 enum AppTab {
   home('Главная', Icons.home_outlined, Icons.home),
-  shorts('Shorts', Icons.subscriptions_outlined, Icons.subscriptions),
+
+  /// Всё, чего нет в обычном YouTube.
+  axr('AXR', Icons.rocket_launch_outlined, Icons.rocket_launch),
   subscriptions('Подписки', Icons.video_library_outlined, Icons.video_library),
   films('Фильмы', Icons.movie_outlined, Icons.movie),
   downloads('Скачанное', Icons.arrow_circle_down_outlined, Icons.arrow_circle_down),
@@ -20,10 +22,10 @@ enum AppTab {
   /// Разделы Mac: только смотреть.
   static const desk = [home, subscriptions, films, you];
 
-  /// «Фильмы» на телефоне открываются со вкладки «Вы». «Скачанное» есть только в боевом режиме: в обычном нижняя панель как в YouTube.
+  /// «Фильмы» на телефоне открываются со вкладки «AXR». «Скачанное» есть только в боевом режиме: в обычном нижняя панель почти как в YouTube.
   static List<AppTab> visible(Settings settings) => [
     for (final tab in values)
-      if (tab != films && (tab != shorts || settings.showShorts) && (tab != downloads || settings.combatMode)) tab,
+      if (tab != films && (tab != downloads || settings.combatMode)) tab,
   ];
 }
 

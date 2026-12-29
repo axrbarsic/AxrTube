@@ -10,9 +10,8 @@ typedef LoadPage = Future<VideoPage> Function({String? after});
 
 /// Лента, которая подгружается по мере прокрутки.
 class PagedFeed extends ChangeNotifier {
-  /// Со [shelf] лента сначала показывает то, что было в прошлый раз под этим именем. С [onlyOffline]
-  /// прошлая лента появляется, лишь когда новая не пришла: ролик Shorts под пальцем меняться не должен.
-  PagedFeed(this._load, {this._shelf, this._name, this._onlyOffline = false}) {
+  /// Со [shelf] лента сначала показывает то, что было в прошлый раз под этим именем.
+  PagedFeed(this._load, {this._shelf, this._name}) {
     _alive.add(this);
   }
 
@@ -27,7 +26,6 @@ class PagedFeed extends ChangeNotifier {
 
   final FeedShelf? _shelf;
   final String Function()? _name;
-  final bool _onlyOffline;
 
   /// Сколько страниц подряд листать, если показать на них нечего.
   static const _pagesInRow = 5;
@@ -106,7 +104,7 @@ class PagedFeed extends ChangeNotifier {
   /// Прежние ролики остаются на экране, пока не придут новые.
   Future<void> refresh() async {
     final round = ++_round, epoch = _shelf?.epoch ?? 0;
-    if (!_onlyOffline) _showSaved();
+    _showSaved();
     isLoading = true;
     isLoadingMore = false;
     didFailMore = false;

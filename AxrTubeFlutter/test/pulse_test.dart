@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
+import 'package:axrtube/axr/axr_tab.dart';
 import 'package:axrtube/core/json.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/playback_view.dart';
@@ -278,14 +279,18 @@ void main() {
       addTearDown(() => mock.setMockMethodCallHandler(channel, null));
     }
 
-    testWidgets('на вкладке «Вы» видно, сколько места занято', (tester) async {
+    testWidgets('на вкладке «AXR» видно, сколько места занято', (tester) async {
       keepStreams(tester, 640000000);
       device.disk = (total: 4200000000, films: 2900000000);
       torrents.torrent
         ..wanted = {0}
         ..done = [1200000000];
       await start(tester);
-      await tester.tap(find.text('Вы').last);
+      await tester.tap(find.text('AXR').last);
+      await tester.pumpAndSettle();
+      await shoot(tester, 'axr_films');
+      final list = find.descendant(of: find.byType(AxrTab), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('Запас просмотра фильмов'), 400, scrollable: list);
       await tester.pumpAndSettle();
       expect(find.text('AxrTube занял 4,2 ГБ'), findsOneWidget);
       expect(find.text('Запас просмотра фильмов'), findsOneWidget);

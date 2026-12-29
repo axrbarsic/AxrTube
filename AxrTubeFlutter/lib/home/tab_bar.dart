@@ -24,44 +24,37 @@ class BottomTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = Scope.of(context), look = Look.of(context), isShorts = services.pages.tab == AppTab.shorts;
-    final content = Column(
-      children: [
-        if (hasVideo) const MiniPlayer() else if (offers) const ResumeCard(),
-        ColoredBox(
-          color: look.divider,
-          child: const SizedBox(height: 0.5, width: double.infinity),
-        ),
-        if (hasLine) DownloadLine(library: services.library),
-        SizedBox(
-          height: height - 0.5,
-          child: Row(
-            children: [
-              for (final tab in tabs)
-                Expanded(
-                  child: _Button(tab: tab, isLight: isShorts),
-                ),
-            ],
+    final services = Scope.of(context), look = Look.of(context);
+    return Glass(
+      child: Column(
+        children: [
+          if (hasVideo) const MiniPlayer() else if (offers) const ResumeCard(),
+          ColoredBox(
+            color: look.divider,
+            child: const SizedBox(height: 0.5, width: double.infinity),
           ),
-        ),
-      ],
+          if (hasLine) DownloadLine(library: services.library),
+          SizedBox(
+            height: height - 0.5,
+            child: Row(
+              children: [for (final tab in tabs) Expanded(child: _Button(tab: tab))],
+            ),
+          ),
+        ],
+      ),
     );
-    return isShorts ? ColoredBox(color: Colors.black, child: content) : Glass(child: content);
   }
 }
 
 class _Button extends StatelessWidget {
-  const _Button({required this.tab, required this.isLight});
+  const _Button({required this.tab});
 
   final AppTab tab;
-
-  /// Над чёрной лентой Shorts надписи белые в любой теме.
-  final bool isLight;
 
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), look = Look.of(context), isOn = services.pages.tab == tab;
-    final color = isLight ? Colors.white : look.primary;
+    final color = look.primary;
     final showsCount = tab == (services.settings.combatMode ? AppTab.downloads : AppTab.you);
     return Semantics(
       selected: isOn,
