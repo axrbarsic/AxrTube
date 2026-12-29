@@ -8,21 +8,24 @@ import '../youtube/retry.dart';
 import 'feed_reader.dart';
 import 'playlist_reader.dart';
 import 'search_filter.dart';
+import 'shelves.dart';
 import 'video.dart';
 
 /// Темы Главной. «Все» — сама Главная, остальные — настоящие разделы YouTube.
 enum HomeTopic {
   all('Все'),
-  music('Музыка', page: 'FEmusic_home', words: 'music'),
-  gaming('Видеоигры', page: 'FEgaming', words: 'gaming'),
-  // Своей страницы у новостей нет.
-  news('Новости', words: 'news today'),
-  live('Трансляции', page: 'FElive_home', words: 'live stream'),
-  sports('Спорт', page: 'FEsportsau', words: 'sports');
+  music('Музыка', page: 'FEmusic_home', own: 'FEtopics_music', words: 'music'),
+  gaming('Видеоигры', page: 'FEgaming', own: 'FEtopics_gaming', words: 'gaming'),
+  // На сайте своей страницы у новостей нет.
+  news('Новости', own: 'FEtopics_news', words: 'news today'),
+  live('Трансляции', page: 'FElive_home', own: 'FEtopics_live', words: 'live stream'),
+  sports('Спорт', page: 'FEsportsau', own: 'FEtopics_sports', words: 'sports');
 
-  const HomeTopic(this.title, {this.page, this.words = ''});
+  const HomeTopic(this.title, {this.page, this.own, this.words = ''});
   final String title, words;
-  final String? page;
+
+  /// Раздел на сайте для гостя и личный для того, кто вошёл.
+  final String? page, own;
 }
 
 /// Главная, подписки, история, плейлисты, похожие и поиск.
@@ -34,18 +37,63 @@ class Feeds {
 
   final InnerTube _tube;
 
+  /// С одной тематической полки: дальше лента не разбавляется, а забивается одним и тем же.
+  static const _perTheme = 3, _perTopic = 6;
+
   /// Без входа отвечает сайт, со входом телевизионный клиент.
   Future<VideoPage> home({String? after}) async {
     final account = await _tube.token();
-    final body = after == null ? {'browseId': 'FEwhat_to_watch'} : {'continuation': after};
-    return FeedReader.page(
-      await _tube.send('browse', account == null ? ClientProfile.web : ClientProfile.tv, body, account: account),
-    );
+    if (account != null) return _shelved('FEwhat_to_watch', after, account);
+    return _guest(after == null ? {'browseId': 'FEwhat_to_watch'} : {'continuation': after});
+  }
+
+  Future<VideoPage> _guest(Map<String, Object?> body) async =>
+      FeedReader.page(await _tube.send('browse', ClientProfile.web, body));
+
+  /// Страница из полок: сначала вглубь листается главная, потом понемногу с остальных. [isTopic] — раздел: там
+  /// главной полки нет, все на одну тему.
+  Future<VideoPage> _shelved(String id, String? after, String account, {bool isTopic = false}) async {
+    Future<Json> ask(Map<String, Object?> body) => _tube.send('browse', ClientProfile.tv, body, account: account);
+    if (after == null) {
+      final answer = await ask({'browseId': id}), shelves = Shelves.read(answer);
+      if (shelves.all.isEmpty) return FeedReader.page(answer);
+      if (isTopic) return shelves.mixed(_perTopic);
+      final first = shelves.home, more = first.next;
+      if (shelves.all.first.next == null || more == null) return first;
+      try {
+        // На полке сразу видно всего пять роликов: берём и продолжение, оно приходит за четверть секунды.
+        final second = await _shelved(id, more, account), known = {for (final video in first.videos) video.id};
+        return VideoPage([
+          ...first.videos,
+          ...second.videos.where((video) => !known.contains(video.id)),
+        ], next: second.next);
+      } on Exception {
+        return first;
+      }
+    }
+    final next = Shelves.split(after);
+    if (next?.main case final main?) {
+      final page = FeedReader.page(await ask({'continuation': main}));
+      return VideoPage(page.videos, next: Shelves.join(page.next, next!.rest));
+    }
+    final answer = await ask({'continuation': next?.rest ?? after});
+    return next == null ? FeedReader.page(answer) : Shelves.read(answer).mixed(isTopic ? _perTopic : _perTheme);
   }
 
   Future<VideoPage> topic(HomeTopic topic, {String? after}) async {
+    if (topic == HomeTopic.all) return home(after: after);
+    final account = await _tube.token();
+    if (topic.own case final own? when account != null && (after == null || Shelves.split(after) != null)) {
+      try {
+        final found = await _shelved(own, after, account, isTopic: true);
+        if (after != null || found.videos.isNotEmpty) return found;
+      } on Exception {
+        if (after != null) rethrow;
+        // личный раздел не отдали: берём общий
+      }
+    }
     final page = topic.page;
-    if (page == null) return topic == HomeTopic.all ? home(after: after) : search(topic.words, after: after);
+    if (page == null) return search(topic.words, after: after);
     if (after != null && !after.startsWith(_foundBySearch)) return _site({'continuation': after});
     if (after == null) {
       try {

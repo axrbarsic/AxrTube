@@ -102,6 +102,8 @@ class WatchPage {
 class WatchPages {
   WatchPages(this._tube);
 
+  static const _patience = Duration(seconds: 6);
+
   final InnerTube _tube;
   (String, Future<WatchPage>)? _last;
 
@@ -119,6 +121,28 @@ class WatchPages {
     return page;
   }
 
-  Future<WatchPage> _ask(String videoId) async =>
-      WatchPage.read(await _tube.send('next', ClientProfile.search, {'videoId': videoId}), videoId);
+  Future<WatchPage> _ask(String videoId) async {
+    final own = _own(videoId);
+    final page = WatchPage.read(await _tube.send('next', ClientProfile.search, {'videoId': videoId}), videoId);
+    final related = await own;
+    return related.isEmpty ? page : page.withRelated(related);
+  }
+
+  /// Похожие для этого человека. Гостю сайт предлагает одно и то же: после «Гриффинов» только «Гриффинов».
+  Future<List<Video>> _own(String videoId) async {
+    try {
+      final account = await _tube.token();
+      if (account == null) return const [];
+      final answer = await _tube
+          .send('next', ClientProfile.tvRussian, {'videoId': videoId}, account: account)
+          .timeout(_patience);
+      return [
+        ...FeedReader.page(
+          answer.at(['contents', 'singleColumnWatchNextResults', 'pivot']),
+        ).videos.where((video) => video.id != videoId).take(WatchPage._limit),
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
 }

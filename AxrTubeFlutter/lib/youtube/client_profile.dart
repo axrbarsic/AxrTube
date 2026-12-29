@@ -110,6 +110,17 @@ class ClientProfile {
     visitor: true,
   );
 
+  /// То же с русскими названиями, как у остальной страницы ролика.
+  static const tvRussian = ClientProfile(
+    name: 'TVHTML5',
+    id: '7',
+    version: '7.20260311.12.00',
+    agent: _chrome,
+    host: api,
+    visitor: true,
+    fields: {'hl': 'ru'},
+  );
+
   /// Vision Pro: первый источник, отдаёт HLS.
   static const vision = ClientProfile(
     name: 'VISIONOS',
