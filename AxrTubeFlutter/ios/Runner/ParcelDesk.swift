@@ -1,3 +1,4 @@
+import AudioToolbox
 import Courier
 import FilmStage
 import Flutter
@@ -17,7 +18,7 @@ final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControll
         bridge = CourierBridge(
             registrar.messenger(), NewsStream("axrtube/parcels/news", registrar), name: UIDevice.current.model,
             home: .applicationSupportDirectory.appending(path: "courier"), target: .documentsDirectory,
-            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, work: { [weak self] in self?.keep($0) })
+            .init(pick: { [weak self] in self?.pick($0, $1) }, show: Self.show, work: { [weak self] in self?.keep($0) }, chime: Self.chime)
         )
     }
 
@@ -74,6 +75,13 @@ final class ParcelDesk: NSObject, UIDocumentPickerDelegate, PHPickerViewControll
         guard var link = URLComponents(url: folder, resolvingAgainstBaseURL: false) else { return }
         link.scheme = "shareddocuments"
         if let url = link.url { UIApplication.shared.open(url) }
+    }
+
+    /// С выключенным звуком телефон только дрогнет.
+    private static func chime(_ file: URL) {
+        var sound: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(file as CFURL, &sound) == noErr else { return }
+        AudioServicesPlayAlertSoundWithCompletion(sound) { AudioServicesDisposeSystemSoundID(sound) }
     }
 
     /// Экран горит, а свёрнутому приложению iOS разрешает закончить начатое.

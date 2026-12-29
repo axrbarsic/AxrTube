@@ -235,11 +235,8 @@ class Services {
     // Телевизор ничего не хранит: раздачу он держит, только пока её смотрят.
     if (services.isTv) return services..startTvFilms(folder);
     if (Platform.isAndroid) services.openShop(PhoneTorrents(services.settings));
-    if (Platform.isIOS) {
-      services
-        ..startIphoneFilms(folder)
-        ..startParcels();
-    }
+    if (Platform.isIOS) services.startIphoneFilms(folder);
+    services.startParcels();
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.newsCheck.run());

@@ -24,7 +24,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
   final DateTime Function() _now;
 
   StreamSubscription<Object?>? _heard;
-  Timer? _again;
+  Timer? _again, _bell;
   bool _isShown = false;
 
   List<Peer> peers = const [];
@@ -83,6 +83,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     final near = [for (final one in maps('peers')) (id: '${one['id']}', name: '${one['name']}')];
     final list = [for (final one in maps('parcels')) Parcel.read(one)];
     _note(near, list, news['problem'] as String?);
+    _chime(list, isArrived: news['arrived'] != null);
     peers = near;
     all = list;
     final asked = question != null || tray.isNotEmpty;
@@ -90,6 +91,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     path = news['path'] as String?;
     question = news['question'] as String?;
     problem = news['problem'] as String?;
+    question == null ? _hush() : _ring();
     if (news['arrived'] case final String title) _toasts.show('Получено: $title');
     _measure();
     notifyListeners();
@@ -101,6 +103,28 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
     _again?.cancel();
     if (_isShown || question == null && tray.isEmpty || turn > 20 || _open()) return;
     _again = Timer(const Duration(milliseconds: 300), () => _come(turn + 1));
+  }
+
+  /// Файлы дошли: и сюда, и отсюда.
+  void _chime(List<Parcel> now, {required bool isArrived}) {
+    final before = {for (final one in all) one.id: one.stage};
+    final isSent = now.any(
+      (one) =>
+          one.isMine && one.stage == ParcelStage.done && before[one.id] != null && before[one.id] != ParcelStage.done,
+    );
+    if (isArrived || isSent) _do('chime', 'done');
+  }
+
+  /// Просят разрешения: сигнал повторяется, пока не ответят, но не дольше минуты.
+  void _ring() {
+    if (_bell != null) return;
+    _do('chime', 'ask');
+    _bell = Timer.periodic(const Duration(seconds: 6), (bell) => bell.tick > 9 ? bell.cancel() : _do('chime', 'ask'));
+  }
+
+  void _hush() {
+    _bell?.cancel();
+    _bell = null;
   }
 
   void _measure() {
@@ -153,6 +177,7 @@ class Parcels extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _again?.cancel();
+    _hush();
     unawaited(_heard?.cancel());
     super.dispose();
   }

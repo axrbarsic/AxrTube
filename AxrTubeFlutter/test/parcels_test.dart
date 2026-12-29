@@ -101,6 +101,9 @@ void main() {
     ];
     sink.success(state(question: 'iMac', parcels: parcels(1000000000)));
     await tester.pump(const Duration(milliseconds: 50));
+    expect(calls.last, ('chime', 'ask'));
+    await tester.pump(const Duration(seconds: 6));
+    expect(calls.where((call) => call == ('chime', 'ask')), hasLength(2), reason: 'повторяет, пока не ответят');
     await tester.tap(find.text('Принимать'));
     expect(calls.last, ('answer', true));
     expect(find.text('Прервано на 50 %, продолжу, когда iMac будет рядом'), findsOneWidget);
@@ -109,6 +112,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.folder_open));
     expect(calls.last, ('show', '3'));
     await shoot(tester, 'parcels-list');
+    sink.success({
+      ...state(parcels: [parcel('1', 'Отпуск', 'done', 4200000000)]),
+    });
+    await tester.pump(const Duration(seconds: 10));
+    expect(calls.last, ('chime', 'done'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

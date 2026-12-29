@@ -9,6 +9,7 @@ import app.axrtube.android.air.AirChannel
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.film.FilmChannel
+import app.axrtube.android.parcel.ParcelChannel
 import app.axrtube.android.streams.StreamChannel
 import app.axrtube.android.torrent.TorrentChannel
 import app.axrtube.android.web.WebWindows
@@ -25,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private var air: AirChannel? = null
     private var films: FilmChannel? = null
     private var torrents: TorrentChannel? = null
+    private var parcels: ParcelChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -38,7 +40,7 @@ class MainActivity : FlutterActivity() {
         isGuest = !isTaskRoot
         if (isGuest) Farewell.guests++
         // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
-        if (savedInstanceState == null) links.receive(intent)
+        if (savedInstanceState == null) receive(intent)
     }
 
     override fun onStart() {
@@ -80,12 +82,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        links.receive(intent)
+        receive(intent)
+    }
+
+    private fun receive(intent: Intent?) {
+        if (parcels?.receive(intent) != true) links.receive(intent)
     }
 
     @Deprecated("Другого способа у FlutterActivity нет")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (films?.answer(requestCode, resultCode, data) == true) return
+        if (films?.answer(requestCode, resultCode, data) == true || parcels?.answer(requestCode, resultCode, data) == true) return
         @Suppress("DEPRECATION")
         if (!files.answer(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
@@ -120,6 +126,7 @@ class MainActivity : FlutterActivity() {
         air = AirChannel(this, messenger)
         films = FilmChannel(this, messenger)
         torrents = TorrentChannel(applicationContext, messenger)
+        parcels = ParcelChannel(this, messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -146,6 +153,8 @@ class MainActivity : FlutterActivity() {
         films = null
         torrents?.close()
         torrents = null
+        parcels?.close()
+        parcels = null
         effects?.release()
         effects = null
         player?.disconnect()

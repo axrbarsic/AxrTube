@@ -3,7 +3,7 @@ import 'parcels.dart';
 import 'parcels_screen.dart';
 
 extension StartParcels on Services {
-  /// Передача файлов: пока iPhone и Mac.
+  /// Передача файлов: телефоны и Mac.
   void startParcels() {
     parcels = Parcels(
       toasts,

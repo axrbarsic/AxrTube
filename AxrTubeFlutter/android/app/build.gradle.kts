@@ -89,4 +89,6 @@ dependencies {
     implementation("org.libtorrent4j:libtorrent4j:$torrents")
     implementation("org.libtorrent4j:libtorrent4j-android-arm64:$torrents")
     testImplementation("junit:junit:4.13.2")
+    // В проверках на компьютере нет разбора JSON, который на телефоне даёт система.
+    testImplementation("org.json:json:20240303")
 }

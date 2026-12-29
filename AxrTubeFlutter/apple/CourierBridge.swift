@@ -21,6 +21,8 @@ final class CourierBridge {
         var show: (_ places: [URL]) -> Void
         /// Идёт передача: не засыпать.
         var work: (_ parcel: Parcel?) -> Void
+        /// Короткий сигнал поверх всего, что играет.
+        var chime: (_ sound: URL) -> Void
     }
 
     private let courier: Courier, news: NewsStream, system: System
@@ -85,12 +87,20 @@ final class CourierBridge {
         case "answer": courier.answer(call.arguments as? Bool ?? false)
         case "retry": courier.retry(text ?? "")
         case "forget": courier.forget(text ?? "")
+        case "chime": system.chime(Self.sound(text ?? ""))
         case "show":
             let places = courier.parcels.first { $0.id == text }?.places ?? []
             system.show(places.map { URL(fileURLWithPath: $0) })
         default: return FlutterMethodNotImplemented
         }
         return nil
+    }
+
+    /// Звуки лежат среди файлов Flutter, общие с Android; на Mac у этой папки другое место.
+    private static func sound(_ name: String) -> URL {
+        let home = Bundle.main.privateFrameworksURL!.appending(path: "App.framework")
+        return ["flutter_assets", "Resources/flutter_assets"].map { home.appending(path: "\($0)/assets/sounds/parcel-\(name).wav") }
+            .first { FileManager.default.fileExists(atPath: $0.path) } ?? home
     }
 
     // MARK: Новости

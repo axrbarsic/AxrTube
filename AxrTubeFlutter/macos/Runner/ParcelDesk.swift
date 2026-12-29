@@ -6,6 +6,7 @@ import FlutterMacOS
 @MainActor
 final class ParcelDesk: NSObject {
     private var activity: NSObjectProtocol?
+    private var sound: NSSound?
     private var bridge: CourierBridge?
 
     init(_ messenger: any FlutterBinaryMessenger, _ news: NewsStream) {
@@ -13,7 +14,8 @@ final class ParcelDesk: NSObject {
         bridge = CourierBridge(
             messenger, news, name: Self.name, home: .applicationSupportDirectory.appending(path: "app.axrtube.mac/courier"),
             target: .downloadsDirectory,
-            .init(pick: Self.pick, show: { NSWorkspace.shared.activateFileViewerSelecting($0) }, work: { [weak self] in self?.keep($0 != nil) })
+            .init(pick: Self.pick, show: { NSWorkspace.shared.activateFileViewerSelecting($0) }, work: { [weak self] in self?.keep($0 != nil) },
+                  chime: { [weak self] in self?.chime($0) })
         )
         NSApp.servicesProvider = self
     }
@@ -29,6 +31,13 @@ final class ParcelDesk: NSObject {
         (panel.canChooseDirectories, panel.canChooseFiles, panel.allowsMultipleSelection) = (true, true, true)
         panel.message = "Файлы и папки для отправки"
         panel.begin { if $0 == .OK { done(panel.urls, false) } }
+    }
+
+    /// Окно может быть закрыто другими: значок в Dock подпрыгнет.
+    private func chime(_ file: URL) {
+        sound = NSSound(contentsOf: file, byReference: true)
+        sound?.play()
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
     }
 
     private func keep(_ isMoving: Bool) {

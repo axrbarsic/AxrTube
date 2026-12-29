@@ -166,7 +166,8 @@ class _ParcelsScreenState extends State<ParcelsScreen> {
     'iPhone' => Icons.phone_iphone,
     'MacBook' => Icons.laptop_mac,
     _ when name.contains('Mac') => Icons.desktop_mac_outlined,
-    _ => Icons.devices_other,
+    'iPad' => Icons.tablet_mac,
+    _ => Icons.phone_android,
   };
 
   Widget _question(Look look, String name) => Container(

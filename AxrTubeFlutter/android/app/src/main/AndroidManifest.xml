@@ -62,6 +62,13 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
             </intent-filter>
+            <!-- Файлы для отправки на другое своё устройство. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
             <!-- Нажали на торрент в браузере: фильм открывается сразу. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -95,6 +102,10 @@
             android:foregroundServiceType="dataSync"/>
         <service
             android:name=".torrent.TorrentService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name=".parcel.ParcelService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
         <service
