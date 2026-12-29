@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../account/account.dart';
+import '../core/decisions.dart';
 import '../core/saved_map.dart';
 import '../feed/feeds.dart';
 import '../feed/video.dart';
@@ -77,7 +78,7 @@ class Saves extends ChangeNotifier {
     if (video.isLive) return _toasts.show('Прямой эфир скачать нельзя');
     _download(video, withPicture: !isSoundOnly && await wantsPicture());
     if (!_account.isSignedIn || watchLater.any((other) => other.id == video.id)) return;
-    await _change([video, ...watchLater], video.id, isOn: true);
+    await _change(video, video.id, isOn: true);
   }
 
   void removeLocal(String id) {
@@ -90,22 +91,29 @@ class Saves extends ChangeNotifier {
   Future<void> remove(String id) async {
     removeLocal(id);
     if (!_account.isSignedIn) return;
-    await _change([...watchLater.where((video) => video.id != id)], id, isOn: false);
+    await _change(null, id, isOn: false);
   }
 
-  /// Список меняется сразу, а при отказе YouTube возвращается прежний.
-  Future<void> _change(List<Video> wanted, String id, {required bool isOn}) async {
-    final before = watchLater;
-    watchLater = wanted;
-    notifyListeners();
-    try {
-      await _feeds.setWatchLater(id, isOn: isOn);
-    } on Exception {
-      if (identical(watchLater, wanted)) watchLater = before;
-      _toasts.show('Не удалось изменить «Смотреть позже» в YouTube');
+  /// Список меняется сразу, а при отказе YouTube ролик возвращается туда, где был.
+  Future<void> _change(Video? video, String id, {required bool isOn}) async {
+    final place = watchLater.indexWhere((other) => other.id == id), kept = place < 0 ? video : watchLater[place];
+    void show({required bool isOn, int at = 0}) {
+      watchLater = [...watchLater.where((other) => other.id != id)];
+      if (isOn && kept != null) watchLater.insert(at.clamp(0, watchLater.length), kept);
       notifyListeners();
     }
+
+    show(isOn: isOn);
+    final isDone = await _decisions.make(
+      id,
+      isOn,
+      before: place >= 0,
+      onRefused: (left) => show(isOn: left ?? false, at: place),
+    );
+    if (isDone == false) _toasts.show('Не удалось изменить «Смотреть позже» в YouTube');
   }
+
+  late final _decisions = Decisions<bool>((id, isOn) => _feeds.setWatchLater(id, isOn: isOn));
 
   Future<void> sync({bool isForced = false}) async {
     if (!_account.isSignedIn) {
@@ -134,9 +142,14 @@ class Saves extends ChangeNotifier {
     didFail = false;
     notifyListeners();
     try {
-      final page = await _feeds.playlist('WL', after: after), ids = <String>{};
+      final asked = DateTime.now(), page = await _feeds.playlist('WL', after: after), ids = <String>{};
+      // Ответ, спрошенный до нажатия, свежего решения не отменяет.
+      bool isMine(Video video) => !_decisions.trusts(video.id, asked);
       watchLater = [
-        ...[if (after != null) ...watchLater, ...page.videos].where((video) => ids.add(video.id)),
+        ...[
+          ...after != null ? watchLater : watchLater.where(isMine),
+          ...page.videos.where((video) => !isMine(video)),
+        ].where((video) => ids.add(video.id)),
       ];
       _next = page.next;
       _syncedAt = DateTime.now();

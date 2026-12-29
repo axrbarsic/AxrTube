@@ -11,6 +11,7 @@ import '../feed/video_card.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch_room.dart';
 import '../player/playback.dart';
 import '../watch/recent.dart';
 import 'chrome.dart';
@@ -39,37 +40,41 @@ class YouShelf extends StatelessWidget {
     final look = Look.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                ),
-                Press(
-                  squeezes: false,
-                  label: 'Все: $title',
-                  onTap: onAll,
-                  child: Container(
-                    height: 30,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: look.divider),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: const Text('Все', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+      child: TouchRooms(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   ),
-                ),
-              ],
+                  TouchRoom(
+                    child: Press(
+                      squeezes: false,
+                      label: 'Все: $title',
+                      onTap: onAll,
+                      child: Container(
+                        height: 30,
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: look.divider),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: const Text('Все', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          ListenableBuilder(listenable: Listenable.merge([feed, recent]), builder: (context, _) => _content(context)),
-        ],
+            ListenableBuilder(listenable: Listenable.merge([feed, recent]), builder: (context, _) => _content(context)),
+          ],
+        ),
       ),
     );
   }

@@ -7,8 +7,10 @@ import 'package:http/http.dart' as http;
 import '../account/account.dart';
 import '../account/device_sign_in.dart';
 import '../account/profile.dart';
+import '../channel/avatars.dart';
 import '../channel/channels.dart';
 import '../channel/followed.dart';
+import '../channel/opinions.dart';
 import '../cinema/cinema.dart';
 import '../cinema/cinema_file.dart';
 import '../cinema/cinema_link.dart';
@@ -51,6 +53,7 @@ import '../player/sponsors.dart';
 import '../player/stream_store.dart';
 import '../rss/rss_feeds.dart';
 import '../sense/sense.dart';
+import '../settings/mode_notice.dart';
 import '../settings/settings.dart';
 import '../torrents/film_shop.dart';
 import '../torrents/pulse_watch.dart';
@@ -120,6 +123,7 @@ class Services {
     comments = Comments(tube);
     avatars = Avatars(channels, file('avatars'));
     followed = Followed(channels, account, file('channels'));
+    opinions = Opinions(channels, account, file('opinions'));
     news = SubscriptionNews(file('news'));
     library = SoundLibrary(
       Directory('${folder.path}/sounds'),
@@ -190,8 +194,7 @@ class Services {
     );
     Heard(playback, file('heard'), isSaved: (id) => library[id] != null, onHeard: _heard);
     playback.addListener(_played);
-    _wasCombat = settings.combatMode;
-    settings.addListener(_modeChanged);
+    announceMode(settings, toasts);
   }
 
   static void _notDone(Object error) => const AppLog('Calm').error('отложенное не сделано: $error');
@@ -264,6 +267,7 @@ class Services {
   late final Comments comments;
   late final Avatars avatars;
   late final Followed followed;
+  late final Opinions opinions;
   late final SubscriptionNews news;
   late final NewsCheck newsCheck;
   late final SoundLibrary library;
@@ -378,15 +382,6 @@ class Services {
     } on Exception {
       return page;
     }
-  }
-
-  late bool _wasCombat;
-
-  /// Режим переключают из шапки, плеера и настроек, а сообщение о нём одно.
-  void _modeChanged() {
-    if (_wasCombat == settings.combatMode) return;
-    _wasCombat = settings.combatMode;
-    toasts.show(_wasCombat ? 'Боевой режим: только звук' : 'Боевой режим выключен');
   }
 
   /// Открытый ролик новым больше не считается, где бы он ни встретился.

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../channel/channel.dart';
-import '../channel/relation_model.dart';
 import '../feed/marks.dart';
 import '../feed/video.dart';
 import '../look/pictures.dart';
@@ -177,23 +176,29 @@ class _About extends StatelessWidget {
     style: const TextStyle(fontSize: 14, color: Colors.white, shadows: _shade),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: 2,
       children: [
         GestureDetector(
+          // Без этого касание между кружком и именем ставило ролик на паузу.
+          behavior: HitTestBehavior.opaque,
           onTap: channelOpener(context, video),
-          child: Row(
-            spacing: 8,
-            children: [
-              CardAvatar(video: video, size: 32, onTap: channelOpener(context, video)),
-              Flexible(
-                child: Text(
-                  video.channel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                CardAvatar(video: video, size: 32, onTap: channelOpener(context, video)),
+                Flexible(
+                  child: Text(
+                    video.channel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -214,7 +219,6 @@ class _Actions extends StatefulWidget {
 
 class _ActionsState extends State<_Actions> {
   late final Services _services = Scope.of(context);
-  late final _relation = RelationModel(_services.channels);
 
   @override
   void didChangeDependencies() {
@@ -229,20 +233,19 @@ class _ActionsState extends State<_Actions> {
   }
 
   void _ask() {
-    if (widget.isActive && _services.account.isSignedIn) unawaited(_relation.show(widget.video.id));
+    if (widget.isActive) unawaited(_services.opinions.ask(widget.video.id));
   }
 
-  @override
-  void dispose() {
-    _relation.dispose();
-    super.dispose();
+  Future<void> _rate(Rating pressed) async {
+    final isDone = await _services.opinions.press(widget.video.id, pressed);
+    if (isDone == false) _services.toasts.show('Не удалось поставить оценку');
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _relation,
+    listenable: Listenable.merge([_services.opinions, _services.account]),
     builder: (context, _) {
-      final rating = _relation.relation?.rating;
+      final rating = _services.opinions.of(widget.video.id);
       return Column(
         spacing: 22,
         children: [
@@ -250,12 +253,12 @@ class _ActionsState extends State<_Actions> {
             _button(
               rating == Rating.like ? Icons.thumb_up : Icons.thumb_up_outlined,
               'Нравится',
-              () => _relation.rate(Rating.like),
+              () => unawaited(_rate(Rating.like)),
             ),
             _button(
               rating == Rating.dislike ? Icons.thumb_down : Icons.thumb_down_outlined,
               'Не нравится',
-              () => _relation.rate(Rating.dislike),
+              () => unawaited(_rate(Rating.dislike)),
             ),
           ],
           _button(Icons.comment_outlined, 'Комментарии', () => openComments(context, widget.video.id)),

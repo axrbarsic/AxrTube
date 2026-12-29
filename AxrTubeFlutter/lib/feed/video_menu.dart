@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/open_video.dart';
 import '../app/services.dart';
 import '../look/look.dart';
+import '../look/touch_room.dart';
 import '../journal/journal.dart';
 import 'paged_feed.dart';
 import 'video.dart';
@@ -17,17 +18,19 @@ class VideoMenu extends StatelessWidget {
   final String? playlistId;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 32,
-    child: PopupMenuButton<VoidCallback>(
-      padding: EdgeInsets.zero,
-      tooltip: 'Действия',
-      color: Look.of(context).elevated,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      icon: Icon(Icons.more_vert, size: 20, color: Look.of(context).primary),
-      onSelected: (action) => action(),
-      itemBuilder: _items,
+  Widget build(BuildContext context) => TouchRoom(
+    child: SizedBox.square(
+      dimension: 32,
+      child: PopupMenuButton<VoidCallback>(
+        padding: EdgeInsets.zero,
+        tooltip: 'Действия',
+        color: Look.of(context).elevated,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        icon: Icon(Icons.more_vert, size: 20, color: Look.of(context).primary),
+        onSelected: (action) => action(),
+        itemBuilder: _items,
+      ),
     ),
   );
 

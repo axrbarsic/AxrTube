@@ -66,9 +66,17 @@ class SavedRow extends StatelessWidget {
                                   spacing: 4,
                                   children: [
                                     Icon(Icons.graphic_eq, size: 15, color: Look.brandRed),
-                                    Text(
-                                      'Сейчас играет',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Look.brandRed),
+                                    Flexible(
+                                      child: Text(
+                                        'Сейчас играет',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Look.brandRed,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 )

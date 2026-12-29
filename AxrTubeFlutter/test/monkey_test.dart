@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:axrtube/app/services.dart';
+import 'package:axrtube/channel/channel.dart';
 import 'package:axrtube/home/home_shell.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/playback.dart';
@@ -9,6 +11,7 @@ import 'package:axrtube/player/player.dart';
 import 'package:axrtube/sense/screen_sense.dart';
 import 'package:axrtube/sense/touch_sense.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -21,10 +24,16 @@ import 'fonts.dart';
 /// что верно всегда. Порядок задаёт номер, поэтому найденный сбой повторяется.
 /// Больше прогонов: `AXR_CHAOS=<первый номер>:<сколько>`.
 class Monkey {
-  Monkey(this.tester, int seed) : dice = Random(seed);
+  Monkey(this.tester, int seed) : dice = Random(seed), hasAccount = seed.isEven;
 
   final WidgetTester tester;
   final Random dice;
+
+  /// Каждый второй раз человек вошёл в аккаунт: тогда живы оценки и подписки.
+  final bool hasAccount;
+
+  /// Что на самом деле записано на YouTube: оценка ролика и подписка на канал.
+  final rated = <String, Rating>{}, follows = <String, bool>{};
   final story = <String>[];
   final folder = temporaryFolder();
   late final player = FakePlayer(), device = FakeDevice(folder);
@@ -36,13 +45,31 @@ class Monkey {
 
   Future<http.Response> _answer(http.Request request) async {
     final bad = weather == 'как попало' && dice.nextBool();
+    if (request.url.host == 'oauth2.googleapis.com') return http.Response('{"access_token":"a"}', 200);
     if (weather == 'пропала' || bad && dice.nextBool()) throw const SocketException('обрыв');
     if (weather == 'медленная') await Future<void>.delayed(Duration(milliseconds: 200 + dice.nextInt(4000)));
     if (bad) return http.Response('{}', const [200, 400, 429, 500][dice.nextInt(4)]);
+    if (_write(request)) return http.Response('{}', 200);
     final copy = http.Request(request.method, request.url)
       ..headers.addAll(request.headers)
       ..bodyBytes = request.bodyBytes;
     return http.Response.fromStream(await fakeTube.send(copy));
+  }
+
+  bool _write(http.Request request) {
+    final deed = request.url.path.split('/v1/').last;
+    if (!deed.startsWith('like/') && !deed.startsWith('subscription/')) return false;
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    if (deed.startsWith('subscription/')) {
+      follows[(body['channelIds']! as List<Object?>).single! as String] = deed.endsWith('/subscribe');
+    } else {
+      rated[(body['target']! as Map<String, Object?>)['videoId']! as String] = switch (deed) {
+        'like/like' => Rating.like,
+        'like/dislike' => Rating.dislike,
+        _ => Rating.none,
+      };
+    }
+    return true;
   }
 
   Future<void> start() async {
@@ -52,6 +79,14 @@ class Monkey {
     tester.platformDispatcher.textScaleFactorTestValue = const [1.0, 1.0, 1.15, 1.3][dice.nextInt(4)];
     story.add('экран ${tester.view.physicalSize / 3}, шрифт ×${tester.platformDispatcher.textScaleFactor}');
     services.settings.combatMode = dice.nextInt(4) == 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('axrtube/streams'),
+      (call) async => call.method == 'size' ? 0 : null,
+    );
+    if (hasAccount) {
+      device.secrets['refresh'] = 'мой';
+      await services.account.restore();
+    }
     await tester.pumpWidget(AxrTubeApp(services: services));
     await rest();
   }
@@ -140,6 +175,12 @@ class Monkey {
     weather = 'исправна';
     await rest(6);
     if (player.opened.lastOrNull case final id? when services.playback.current?.id == id) _play(id);
+    for (final MapEntry(key: id, value: rating) in rated.entries) {
+      expect(services.opinions.of(id), rating, reason: 'оценка ролика $id');
+    }
+    for (final MapEntry(key: id, value: isOn) in follows.entries) {
+      expect(services.followed.contains(id), isOn, reason: 'подписка на $id');
+    }
     final sense = ScreenSense(), now = DateTime(2026);
     for (var time = 0; time <= 24; time += 3) {
       await rest(3);

@@ -39,17 +39,21 @@ class FilmsPage extends StatefulWidget {
 class _FilmsPageState extends State<FilmsPage> {
   late final _services = Scope.of(context);
   late final FilmShop _shop = _services.films!;
-  final _text = TextEditingController();
+  final _text = TextEditingController(), _place = FocusNode();
 
   @override
   void dispose() {
     _text.dispose();
+    _place.dispose();
     super.dispose();
   }
 
   void _send() {
     final text = _text.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      _place.requestFocus();
+      return _services.toasts.show('Вставьте ссылку magnet');
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     _text.clear();
     unawaited(_shop.take(text));
@@ -94,6 +98,7 @@ class _FilmsPageState extends State<FilmsPage> {
                   Expanded(
                     child: TextField(
                       controller: _text,
+                      focusNode: _place,
                       autocorrect: false,
                       onSubmitted: (_) => _send(),
                       style: TextStyle(fontSize: 16, color: look.primary),
@@ -101,6 +106,8 @@ class _FilmsPageState extends State<FilmsPage> {
                         hintText: 'Ссылка magnet',
                         hintStyle: TextStyle(color: look.secondary),
                         border: InputBorder.none,
+                        // Поле отзывается на касание во всю высоту строки.
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
                         isDense: true,
                       ),
                     ),

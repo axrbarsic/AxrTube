@@ -110,33 +110,35 @@ class Channel {
   }
 }
 
-enum Rating { none, like, dislike }
-
 /// Что человек думает о ролике.
-class Relation {
-  const Relation({this.rating = Rating.none});
+enum Rating {
+  none,
+  like,
+  dislike;
 
-  final Rating rating;
+  static Rating? _named(String? status) => switch (status) {
+    'LIKE' => like,
+    'DISLIKE' => dislike,
+    'INDIFFERENT' => none,
+    _ => null,
+  };
 
-  static Relation read(Json page) {
-    var rating = Rating.none, isFound = false;
+  /// Рядом с роликом бывают кнопки соседних: сначала ищем ту, что названа его именем.
+  static Rating? read(Json page, String videoId) {
+    for (final button in page.all('likeButtonRenderer')) {
+      if (button.at(['target', 'videoId']).string != videoId) continue;
+      if (_named(button['likeStatus'].string) case final found?) return found;
+    }
+    Rating? rating;
     page.walk((name, value) {
-      if (isFound) return true;
-      if (name == 'likeStatus' && value.string != null) {
-        isFound = true;
-        rating = switch (value.string) {
-          'LIKE' => Rating.like,
-          'DISLIKE' => Rating.dislike,
-          _ => Rating.none,
-        };
+      if (name == 'likeStatus') {
+        rating = _named(value.string);
       } else if (name == 'segmentedLikeDislikeButtonRenderer') {
-        isFound = true;
         bool isOn(String name) => value.at([name, 'toggleButtonRenderer', 'isToggled']).isTrue;
-        if (isOn('likeButton')) rating = Rating.like;
-        if (isOn('dislikeButton')) rating = Rating.dislike;
+        rating = isOn('likeButton') ? like : (isOn('dislikeButton') ? dislike : none);
       }
-      return isFound;
+      return rating != null;
     });
-    return Relation(rating: rating);
+    return rating;
   }
 }

@@ -8,6 +8,7 @@ import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/touch.dart';
 import 'channel.dart';
+import 'followed.dart';
 
 /// Шапка канала: картинка, имя, подписчики, описание и кнопка подписки во всю ширину.
 class ChannelHeader extends StatefulWidget {
@@ -24,7 +25,6 @@ class ChannelHeader extends StatefulWidget {
 
 class _ChannelHeaderState extends State<ChannelHeader> {
   late final Services _services = Scope.of(context);
-  bool _isBusy = false;
   String? _problem;
 
   @override
@@ -41,32 +41,16 @@ class _ChannelHeaderState extends State<ChannelHeader> {
   }
 
   Future<void> _ask() async {
-    if (widget.video case final video?) await _services.followed.ask(widget.channel.id, video);
+    if (widget.video case final video?) await _services.followed.ask(video);
   }
 
   Future<void> _toggle() async {
-    if (_isBusy) return;
-    setState(() {
-      _isBusy = true;
-      _problem = null;
-    });
-    String? problem;
-    final isOn = _services.followed.contains(widget.channel.id);
+    setState(() => _problem = null);
     try {
-      if (isOn == null) {
-        await (widget.video == null ? _services.followed.refresh() : _ask());
-        if (_services.followed.contains(widget.channel.id) == null) problem = 'Не удалось узнать о подписке';
-      } else {
-        await _services.followed.setFollowed(widget.channel, isOn: !isOn);
-      }
-    } on Exception {
-      problem = 'Не удалось изменить подписку';
+      await _services.followed.toggle(widget.channel);
+    } on Refused {
+      if (mounted) setState(() => _problem = 'Не удалось изменить подписку');
     }
-    if (!mounted) return;
-    setState(() {
-      _isBusy = false;
-      _problem = problem;
-    });
   }
 
   @override
@@ -103,11 +87,8 @@ class _ChannelHeaderState extends State<ChannelHeader> {
             Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
           ListenableBuilder(
             listenable: _services.followed,
-            builder: (_, _) => SubscribeButton(
-              isOn: _services.followed.contains(channel.id),
-              isWide: true,
-              onTap: _isBusy ? null : _toggle,
-            ),
+            builder: (_, _) =>
+                SubscribeButton(isOn: _services.followed.contains(channel.id), isWide: true, onTap: _toggle),
           ),
           if (_problem case final problem?) Text(problem, style: small),
         ],

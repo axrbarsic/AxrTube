@@ -76,7 +76,8 @@ class SettingsScreen extends StatelessWidget {
           options: {for (final theme in Appearance.values) theme: theme.title},
           onChanged: (theme) => settings.appearance = theme,
         ),
-        if (isPhone)
+        // В боевом режиме Shorts нет вовсе: переключатель там ничего бы не менял.
+        if (isPhone && !settings.combatMode)
           SwitchRow(
             title: 'Показывать Shorts',
             value: settings.showShorts,

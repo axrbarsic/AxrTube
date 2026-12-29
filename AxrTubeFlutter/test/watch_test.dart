@@ -109,7 +109,7 @@ void main() {
   });
 
   test('шапка подписки: оценка читается из нового ответа', () {
-    expect(Relation.read(json({'likeStatus': 'DISLIKE'})).rating, Rating.dislike);
+    expect(Rating.read(json({'likeStatus': 'DISLIKE'}), 'v'), Rating.dislike);
   });
 
   test('фразы бегущей стенограммы: точка и длина делят, слова получают время', () {

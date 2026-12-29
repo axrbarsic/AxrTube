@@ -39,6 +39,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
   Future<VideoPage> _load({String? after}) async {
     if (after != null) return _named(await _services.channels.more(after));
     final (channel, page) = await _services.channels.open(widget.id);
+    _services.followed.meet(widget.id, channel.id);
     if (mounted) setState(() => _channel = channel);
     return _named(page);
   }

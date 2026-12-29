@@ -76,8 +76,9 @@ class Channels {
   }
 
   /// Подписку и лайк знает только телевизионный клиент: вход действует для него.
-  Future<Relation> relation(String videoId) async =>
-      Relation.read(await _tube.send('next', ClientProfile.tv, {'videoId': videoId}, account: await _account()));
+  /// `null` — в ответе оценки не было, и утверждать нечего.
+  Future<Rating?> rating(String videoId) async =>
+      Rating.read(await _tube.send('next', ClientProfile.tv, {'videoId': videoId}, account: await _account()), videoId);
 
   /// Подписан ли человек на автора ролика. Из всего ответа нужны два слова, это меньше килобайта.
   Future<({String channelId, bool isOn})?> subscription(String videoId) async {

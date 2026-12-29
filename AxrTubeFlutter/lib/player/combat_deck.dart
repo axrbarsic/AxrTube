@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch_room.dart';
 import '../look/touch.dart';
 import 'combat_readouts.dart';
 import 'combat_scope.dart';
@@ -34,31 +35,33 @@ class CombatDeck extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, size) {
         final isWide = size.maxWidth > size.maxHeight * 1.3;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(14, 8, 14, isWide ? 10 : SeekBar.above - 4),
-          child: Column(
-            spacing: 8,
-            children: [
-              _header(context),
-              if (isWide)
-                Expanded(
-                  child: Row(
-                    spacing: 16,
-                    children: [
-                      Expanded(child: _scope()),
-                      SizedBox(
-                        width: size.maxWidth * 0.42,
-                        child: CombatReadouts(playback: playback),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                Expanded(child: _scope()),
-                CombatReadouts(playback: playback),
+        return TouchRooms(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(14, 8, 14, isWide ? 10 : SeekBar.above - 4),
+            child: Column(
+              spacing: 8,
+              children: [
+                _header(context),
+                if (isWide)
+                  Expanded(
+                    child: Row(
+                      spacing: 16,
+                      children: [
+                        Expanded(child: _scope()),
+                        SizedBox(
+                          width: size.maxWidth * 0.42,
+                          child: CombatReadouts(playback: playback),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  Expanded(child: _scope()),
+                  CombatReadouts(playback: playback),
+                ],
+                _transport(context),
               ],
-              _transport(context),
-            ],
+            ),
           ),
         );
       },
@@ -89,28 +92,32 @@ class CombatDeck extends StatelessWidget {
             ),
           ),
         ),
-        Press(
-          label: 'Вид осциллографа: ${playback.settings.scopeStyle.title}',
-          onTap: () => playback.settings.scopeStyle = playback.settings.scopeStyle.next,
-          child: Container(
-            width: 44,
-            height: 32,
-            decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
-            child: Icon(Icons.graphic_eq, size: 16.8, color: look.accent),
+        TouchRoom(
+          child: Press(
+            label: 'Вид осциллографа: ${playback.settings.scopeStyle.title}',
+            onTap: () => playback.settings.scopeStyle = playback.settings.scopeStyle.next,
+            child: Container(
+              width: 44,
+              height: 32,
+              decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
+              child: Icon(Icons.graphic_eq, size: 16.8, color: look.accent),
+            ),
           ),
         ),
         const SizedBox(width: 8),
-        Press(
-          label: 'Выключить боевой режим',
-          onTap: () => playback.settings.combatMode = false,
-          child: Container(
-            height: 32,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
-            child: Text(
-              'Выключить',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: look.primary),
+        TouchRoom(
+          child: Press(
+            label: 'Выключить боевой режим',
+            onTap: () => playback.settings.combatMode = false,
+            child: Container(
+              height: 32,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(16)),
+              child: Text(
+                'Выключить',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: look.primary),
+              ),
             ),
           ),
         ),
@@ -124,7 +131,8 @@ class CombatDeck extends StatelessWidget {
 
   Widget _transport(BuildContext context) {
     final look = Look.of(context), state = playback.state.value;
-    final isBusy = playback.isOpening || state.isLoading;
+    // Пока ролик лишь догружается, пауза работает: ждать её человек не должен.
+    final isBusy = playback.isOpening;
     Widget clock(String text, TextAlign side) => Expanded(
       child: Text(
         text,

@@ -32,6 +32,9 @@ class TouchSense {
 
   Iterable<String> get told => _told;
 
+  /// Нажатия без видимого ответа.
+  Iterable<String> get silent => _silent.keys;
+
   void start() => GestureBinding.instance.pointerRouter.addGlobalRoute(_feel);
 
   void stop() {

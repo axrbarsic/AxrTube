@@ -154,14 +154,17 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   ),
                 ),
               ),
-              IconPress(
-                state.isEnded ? Icons.replay : (state.isPlaying ? Icons.pause : Icons.play_arrow),
-                label: state.isEnded ? 'Повторить' : (state.isPlaying ? 'Пауза' : 'Воспроизвести'),
-                size: 26,
-                side: 48,
-                color: look.primary,
-                touch: Touch.act,
-                onTap: _playback.isOpening && !_playback.isRepairing ? null : _playback.toggle,
+              Opacity(
+                opacity: _playback.isOpening && !_playback.isRepairing ? 0.35 : 1,
+                child: IconPress(
+                  state.isEnded ? Icons.replay : (state.isPlaying ? Icons.pause : Icons.play_arrow),
+                  label: state.isEnded ? 'Повторить' : (state.isPlaying ? 'Пауза' : 'Воспроизвести'),
+                  size: 26,
+                  side: 48,
+                  color: look.primary,
+                  touch: Touch.act,
+                  onTap: _playback.isOpening && !_playback.isRepairing ? null : _playback.toggle,
+                ),
               ),
               IconPress(
                 Icons.close,

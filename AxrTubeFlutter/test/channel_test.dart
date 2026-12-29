@@ -2,15 +2,11 @@ import 'dart:convert';
 
 import 'package:axrtube/channel/channel.dart';
 import 'package:axrtube/channel/channels.dart';
-import 'package:axrtube/channel/relation_model.dart';
 import 'package:axrtube/core/json.dart';
 import 'package:axrtube/youtube/innertube.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
-const _relation =
-    '{"b":{"segmentedLikeDislikeButtonRenderer":{"likeButton":{"toggleButtonRenderer":{"isToggled":true}}}}}';
 
 void main() {
   test('шапка канала: прежняя и новая', () {
@@ -83,24 +79,29 @@ void main() {
     expect(asked, ['guide']);
   });
 
-  test('оценка: запрос с ключом, при отказе кнопка возвращается', () async {
-    final sent = <String>[];
-    var status = 200;
-    final client = MockClient((request) async {
-      final endpoint = request.url.path.split('/v1/').last;
-      expect(request.headers['Authorization'], 'Bearer мой');
-      if (endpoint == 'next') return http.Response(_relation, 200);
-      sent.add(endpoint);
-      return http.Response('{}', status);
+  test('оценка читается у своего ролика, а не у соседнего', () {
+    const page = Json({
+      'a': {
+        'likeButtonRenderer': {
+          'target': {'videoId': 'other'},
+          'likeStatus': 'DISLIKE',
+        },
+      },
+      'b': {
+        'likeButtonRenderer': {
+          'target': {'videoId': 'v'},
+          'likeStatus': 'LIKE',
+        },
+      },
     });
-    final model = RelationModel(Channels(InnerTube(client, token: () async => 'мой')));
-    await model.show('v');
-    expect(model.relation!.rating, Rating.like);
-    await model.rate(Rating.dislike);
-    expect(model.relation!.rating, Rating.dislike);
-    status = 403;
-    await model.rate(Rating.dislike);
-    expect((model.relation!.rating, model.problem != null), (Rating.dislike, true));
-    expect(sent, ['like/dislike', 'like/removelike']);
+    expect(Rating.read(page, 'v'), Rating.like);
+    const old = Json({
+      'segmentedLikeDislikeButtonRenderer': {
+        'likeButton': {
+          'toggleButtonRenderer': {'isToggled': true},
+        },
+      },
+    });
+    expect((Rating.read(old, 'v'), Rating.read(const Json({}), 'v')), (Rating.like, null));
   });
 }

@@ -7,6 +7,7 @@ import '../feed/wording.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../look/touch.dart';
+import '../look/touch_room.dart';
 import '../tv/tv_button.dart';
 import 'playback.dart';
 import 'receiver_button.dart';
@@ -63,9 +64,11 @@ class PlayerControls extends StatelessWidget {
               : const EdgeInsets.fromLTRB(4, 4, 4, 0),
           child: Listener(
             onPointerDown: (_) => hands.touched(),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [_top(context), _centre(), _bottom(context)],
+            child: TouchRooms(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [_top(context), _centre(), _bottom(context)],
+              ),
             ),
           ),
         ),
@@ -227,25 +230,27 @@ class PlayerControls extends StatelessWidget {
 
   Widget _pills() {
     final rating = actions.rating;
-    Widget pill(IconData icon, String label, VoidCallback action, {String? title}) => Press(
-      label: label,
-      squeezes: false,
-      touch: Touch.act,
-      onTap: action,
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: const Color(0x2EFFFFFF), borderRadius: BorderRadius.circular(16)),
-        child: Row(
-          spacing: 6,
-          children: [
-            Icon(icon, size: 17, color: Colors.white),
-            if (title != null)
-              Text(
-                title,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
-              ),
-          ],
+    Widget pill(IconData icon, String label, VoidCallback action, {String? title}) => TouchRoom(
+      child: Press(
+        label: label,
+        squeezes: false,
+        touch: Touch.act,
+        onTap: action,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(color: const Color(0x2EFFFFFF), borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            spacing: 6,
+            children: [
+              Icon(icon, size: 17, color: Colors.white),
+              if (title != null)
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import '../app/services.dart';
 import '../look/look.dart';
 import '../look/picked.dart';
 import '../look/press.dart';
+import '../look/touch_room.dart';
 import '../player/playback.dart';
 import 'card_swipe.dart';
 import 'combat_banner.dart';
@@ -43,16 +44,20 @@ class VideoCard extends StatelessWidget {
             child: Press(
               onTap: onSelect,
               // На белом дымка поверх обложки стирает и картинку, и буквы: там обложка стоит рядом с текстом.
-              child: services.settings.combatCovers && !Look.of(context).isDark
-                  ? CombatBanner(video: video, playing: playing, watched: watched, menu: menu)
-                  : CombatCard(video: video, playing: playing, watched: watched, menu: menu),
+              child: TouchRooms(
+                child: services.settings.combatCovers && !Look.of(context).isDark
+                    ? CombatBanner(video: video, playing: playing, watched: watched, menu: menu)
+                    : CombatCard(video: video, playing: playing, watched: watched, menu: menu),
+              ),
             ),
           );
         }
         final body = isRow ? _row(context, playing, watched, menu) : _large(context, playing, watched, menu);
         return Press(
           onTap: onSelect,
-          child: _PlayingFrame(isOn: playing != null, child: body),
+          child: TouchRooms(
+            child: _PlayingFrame(isOn: playing != null, child: body),
+          ),
         );
       },
     );

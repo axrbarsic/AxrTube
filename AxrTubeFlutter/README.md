@@ -34,6 +34,7 @@
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).
 - Проверка: `flutter analyze && flutter test`.
+- Каждая кнопка почти всех экранов нажимается один раз в свежем приложении и обязана ответить: `test/first_tap_test.dart`.
 - «Обезьянка» нажимает наугад и портит сеть: `AXR_CHAOS=<первый номер>:<сколько> flutter test test/monkey_test.dart`.
   Сбой повторяется по номеру.
 - Сравнение с версией на Swift: `python3 ../Tools/check_parity.py` — по составу, `../Tools/pull_journal.sh` — по журналам

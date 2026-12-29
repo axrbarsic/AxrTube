@@ -8,6 +8,7 @@ import '../downloads/live_part.dart';
 import '../downloads/sound_library.dart';
 import '../look/halo.dart';
 import '../look/look.dart';
+import '../look/touch_room.dart';
 import '../look/pictures.dart';
 import '../player/playback.dart';
 import '../player/player.dart';
@@ -323,7 +324,8 @@ class CardAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final avatars = Scope.of(context).avatars;
     if (video.channelPicture == null) avatars.ask(video.channelId);
-    return GestureDetector(
+    final face = GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ListenableBuilder(
         listenable: avatars,
@@ -331,5 +333,6 @@ class CardAvatar extends StatelessWidget {
             Avatar(title: video.channel, size: size, link: video.channelPicture ?? avatars[video.channelId]),
       ),
     );
+    return onTap == null ? face : TouchRoom(child: face);
   }
 }

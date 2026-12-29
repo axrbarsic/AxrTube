@@ -11,6 +11,7 @@ import '../look/glow.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
 import '../look/press.dart';
+import '../look/touch_room.dart';
 import '../transcript/spoken_view.dart';
 import 'watch_actions.dart';
 import 'watch_model.dart';
@@ -134,39 +135,41 @@ class WatchDetails extends StatelessWidget {
 
   Widget _channel(BuildContext context) {
     final services = Scope.of(context), look = Look.of(context), page = services.playback.page, id = model.channelId;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: isTight ? 8 : 12),
-      child: Row(
-        spacing: 10,
-        children: [
-          Expanded(
-            child: Press(
-              onTap: id == null ? null : () => openChannel(context, id, model.channel),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Avatar(title: model.channel, size: 36, link: page?.picture ?? services.avatars[id]),
-                  Flexible(
-                    child: Text(
-                      model.channel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.primary),
+    return TouchRooms(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: isTight ? 8 : 12),
+        child: Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: Press(
+                onTap: id == null ? null : () => openChannel(context, id, model.channel),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Avatar(title: model.channel, size: 36, link: page?.picture ?? services.avatars[id]),
+                    Flexible(
+                      child: Text(
+                        model.channel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: look.primary),
+                      ),
                     ),
-                  ),
-                  // При крупном шрифте всё не помещается, а имя канала важнее числа.
-                  if (page?.shortSubscribers case final count? when MediaQuery.textScalerOf(context).scale(10) < 12.5)
-                    Text(count, style: TextStyle(fontSize: 12, color: look.secondary)),
-                ],
+                    // При крупном шрифте всё не помещается, а имя канала важнее числа.
+                    if (page?.shortSubscribers case final count? when MediaQuery.textScalerOf(context).scale(10) < 12.5)
+                      Text(count, style: TextStyle(fontSize: 12, color: look.secondary)),
+                  ],
+                ),
               ),
             ),
-          ),
-          GlowFlash(
-            tint: Glow.red,
-            isOn: services.settings.brightEffects && model.isSubscribed == false,
-            child: SubscribeButton(isOn: model.isSubscribed, onTap: id == null ? null : model.toggleSubscription),
-          ),
-        ],
+            GlowFlash(
+              tint: Glow.red,
+              isOn: services.settings.brightEffects && model.isSubscribed == false,
+              child: SubscribeButton(isOn: model.isSubscribed, onTap: id == null ? null : model.toggleSubscription),
+            ),
+          ],
+        ),
       ),
     );
   }

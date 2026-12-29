@@ -148,7 +148,7 @@ void main() {
     Followed followed() => Followed(Channels(InnerTube(client, token: () async => 'мой')), account, SavedMap(file));
     final first = followed();
     expect(first.contains('UC1'), isNull);
-    await first.ask('UC1', 'v');
+    await first.ask('v');
     expect(first.contains('UC1'), isTrue);
     expect(followed().contains('UC1'), isTrue);
     expect(followed().contains('UC2'), isNull);

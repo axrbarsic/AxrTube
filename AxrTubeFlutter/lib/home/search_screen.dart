@@ -108,6 +108,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 hintText: 'Введите запрос',
                 hintStyle: TextStyle(color: look.secondary),
                 border: InputBorder.none,
+                // Поле отзывается на касание во всю высоту строки.
+                contentPadding: const EdgeInsets.symmetric(vertical: 11),
                 isDense: true,
               ),
               onChanged: _model.typed,
