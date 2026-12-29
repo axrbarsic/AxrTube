@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:axrtube/app/services.dart';
-import 'package:axrtube/axr/axr_tab.dart';
+import 'package:axrtube/axr/axr_settings.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/player_screen.dart';
@@ -315,7 +315,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Боевой режим, эффекты и загрузки'), -200, scrollable: list);
     await tester.tap(find.text('Боевой режим, эффекты и загрузки'));
     await tester.pumpAndSettle();
-    expect(find.byType(AxrTab), findsOneWidget, reason: 'настройки ведут к своим функциям');
+    expect(find.byType(AxrSettingsScreen), findsOneWidget, reason: 'настройки ведут к своим функциям');
   });
 
   testWidgets('всё своё собрано на вкладке «AXR», она есть и в боевом режиме', (tester) async {
@@ -329,15 +329,16 @@ void main() {
     expect(find.text('Добавить канал'), findsOneWidget);
     services.pages.back();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Телевизор'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Включите телевизор и откройте на нём AxrTube'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
-    final list = find.descendant(of: find.byType(AxrTab), matching: find.byType(Scrollable)).first;
+    expect(find.text('Телевизор'), findsNothing);
+    expect(find.text('Яркие эффекты'), findsNothing);
+    await tester.tap(find.text('Настройки AXR'));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'axr_settings');
+    final list = find.descendant(of: find.byType(AxrSettingsScreen), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Боевой режим').last, 200, scrollable: list);
     await tester.tap(find.text('Боевой режим').last);
     await tester.pumpAndSettle();
-    expect((services.settings.combatMode, find.byType(AxrTab).evaluate().length), (true, 1));
+    expect((services.settings.combatMode, find.byType(AxrSettingsScreen).evaluate().length), (true, 1));
     await shoot(tester, 'axr_combat');
     await tester.pump(const Duration(seconds: 5));
     await tester.scrollUntilVisible(find.text('Яркие эффекты'), 300, scrollable: list);

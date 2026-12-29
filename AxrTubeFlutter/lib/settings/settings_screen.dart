@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../account/sign_in_screen.dart';
-import '../app/pages.dart';
 import '../app/services.dart';
 import '../app/version.dart';
 import '../axr/axr_sections.dart';
+import '../axr/axr_settings.dart';
 import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
@@ -18,7 +18,7 @@ import 'settings.dart';
 String speedTitle(double speed) =>
     speed == 1 ? 'Обычная' : '${'$speed'.replaceFirst(RegExp(r'\.0$'), '').replaceFirst('.', ',')}×';
 
-/// Обычные настройки, как в YouTube. На телефоне своё лежит на вкладке «AXR», на Mac остаётся здесь.
+/// Обычные настройки, как в YouTube. На телефоне своё лежит в «Настройках AXR», на Mac остаётся здесь.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -131,7 +131,10 @@ class SettingsScreen extends StatelessWidget {
           SettingsSection(
             title: 'AXR',
             children: [
-              LinkRow(title: 'Боевой режим, эффекты и загрузки', onTap: () => services.pages.select(AppTab.axr)),
+              LinkRow(
+                title: 'Боевой режим, эффекты и загрузки',
+                onTap: () => services.pages.open(const AxrSettingsScreen()),
+              ),
             ],
           ),
         SettingsSection(

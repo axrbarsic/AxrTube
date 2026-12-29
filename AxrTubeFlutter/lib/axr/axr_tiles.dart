@@ -1,13 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
-import '../app/services.dart';
 import '../look/look.dart';
 import '../look/press.dart';
-import '../look/touch.dart';
-import '../tv/axr_mark.dart';
-import '../tv/tv_link.dart';
 
 /// Крупные плитки по две в ряд. Последняя без пары занимает весь ряд.
 class AxrTiles extends StatelessWidget {
@@ -93,49 +87,4 @@ class _Words extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Телевизор с AxrTube: видно ли его и что с ним сейчас.
-class TvTile extends StatelessWidget {
-  const TvTile({required this.services, super.key});
-
-  final Services services;
-
-  void _tap() {
-    if (services.tv.isOn || services.hasTv) return unawaited(services.turnTv(picksUp: true));
-    services.toasts.show('Включите телевизор и откройте на нём AxrTube');
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: services.tvSigns,
-    builder: (context, _) {
-      final look = Look.of(context), isOn = services.tv.isOn;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        child: Press(
-          touch: Touch.act,
-          onTap: _tap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(14)),
-            child: Row(
-              spacing: 14,
-              children: [
-                AxrMark(color: look.isMatrix ? look.accent : look.primary, isOn: isOn, height: 32),
-                Expanded(
-                  child: _Words(
-                    title: 'Телевизор',
-                    note: isOn
-                        ? 'Подключён. Нажмите, чтобы вернуть сюда'
-                        : (services.hasTv ? 'Рядом. Нажмите, чтобы подключить' : 'Рядом не виден'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }

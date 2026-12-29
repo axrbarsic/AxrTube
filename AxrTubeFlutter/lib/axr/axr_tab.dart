@@ -11,10 +11,10 @@ import '../settings/storage_screen.dart';
 import '../storage/room_card.dart';
 import '../torrents/films_screen.dart';
 import '../web/web_screen.dart';
-import 'axr_sections.dart';
+import 'axr_settings.dart';
 import 'axr_tiles.dart';
 
-/// Вкладка «AXR»: всё, чего нет в обычном YouTube, в одном месте.
+/// Вкладка «AXR»: входы во всё, чего нет в обычном YouTube. Телевизор подключает знак AXR вверху экрана.
 class AxrTab extends StatefulWidget {
   const AxrTab({super.key});
 
@@ -36,58 +36,56 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
 
   @override
   Widget build(BuildContext context) => TabPage(
-    builder: (context, insets) => ListenableBuilder(
-      listenable: Listenable.merge([_services.settings, _services.library, _services.saves]),
-      builder: (context, _) => ListView(
-        controller: scroll,
-        padding: insets.copyWith(bottom: insets.bottom + 16),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Text(
-              'Наше',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Look.of(context).primary),
-            ),
+    builder: (context, insets) => ListView(
+      controller: scroll,
+      padding: insets.copyWith(bottom: insets.bottom + 16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Text(
+            'Наше',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Look.of(context).primary),
           ),
-          AxrTiles(
-            tiles: [
-              if (_services.films != null)
-                AxrTile(
-                  icon: Icons.movie_outlined,
-                  title: 'Фильмы',
-                  note: 'Торренты и свои файлы',
-                  onTap: () => _open(const FilmsScreen()),
-                ),
-              if (_services.films != null && hasBrowser)
-                AxrTile(
-                  icon: Icons.language,
-                  title: 'Браузер',
-                  note: 'Трекеры и любые сайты',
-                  onTap: () => _open(const WebScreen()),
-                ),
-              if (_services.parcels != null)
-                AxrTile(
-                  icon: Icons.swap_vert,
-                  title: 'Передача файлов',
-                  note: 'iPhone, Android и Mac',
-                  onTap: () => _open(const ParcelsScreen()),
-                ),
+        ),
+        AxrTiles(
+          tiles: [
+            if (_services.films != null)
               AxrTile(
-                icon: Icons.rss_feed,
-                title: 'RSS-ленты',
-                note: 'Каналы без аккаунта',
-                onTap: () => _open(const RssScreen()),
+                icon: Icons.movie_outlined,
+                title: 'Фильмы',
+                note: 'Торренты и свои файлы',
+                onTap: () => _open(const FilmsScreen()),
               ),
-            ],
-          ),
-          TvTile(services: _services),
-          CombatSection(services: _services),
-          EffectsSection(services: _services),
-          FeedSection(services: _services),
-          SavedSection(services: _services),
-          RoomCard(onTap: () => _open(const StorageScreen())),
-        ],
-      ),
+            if (_services.films != null && hasBrowser)
+              AxrTile(
+                icon: Icons.language,
+                title: 'Браузер',
+                note: 'Трекеры и любые сайты',
+                onTap: () => _open(const WebScreen()),
+              ),
+            if (_services.parcels != null)
+              AxrTile(
+                icon: Icons.swap_vert,
+                title: 'Передача файлов',
+                note: 'iPhone, Android и Mac',
+                onTap: () => _open(const ParcelsScreen()),
+              ),
+            AxrTile(
+              icon: Icons.rss_feed,
+              title: 'RSS-ленты',
+              note: 'Каналы без аккаунта',
+              onTap: () => _open(const RssScreen()),
+            ),
+            AxrTile(
+              icon: Icons.tune,
+              title: 'Настройки AXR',
+              note: 'Эффекты и загрузки',
+              onTap: () => _open(const AxrSettingsScreen()),
+            ),
+          ],
+        ),
+        RoomCard(onTap: () => _open(const StorageScreen())),
+      ],
     ),
   );
 }
