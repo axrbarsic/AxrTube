@@ -5,7 +5,8 @@ import Network
 /// Объявляет это устройство и слышит свои же рядом: по домашней сети или напрямую.
 @MainActor
 final class Radio {
-    private static let kind = "_axrdrop._tcp"
+    /// Служба та же, что у соседей: новую macOS не признаёт, пока Mac не перезагрузят. Отличаемся началом имени.
+    private static let kind = "_axrtube._tcp", sign = "file-"
 
     private let me: String, name: String, secret: Secret
     private var listener: NWListener?, browser: NWBrowser?
@@ -31,10 +32,10 @@ final class Radio {
 
     private func listen() {
         let listener: NWListener
-        do { listener = try NWListener(using: secret.parameters()) } catch { return onProblem("Не могу принимать файлы: \(error.localizedDescription)") }
+        do { listener = try NWListener(using: Secret.road()) } catch { return onProblem("Не могу принимать файлы: \(error.localizedDescription)") }
         self.listener = listener
         // Ни имени человека, ни аккаунта в объявлении нет.
-        listener.service = NWListener.Service(name: me, type: Self.kind, txtRecord: NWTXTRecord(["k": name, "t": secret.tag(me)]))
+        listener.service = NWListener.Service(name: Self.sign + me, type: Self.kind, txtRecord: NWTXTRecord(["k": name, "t": secret.tag(me)]))
         listener.newConnectionHandler = { [weak self] link in Task { @MainActor in self?.onCall(link) } }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             Task { @MainActor in
@@ -81,8 +82,8 @@ final class Radio {
     private func found(_ results: Set<NWBrowser.Result>) {
         peers = [:]
         for result in results {
-            guard case .service(let id, _, _, _) = result.endpoint, id != me, case .bonjour(let about) = result.metadata,
-                  about["t"] == secret.tag(id) else { continue }
+            guard case .service(let name, _, _, _) = result.endpoint, name.hasPrefix(Self.sign), case .bonjour(let about) = result.metadata,
+                  case let id = String(name.dropFirst(Self.sign.count)), id != me, about["t"] == secret.tag(id) else { continue }
             peers[id] = (Peer(id: id, name: about["k"] ?? "Устройство"), result.endpoint)
         }
         onPeers()

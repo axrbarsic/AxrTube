@@ -15,6 +15,8 @@ final class Beacon: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
     }
 
     func netServiceBrowser(_: NetServiceBrowser, didFind service: NetService, moreComing _: Bool) {
+        // Так себя зовёт передача файлов: у неё свой разговор.
+        guard !service.name.hasPrefix("file-") else { return }
         found.append(service)
         service.delegate = self
         service.resolve(withTimeout: 10)

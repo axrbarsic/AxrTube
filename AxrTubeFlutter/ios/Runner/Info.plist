@@ -129,7 +129,6 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_axrtube._tcp</string>
-		<string>_axrdrop._tcp</string>
 		<string>_airplay._tcp</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>

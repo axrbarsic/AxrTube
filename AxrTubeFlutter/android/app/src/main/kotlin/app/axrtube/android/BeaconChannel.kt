@@ -47,7 +47,8 @@ class BeaconChannel(context: Context) : EventChannel.StreamHandler {
             override fun onStopDiscoveryFailed(kind: String, code: Int) = Unit
             override fun onStartDiscoveryFailed(kind: String, code: Int) = fail("Поиск не начался: $code")
             override fun onServiceFound(info: NsdServiceInfo) = later {
-                if (info.serviceName == name) return@later
+                // «file-» — это передача файлов, у неё свой разговор.
+                if (info.serviceName == name || info.serviceName.startsWith("file-")) return@later
                 waiting += info
                 resolve()
             }

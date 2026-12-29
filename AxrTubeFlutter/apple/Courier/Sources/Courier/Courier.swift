@@ -134,7 +134,7 @@ public final class Courier {
         for parcel in ledger.parcels.reversed() where parcel.isMine && parcel.stage == .waiting && !busy.contains(parcel.peer) {
             guard let place = radio.peers[parcel.peer]?.place, sessions[parcel.id] == nil, (tries[parcel.id]?.next ?? .distantPast) <= Date() else { continue }
             busy.insert(parcel.peer)
-            deliver(parcel, Line(NWConnection(to: place, using: secret.parameters())))
+            deliver(parcel, Line(NWConnection(to: place, using: Secret.road()), secret, isCaller: true))
         }
     }
 
@@ -198,7 +198,8 @@ public final class Courier {
     // MARK: Приём
 
     private func receive(_ link: NWConnection) {
-        let line = Line(link), inbox = inbox, target = target
+        guard let secret else { return link.cancel() }
+        let line = Line(link, secret, isCaller: false), inbox = inbox, target = target
         Task.detached(priority: .userInitiated) { [self] in
             let known = Known()
             var receiving = Receiving(line: line, inbox: inbox, target: target) { hello, wait in await self.admit(hello, wait) }

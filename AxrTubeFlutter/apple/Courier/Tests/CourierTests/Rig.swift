@@ -40,7 +40,7 @@ final class Rig: @unchecked Sendable {
 
     /// Одна попытка передачи. [cutAt] рвёт связь, когда принято столько байт.
     func pass(_ chosen: [URL], cutAt: Int64? = nil, word: String = "ключ", other: String? = nil) async -> (sent: Trouble?, got: Result<[URL], Trouble>) {
-        let listener = try! NWListener(using: Secret(word).parameters(), on: .any)
+        let listener = try! NWListener(using: Secret.road(), on: .any)
         let (links, link) = AsyncStream<NWConnection>.makeStream()
         listener.newConnectionHandler = { link.yield($0) }
         let (ports, port) = AsyncStream<NWEndpoint.Port>.makeStream()
@@ -48,12 +48,12 @@ final class Rig: @unchecked Sendable {
         listener.start(queue: .global())
         defer { listener.cancel() }
         let at = await ports.first { _ in true }!
-        let line = Line(NWConnection(host: "127.0.0.1", port: at, using: Secret(other ?? word).parameters()), patience: 6)
+        let line = Line(NWConnection(host: "127.0.0.1", port: at, using: Secret.road()), Secret(other ?? word), isCaller: true, patience: 6)
         let sending = Sending(line: line, me: Hello(id: "a", name: "iPhone"), chosen: chosen, id: id)
         async let sent: Trouble? = {
             do { try await sending.run(); return nil } catch { await line.close(); return error as? Trouble ?? Trouble("\(error)") }
         }()
-        let far = Line(await links.first { _ in true }!, patience: 6)
+        let far = Line(await links.first { _ in true }!, Secret(word), isCaller: false, patience: 6)
         var receiving = Receiving(line: far, inbox: inbox, target: target, onHello: { [welcomes] _, _ in welcomes })
         receiving.freeSpace = { [room] _ in room }
         if cutAt != nil { receiving.every = 0 }

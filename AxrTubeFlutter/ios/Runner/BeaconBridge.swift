@@ -55,6 +55,8 @@ final class BeaconBridge: NSObject {
 
 extension BeaconBridge: @preconcurrency NetServiceBrowserDelegate, @preconcurrency NetServiceDelegate {
     func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        // Так себя зовёт передача файлов: у неё свой разговор.
+        guard !service.name.hasPrefix("file-") else { return }
         found.append(service)
         service.delegate = self
         service.resolve(withTimeout: 10)

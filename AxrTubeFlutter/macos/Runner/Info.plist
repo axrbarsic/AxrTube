@@ -36,7 +36,6 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_axrtube._tcp</string>
-		<string>_axrdrop._tcp</string>
 	</array>
 	<key>NSServices</key>
 	<array>

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Network
 
@@ -23,16 +24,22 @@ actor Line {
     /// Молчит дольше — связи нет, даже если система этого ещё не заметила.
     private let patience: TimeInterval
 
-    private let link: NWConnection
+    private let link: NWConnection, secret: Secret, isCaller: Bool
+    private var cipher: Cipher?
     private var buffer = Data(), queue: [Data] = [], flying = 0
-    private var heard = Data(), at = 0
+    /// Пришло из сети и уже расшифровано.
+    private var raw = Heap(), heard = Heap()
     private var trouble: Trouble?
+    private var isOpening = false
     private var opening: CheckedContinuation<Void, any Error>?, writers: [CheckedContinuation<Void, any Error>] = []
     private var reader: CheckedContinuation<Data, any Error>?
     private var pulse: Task<Void, Never>?
     private var heardAt = Date(), saidAt = Date()
 
-    init(_ link: NWConnection, patience: TimeInterval = 15) { (self.link, self.patience) = (link, patience) }
+    /// [isCaller] — звоним мы, а не нам.
+    init(_ link: NWConnection, _ secret: Secret, isCaller: Bool, patience: TimeInterval = 15) {
+        (self.link, self.secret, self.isCaller, self.patience) = (link, secret, isCaller, patience)
+    }
 
     func open() async throws {
         link.stateUpdateHandler = { [weak self] state in
@@ -44,7 +51,10 @@ actor Line {
             await self?.isLate()
         }
         defer { deadline.cancel() }
+        isOpening = true
         try await withCheckedThrowingContinuation { opening = $0; link.start(queue: .global(qos: .userInitiated)) }
+        try await meet()
+        isOpening = false
         heardAt = Date()
         pulse = Task { [weak self] in
             while !Task.isCancelled {
@@ -55,7 +65,21 @@ actor Line {
         }
     }
 
-    private func isLate() { if opening != nil { close(.lost) } }
+    /// Приветствие — единственное, что идёт открыто.
+    private func meet() async throws {
+        let own = P256.KeyAgreement.PrivateKey(), mine = Cipher.hello + own.publicKey.x963Representation
+        link.send(content: mine, completion: .contentProcessed { _ in })
+        while raw.count < Cipher.helloSize { raw.add(try await more()) }
+        guard let cipher = Cipher(own, mine: mine, other: raw.take(Cipher.helloSize), isCaller: isCaller, secret) else {
+            close(Self.strange)
+            throw Self.strange
+        }
+        self.cipher = cipher
+    }
+
+    private static let strange = Trouble("Версии AxrTube на устройствах разные. Обновите обе", isFinal: true)
+
+    private func isLate() { if isOpening { close(.lost) } }
 
     private func changed(_ state: NWConnection.State) {
         switch state {
@@ -111,7 +135,11 @@ actor Line {
     }
 
     private func push() {
-        if !buffer.isEmpty { queue.append(buffer); buffer = Data() }
+        if !buffer.isEmpty {
+            guard let sealed = try? cipher?.seal(buffer) else { return close(.lost) }
+            queue.append(sealed)
+            buffer = Data()
+        }
         while flying < Self.inFlight, !queue.isEmpty {
             flying += 1
             link.send(content: queue.removeFirst(), completion: .contentProcessed { [weak self] problem in
@@ -145,8 +173,8 @@ actor Line {
             let head = try await take(5)
             let size = head.dropFirst().reduce(0) { $0 << 8 | Int($1) }
             guard let kind = Kind(rawValue: head[head.startIndex]), size <= Self.most else {
-                close(Trouble("Версии AxrTube на устройствах разные. Обновите обе", isFinal: true))
-                throw trouble!
+                close(Self.strange)
+                throw Self.strange
             }
             let body = size == 0 ? Data() : try await take(size)
             if kind != .beat { return (kind, body) }
@@ -154,13 +182,20 @@ actor Line {
     }
 
     private func take(_ count: Int) async throws -> Data {
-        while heard.count - at < count {
-            if at > 0 { heard.removeSubrange(heard.startIndex..<heard.startIndex + at); at = 0 }
-            heard.append(try await more())
-            heardAt = Date()
+        while heard.count < count {
+            let size = try await gather(4).reduce(0) { $0 << 8 | Int($1) }
+            guard size > Cipher.tagSize, size <= Cipher.most + Cipher.tagSize, let plain = try? cipher?.open(try await gather(size)) else {
+                close(.lost)
+                throw Trouble.lost
+            }
+            heard.add(plain)
         }
-        defer { at += count }
-        return Data(heard[heard.startIndex + at..<heard.startIndex + at + count])
+        return heard.take(count)
+    }
+
+    private func gather(_ count: Int) async throws -> Data {
+        while raw.count < count { raw.add(try await more()) }
+        return raw.take(count)
     }
 
     private func more() async throws -> Data {
@@ -181,5 +216,23 @@ actor Line {
         if isOver { return close(.lost) }
         reader = nil
         next.resume(returning: Data())
+    }
+}
+
+/// Очередь байт: берём с начала, добавляем в конец.
+private struct Heap {
+    private var data = Data(), at = 0
+
+    var count: Int { data.count - at }
+
+    mutating func add(_ more: Data) {
+        if at == data.count { (data, at) = (Data(), 0) }
+        if at > 1 << 20 { data = Data(data.dropFirst(at)); at = 0 }
+        data.append(more)
+    }
+
+    mutating func take(_ count: Int) -> Data {
+        defer { at += count }
+        return data.subdata(in: at..<at + count)
     }
 }
