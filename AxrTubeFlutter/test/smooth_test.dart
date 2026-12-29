@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageByteFormat;
 
@@ -5,6 +6,7 @@ import 'package:axrtube/app/services.dart';
 import 'package:axrtube/feed/combat_banner.dart';
 import 'package:axrtube/feed/combat_card.dart';
 import 'package:axrtube/feed/combat_cover.dart';
+import 'package:axrtube/feed/marks.dart';
 import 'package:axrtube/feed/thumbnail.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/feed/video_card.dart';
@@ -206,6 +208,14 @@ void main() {
     expect(tester.getSize(banners.first), tester.getSize(banners.last));
     expect(tester.getRect(find.byType(Thumbnail).last).right, lessThan(tester.getRect(find.text('Джаз')).left));
     expect(tester.widget<Thumbnail>(find.byType(Thumbnail).first).isLight, isTrue, reason: 'обложка мелкая');
+    expect(find.textContaining('5 просм.'), findsOneWidget);
+    // Шкала просмотренного одна и тянется под всем баннером, а не под обложкой.
+    unawaited(services.playback.open(long));
+    await tester.pump();
+    await tester.pump();
+    final bar = tester.getRect(find.byType(PlayingBar)), banner = tester.getRect(banners.first);
+    expect(bar.width, greaterThan(banner.width - 30));
+    expect(bar.bottom, greaterThan(banner.bottom - 10));
     // Обложки выключены: остаётся карточка из одного текста.
     services.settings.combatCovers = false;
     await tester.pump();

@@ -16,6 +16,7 @@ class Thumbnail extends StatelessWidget {
     required this.watched,
     required this.isCompact,
     this.isLight = false,
+    this.hasBar = true,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class Thumbnail extends StatelessWidget {
 
   /// Мелкая обложка: в боевом режиме каждый килобайт на счету.
   final bool isLight;
+
+  /// Полоска просмотренного. В баннере она своя, во всю его ширину.
+  final bool hasBar;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +65,9 @@ class Thumbnail extends StatelessWidget {
             ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: playing != null
+            child: !hasBar
+                ? null
+                : playing != null
                 ? PlayingBar(playback: Scope.of(context).playback)
                 : (watched == null ? null : WatchedBar(part: watched!.fraction)),
           ),

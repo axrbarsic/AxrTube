@@ -26,12 +26,17 @@ class CombatBanner extends StatelessWidget {
   final Watched? watched;
   final Widget menu;
 
-  static const _corner = 14.0, _edge = 8.0;
+  static const _corner = 14.0, _edge = 8.0, _bar = 5.0;
 
   @override
   Widget build(BuildContext context) {
     final services = Scope.of(context), look = Look.of(context), library = services.library;
     final part = library.progress(video.id), isPlaying = playing != null;
+    final border = isPlaying
+        ? 2.5
+        : part == 1
+        ? 1.5
+        : 0.0;
     final width = (MediaQuery.sizeOf(context).width * 0.36).clamp(108.0, 168.0);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -44,9 +49,9 @@ class CombatBanner extends StatelessWidget {
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_corner),
         border: isPlaying
-            ? Border.all(color: look.accent, width: 2.5)
+            ? Border.all(color: look.accent, width: border)
             : part == 1
-            ? Border.all(color: Look.cached, width: 1.5)
+            ? Border.all(color: Look.cached, width: border)
             : null,
       ),
       child: Stack(
@@ -61,31 +66,45 @@ class CombatBanner extends StatelessWidget {
                   child: SizedBox(
                     width: width,
                     height: width * 9 / 16,
-                    child: Thumbnail(video: video, playing: playing, watched: watched, isCompact: true, isLight: true),
+                    child: Thumbnail(
+                      video: video,
+                      playing: playing,
+                      watched: watched,
+                      isCompact: true,
+                      isLight: true,
+                      hasBar: false,
+                    ),
                   ),
                 ),
                 Expanded(child: _about(context, services, look, part)),
               ],
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: LivePart(
-              library: library,
-              videoId: video.id,
-              builder: (_, part) =>
-                  part != null && part > 0 && part < 1 ? SavingBar(part: part) : const SizedBox.shrink(),
-            ),
-          ),
+          // Обводка идёт поверх всего: полосы стоят внутри неё.
+          Positioned(left: border, right: border, bottom: border, child: _bars(services, look)),
         ],
       ),
     );
   }
 
+  /// Закачка и просмотренное, от края до края баннера.
+  Widget _bars(Services services, Look look) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      LivePart(
+        library: services.library,
+        videoId: video.id,
+        builder: (_, part) => part != null && part > 0 && part < 1 ? SavingBar(part: part) : const SizedBox.shrink(),
+      ),
+      if (playing != null)
+        PlayingBar(playback: services.playback, track: look.track, height: _bar)
+      else if (watched case final watched?)
+        WatchedBar(part: watched.fraction, track: look.track, height: _bar),
+    ],
+  );
+
   Widget _about(BuildContext context, Services services, Look look, double? part) {
-    final isNew = watched == null && services.news.isNew(video.id), details = Wording.details(video);
+    final isNew = watched == null && services.news.isNew(video.id), details = _short(Wording.details(video));
     final title = TextStyle(
       fontSize: 16,
       height: 1.2,
@@ -144,6 +163,9 @@ class CombatBanner extends StatelessWidget {
       ),
     );
   }
+
+  /// Рядом с обложкой места мало: без сокращения обрывалась бы дата.
+  static String _short(String details) => details.replaceFirst(RegExp('просмотр(ов|а)?'), 'просм.');
 
   /// Имя канала, а за ним одно важное: скачано ли, новое ли, сколько просмотрено.
   Widget _channel(BuildContext context, Services services, Look look, double? part, bool isNew, BoxConstraints area) =>
