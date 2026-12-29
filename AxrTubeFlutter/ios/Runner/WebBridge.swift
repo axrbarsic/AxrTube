@@ -39,7 +39,7 @@ private final class WebPlace: NSObject, @preconcurrency FlutterPlatformView {
     init(_ channel: FlutterMethodChannel, _ about: Words) {
         self.channel = channel
         super.init()
-        window = WebWindow(url: about.text("url") ?? "", style: about.text("style") ?? "", resumes: about.isOn("resumes")) { [weak self] in
+        window = WebWindow(url: about.text("url") ?? "", style: about.text("style") ?? "", resumes: about.isOn("resumes"), watcher: about.text("watcher") ?? "") { [weak self] in
             self?.say($0, $1)
         }
         channel.setMethodCallHandler { [weak self] call, result in

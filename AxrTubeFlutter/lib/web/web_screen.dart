@@ -9,8 +9,10 @@ import '../look/glass.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../torrents/film_shop.dart';
+import '../tv/tv_link.dart';
 import 'web_address.dart';
 import 'web_bars.dart';
+import 'web_cast.dart';
 import 'web_memory.dart';
 import 'web_pane.dart';
 import 'web_start.dart';
@@ -18,7 +20,7 @@ import 'web_start.dart';
 /// На Mac браузер есть и так.
 bool get hasBrowser => const {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform);
 
-enum _Menu { style, forget }
+enum _Menu { style, full, forget }
 
 /// Встроенный браузер: любой сайт в цветах приложения, а раздачи с него сразу уходят в плеер.
 class WebScreen extends StatefulWidget {
@@ -39,6 +41,8 @@ class _WebScreenState extends State<WebScreen> {
     ..onTorrent = _take
     ..onNote = _services.toasts.show
     ..addListener(_changed);
+  late final _cast = WebCast(_services, _pane, _memory);
+  String _page = '';
   bool _isStart = true, _isResting = false;
 
   @override
@@ -66,6 +70,8 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   void _changed() {
+    if (_page != _pane.url) _cast.leave();
+    _page = _pane.url;
     if (!_pane.isLoading && _pane.trouble == null && _pane.url.startsWith('http')) {
       _memory.last = (url: _pane.url, title: _pane.title.isEmpty ? WebAddress.site(_pane.url) : _pane.title);
     }
@@ -92,6 +98,7 @@ class _WebScreenState extends State<WebScreen> {
   }
 
   void _back() {
+    if (_pane.isFull) return _pane.shrink();
     if (!_isStart && _pane.canBack) return _pane.back();
     if (!_isStart) return _show(isStart: true);
     Navigator.of(context).pop();
@@ -103,6 +110,7 @@ class _WebScreenState extends State<WebScreen> {
       title: 'Браузер',
       choices: [
         (_memory.asSite ? 'Сайты в цветах AxrTube' : 'Сайты в их собственных цветах', _Menu.style),
+        (_memory.fullOnTv ? 'Полный экран оставлять на телефоне' : 'Полный экран отправлять на телевизор', _Menu.full),
         ('Выйти со всех сайтов', _Menu.forget),
       ],
     );
@@ -110,6 +118,10 @@ class _WebScreenState extends State<WebScreen> {
     if (choice == _Menu.style) {
       _memory.asSite = !_memory.asSite;
       return unawaited(_pane.restyle(_styleFor(Look.of(context))));
+    }
+    if (choice == _Menu.full) {
+      _memory.fullOnTv = !_memory.fullOnTv;
+      return;
     }
     final isSure = await askBelow(
       context,
@@ -126,6 +138,7 @@ class _WebScreenState extends State<WebScreen> {
 
   @override
   void dispose() {
+    _cast.dispose();
     _pane
       ..removeListener(_changed)
       ..dispose();
@@ -150,7 +163,7 @@ class _WebScreenState extends State<WebScreen> {
             bottom: keyboard > 0 ? keyboard : TabBarHeight.of(context),
           ),
           child: ListenableBuilder(
-            listenable: Listenable.merge([_pane, _memory, _shop]),
+            listenable: Listenable.merge([_pane, _memory, _shop, _cast, _services.tvSigns]),
             builder: (context, _) => Column(
               children: [
                 WebAddressBar(
@@ -177,6 +190,7 @@ class _WebScreenState extends State<WebScreen> {
                     pane: _pane,
                     isStart: _isStart,
                     isMarked: _memory.isMarked(_pane.url),
+                    onTv: _cast.canSend ? _cast.press : null,
                     onHome: () => _show(isStart: true),
                     onMark: () =>
                         _memory.isMarked(_pane.url) ? _memory.unmark(_pane.url) : _memory.mark(_pane.url, _pane.title),

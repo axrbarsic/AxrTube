@@ -324,11 +324,7 @@ void main() {
     await tester.tap(find.text('AXR'));
     await tester.pumpAndSettle();
     await shoot(tester, 'axr');
-    await tester.tap(find.text('RSS-ленты'));
-    await tester.pumpAndSettle();
-    expect(find.text('Добавить канал'), findsOneWidget);
-    services.pages.back();
-    await tester.pumpAndSettle();
+    expect(find.text('RSS-ленты'), findsNothing);
     expect(find.text('Телевизор'), findsNothing);
     expect(find.text('Яркие эффекты'), findsNothing);
     await tester.tap(find.text('Настройки AXR'));

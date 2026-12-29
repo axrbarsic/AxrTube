@@ -31,6 +31,8 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
         ),
     )
     private val torrents = WebTorrent(web, ::say)
+    private val films = WebFilms(web, ::say)
+    private val full = WebFull(activity, ::say)
     private var isClosed = false
     private var isGone = false
 
@@ -59,8 +61,9 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
         web.setBackgroundColor(if (isDark) DARK else Color.WHITE)
         if (about["style"] == "matrix") web.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply { colorFilter = green })
         web.webViewClient = WebPages(::say, torrents::isOurs)
-        web.webChromeClient = WebDoors(::say, torrents::isOurs)
+        web.webChromeClient = WebDoors(::say, torrents::isOurs, full)
         web.setDownloadListener { url, agent, disposition, type, _ -> torrents.fetch(url, agent, disposition, type) }
+        films.settle(about["watcher"] as? String ?: "")
         channel.setMethodCallHandler(this)
         val kept = WebWindows.kept
         if (about["resumes"] != true || kept == null || web.restoreState(kept) == null) web.loadUrl(about["url"] as String)
@@ -75,6 +78,13 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
             "forward" -> web.goForward()
             "reload" -> web.reload()
             "stop" -> web.stopLoading()
+            "ask" -> films.tell("tell")
+            // Видео ушло на телевизор: здесь оно закрывает полный экран и замолкает.
+            "calm" -> {
+                full.hide()
+                films.tell("calm")
+            }
+            "shrink" -> full.hide()
             "keep" -> keep()
             // Пока страницу не видно, она не играет и не считает.
             "rest" -> if (call.arguments == true) web.onPause() else web.onResume()
@@ -96,6 +106,7 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
     override fun dispose() {
         if (isClosed) return
         if (!isGone) keep()
+        full.hide()
         isClosed = true
         channel.setMethodCallHandler(null)
         torrents.close()

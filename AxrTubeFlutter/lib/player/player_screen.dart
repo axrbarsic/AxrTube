@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../app/services.dart';
 import '../cinema/cinema_details.dart';
 import '../cinema/cinema_file.dart';
+import '../cinema/web_film.dart';
 import '../look/look.dart';
 import '../transcript/captions_model.dart';
 import '../transcript/spoken_view.dart';
@@ -223,7 +224,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     playback: _playback,
                     pulse: _services.pulse,
                     films: _services.films,
-                    takesItself: _services.tvTakes(_playback.current!.id),
+                    takesItself: _services.tvTakes(_playback.current!.id) || isWebFilm(_playback.current!.id),
                   )
                 else
                   WatchDetails(

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
+import '../cinema/web_film.dart';
 import '../neighbours/beacon.dart';
 import '../torrents/film_pulse.dart';
 import '../torrents/rqbit.dart';
@@ -35,7 +36,7 @@ extension IphoneFilms on Services {
     Address? home() => neighbours?.tvAddress;
     // Файл из раздачи телевизор берёт сам. Отсюда он читает, только если фильм уже весь здесь и дорога домашняя.
     tvTakes = (id) => cinema.isStream(id) && !(_isWhole(id) && home() != null);
-    mayLend = (id) => tvTakes(id) || home() != null || _isWhole(id);
+    mayLend = (id) => isWebFilm(id) || tvTakes(id) || home() != null || _isWhole(id);
     var isGuest = false;
     FilmLend(
       this,

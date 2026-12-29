@@ -41,7 +41,7 @@ class CinemaDetails extends StatelessWidget {
             state.receiver == null
                 ? 'Фильм'
                 : takesItself
-                ? state.receiver!.says ?? 'Телевизор качает и показывает фильм сам, этот телефон — пульт'
+                ? state.receiver!.says ?? 'Телевизор берёт видео сам, этот телефон — пульт'
                 : 'Телевизор читает фильм отсюда. Экран можно погасить.',
             style: TextStyle(fontSize: 14, color: look.secondary),
           ),

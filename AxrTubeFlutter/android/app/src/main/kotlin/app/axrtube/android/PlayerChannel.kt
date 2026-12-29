@@ -16,6 +16,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import app.axrtube.android.film.FilmTracks
+import app.axrtube.android.film.SiteFilm
 import app.axrtube.android.streams.StreamFill
 import io.flutter.embedding.engine.renderer.FlutterRenderer
 import io.flutter.plugin.common.EventChannel
@@ -69,7 +70,10 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
                     Traffic.restart()
                     StreamStats.restart()
                 }
-                player.setMediaItem(item(call, address), (call.argument<Number>("start") ?: 0).toLong())
+                val start = (call.argument<Number>("start") ?: 0).toLong()
+                // Чужой эфир начинается с того, что идёт сейчас, а не с самого старого куска.
+                val isAir = call.argument<Any>("headers") != null && call.argument<Boolean>("live") == true
+                player.setMediaItem(item(call, address), if (isAir) C.TIME_UNSET else start)
                 player.prepare()
                 player.play()
             }
@@ -98,6 +102,7 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
             putString(YouTubeData.MIME, call.argument("mime"))
             putString(YouTubeData.SOUND, call.argument("sound"))
             putBoolean(YouTubeData.KEEP, call.argument("keep") ?: false)
+            call.argument<Map<String, String>>("headers")?.let { putBundle(SiteFilm.HEADERS, SiteFilm.pack(it)) }
             putBoolean(YouTubeData.OFFLINE, call.argument("offline") ?: false)
         }
         return MediaItem.Builder()

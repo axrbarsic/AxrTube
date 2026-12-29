@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../look/look.dart';
 import '../look/press.dart';
+import '../look/touch.dart';
+import '../tv/axr_mark.dart';
 import 'web_address.dart';
 import 'web_pane.dart';
 
@@ -125,7 +127,7 @@ class _WebAddressBarState extends State<WebAddressBar> {
   }
 }
 
-/// Нижняя строка: назад, вперёд, начальная страница, закладка.
+/// Нижняя строка: назад, вперёд, начальная страница, закладка. На странице играет видео — ещё и на телевизор.
 class WebTools extends StatelessWidget {
   const WebTools({
     required this.pane,
@@ -133,6 +135,7 @@ class WebTools extends StatelessWidget {
     required this.isMarked,
     required this.onHome,
     required this.onMark,
+    this.onTv,
     super.key,
   });
 
@@ -141,6 +144,7 @@ class WebTools extends StatelessWidget {
   final WebPane pane;
   final bool isStart, isMarked;
   final VoidCallback onHome, onMark;
+  final VoidCallback? onTv;
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +171,17 @@ class WebTools extends StatelessWidget {
         children: [
           tool(Icons.arrow_back, 'Страница назад', !isStart && pane.canBack ? pane.back : null),
           tool(Icons.arrow_forward, 'Страница вперёд', !isStart && pane.canForward ? pane.forward : null),
+          if (!isStart && onTv != null)
+            Press(
+              label: 'Видео на телевизор',
+              squeezes: false,
+              touch: Touch.act,
+              onTap: onTv,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(child: AxrMark(color: look.primary, isOn: true, height: 25)),
+              ),
+            ),
           tool(Icons.home_outlined, 'Закладки', isStart ? null : onHome),
           tool(
             isMarked ? Icons.star : Icons.star_border,

@@ -204,7 +204,9 @@ class SystemPlayer implements Player {
         'agent': source.agent,
         'keep': source.canKeep,
         'offline': source.isKept,
-        'mime': source.isHls ? 'application/x-mpegURL' : null,
+        'mime': source.isHls ? 'application/x-mpegURL' : source.mime,
+        'headers': source.headers,
+        'live': source.info.isLive,
         'title': source.info.title,
         'artist': source.info.channel,
         'artwork': hasCover && !isCinema(source.info.videoId)

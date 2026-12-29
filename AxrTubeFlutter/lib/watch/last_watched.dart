@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../cinema/cinema_file.dart';
+import '../cinema/web_film.dart';
 import '../core/saved_map.dart';
 import '../feed/video.dart';
 import '../feed/watched.dart';
@@ -48,7 +49,14 @@ class LastWatched extends ChangeNotifier {
       _isOffered = false;
       notifyListeners();
     }
-    if (_playback.isShort || _playback.isOpening || state.videoId != video.id || video.title.isEmpty) return;
+    // Адрес видео с сайта к следующему запуску устареет.
+    if (isWebFilm(video.id) ||
+        _playback.isShort ||
+        _playback.isOpening ||
+        state.videoId != video.id ||
+        video.title.isEmpty) {
+      return;
+    }
     if (_playback.source?.info.isLive ?? video.isLive) return;
     final at = state.position, wasPlaying = _wasPlaying, isNew = _id != video.id;
     _wasPlaying = state.isPlaying;

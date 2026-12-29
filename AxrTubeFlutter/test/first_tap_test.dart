@@ -43,7 +43,6 @@ final _phone = <String, Way>{
     openTranscript(bench.tester.element(find.byType(VideoCard).first), const Video(id: 'video000001', title: 'Ролик'));
     await bench.rest(6);
   },
-  'RSS-ленты': (bench) async => bench.services.pages.open(const RssScreen()),
   'Настройки AXR': (bench) async => bench.services.pages.open(const AxrSettingsScreen()),
   'Хранилище': (bench) async => bench.services.pages.open(const StorageScreen()),
   'Спонсоры': (bench) async => bench.services.pages.open(const SponsorScreen()),

@@ -151,6 +151,7 @@ class Services {
           if (tv.isOn && !mayLend(id)) await tv.disconnect(stops: false);
           if (!tv.isOn || !tvTakes(id)) await films?.ready(id);
           await tvFilms?.ready(id);
+          if (!tv.isOn) await cinema.look(id, client);
         }
         return tv.isOn
             ? tv.sourceOf(id)

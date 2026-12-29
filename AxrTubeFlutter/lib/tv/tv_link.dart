@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
+import '../cinema/web_film.dart';
 import 'air.dart';
 import 'tv_air.dart';
 
@@ -79,6 +80,7 @@ extension TvLink on Services {
       }
       ..hand = (memory['hand'] ??= _newHand()) as String
       ..lendFilm = cinema.lend
+      ..webTicket = cinema.webTicket
       ..onTaken = () {
         cinema.leaveLending();
         unawaited(playback.close());
@@ -97,6 +99,10 @@ extension TvLink on Services {
   Future<void> turnTv({bool picksUp = false}) async {
     if (tv.isOn) {
       await tv.disconnect();
+      if (isWebFilm(playback.current?.id)) {
+        toasts.show('Дальше смотрите на странице сайта');
+        return playback.close();
+      }
     } else {
       if (playback.current case final film? when isCinema(film.id) && !mayLend(film.id)) {
         return toasts.show(

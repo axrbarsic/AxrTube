@@ -5,6 +5,7 @@ import WebKit
 public final class WebWindow: NSObject {
     public let page: WKWebView
     let gift: WebGift
+    private let films: WebFilms
     let say: (String, Any?) -> Void
     private var sights: [NSKeyValueObservation] = []
     private var isGone = false
@@ -12,10 +13,12 @@ public final class WebWindow: NSObject {
     /// Где остановились: страница и путь назад. Живёт, пока живо приложение.
     static var kept: Any?
 
-    public init(url: String, style: String, resumes: Bool, say: @escaping (String, Any?) -> Void) {
+    public init(url: String, style: String, resumes: Bool, watcher: String = "", say: @escaping (String, Any?) -> Void) {
         let paint = WebPaint(rawValue: style) ?? .site, about = WKWebViewConfiguration()
         self.say = say
         gift = WebGift(say)
+        films = WebFilms(say)
+        films.settle(in: about.userContentController, watcher: watcher)
         about.websiteDataStore = .default()
         about.preferences.javaScriptCanOpenWindowsAutomatically = false
         // Реклама со звуком не перебьёт ролик: играет только то, что нажали.
@@ -60,6 +63,9 @@ public final class WebWindow: NSObject {
         case "forward": page.goForward()
         case "reload": page.reload()
         case "stop": page.stopLoading()
+        case "ask": tellFilms("tell")
+        case "calm": calm()
+        case "shrink": page.closeAllMediaPresentations()
         case "keep": keep()
         // Пока страницу не видно, она не играет.
         case "rest": page.setAllMediaPlaybackSuspended(about as? Bool ?? false)
@@ -74,6 +80,7 @@ public final class WebWindow: NSObject {
         keep()
         sights = []
         page.stopLoading()
+        films.leave(page.configuration.userContentController)
         (page.navigationDelegate, page.uiDelegate) = (nil, nil)
     }
 

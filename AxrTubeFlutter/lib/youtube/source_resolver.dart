@@ -15,6 +15,8 @@ class PlayableSource {
     required this.isHls,
     this.sound,
     this.isKept = false,
+    this.mime,
+    this.headers,
   });
 
   final PlayerInfo info;
@@ -23,6 +25,10 @@ class PlayableSource {
   /// Адрес подписан для конкретного клиента, чужой User-Agent YouTube отклоняет.
   final String agent;
   final bool isHls;
+
+  /// Вид видео с чужого сайта и слова, с которыми сайт его отдаёт.
+  final String? mime;
+  final Map<String, String>? headers;
 
   /// Звук отдельным файлом: так лежит скачанное видео.
   final Uri? sound;

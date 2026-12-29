@@ -2,6 +2,7 @@ package app.axrtube.android.web
 
 import android.net.Uri
 import android.os.Message
+import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -11,7 +12,12 @@ import android.webkit.WebViewClient
  * Новые окна. Ссылка, на которую человек нажал сам, открывается здесь же; окно, которое сайт
  * подсунул вместо неё, не открывается: обычно это реклама.
  */
-class WebDoors(private val say: (String, Any?) -> Unit, private val isOurs: (String) -> Boolean) : WebChromeClient() {
+class WebDoors(private val say: (String, Any?) -> Unit, private val isOurs: (String) -> Boolean, private val full: WebFull) :
+    WebChromeClient() {
+    override fun onShowCustomView(view: View, callback: CustomViewCallback) = full.show(view, callback)
+
+    override fun onHideCustomView() = full.hide()
+
     override fun onProgressChanged(view: WebView, progress: Int) = say("progress", progress)
 
     override fun onReceivedTitle(view: WebView, title: String?) = say("title", title)

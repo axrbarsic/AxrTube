@@ -6,7 +6,6 @@ import '../home/chrome.dart';
 import '../home/tab_scroll.dart';
 import '../look/look.dart';
 import '../parcels/parcels_screen.dart';
-import '../rss/rss_screen.dart';
 import '../settings/storage_screen.dart';
 import '../storage/room_card.dart';
 import '../torrents/films_screen.dart';
@@ -60,7 +59,7 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
               AxrTile(
                 icon: Icons.language,
                 title: 'Браузер',
-                note: 'Трекеры и любые сайты',
+                note: 'Любое видео — на телевизор',
                 onTap: () => _open(const WebScreen()),
               ),
             if (_services.parcels != null)
@@ -70,12 +69,6 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
                 note: 'iPhone, Android и Mac',
                 onTap: () => _open(const ParcelsScreen()),
               ),
-            AxrTile(
-              icon: Icons.rss_feed,
-              title: 'RSS-ленты',
-              note: 'Каналы без аккаунта',
-              onTap: () => _open(const RssScreen()),
-            ),
             AxrTile(
               icon: Icons.tune,
               title: 'Настройки AXR',

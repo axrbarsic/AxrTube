@@ -52,6 +52,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   /// Открывает телевизору файл с этого телефона и говорит, где его взять.
   Future<Map<String, Object?>> Function(String id, TellTv ask)? lendFilm;
 
+  /// Записка о видео с сайта: файл с телефона для него не нужен.
+  Future<Map<String, Object?>?> Function(String id)? webTicket;
+
   /// Имя этого телефона для телевизора: случайное, живёт, пока стоит приложение.
   String hand = '';
 
@@ -225,7 +228,8 @@ class TvPlayer extends ChangeNotifier implements Player {
   }
 
   Future<void> _send(String videoId, Duration start) async {
-    final tell = _tell, film = isCinema(videoId) && tell != null ? await lendFilm?.call(videoId, tell) : null;
+    final tell = _tell, web = await webTicket?.call(videoId);
+    final film = web ?? (isCinema(videoId) && tell != null ? await lendFilm?.call(videoId, tell) : null);
     final video = current();
     if (film != null && video?.id != videoId) return;
     return _order({

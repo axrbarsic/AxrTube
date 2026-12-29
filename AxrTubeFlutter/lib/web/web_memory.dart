@@ -10,7 +10,7 @@ typedef WebMark = ({String url, String title});
 class WebMemory extends ChangeNotifier {
   WebMemory(this._memory);
 
-  static const _marks = 'web.marks', _last = 'web.last', _own = 'web.asSite';
+  static const _marks = 'web.marks', _last = 'web.last', _own = 'web.asSite', _full = 'web.fullOnPhone';
 
   /// Для начала: архив, где фильмы лежат свободно и у каждого есть торрент.
   static const _first = [(url: 'https://archive.org/details/feature_films', title: 'Internet Archive: фильмы')];
@@ -50,6 +50,13 @@ class WebMemory extends ChangeNotifier {
   set last(WebMark? value) {
     if (value == last) return;
     _memory[_last] = value == null ? null : {'url': value.url, 'title': value.title};
+    notifyListeners();
+  }
+
+  /// Видео, раскрытое на весь экран, сразу уходит на телевизор, если тот рядом.
+  bool get fullOnTv => _memory[_full] != true;
+  set fullOnTv(bool value) {
+    _memory[_full] = value ? null : true;
     notifyListeners();
   }
 

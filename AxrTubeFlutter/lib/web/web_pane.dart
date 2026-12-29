@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/json.dart';
 import '../journal/journal.dart';
+import 'film_watcher.dart';
 import 'web_view.dart';
 
 /// Окно со страницей: что в нём сейчас и чего от него можно попросить.
@@ -15,6 +16,9 @@ class WebPane extends ChangeNotifier {
 
   /// Сайт дал раздачу: ссылка magnet или содержимое файла .torrent.
   void Function(Object torrent)? onTorrent;
+
+  /// Страница рассказала о видео.
+  void Function(Object? said)? onFilm;
 
   /// Сказать человеку.
   void Function(String text)? onNote;
@@ -26,13 +30,16 @@ class WebPane extends ChangeNotifier {
   /// Почему страница не открылась.
   String? trouble;
 
+  /// Видео раскрыто на весь экран (Android).
+  bool isFull = false;
+
   /// Окно построено; новый номер означает новое окно.
   int? turn;
   String style = 'site';
   bool _resumes = false, _isAlive = true;
   MethodChannel? _channel;
 
-  Map<String, Object?> get about => {'url': url, 'style': style, 'resumes': _resumes};
+  Map<String, Object?> get about => {'url': url, 'style': style, 'resumes': _resumes, 'watcher': filmWatcher};
 
   /// Само окно системы.
   Widget window() => WebView(key: ValueKey(turn), pane: this);
@@ -63,7 +70,14 @@ class WebPane extends ChangeNotifier {
   void back() => _tell('back');
   void forward() => _tell('forward');
   void reload() => trouble == null ? _tell('reload') : go(url);
+  void shrink() => _tell('shrink');
   void stop() => _tell('stop');
+
+  /// Пусть страница скажет, что играет и на каком месте.
+  void ask() => _tell('ask');
+
+  /// Видео ушло на телевизор: здесь оно замолкает и выходит из полного экрана.
+  void calm() => _tell('calm');
   void rest({required bool isNeeded}) => _tell('rest', isNeeded);
 
   /// Другой вид сайтов: окно строится заново на том же месте.
@@ -117,6 +131,10 @@ class WebPane extends ChangeNotifier {
         turn = turn! + 1;
       case 'torrent':
         return onTorrent?.call(call.arguments as Object);
+      case 'film':
+        return onFilm?.call(call.arguments);
+      case 'full':
+        isFull = about.isTrue;
       case 'fetching':
         return onNote?.call('Беру файл раздачи…');
       case 'popup':

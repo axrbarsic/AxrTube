@@ -81,7 +81,11 @@ dependencies {
     val media3 = "1.10.2"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    // Видео с чужих сайтов бывает и таким.
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    // Скрипт, который видит видео внутри вложенных плееров.
+    implementation("androidx.webkit:webkit:1.14.0")
     // Звук DTS и TrueHD: сами телефоны и телевизоры его чаще всего не умеют. Лицензия GPL-3.0, как и у нас.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     // Торренты, лицензия MIT. Нужны только телефону, а телефоны все на arm64.
