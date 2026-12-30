@@ -8,8 +8,9 @@ final class WebBridge {
     init(_ registrar: any FlutterPluginRegistrar) {
         registrar.register(WebFactory(registrar.messenger()), withId: "axrtube/web")
         FlutterMethodChannel(name: "axrtube/web", binaryMessenger: registrar.messenger()).setMethodCallHandler { call, result in
-            guard call.method == "forget" else { return result(FlutterMethodNotImplemented) }
+            guard ["forget", "shield"].contains(call.method) else { return result(FlutterMethodNotImplemented) }
             Task { @MainActor in
+                if call.method == "shield" { return result(await WebShield.shared.prepare(folder: call.arguments as? String ?? "")) }
                 await WebWindow.forget()
                 result(nil)
             }
@@ -39,7 +40,8 @@ private final class WebPlace: NSObject, @preconcurrency FlutterPlatformView {
     init(_ channel: FlutterMethodChannel, _ about: Words) {
         self.channel = channel
         super.init()
-        window = WebWindow(url: about.text("url") ?? "", style: about.text("style") ?? "", resumes: about.isOn("resumes"), watcher: about.text("watcher") ?? "") { [weak self] in
+        window = WebWindow(url: about.text("url") ?? "", style: about.text("style") ?? "", resumes: about.isOn("resumes"), watcher: about.text("watcher") ?? "",
+                           guard: about.text("guard") ?? "", shield: ["on": about.map("shield").isOn("on"), "open": about.map("shield").texts("open")]) { [weak self] in
             self?.say($0, $1)
         }
         channel.setMethodCallHandler { [weak self] call, result in

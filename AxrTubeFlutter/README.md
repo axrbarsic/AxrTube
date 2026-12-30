@@ -27,6 +27,9 @@
   пакета `../AxrTube`, фильмы — [VLCKit](https://code.videolan.org/videolan/VLCKit) (LGPL-2.1) в пакете `macos/FilmStage`,
   торренты качает [rqbit](https://github.com/ikatson/rqbit) (Apache-2.0). `apple` — код, общий для iPhone и Mac.
   Собирает и ставит `../Tools/mac_build.sh install`.
+- `native/shield` — блокировка рекламы в браузере: движок [adblock-rust](https://github.com/brave/adblock-rust) из Brave
+  (MPL-2.0), списки и заплатки из [adblock-resources](https://github.com/brave/adblock-resources) приложение берёт само.
+  Собирает `Tools/shield_engine.sh`; перед сборкой Android его надо запустить один раз.
 - `lib/iphone`, `ios/FilmStage`, `ios/TorrentEngine` — фильмы и торренты на iPhone: тот же rqbit, собранный библиотекой, и
   MobileVLCKit (LGPL-2.1). Перед первой сборкой для iPhone оба готовит `../Tools/ios_engines.sh`, нужен Rust.
   Просмотр без закачки добавляет в rqbit правка `ios/TorrentEngine/rqbit.patch`: её применяет тот же скрипт.

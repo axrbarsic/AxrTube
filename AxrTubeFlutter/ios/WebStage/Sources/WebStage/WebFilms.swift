@@ -8,10 +8,10 @@ final class WebFilms: NSObject, WKScriptMessageHandler {
 
     init(_ say: @escaping (String, Any?) -> Void) { self.say = say }
 
-    func settle(in hands: WKUserContentController, watcher: String) {
+    func settle(in hands: WKUserContentController, watcher: String, wear: (WKUserScript) -> Void) {
         guard !watcher.isEmpty else { return }
         // Спросить плеер, откуда он берёт видео, можно только из мира самой страницы.
-        hands.addUserScript(WKUserScript(source: watcher, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        wear(WKUserScript(source: watcher, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         hands.add(self, contentWorld: .page, name: Self.road)
     }
 

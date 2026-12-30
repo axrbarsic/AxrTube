@@ -7,7 +7,9 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v14)],
     products: [.library(name: "WebStage", targets: ["WebStage"])],
     targets: [
-        .target(name: "WebStage", swiftSettings: [.swiftLanguageMode(.v5)]),
+        // Движок блокировки рекламы собирает `Tools/shield_engine.sh`, в репозитории его нет.
+        .binaryTarget(name: "AxrShield", path: "Vendor/AxrShield.xcframework"),
+        .target(name: "WebStage", dependencies: ["AxrShield"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "WebStageTests", dependencies: ["WebStage"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

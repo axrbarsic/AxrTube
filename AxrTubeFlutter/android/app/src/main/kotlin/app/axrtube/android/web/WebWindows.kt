@@ -23,6 +23,7 @@ class WebWindows(private val activity: Activity, private val messenger: BinaryMe
         WebWindow(activity, MethodChannel(messenger, "axrtube/web/$viewId"), args as Map<*, *>)
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "shield") return WebShield.prepare(call.arguments as String, result::success)
         if (call.method != "forget") return result.notImplemented()
         kept = null
         WebStorage.getInstance().deleteAllData()

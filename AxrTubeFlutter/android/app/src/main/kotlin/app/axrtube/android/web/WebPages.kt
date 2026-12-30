@@ -10,14 +10,26 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 /** Переходы по страницам. Ссылка на раздачу дальше экрана не уходит, чужие приложения сайт не открывает. */
-class WebPages(private val say: (String, Any?) -> Unit, private val isOurs: (String) -> Boolean) : WebViewClient() {
+class WebPages(
+    private val say: (String, Any?) -> Unit,
+    private val isOurs: (String) -> Boolean,
+    private val shield: ShieldPage,
+) : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url.toString()
         if (isOurs(url)) return true
+        // Страница уводит на рекламу сама, без нажатия.
+        if (request.isForMainFrame && !request.hasGesture() && !request.isRedirect && WebShield.isTrap(url, view.url)) {
+            say("popup", null)
+            return true
+        }
         return !isPage(url)
     }
 
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = shield.answer(request)
+
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        shield.started(url)
         say("started", null)
         tell(view)
     }

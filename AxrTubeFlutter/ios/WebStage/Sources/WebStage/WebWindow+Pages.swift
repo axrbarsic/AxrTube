@@ -12,7 +12,16 @@ extension WebWindow: WKNavigationDelegate {
     public func webView(_ page: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         if isOurs(url) || !WebRules.isPage(url) { return .cancel }
-        guard action.shouldPerformDownload else { return .allow }
+        guard action.shouldPerformDownload else {
+            let isMain = action.targetFrame?.isMainFrame ?? false
+            // Страница уводит на рекламу сама, без нажатия.
+            if isMain, action.navigationType == .other, action.sourceFrame.isMainFrame, WebShield.shared.isTrap(url, page: page.url) {
+                say("popup", nil)
+                return .cancel
+            }
+            if action.targetFrame != nil { shield.meet(url, isMain: isMain, page: page.url) }
+            return .allow
+        }
         return mayTake(url: url, name: nil, type: nil) ? .download : .cancel
     }
 

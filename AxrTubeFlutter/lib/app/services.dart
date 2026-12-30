@@ -61,6 +61,8 @@ import '../torrents/phone_torrents.dart';
 import '../torrents/torrents.dart';
 import '../tv/start_tv_films.dart';
 import '../tv/tv_films.dart';
+import '../web/start_shield.dart';
+import '../web/web_shield.dart';
 import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
@@ -240,7 +242,9 @@ class Services {
     if (services.isTv) return services..startTvFilms(folder);
     if (Platform.isAndroid) services.openShop(PhoneTorrents(services.settings));
     if (Platform.isIOS) services.startIphoneFilms(folder);
-    services.startParcels();
+    services
+      ..startShield(folder)
+      ..startParcels();
     services.fresh.watch();
     unawaited(services.saves.sync());
     unawaited(services.newsCheck.run());
@@ -293,6 +297,9 @@ class Services {
 
   /// Фильмы из файлов и торрентов.
   FilmShop? films;
+
+  /// Блокировка рекламы в браузере.
+  WebShield? shield;
   Parcels? parcels;
 
   /// Что происходит с фильмом из раздачи.

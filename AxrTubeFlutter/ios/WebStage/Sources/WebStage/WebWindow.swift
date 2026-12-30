@@ -6,6 +6,7 @@ public final class WebWindow: NSObject {
     public let page: WKWebView
     let gift: WebGift
     private let films: WebFilms
+    let shield: ShieldPage
     let say: (String, Any?) -> Void
     private var sights: [NSKeyValueObservation] = []
     private var isGone = false
@@ -13,17 +14,21 @@ public final class WebWindow: NSObject {
     /// Где остановились: страница и путь назад. Живёт, пока живо приложение.
     static var kept: Any?
 
-    public init(url: String, style: String, resumes: Bool, watcher: String = "", say: @escaping (String, Any?) -> Void) {
+    public init(url: String, style: String, resumes: Bool, watcher: String = "", guard: String = "",
+                shield choice: [String: Any] = [:], say: @escaping (String, Any?) -> Void) {
         let paint = WebPaint(rawValue: style) ?? .site, about = WKWebViewConfiguration()
         self.say = say
         gift = WebGift(say)
         films = WebFilms(say)
-        films.settle(in: about.userContentController, watcher: watcher)
+        shield = ShieldPage(about.userContentController)
+        films.settle(in: about.userContentController, watcher: watcher, wear: shield.wear)
         about.websiteDataStore = .default()
         about.preferences.javaScriptCanOpenWindowsAutomatically = false
         // Реклама со звуком не перебьёт ролик: играет только то, что нажали.
         about.mediaTypesRequiringUserActionForPlayback = .all
-        paint.scripts.forEach(about.userContentController.addUserScript)
+        paint.scripts.forEach(shield.wear)
+        shield.settle(guard: `guard`)
+        if !choice.isEmpty { WebShield.shared.settle(choice) }
         #if os(iOS)
         about.allowsInlineMediaPlayback = true
         // Движок тот же, что у Safari. Без этих слов многие сайты считают его чужим и показывают вид для компьютера или отказ.
@@ -64,6 +69,9 @@ public final class WebWindow: NSObject {
         case "reload": page.reload()
         case "stop": page.stopLoading()
         case "ask": tellFilms("tell")
+        case "shield":
+            WebShield.shared.settle(about as? [String: Any] ?? [:])
+            page.reload()
         case "calm": calm()
         case "pass": page.evaluateJavaScript("postMessage(\(about as? String ?? "0"), '*'); 0")
         case "shrink": page.closeAllMediaPresentations()
@@ -82,6 +90,7 @@ public final class WebWindow: NSObject {
         sights = []
         page.stopLoading()
         films.leave(page.configuration.userContentController)
+        shield.leave()
         (page.navigationDelegate, page.uiDelegate) = (nil, nil)
     }
 

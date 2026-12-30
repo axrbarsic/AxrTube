@@ -33,6 +33,7 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
     private val torrents = WebTorrent(web, ::say)
     private val films = WebFilms(web, ::say)
     private val full = WebFull(activity, ::say)
+    private val shield = ShieldPage(web)
     private var isClosed = false
     private var isGone = false
 
@@ -60,9 +61,12 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
         web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
         web.setBackgroundColor(if (isDark) DARK else Color.WHITE)
         if (about["style"] == "matrix") web.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply { colorFilter = green })
-        web.webViewClient = WebPages(::say, torrents::isOurs)
+        web.webViewClient = WebPages(::say, torrents::isOurs, shield)
         web.webChromeClient = WebDoors(::say, torrents::isOurs, full)
         web.setDownloadListener { url, agent, disposition, type, _ -> torrents.fetch(url, agent, disposition, type) }
+        WebShield.settle(about["shield"])
+        // Защита первой: заплатки и наблюдатель должны встать раньше страницы.
+        shield.settle(about["guard"] as? String ?: "")
         films.settle(about["watcher"] as? String ?: "")
         channel.setMethodCallHandler(this)
         val kept = WebWindows.kept
@@ -78,6 +82,11 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
             "forward" -> web.goForward()
             "reload" -> web.reload()
             "stop" -> web.stopLoading()
+            "shield" -> {
+                WebShield.settle(call.arguments)
+                shield.forget()
+                web.reload()
+            }
             "ask" -> films.tell("tell")
             "pass" -> films.pass(call.arguments as String)
             // Видео ушло на телевизор: здесь оно закрывает полный экран и замолкает.

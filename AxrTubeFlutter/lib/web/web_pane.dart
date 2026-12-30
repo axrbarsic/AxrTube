@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../core/json.dart';
 import '../journal/journal.dart';
 import 'film_watcher.dart';
+import 'page_guard.dart';
 import 'web_view.dart';
 
 /// Окно со страницей: что в нём сейчас и чего от него можно попросить.
@@ -40,7 +41,17 @@ class WebPane extends ChangeNotifier {
   bool _resumes = false, _isAlive = true;
   MethodChannel? _channel;
 
-  Map<String, Object?> get about => {'url': url, 'style': style, 'resumes': _resumes, 'watcher': filmWatcher};
+  /// Что решено о рекламе; окно узнаёт об этом сразу.
+  Map<String, Object?> Function() shield = () => const {'on': true, 'open': <String>[]};
+
+  Map<String, Object?> get about => {
+    'url': url,
+    'style': style,
+    'resumes': _resumes,
+    'watcher': filmWatcher,
+    'guard': pageGuard,
+    'shield': shield(),
+  };
 
   /// Само окно системы.
   Widget window() => WebView(key: ValueKey(turn), pane: this);
@@ -73,6 +84,9 @@ class WebPane extends ChangeNotifier {
   void reload() => trouble == null ? _tell('reload') : go(url);
   void shrink() => _tell('shrink');
   void stop() => _tell('stop');
+
+  /// Защиту от рекламы переключили: страница открывается заново.
+  void reshield() => _tell('shield', shield());
 
   /// Пусть страница скажет, что играет и на каком месте.
   void ask() => _tell('ask');

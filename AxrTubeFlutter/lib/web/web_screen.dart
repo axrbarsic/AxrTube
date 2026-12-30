@@ -7,7 +7,6 @@ import '../app/services.dart';
 import '../look/dialogs.dart';
 import '../look/glass.dart';
 import '../look/look.dart';
-import '../look/press.dart';
 import '../torrents/film_shop.dart';
 import '../tv/tv_link.dart';
 import 'web_address.dart';
@@ -16,11 +15,12 @@ import 'web_cast.dart';
 import 'web_memory.dart';
 import 'web_pane.dart';
 import 'web_start.dart';
+import 'web_trouble.dart';
 
 /// На Mac браузер есть и так.
 bool get hasBrowser => const {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform);
 
-enum _Menu { style, full, forget }
+enum _Menu { site, ads, style, full, forget }
 
 /// Встроенный браузер: любой сайт в цветах приложения, а раздачи с него сразу уходят в плеер.
 class WebScreen extends StatefulWidget {
@@ -42,12 +42,17 @@ class _WebScreenState extends State<WebScreen> {
     ..onNote = _services.toasts.show
     ..addListener(_changed);
   late final _cast = WebCast(_services, _pane, _memory);
+  late final _shield = _services.shield;
   String _page = '';
   bool _isStart = true, _isResting = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_shield case final shield?) {
+      _pane.shield = () => shield.about;
+      unawaited(shield.wake());
+    }
     final look = Look.of(context);
     unawaited(_pane.restyle(_styleFor(look)));
     _rest(isHidden: !TickerMode.valuesOf(context).enabled);
@@ -105,17 +110,31 @@ class _WebScreenState extends State<WebScreen> {
     Navigator.of(context).pop();
   }
 
+  String get _site => WebAddress.site(_pane.url);
+
+  void _turnAds({required bool isAll}) {
+    final shield = _shield!;
+    isAll ? shield.isOn = !shield.isOn : shield.turn(_site, isOpen: !shield.isOpen(_site));
+    unawaited(shield.wake());
+    _pane.reshield();
+  }
+
   Future<void> _menu() async {
     final choice = await askBelow(
       context,
       title: 'Браузер',
       choices: [
+        if (_shield case final shield? when shield.isOn && !_isStart)
+          (shield.isOpen(_site) ? 'Снова блокировать рекламу на $_site' : 'Разрешить рекламу на $_site', _Menu.site),
+        if (_shield case final shield?)
+          (shield.isOn ? 'Выключить блокировку рекламы' : 'Включить блокировку рекламы', _Menu.ads),
         (_memory.asSite ? 'Сайты в цветах AxrTube' : 'Сайты в их собственных цветах', _Menu.style),
         (_memory.fullOnTv ? 'Полный экран оставлять на телефоне' : 'Полный экран отправлять на телевизор', _Menu.full),
         ('Выйти со всех сайтов', _Menu.forget),
       ],
     );
     if (!mounted || choice == null) return;
+    if (choice == _Menu.site || choice == _Menu.ads) return _turnAds(isAll: choice == _Menu.ads);
     if (choice == _Menu.style) {
       _memory.asSite = !_memory.asSite;
       return unawaited(_pane.restyle(_styleFor(Look.of(context))));
@@ -215,7 +234,7 @@ class _WebScreenState extends State<WebScreen> {
           child: WebStart(memory: _memory, onOpen: _open, onResume: _resume),
         )
       else if (_pane.trouble case final trouble?)
-        Positioned.fill(child: _Trouble(trouble, onRetry: _pane.reload)),
+        Positioned.fill(child: WebTrouble(trouble, onRetry: _pane.reload)),
     ],
   );
 }
@@ -239,46 +258,6 @@ class _Work extends StatelessWidget {
           SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: look.accent)),
           Text(text, style: TextStyle(fontSize: 15, color: look.primary)),
         ],
-      ),
-    );
-  }
-}
-
-class _Trouble extends StatelessWidget {
-  const _Trouble(this.text, {required this.onRetry});
-
-  final String text;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 18,
-          children: [
-            Icon(Icons.cloud_off, size: 44, color: look.secondary),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, height: 1.35, color: look.primary),
-            ),
-            Press(
-              onTap: onRetry,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                decoration: BoxDecoration(color: look.chip, borderRadius: BorderRadius.circular(20)),
-                child: Text(
-                  'Попробовать ещё раз',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: look.primary),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
