@@ -18,8 +18,13 @@ void main() {
     light = 0.0;
     if (away < 0.35) { return; }
     gl_Position = vec4(p.x * focal * w.size.y / w.size.x, p.y * focal, 0.5 * away, away);
-    float size = w.size.y * 0.0046 * (0.55 + 0.9 * u.y * u.y) * 4.2 / away;
-    gl_PointSize = clamp(size, 1.0, w.size.y * 0.028);
+#ifdef LIGHT
+    const float big = 1.95;
+#else
+    const float big = 1.0;
+#endif
+    float size = big * w.size.y * 0.0046 * (0.55 + 0.9 * u.y * u.y) * 4.2 / away;
+    gl_PointSize = clamp(size, 1.0, w.size.y * 0.028 * big);
     float deep = clamp(0.55 + 0.62 * p.z, 0.07, 1.9), twinkle = 0.8 + 0.2 * sin(w.time * (2.0 + 5.0 * u.z) + u.w * 40.0);
     light = at.w * deep * twinkle * min(size * size, 1.0) * ramp(0.35, 1.2, away) * (0.10 + 0.90 * w.presence)
         // Свет копится за несколько кадров: неподвижная частица не должна разгораться.

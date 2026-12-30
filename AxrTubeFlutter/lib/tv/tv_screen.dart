@@ -129,6 +129,11 @@ class _TvScreenState extends State<TvScreen> {
     } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
       work = isFirst ? _playback.previous() : null;
     } else if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
+      // Вверх и вниз перебирают заставки боевого режима.
+      if (isFirst && _playback.settings.combatMode) {
+        widget.services.toasts.show(widget.services.tvHost.effects.turn(key == LogicalKeyboardKey.arrowUp ? 1 : -1));
+        return KeyEventResult.handled;
+      }
       work = null;
     } else {
       return KeyEventResult.ignored;
@@ -145,13 +150,19 @@ class _TvScreenState extends State<TvScreen> {
   Widget build(BuildContext context) => Focus(
     autofocus: true,
     onKeyEvent: _pressed,
+    // Под прозрачным местом чёрный экран или живой эффект: его рисует не Flutter.
     child: Material(
-      color: Colors.black,
+      type: MaterialType.transparency,
       child: ListenableBuilder(
         listenable: Listenable.merge([_playback, _playback.state]),
         builder: (context, _) {
           final state = _playback.state.value;
-          if (_playback.current == null) return TvWelcome(services: widget.services);
+          if (_playback.current == null) {
+            return ColoredBox(
+              color: Colors.black,
+              child: TvWelcome(services: widget.services),
+            );
+          }
           return Stack(
             fit: StackFit.expand,
             children: [

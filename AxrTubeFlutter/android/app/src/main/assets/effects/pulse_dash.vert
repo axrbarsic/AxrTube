@@ -23,7 +23,12 @@ void main() {
     light = 0.0;
     if (min(now.w, was.w) < 0.35) { return; }
     vec2 a = now.xy / now.w * w.size * 0.5, b = was.xy / was.w * w.size * 0.5, way = a - b;
-    float run = length(way), size = w.size.y * 0.0040 * (0.5 + 0.9 * u.y * u.y) * 4.2 / now.w;
+#ifdef LIGHT
+    const float big = 1.7;
+#else
+    const float big = 1.0;
+#endif
+    float run = length(way), size = big * w.size.y * 0.0040 * (0.5 + 0.9 * u.y * u.y) * 4.2 / now.w;
     float r = clamp(size * 0.5, 0.8, w.size.y * 0.014), half_ = min(run * 0.5, w.size.y * 0.5);
     way = run > 0.01 ? way / run : vec2(1, 0);
     vec2 at = vec2((gl_VertexID & 1) != 0 ? half_ + r : -half_ - r, (gl_VertexID & 2) != 0 ? r : -r);

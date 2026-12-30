@@ -2,6 +2,7 @@ package app.axrtube.android.effects.words
 
 import app.axrtube.android.effects.EffectFrame
 import app.axrtube.android.effects.Program
+import app.axrtube.android.effects.Reduced
 import app.axrtube.android.effects.SceneTools
 import app.axrtube.android.effects.SoundState
 import app.axrtube.android.effects.Stamps
@@ -22,6 +23,7 @@ class WallScene(private val tools: SceneTools) : WordsScene(tools.jump) {
     private val lighting = Program(tools.files, "wall_back.vert", "wall_light.frag")
     private val plating = Program(tools.files, "wall_plate.vert", "wall_glow.frag")
     private val lettering = Program(tools.files, "wall_letter.vert", "wall_ink.frag")
+    private val reduced = if (tools.files.isLight) Reduced(tools.files, 0.25f) else null
     private val stamps = Stamps(parts = 3)
     private val letters = SystemLetters(700)
     private var wall = WallState()
@@ -122,10 +124,15 @@ class WallScene(private val tools: SceneTools) : WordsScene(tools.jump) {
         val shown = if (plan == null) emptyList() else listOfNotNull(wall.leaving, wall.page)
             .mapNotNull { page -> sheets[page]?.let { Triple(page, it, wall.cells(page, plan)) } }
         val values = values(frame, shown.flatMap { it.third })
-        drawToScreen(frame.width, frame.height)
-        lighting.use()
-        lighting.set(values)
-        drawWhole()
+        fun light() {
+            lighting.use()
+            lighting.set(values)
+            drawWhole()
+        }
+        if (reduced != null) reduced.draw(frame.width, frame.height) { light() } else {
+            drawToScreen(frame.width, frame.height)
+            light()
+        }
         if (plan == null) return
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA)

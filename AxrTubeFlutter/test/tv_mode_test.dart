@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:axrtube/feed/marks.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/receiver.dart';
+import 'package:axrtube/effects/scope_style.dart';
 import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/main.dart';
 import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/transcript/web_vtt.dart';
+import 'package:axrtube/tv/one_stream.dart';
+import 'package:axrtube/tv/tv_effects.dart';
 import 'package:axrtube/tv/tv_mode.dart';
 import 'package:axrtube/tv/tv_news.dart';
 import 'package:axrtube/tv/tv_player.dart';
 import 'package:axrtube/tv/tv_stage.dart';
 import 'package:axrtube/tv/tv_wish.dart';
 import 'package:axrtube/tv/tv_words.dart';
+import 'package:axrtube/youtube/source_resolver.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -151,9 +155,70 @@ void main() {
       expect((settings.combatMode, settings.transcriptStyle), (true, TranscriptStyle.flight));
       expect(settings.appearance, Appearance.matrix);
       final told = TvNews.read((await host.obey({'do': 'look', 'hand': 'телефон'}))!)!;
-      expect(told.mode, {'combat': true, 'words': 'flight', 'matrix': true});
+      expect(
+        told.mode,
+        allOf(containsPair('words', 'flight'), containsPair('combat', true), containsPair('matrix', true)),
+      );
       await host.obey({'do': 'mode', 'hand': 'телефон', 'combat': false, 'words': 'flight', 'matrix': false});
       expect((settings.combatMode, settings.appearance), (false, null));
+    });
+
+    test('вид сменили пультом: телефон берёт его себе, а кнопка телефона снова главная', () async {
+      final phone = Room(), tv = Room(isTv: true), paper = PaperTv();
+      final ours = phone.services.settings..combatMode = true, there = tv.services.settings..combatMode = true;
+      final effects = tv.services.tvHost.effects;
+      Future<void> look() async {
+        paper.news = TvNews(video: video('a'), isPlaying: true, mode: {...TvMode.of(there), 'turns': effects.turns});
+        phone.services.tv.wakeUp();
+        await pumpEventQueue();
+      }
+
+      await phone.services.tv.connect(paper.tell);
+      addTearDown(() => phone.services.tv.disconnect(stops: false));
+      unawaited(phone.services.playback.open(video('a')));
+      await until(() => paper.orders.any((one) => one['do'] == 'open'));
+      await look();
+      expect(effects.turn(-1), ScopeStyle.values.last.title);
+      await look();
+      expect((ours.scopeOnTv, ours.scopeStyle), (true, ScopeStyle.values.last));
+      expect(paper.orders.where((one) => one['do'] == 'mode'), isEmpty);
+      ours.pick(words: TranscriptStyle.sea, isScope: false);
+      await look();
+      final order = paper.orders.lastWhere((one) => one['do'] == 'mode');
+      expect((order['isScope'], order['words']), (false, 'sea'));
+      await tv.services.tvHost.obey({...order, 'hand': 'телефон'});
+      expect((there.scopeOnTv, there.transcriptStyle, there.combatMode), (false, TranscriptStyle.sea, true));
+      // Полный круг пультом возвращает к тому же виду.
+      for (final _ in TvEffects.all) {
+        effects.turn(1);
+      }
+      expect((there.scopeOnTv, there.transcriptStyle), (false, TranscriptStyle.sea));
+    });
+
+    test('ролик на телевизоре открывается один раз: режим только прячет картинку', () async {
+      var asked = 0, now = const PlayerState();
+      final one = OneStream((id, {audioOnly = false, lightest = false, excluded = const {}}) async {
+        expect(audioOnly, isFalse, reason: 'поток сразу берётся с картинкой');
+        return PlayableSource(
+          info: TvPlayer(FakePlayer()).sourceOf(id).info,
+          url: Uri.parse('https://a.org/$id/${++asked}'),
+          agent: '',
+          isHls: true,
+        );
+      }, () => now);
+      final first = await one.resolve('a', audioOnly: true);
+      expect((first.isBlind, first.isSame), (true, false));
+      now = const PlayerState(videoId: 'a', isPlaying: true, position: Duration(seconds: 36));
+      final shown = await one.resolve('a'), hidden = await one.resolve('a', audioOnly: true);
+      expect((shown.isBlind, shown.isSame, shown.url), (false, true, first.url));
+      expect((hidden.isBlind, hidden.isSame, asked), (true, true, 1));
+      // Поток оборвался, кончился или ролик другой: нужен новый адрес.
+      now = const PlayerState(videoId: 'a', position: Duration(seconds: 36), error: 'обрыв');
+      expect((await one.resolve('a')).isSame, isFalse);
+      now = const PlayerState(videoId: 'a', position: Duration(seconds: 36), isEnded: true);
+      expect((await one.resolve('a')).isSame, isFalse);
+      expect((await one.resolve('b')).isSame, isFalse);
+      expect(asked, 4);
     });
 
     test('фильм остаётся тем же, отключается только картинка', () async {

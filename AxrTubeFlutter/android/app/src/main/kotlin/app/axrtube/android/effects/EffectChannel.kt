@@ -14,7 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /** Команды экрана эффектам: создать, показать, рассказать новости, убрать. */
-class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: FlutterRenderer, private val fast: FastScreen) :
+class EffectChannel(private val context: Context, messenger: BinaryMessenger, private val textures: FlutterRenderer, private val fast: FastScreen, private val under: UnderScreen) :
     MethodChannel.MethodCallHandler, EffectStage.Events {
     private val channel = MethodChannel(messenger, "axrtube/effects").also { it.setMethodCallHandler(this) }
     private val stages = HashMap<Long, EffectStage>()
@@ -22,7 +22,7 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
     /** Номера окон отрицательные: с номерами картинок Flutter они не совпадут. */
     private var windows = 0L
     private val files = context.assets.let { assets ->
-        ShaderFiles { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
+        ShaderFiles(isLight = UnderScreen.isTv(context)) { name -> assets.open("effects/$name").bufferedReader().use { it.readText() } }
     }
 
     private val screen = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
@@ -34,13 +34,15 @@ class EffectChannel(private val context: Context, messenger: BinaryMessenger, pr
         if (call.method == "create") {
             val kind = EffectKind.named(call.argument("kind")) ?: return result.error("kind", "Нет такого эффекта", null)
             val density = call.argument<Double>("density")?.toFloat() ?: 2f
-            val isDirect = call.argument("isDirect") ?: false && WindowScreen.isPossible
+            val isUnder = call.argument("isUnder") ?: false
+            val isDirect = isUnder || call.argument("isDirect") ?: false && WindowScreen.isPossible
             // До первого кадра просить у Flutter поверхность нельзя: движок оборвёт приложение.
             if (!isDirect && !textures.isDisplayingFlutterUi) return whenShown { onMethodCall(call, result) }
             val stage = EffectStage(context, kind, files, code, SoundTap, density, SoundTap::place, { screen.refreshRate }, this) { owner ->
-                if (isDirect) WindowScreen(--windows, fast, owner) else TextureScreen(textures, owner)
+                if (isDirect) WindowScreen(--windows, fast, owner, isUnder) else TextureScreen(textures, owner)
             }
             stages[stage.id] = stage
+            if (isUnder) stage.show(context)?.let(under::put)
             return result.success(stage.id)
         }
         val id = call.argument<Number>("id")?.toLong()

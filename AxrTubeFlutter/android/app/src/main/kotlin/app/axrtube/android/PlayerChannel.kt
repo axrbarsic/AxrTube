@@ -22,6 +22,7 @@ import io.flutter.embedding.engine.renderer.FlutterRenderer
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlin.math.abs
 
 /** Команды экрана плееру и обратно: что играет и на каком месте. */
 class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
@@ -76,7 +77,10 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
                 val item = item(call, address)
                 MediaTracks.see(player, call.argument<Boolean>("blind") != true)
                 // Боевой режим включили посреди того же фильма: меняется только картинка, звук не прерывается.
-                if (MediaTracks.isSame(player, item)) {
+                val isSame = call.argument<Boolean>("same") == true
+                if (MediaTracks.isSame(player, item, isSame)) {
+                    // С телефона мог прийти тот же ролик, но с другого места.
+                    if (isSame && call.argument<Boolean>("live") != true && abs(player.currentPosition - start) > 5000) player.seekTo(start)
                     player.play()
                     return result.success(null)
                 }

@@ -49,7 +49,11 @@ void main() {
             // Сборка: путь прочитан задом наперёд, от буквы вдоль ветра к воде. Струи сходятся и мягко ложатся на место.
             float left = pow(1.0 - landed, 2.4);
             vec3 q = goal;
+#ifdef LIGHT
+            q -= gust(q / (s.deck * 2.1), s.time * 0.5) * s.deck * left * (2.2 + 1.0 * luck.y);
+#else
             for (int i = 0; i < 3; i++) { q -= gust(q / (s.deck * 2.1), s.time * 0.5) * s.deck * left * (0.75 + 0.35 * luck.y); }
+#endif
             q.x -= left * s.deck * 1.6;
             q.x += left * (luck.y - 0.5) * s.deck * 2.6;
             q.z += left * (luck.x - 0.35) * s.deck * 5.0;

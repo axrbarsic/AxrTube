@@ -33,9 +33,20 @@ class Effect {
   bool get isDirect => texture < 0;
 
   /// [isDirect] — просьба: старый Android ответит обычной картинкой.
-  static Future<Effect> create(String kind, {required double density, bool isDirect = false}) async {
+  /// [isUnder] — телевизор: окно ляжет под прозрачный экран Flutter.
+  static Future<Effect> create(
+    String kind, {
+    required double density,
+    bool isDirect = false,
+    bool isUnder = false,
+  }) async {
     _channel.setMethodCallHandler(_receive);
-    final id = await _channel.invokeMethod<int>('create', {'kind': kind, 'density': density, 'isDirect': isDirect});
+    final id = await _channel.invokeMethod<int>('create', {
+      'kind': kind,
+      'density': density,
+      'isDirect': isDirect,
+      'isUnder': isUnder,
+    });
     if (id == null) throw PlatformException(code: 'effect');
     return _live[id] = Effect._(id);
   }

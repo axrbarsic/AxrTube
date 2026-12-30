@@ -8,12 +8,14 @@ import androidx.lifecycle.Lifecycle
 import app.axrtube.android.air.AirChannel
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
+import app.axrtube.android.effects.UnderScreen
 import app.axrtube.android.film.FilmChannel
 import app.axrtube.android.parcel.ParcelChannel
 import app.axrtube.android.streams.StreamChannel
 import app.axrtube.android.torrent.TorrentChannel
 import app.axrtube.android.web.WebWindows
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -42,6 +44,9 @@ class MainActivity : FlutterActivity() {
         // После поворота или возврата из памяти система присылает прежнюю ссылку ещё раз.
         if (savedInstanceState == null) receive(intent)
     }
+
+    /** На телевизоре эффекты лежат под экраном Flutter и видны сквозь него. */
+    override fun getBackgroundMode(): BackgroundMode = if (UnderScreen.isTv(this)) BackgroundMode.transparent else super.getBackgroundMode()
 
     override fun onStart() {
         super.onStart()
@@ -130,7 +135,7 @@ class MainActivity : FlutterActivity() {
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
-        val effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer, fastScreen).also { effects = it }
+        val effects = EffectChannel(applicationContext, messenger, flutterEngine.renderer, fastScreen, UnderScreen(this)).also { effects = it }
         val windows = flutterEngine.platformViewsController.registry
         windows.registerViewFactory("axrtube/effect", EffectWindows(effects::stage))
         windows.registerViewFactory("axrtube/web", WebWindows(this, messenger))

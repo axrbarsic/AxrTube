@@ -15,12 +15,17 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 @OptIn(UnstableApi::class)
 class SmoothPicture(private val player: ExoPlayer, isTv: Boolean) : AnalyticsListener {
     init {
-        if (isTv) change { avoidAv1(it) }
+        // Телевизор рисует приложение в 1080p, даже если сам он 4K: лишнее только дёргается и дольше открывается.
+        MediaTracks.ceiling = if (isTv) CALM else Int.MAX_VALUE
+        if (isTv) change { avoidAv1(it).setMaxVideoSize(Int.MAX_VALUE, CALM) }
     }
 
     override fun onDroppedVideoFrames(time: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
         val height = player.videoFormat?.height ?: return
-        if (isTooHard(height, droppedFrames, elapsedMs)) change { it.setMaxVideoSize(Int.MAX_VALUE, CALM) }
+        if (isTooHard(height, droppedFrames, elapsedMs)) change {
+            MediaTracks.ceiling = CALM
+            it.setMaxVideoSize(Int.MAX_VALUE, CALM)
+        }
     }
 
     override fun onPlayerError(time: AnalyticsListener.EventTime, error: PlaybackException) {

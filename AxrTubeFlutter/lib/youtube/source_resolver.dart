@@ -18,6 +18,7 @@ class PlayableSource {
     this.mime,
     this.headers,
     this.isBlind = false,
+    this.isSame = false,
   });
 
   final PlayerInfo info;
@@ -33,6 +34,23 @@ class PlayableSource {
 
   /// Картинка в файле есть, но сейчас не нужна: её не качают и не разбирают.
   final bool isBlind;
+
+  /// Этот поток уже играет: меняется только картинка, звук не прерывается.
+  final bool isSame;
+
+  /// Тот же поток, но с картинкой или без неё.
+  PlayableSource again({required bool isBlind, bool isSame = true}) => PlayableSource(
+    info: info,
+    url: url,
+    agent: agent,
+    isHls: isHls,
+    sound: sound,
+    isKept: isKept,
+    mime: mime,
+    headers: headers,
+    isBlind: isBlind,
+    isSame: isSame,
+  );
 
   /// Звук отдельным файлом: так лежит скачанное видео.
   final Uri? sound;

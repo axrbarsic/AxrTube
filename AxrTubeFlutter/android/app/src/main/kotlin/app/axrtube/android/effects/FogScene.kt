@@ -12,6 +12,9 @@ class FogScene(files: ShaderFiles) : EffectScene {
     private val carry = Program(files, "screen.vert", "fog_carry.frag")
     private val picture = Program(files, "screen.vert", "fog_picture.frag")
 
+    private val reduced = if (files.isLight) Reduced(files, 0.4f) else null
+    private val rounds = if (files.isLight) 5 else ROUNDS
+
     /** Строки: нынешний луч, пять его отпечатков и толчки. */
     private val waves = Target(Target.Format.NUMBERS, SoundState.WAVE, SoundState.TRAILS + 1)
     private val numbers = FloatArray(SoundState.WAVE * (SoundState.TRAILS + 1))
@@ -29,11 +32,17 @@ class FogScene(files: ShaderFiles) : EffectScene {
         waves.fill(numbers)
         if (state.step > 0) move(frame, aspect)
 
+        if (reduced != null) return reduced.draw(frame.width, frame.height) { size -> show(frame, size) }
         drawToScreen(frame.width, frame.height)
+        show(frame, frame.size)
+    }
+
+    private fun show(frame: EffectFrame, size: FloatArray) {
+        val state = frame.state
         picture.use("waves" to waves, "smoke" to smoke.now, "air" to air.now)
         picture.set(
             mapOf(
-                "fog.colors" to frame.palette.colors, "fog.size" to frame.size, "fog.time" to frame.time, "fog.level" to state.level,
+                "fog.colors" to frame.palette.colors, "fog.size" to size, "fog.time" to frame.time, "fog.level" to state.level,
                 "fog.hit" to state.hit, "fog.presence" to state.presence, "fog.sparks" to if (frame.isCalm) 0f else 1f,
             ),
         )
@@ -55,7 +64,7 @@ class FogScene(files: ShaderFiles) : EffectScene {
             pair.swap()
         }
         run(push, air, "air" to air.now, "waves" to waves)
-        repeat(ROUNDS) { run(press, pressure, "pressure" to pressure.now, "air" to air.now) }
+        repeat(rounds) { run(press, pressure, "pressure" to pressure.now, "air" to air.now) }
         run(settle, air, "air" to air.now, "pressure" to pressure.now)
         run(carry, smoke, "smoke" to smoke.now, "air" to air.now, "waves" to waves)
     }

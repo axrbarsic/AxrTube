@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+
 import '../app/services.dart';
 import '../feed/video.dart';
 import '../tv/tv_link.dart';
@@ -6,6 +8,15 @@ import '../youtube/errors.dart';
 /// Выбрать файл и смотреть. С телефона фильм сразу идёт на телевизор, если тот рядом; Mac сам большой экран,
 /// и на телевизор он отправляет по кнопке AXR.
 extension OpenFilm on Services {
+  /// Файл или раздача готовы к показу там, где их будут смотреть.
+  Future<void> readyFilm(String id, http.Client client) async {
+    // Пульт мог вернуться сам, а этот фильм до телевизора не дойдёт: смотрим здесь.
+    if (tv.isOn && !mayLend(id)) await tv.disconnect(stops: false);
+    if (!tv.isOn || !tvTakes(id)) await films?.ready(id);
+    await tvFilms?.ready(id);
+    if (!tv.isOn) await cinema.look(id, client);
+  }
+
   Future<void> showFilm(Video film, [List<Video> following = const []]) async {
     // Торрент потоком смотрят на самом телефоне: на телевизор его отправляет кнопка AXR.
     final stays = isDesk || (films?.torrents.canStream ?? false) && cinema.isStream(film.id);

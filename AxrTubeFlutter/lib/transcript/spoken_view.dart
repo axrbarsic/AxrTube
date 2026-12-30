@@ -168,7 +168,11 @@ class _SpokenViewState extends State<SpokenView> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(widget.isStage ? 0 : 12),
         child: ColoredBox(
-          color: widget.isStage ? look.background : look.chip,
+          color: isLiving && widget.isBare
+              ? Colors.transparent
+              : widget.isStage
+              ? look.background
+              : look.chip,
           child: Stack(
             children: [
               Positioned.fill(
@@ -181,6 +185,7 @@ class _SpokenViewState extends State<SpokenView> {
                         lines: lines,
                         playback: _playback,
                         isStage: widget.isStage,
+                        isUnder: widget.isBare,
                         isCovered: widget.isCovered,
                         onToggle: widget.onToggle,
                         onFailed: () => _failed(style),
@@ -227,7 +232,7 @@ class _SpokenViewState extends State<SpokenView> {
             _ => Icons.waves,
           },
           'Вид стенограммы: ${style.title}',
-          () => _services.settings.transcriptStyle = style.next,
+          () => _services.settings.pick(words: style.next, isScope: false),
         ),
       _button(
         look,

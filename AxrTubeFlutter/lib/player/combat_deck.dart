@@ -95,7 +95,7 @@ class CombatDeck extends StatelessWidget {
         TouchRoom(
           child: Press(
             label: 'Вид осциллографа: ${playback.settings.scopeStyle.title}',
-            onTap: () => playback.settings.scopeStyle = playback.settings.scopeStyle.next,
+            onTap: () => playback.settings.pick(scope: playback.settings.scopeStyle.next, isScope: true),
             child: Container(
               width: 44,
               height: 32,

@@ -6,6 +6,7 @@ import '../player/playback.dart';
 import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
 import '../transcript/web_vtt.dart';
+import 'tv_effects.dart';
 import 'tv_player.dart';
 
 /// Боевой режим телефона на телевизоре: там тоже остаётся один звук, а на экране бежит та же стенограмма.
@@ -32,22 +33,33 @@ class TvMode {
   /// Чей текст у телевизора уже есть.
   String? _told;
 
+  /// Сколько раз вид уже меняли пультом.
+  int? _turns;
+
   static Map<String, Object?> of(Settings settings) => {
     'combat': settings.combatMode,
     'words': settings.transcriptStyle.name,
+    'scope': settings.scopeStyle.name,
+    'isScope': settings.scopeOnTv,
     'matrix': settings.appearance == Appearance.matrix,
   };
 
   void _look() {
     if (!_tv.isOn) {
       _told = null;
+      _turns = null;
       return;
     }
     final there = _tv.shownMode, video = _tv.shown;
     // Прежняя версия на телевизоре режимов не знает: не спрашиваем.
     if (there == null || video == null) return;
+    // Вид сменили пультом: телефон берёт его себе, а не возвращает прежний.
+    final turns = there['turns'], isTurned = turns is int && _turns != null && turns > _turns!;
+    _turns = turns is int ? turns : null;
+    if (isTurned) TvEffects.take(_playback.settings, there);
+    // О чём прежняя версия телевизора не говорит, того она и не умеет.
     final wanted = of(_playback.settings);
-    final isSame = wanted.entries.every((one) => there[one.key] == one.value);
+    final isSame = wanted.entries.every((one) => !there.containsKey(one.key) || there[one.key] == one.value);
     if (!isSame && (!_asked.isRunning || _asked.elapsed > _again || _last != '$wanted')) {
       _last = '$wanted';
       _asked

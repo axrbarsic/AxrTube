@@ -72,7 +72,7 @@ class EffectStage(
     private var scene: EffectScene? = null
     private val ear = SoundEar(source)
     private val state = SoundState()
-    private val sharpness = Sharpness(min(min(density, kind.sharpest), learned[kind] ?: Float.MAX_VALUE))
+    private val sharpness = Sharpness(min(min(density, if (files.isLight) Sharpness.LIGHT else kind.sharpest), learned[kind] ?: Float.MAX_VALUE))
     private var effort: Effort? = null
     private var lastFrame = 0L
     private var pixels = 0 to 0

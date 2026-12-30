@@ -34,6 +34,9 @@ void main() {
     if (place.w < 0.12) { return; }
     // На высоком экране меряем по ширине: иначе искры стали бы крупными хлопьями.
     float side_ = min(w.size.x, w.size.y);
+#ifdef LIGHT
+    side_ *= 1.9;
+#endif
     float size = side_ * (flies ? 0.0068 : 0.0058) * (0.6 + 0.8 * luck.x) * focal / place.w;
     gl_Position = place;
     gl_Position.z -= 0.024 * place.w;

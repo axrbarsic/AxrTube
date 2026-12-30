@@ -22,6 +22,7 @@ class LivingWords extends StatefulWidget {
     required this.isCovered,
     required this.onToggle,
     required this.onFailed,
+    this.isUnder = false,
     this.onMeasured,
     super.key,
   });
@@ -30,6 +31,9 @@ class LivingWords extends StatefulWidget {
   final List<SpokenLine> lines;
   final Playback playback;
   final bool isStage;
+
+  /// Рисуется под прозрачным экраном: так на телевизоре.
+  final bool isUnder;
 
   /// Поверх раскрыта сцена: рисовать под ней незачем.
   final bool isCovered;
@@ -173,6 +177,7 @@ class _LivingWordsState extends State<LivingWords> {
         isCovered: widget.isCovered,
         takesTouches: true,
         isDirect: widget.isStage,
+        isUnder: widget.isUnder,
         onMeasured: widget.onMeasured,
         onFailed: widget.onFailed,
         onReady: _ready,

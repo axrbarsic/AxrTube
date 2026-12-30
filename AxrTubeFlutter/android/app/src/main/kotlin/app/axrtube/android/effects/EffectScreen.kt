@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.ViewGroup
 import app.axrtube.android.FastScreen
 import io.flutter.view.TextureRegistry
 
@@ -46,7 +47,7 @@ class TextureScreen(textures: TextureRegistry, private val owner: EffectScreen.O
  * Кадры идут прямо на экран телефона, в обход Flutter: так выводят картинку игры и видео.
  * Flutter не ждёт видеочип и не собирает заново весь экран ради каждого кадра.
  */
-class WindowScreen(override val id: Long, private val fast: FastScreen, private val owner: EffectScreen.Owner) :
+class WindowScreen(override val id: Long, private val fast: FastScreen, private val owner: EffectScreen.Owner, private val isUnder: Boolean = false) :
     EffectScreen, SurfaceHolder.Callback {
     private var view: SurfaceView? = null
     private var wanted = 0 to 0
@@ -83,6 +84,8 @@ class WindowScreen(override val id: Long, private val fast: FastScreen, private 
 
     override fun release() {
         view?.holder?.removeCallback(this)
+        // Окно под экраном Flutter убирать больше некому.
+        view?.let { gone -> (gone.parent as? ViewGroup)?.takeIf { isUnder }?.removeView(gone) }
         view = null
     }
 

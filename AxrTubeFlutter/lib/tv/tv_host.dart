@@ -5,7 +5,7 @@ import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../settings/settings.dart';
-import '../transcript/transcript_style.dart';
+import 'tv_effects.dart';
 import 'tv_mode.dart';
 import 'tv_news.dart';
 import 'tv_words.dart';
@@ -151,11 +151,13 @@ class TvHost {
     return true;
   }
 
+  late final effects = TvEffects(_playback.settings);
+
   /// Боевой режим телефона действует и здесь. Прежние версии о нём молчат: тогда обычное видео.
   void _follow(Object? mode) {
     final map = mode is Map ? mode : const <Object?, Object?>{}, settings = _playback.settings;
+    TvEffects.take(settings, map);
     settings
-      ..transcriptStyle = TranscriptStyle.values.asNameMap()[map['words']] ?? settings.transcriptStyle
       ..appearance = map['matrix'] == true ? Appearance.matrix : null
       ..combatMode = map['combat'] == true;
   }
@@ -198,7 +200,7 @@ class TvHost {
       problem: _playback.problem,
       sounds: isOwn ? state.sounds : const [],
       says: says(),
-      mode: TvMode.of(_playback.settings),
+      mode: {...TvMode.of(_playback.settings), 'turns': effects.turns},
     );
   }
 }

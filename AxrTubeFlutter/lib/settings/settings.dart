@@ -54,6 +54,21 @@ class Settings extends ChangeNotifier {
       TranscriptStyle.values.asNameMap()[_memory['transcriptStyle']] ?? TranscriptStyle.sheet;
   set transcriptStyle(TranscriptStyle value) => _set('transcriptStyle', value.name);
 
+  /// На телевизоре в боевом режиме осциллограф, а не стенограмма: чью кнопку нажали последней.
+  bool get scopeOnTv => _flag('scopeOnTv');
+
+  /// Меняет заставку одним разом: по частям телевизор показал бы лишнюю.
+  void pick({ScopeStyle? scope, TranscriptStyle? words, required bool isScope}) {
+    final fresh = {
+      'scopeStyle': (scope ?? scopeStyle).name,
+      'transcriptStyle': (words ?? transcriptStyle).name,
+      'scopeOnTv': isScope,
+    };
+    final was = {for (final name in fresh.keys) name: _memory[name]};
+    fresh.forEach((name, value) => _memory[name] = value);
+    if (!mapEquals(was, fresh)) notifyListeners();
+  }
+
   /// Боевой режим прячет Shorts, но выбор человека не меняет.
   bool get showShorts => !_flag('hideShorts') && !combatMode;
   set showShorts(bool value) => _set('hideShorts', !value);

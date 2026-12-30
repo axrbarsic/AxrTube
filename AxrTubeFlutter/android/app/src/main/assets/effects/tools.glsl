@@ -50,9 +50,32 @@ float curve(sampler2D list, int row, int count, float x) {
     float d = item(list, row, min(low + 2, count - 1));
     return b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
 }
+// Зерно: убирает полосы на плавных переходах.
+#ifdef LIGHT
+float grain(vec2 p) { return fract(52.98 * fract(dot(p, vec2(0.06711, 0.00584)))); }
+#else
+float grain(vec2 p) { return hash(p); }
+#endif
 // Пять оттенков темы: от фона до самого яркого места.
 vec3 shade(vec4 colors[5], float amount) {
+#ifdef LIGHT
+    // Ровно те же числа, но без выбора по номеру: слабому видеочипу он дорог.
+    float part = amount * 4.0;
+    vec3 paint = mix(colors[0].rgb, colors[1].rgb, unit(part));
+    paint = mix(paint, colors[2].rgb, unit(part - 1.0));
+    paint = mix(paint, colors[3].rgb, unit(part - 2.0));
+    return mix(paint, colors[4].rgb, unit(part - 3.0));
+#else
     float at = unit(amount) * 4.0;
     int low = min(int(at), 3);
     return mix(colors[low].rgb, colors[low + 1].rgb, at - float(low));
+#endif
+}
+// Сияние из уменьшенных копий. Для слабого видеочипа две пробы на целых ступенях вместо плавных.
+float glowing(sampler2D scene, vec2 uv, float near, float far) {
+#ifdef LIGHT
+    return textureLod(scene, uv, 3.0).x * near + textureLod(scene, uv, 5.0).x * far;
+#else
+    return textureLod(scene, uv, 2.5).x * near + textureLod(scene, uv, 4.0).x * far;
+#endif
 }

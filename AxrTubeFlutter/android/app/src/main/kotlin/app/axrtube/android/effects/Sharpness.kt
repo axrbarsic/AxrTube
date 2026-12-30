@@ -83,6 +83,9 @@ class Sharpness(top: Float, private val lowest: Float = LOWEST) {
 
     companion object {
         const val LOWEST = 1.25f
+
+        /** С этой чёткости начинает слабый видеочип: с трёхкратной первые секунды шли бы рывками. */
+        const val LIGHT = 1.5f
         private const val STEP = 0.25f
     }
 }

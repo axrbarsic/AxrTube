@@ -12,6 +12,7 @@ class Target(private val format: Format, val width: Int, val height: Int, hasMip
         LIGHT(GL.GL_R16F, GL.GL_RED, 1, false),
         FLOW(GL.GL_RG16F, GL.GL_RG, 2, false),
         COLOR(GL.GL_RGBA16F, GL.GL_RGBA, 4, false),
+        PICTURE(GL.GL_RGBA8, GL.GL_RGBA, 4, false),
         INK(GL.GL_R8, GL.GL_RED, 1, false),
         CODE(GL.GL_RG8, GL.GL_RG, 2, false),
         NUMBERS(GL.GL_R32F, GL.GL_RED, 1, true),

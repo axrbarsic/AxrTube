@@ -29,12 +29,15 @@ class SceneTools(
     /** Собственный код приложения. */
     val code: CodeShelf,
     /** Точек экрана в одной точке интерфейса. */
-    val density: Float,
+    private val screen: Float,
     /** Самая высокая картинка, которую примет видеочип. */
     val largest: Int,
     /** Просит перемотать ролик, секунды от начала. */
     val jump: (seconds: Double) -> Unit,
-)
+) {
+    /** С какой чёткостью печатать буквы: картинке грубее экрана лишние точки только мешают. */
+    val density get() = if (files.isLight) minOf(screen, Sharpness.LIGHT) else screen
+}
 
 /** Живая картинка: каждый кадр получает услышанное и рисует его по-своему. Живёт в потоке видеочипа. */
 interface EffectScene {

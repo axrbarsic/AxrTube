@@ -8,10 +8,21 @@ struct Fog {
 uniform Fog fog;
 uniform sampler2D waves, smoke, air;
 out vec4 color;
-const int points = 128, trails = 6;
+const int points = 128;
+#ifdef LIGHT
+const int trails = 4, rays = 4;
+#else
+const int trails = 6, rays = 6;
+#endif
 
 // Расстояние до луча с учётом его соседних точек, поэтому крутые места светят ровно.
 float away(int row, vec2 uv, float y, float aspect) {
+#ifdef LIGHT
+    // Луч рядом с точкой почти прямой: хватает его высоты и наклона.
+    float left = value(waves, row, points, uv.x - 0.012) * 0.82, right = value(waves, row, points, uv.x + 0.012) * 0.82;
+    float slope = (right - left) / (0.048 * aspect);
+    return abs((left + right) * 0.5 - y) * inversesqrt(1.0 + slope * slope);
+#else
     float nearest = 1e3;
     vec2 before = vec2(-0.05 * aspect * 2.0, curve(waves, row, points, uv.x - 0.05) * 0.82 - y);
     for (int i = -4; i <= 5; i++) {
@@ -23,6 +34,7 @@ float away(int row, vec2 uv, float y, float aspect) {
         before = after;
     }
     return nearest;
+#endif
 }
 
 void main() {
@@ -38,11 +50,11 @@ void main() {
     vec2 cloud = texture(smoke, uv + bend).xy;
     // Дальний слой: тот же дым, но размытый и темнее. Он даёт глубину.
     float back = 0.0;
-    for (int i = 0; i < 6; i++) {
-        float turn = float(i) * 1.047;
+    for (int i = 0; i < rays; i++) {
+        float turn = float(i) * 6.2832 / float(rays);
         back += texture(smoke, uv + vec2(cos(turn) / aspect, sin(turn)) * 0.11).x;
     }
-    float density = cloud.x * (0.35 + 1.15 * threads) + back / 6.0 * 0.35;
+    float density = cloud.x * (0.35 + 1.15 * threads) + back / float(rays) * 0.35;
     // Едва заметная дымка есть везде, даже в тишине.
     density += 0.09 * ramp(0.3, 0.8, puffs(p * 1.1 + vec2(time * 0.03, -time * 0.02), 3));
 

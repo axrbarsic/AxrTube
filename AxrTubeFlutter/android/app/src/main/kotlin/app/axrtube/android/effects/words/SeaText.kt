@@ -55,7 +55,7 @@ class SeaText private constructor(
         private const val DENSITY = 2f
         private const val PAD = 4
 
-        fun of(phrase: SpokenPhrase, place: SeaPlace, letters: Letters): SeaText? {
+        fun of(phrase: SpokenPhrase, place: SeaPlace, letters: Letters, count: Int = SPARKS): SeaText? {
             val rows = fit(phrase.words.take(MOST_WORDS), place, letters) ?: return null
             val height = rows.pitch * rows.count
             // Фраза висит над самой водой, а короткая чуть приподнята к середине неба.
@@ -71,7 +71,7 @@ class SeaText private constructor(
                 collect(word, index, left, base, rows.font, letters, ink, edges)
             }
             if (ink.size == 0) return null
-            return SeaText(scatter(ink, edges, rows.font * 0.24f), centers, rows.font * 0.24f)
+            return SeaText(scatter(ink, edges, rows.font * 0.24f, count), centers, rows.font * 0.24f)
         }
 
         /** Каждое слово печатается отдельно: так точка знает своего хозяина. */
@@ -95,10 +95,10 @@ class SeaText private constructor(
             return min(min(page.at(x - 1, y), page.at(x + 1, y)), min(page.at(x, y - 1), page.at(x, y + 1))) < 100
         }
 
-        private fun scatter(ink: Dots, edges: Dots, depth: Float): FloatArray {
+        private fun scatter(ink: Dots, edges: Dots, depth: Float, count: Int): FloatArray {
             val half = depth / 2
-            val sparks = FloatArray(SPARKS * 4)
-            for (index in 0 until SPARKS) {
+            val sparks = FloatArray(count * 4)
+            for (index in 0 until count) {
                 // Лицо буквы, её задняя сторона и стенки между ними.
                 val isWall = index % 10 < 5 && edges.size > 0
                 val pile = if (isWall) edges else ink

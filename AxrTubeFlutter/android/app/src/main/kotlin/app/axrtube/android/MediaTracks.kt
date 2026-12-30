@@ -41,18 +41,21 @@ object MediaTracks {
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !isNeeded).build()
     }
 
-    /** Просят открыть чужой фильм, который и так играет без ошибок. */
-    fun isSame(player: Player, item: MediaItem): Boolean {
+    /** Просят открыть то, что и так играет без ошибок: чужой фильм или тот же поток ролика ([isAsked]). */
+    fun isSame(player: Player, item: MediaItem, isAsked: Boolean): Boolean {
         val now = player.currentMediaItem ?: return false
         val isFine = player.playerError == null && player.playbackState in intArrayOf(Player.STATE_READY, Player.STATE_BUFFERING)
-        val isFilm = item.mediaId.startsWith("film-")
-        return isFine && isFilm && now.mediaId == item.mediaId && now.requestMetadata.mediaUri == item.requestMetadata.mediaUri
+        val isKnown = isAsked || item.mediaId.startsWith("film-")
+        return isFine && isKnown && now.mediaId == item.mediaId && now.requestMetadata.mediaUri == item.requestMetadata.mediaUri
     }
+
+    /** Больше этого экран не покажет или чип не потянет, что бы ни просили. */
+    var ceiling = Int.MAX_VALUE
 
     /** Предел высоты кадра; `null` — на усмотрение плеера. */
     fun limit(player: Player, height: Int?) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setMaxVideoSize(Int.MAX_VALUE, height ?: Int.MAX_VALUE).build()
+            .setMaxVideoSize(Int.MAX_VALUE, minOf(height ?: ceiling, ceiling)).build()
     }
 
     /** Нет дорожки на этом языке — звучит дорожка по умолчанию, то есть оригинал. */

@@ -10,7 +10,12 @@ flat out vec3 trail_;
 
 void main() {
     vec3 p = at.xyz;
-    float glow = at.w;
+    float glow = at.w, big = 1.0;
+#ifdef LIGHT
+    // Искр меньше, поэтому каждая крупнее; отражается только половина.
+    big = 2.1;
+    if (glow < 0.01 || gl_InstanceID == 1 && (gl_VertexID & 1) == 1) { light = 0.0; trail_ = vec3(1, 0, 1); gl_PointSize = 1.0; gl_Position = vec4(-9, -9, 0, 1); return; }
+#endif
     // Дальняя сторона буквы темнее ближней: так виден объём.
     glow *= 0.55 + 0.45 * ramp(s.thick * 0.6, -s.thick * 0.6, p.z + s.deck * 0.2);
     if (gl_InstanceID == 1) {
@@ -24,7 +29,7 @@ void main() {
     vec3 spot = seen(p), v = speed.xyz;
     if (gl_InstanceID == 1) { v.y = -v.y; }
     vec2 trail = (spot.xy - seen(p - v * 0.011).xy) * scale;
-    float grit = chance(uint(gl_VertexID), 3.0).z, size = s.spark * (0.78 + 0.62 * grit * grit) * clamp(spot.z, 0.2, 7.0) * scale;
+    float grit = chance(uint(gl_VertexID), 3.0).z, size = big * s.spark * (0.78 + 0.62 * grit * grit) * clamp(spot.z, 0.2, 7.0) * scale;
     float run = min(length(trail), 13.0 * scale), body = max(size, 1.0);
     run = run > body * 0.5 ? run : 0.0;
     gl_Position = onScreen(spot.xy - (run > 0.0 ? normalize(trail) * run * 0.5 / scale : vec2(0)));

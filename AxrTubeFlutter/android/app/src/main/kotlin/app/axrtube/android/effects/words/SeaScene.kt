@@ -19,9 +19,9 @@ import android.opengl.GLES30 as GL
 /** Стенограмма «Море слов»: фраза роем слетается из светящейся воды, а прочитанная распадается. */
 class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
     /** Одна стая искр и фраза, которую она складывает. */
-    private class Flight(start: FloatArray) {
-        val motes = Motes(SeaText.SPARKS, start)
-        val homes = Homes(SeaText.SPARKS)
+    private class Flight(sparks: Int) {
+        val motes = Motes(sparks, asleep(sparks))
+        val homes = Homes(sparks)
         var centers: FloatArray? = null
     }
 
@@ -33,7 +33,11 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
     private val letters = SystemLetters(700)
 
     // Сначала искры рассыпаны по воде и ждут первой фразы.
-    private val flights = Array(2) { Flight(asleep()) }
+    private val isLight = tools.files.isLight
+    private val sparks = if (isLight) SeaText.SPARKS * 2 / 13 else SeaText.SPARKS
+    private val longest = if (isLight) 1.0 / 50 else LONGEST_STEP
+    private val drops = if (isLight) 90 * 60 else WATER_COLUMNS * WATER_ROWS
+    private val flights = Array(2) { Flight(sparks) }
     private val history = Target(Target.Format.NUMBERS, WavesState.BANDS, WavesState.SLOTS)
     private val wave = Target(Target.Format.NUMBERS, SoundState.WAVE, 1)
     private var light: Target? = null
@@ -41,6 +45,7 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
     private val ear = WavesState()
     private val cruise = SeaCruise()
     private var thick = 8f
+    private var isEven = false
 
     /** Поднятая фраза и разложенные заранее. */
     private var raised: Int? = null
@@ -69,7 +74,7 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
         sea.advance(state.step)
         history.fill(ear.history)
         wave.fill(state.waves)
-        val passes = max(1, ceil(sea.step / LONGEST_STEP).toInt())
+        val passes = max(1, ceil(sea.step / longest).toInt())
         val values = values(frame, place, passes)
         if (sea.step > 0) fly(values, passes)
         paint(frame, values)
@@ -112,7 +117,7 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
         if (preparing.isBusy) return
         val next = listOf(near, near + 1).firstOrNull { it !in ready && it != raised && it in speech.phrases.indices } ?: return
         val phrase = speech.phrases[next]
-        preparing.start { next to SeaText.of(phrase, place, letters) }
+        preparing.start { next to SeaText.of(phrase, place, letters, sparks) }
     }
 
     private fun forget() {
@@ -132,9 +137,12 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
     private fun fly(values: Map<String, Any>, passes: Int) {
         fly.use("history" to history, "wave" to wave)
         fly.set(values)
+        isEven = !isEven
         flights.forEachIndexed { index, flight ->
             val centers = flight.centers ?: return@forEachIndexed
             val flock = sea.flocks[index]
+            // Осыпавшаяся фраза лежит на воде: ей хватает каждого второго кадра.
+            if (isLight && isEven && flock.fallen > 3) return@forEachIndexed
             fly["flock.age"] = flock.age
             fly["flock.fallen"] = flock.fallen
             fly["flock.word"] = flock.word
@@ -156,7 +164,7 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
         GL.glDrawArraysInstanced(GL.GL_TRIANGLE_STRIP, 0, 50, 20)
         water.use("history" to history)
         water.set(values)
-        GL.glDrawArrays(GL.GL_POINTS, 0, WATER_COLUMNS * WATER_ROWS)
+        GL.glDrawArrays(GL.GL_POINTS, 0, drops)
         dots.use("history" to history)
         dots.set(values)
         flights.filter { it.centers != null }.forEach { it.motes.drawMirrored() }
@@ -193,7 +201,7 @@ class SeaScene(tools: SceneTools) : WordsScene(tools.jump) {
         const val WATER_ROWS = 120
         const val LONGEST_STEP = 1.0 / 110
 
-        fun asleep() = FloatArray(SeaText.SPARKS * 8).also { list ->
+        fun asleep(sparks: Int) = FloatArray(sparks * 8).also { list ->
             for (index in list.indices step 8) {
                 list[index] = Random.nextFloat() * 520 - 260
                 list[index + 1] = -4000f

@@ -20,6 +20,7 @@ class EffectView extends StatefulWidget {
     this.isCovered = false,
     this.takesTouches = false,
     this.isDirect = false,
+    this.isUnder = false,
     super.key,
   });
 
@@ -35,6 +36,9 @@ class EffectView extends StatefulWidget {
 
   /// Занимает весь экран: кадрам незачем идти через Flutter, так быстрее.
   final bool isDirect;
+
+  /// Лежит под экраном Flutter, а здесь для него оставлено пустое место.
+  final bool isUnder;
   final VoidCallback onFailed;
   final ValueChanged<EffectPace>? onMeasured;
 
@@ -70,6 +74,7 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
         widget.kind,
         density: MediaQuery.devicePixelRatioOf(context),
         isDirect: widget.isDirect,
+        isUnder: widget.isUnder,
       );
     } on PlatformException catch (error) {
       return _fail('$error');
@@ -154,7 +159,7 @@ class _EffectViewState extends State<EffectView> with WidgetsBindingObserver {
         _effect?.resize(_size);
       }
       final effect = _effect;
-      return effect == null
+      return effect == null || widget.isUnder
           ? const SizedBox.expand()
           : NativeView.effect(effect.texture, takesTouches: widget.takesTouches, isDirect: effect.isDirect);
     },

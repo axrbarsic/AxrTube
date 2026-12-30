@@ -8,9 +8,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Резина под стенограммой: сетка пружин. Каждый узел тянет к своему месту и к соседям, поэтому толчок бежит волной. */
-class Rubber(private val style: SheetStyle) {
+class Rubber(private val style: SheetStyle, private val rows: Int = style.rows, private val longest: Double = LONGEST_STEP) {
     private val columns = SheetStyle.COLUMNS
-    private val rows = style.rows
     private val count = columns * rows
 
     /** Насколько сдвинут каждый узел, по четыре числа: вбок, вниз, к зрителю и пустое. */
@@ -28,7 +27,7 @@ class Rubber(private val style: SheetStyle) {
     /** Двигает полотно на один кадр. Шаги мелкие: от крупного жёсткая резина раскачалась бы. */
     fun pull(sheet: SheetState, width: Float, height: Float) {
         if (sheet.step <= 0) return
-        val passes = max(1, ceil(sheet.step / LONGEST_STEP).toInt())
+        val passes = max(1, ceil(sheet.step / longest).toInt())
         prepare(sheet, width, height, sheet.knock / passes)
         repeat(passes) { pass(sheet, width, height, (sheet.step / passes).toFloat()) }
     }

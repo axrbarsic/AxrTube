@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.StreamKey
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.UriUtil
 import androidx.media3.exoplayer.ExoPlayer
@@ -39,6 +40,7 @@ class StreamFill(context: Context, private val player: ExoPlayer) : Player.Liste
     private var work: Downloader? = null
     private var isWhole = false
     private var isFirstPass = true
+    private var isBlind = false
     private var attempt = 0
     private var restUntil = 0L
     private var measured = -1
@@ -58,6 +60,15 @@ class StreamFill(context: Context, private val player: ExoPlayer) : Player.Liste
     /** Место, куда перемотали, нужно сейчас: докачка уступает сеть и потом идёт уже оттуда. */
     override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason != Player.DISCONTINUITY_REASON_SEEK || isWhole) return
+        pause()
+        isFirstPass = true
+    }
+
+    /** Картинку выключили или вернули: плееру нужны сеть и те куски, что держит докачка. */
+    override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) {
+        val now = C.TRACK_TYPE_VIDEO in parameters.disabledTrackTypes
+        if (now == isBlind) return
+        isBlind = now
         pause()
         isFirstPass = true
     }
@@ -117,6 +128,8 @@ class StreamFill(context: Context, private val player: ExoPlayer) : Player.Liste
         if (player.isCurrentMediaItemLive) return null
         val list = (player.currentManifest as? HlsManifest)?.multivariantPlaylist
         if (item.localConfiguration?.customCacheKey != null) return Goal(item, emptyList())
+        // В боевом режиме картинку не качаем и про запас.
+        if (C.TRACK_TYPE_VIDEO in player.trackSelectionParameters.disabledTrackTypes) return null
         val picture = list?.variants?.indexOfFirst { it.format.id == StreamStats.pictureId } ?: -1
         if (picture < 0) return null
         val sound = list!!.audios.indexOfFirst { it.url != null && it.format.id == StreamStats.soundId }

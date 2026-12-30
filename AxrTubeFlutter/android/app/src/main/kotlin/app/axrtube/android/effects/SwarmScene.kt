@@ -7,7 +7,7 @@ import android.opengl.GLES30 as GL
 /** «Рой» и его быстрый родственник «Импульс»: частицы двигает видеочип, за быстрыми тянется след. */
 class SwarmScene(files: ShaderFiles, private val isPulse: Boolean) : EffectScene {
     // В «Импульсе» частицы мельче, зато их больше: фигуры тоньше прорисованы.
-    private val motes = Motes(if (isPulse) 96_000 else 72_000)
+    private val motes = Motes(if (files.isLight) (if (isPulse) 8_500 else 12_000) else if (isPulse) 96_000 else 72_000)
     private val fly = Program(files, if (isPulse) "pulse_fly.vert" else "swarm_fly.vert", "none.frag", Motes.outputs)
     private val dots = if (isPulse) Program(files, "pulse_dash.vert", "pulse_dash.frag") else Program(files, "swarm_spark.vert", "dot.frag")
     private val fade = Program(files, "screen.vert", "swarm_trail.frag")

@@ -213,6 +213,7 @@ class SystemPlayer implements Player {
         'headers': source.headers,
         'live': source.info.isLive,
         'blind': source.isBlind,
+        'same': source.isSame,
         'title': source.info.title,
         'artist': source.info.channel,
         'artwork': hasCover && !isCinema(source.info.videoId)

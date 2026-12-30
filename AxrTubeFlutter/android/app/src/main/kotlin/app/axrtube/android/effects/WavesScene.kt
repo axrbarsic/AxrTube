@@ -8,9 +8,14 @@ class WavesScene(
     files: ShaderFiles,
     /** Доля чёткости экрана: под текстом хватает меньшей. */
     private val part: Float = 1f,
-    private val sparks: Int = SPARKS,
+    sparks: Int = SPARKS,
     private val dim: Float = 1f,
 ) : EffectScene {
+    private val sparks = if (files.isLight) sparks / 24 else sparks
+    private val columns = if (files.isLight) 100 else COLUMNS
+    private val rows = if (files.isLight) 72 else ROWS
+    private val samples = if (!files.isLight) SAMPLES else if (part < 1) 1 else 2
+    private val share = if (!files.isLight) part else if (part < 1) 0.36f else 0.6f
     private val rise = Program(files, "screen.vert", "waves_rise.frag")
     private val sky = Program(files, "waves_sky.vert", "light.frag")
     private val rock = Program(files, "waves_rock.vert", "waves_rock.frag")
@@ -25,7 +30,7 @@ class WavesScene(
     private val marks = FloatArray(Canyon.MARKS * 2)
 
     /** Высоты местности, посчитанные один раз за кадр. */
-    private val grid = Target(Target.Format.PLACES, COLUMNS, ROWS)
+    private val grid = Target(Target.Format.PLACES, columns, rows)
     private var scene: Target? = null
 
     /** Черновик со сглаживанием краёв и глубиной. */
@@ -43,7 +48,7 @@ class WavesScene(
         flight.marks(marks)
         history.fill(ear.history)
         path.fill(marks)
-        val scene = prepare((frame.width * part).toInt(), (frame.height * part).toInt())
+        val scene = prepare((frame.width * share).toInt(), (frame.height * share).toInt())
         val values = values(frame, scene)
 
         grid.draw()
@@ -99,7 +104,7 @@ class WavesScene(
         GL.glDepthMask(true)
         rock.use("grid" to grid)
         rock.set(values)
-        GL.glDrawArraysInstanced(GL.GL_TRIANGLE_STRIP, 0, COLUMNS * 2, ROWS - 1)
+        GL.glDrawArraysInstanced(GL.GL_TRIANGLE_STRIP, 0, columns * 2, rows - 1)
         GL.glDepthMask(false)
         spark.use("history" to history, "path" to path)
         spark.set(values)
@@ -119,7 +124,7 @@ class WavesScene(
         val kinds = listOf(GL.GL_R16F to GL.GL_COLOR_ATTACHMENT0, GL.GL_DEPTH_COMPONENT24 to GL.GL_DEPTH_ATTACHMENT)
         kinds.forEachIndexed { index, (format, spot) ->
             GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, layers[index])
-            GL.glRenderbufferStorageMultisample(GL.GL_RENDERBUFFER, min(most[0], SAMPLES), format, width, height)
+            GL.glRenderbufferStorageMultisample(GL.GL_RENDERBUFFER, min(most[0], samples), format, width, height)
             GL.glFramebufferRenderbuffer(GL.GL_FRAMEBUFFER, spot, GL.GL_RENDERBUFFER, layers[index])
         }
         Target.checkFrame("волн")
@@ -128,6 +133,7 @@ class WavesScene(
 
     companion object {
         const val SPARKS = 98_304
+        // Эти числа знает и `waves_ground.glsl`.
         private const val COLUMNS = 240
         private const val ROWS = 190
         private const val SAMPLES = 4

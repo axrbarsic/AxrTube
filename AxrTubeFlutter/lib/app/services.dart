@@ -59,6 +59,7 @@ import '../torrents/film_shop.dart';
 import '../torrents/pulse_watch.dart';
 import '../torrents/phone_torrents.dart';
 import '../torrents/torrents.dart';
+import '../tv/one_stream.dart';
 import '../tv/start_tv_films.dart';
 import '../tv/tv_films.dart';
 import '../web/start_shield.dart';
@@ -106,7 +107,7 @@ class Services {
       account = Account(DeviceSignIn(client), device) {
     SavedMap file(String name) => SavedMap(File('${folder.path}/$name.json'), calm: calm);
     tube = InnerTube(client, token: account.token, networkName: device.network, isApart: isApart);
-    final resolver = SourceResolver(tube, client);
+    final resolver = SourceResolver(tube, client), one = OneStream(resolver.resolve, () => playback.state.value);
     settings = Settings(memory);
     pictures = PictureStore(Directory('${folder.path}/pictures'), client);
     feeds = Feeds(tube);
@@ -148,18 +149,17 @@ class Services {
     playback = Playback(
       player: tv,
       resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async {
-        if (isCinema(id)) {
-          // Пульт мог вернуться сам, а этот фильм до телевизора не дойдёт: смотрим здесь.
-          if (tv.isOn && !mayLend(id)) await tv.disconnect(stops: false);
-          if (!tv.isOn || !tvTakes(id)) await films?.ready(id);
-          await tvFilms?.ready(id);
-          if (!tv.isOn) await cinema.look(id, client);
-        }
+        if (isCinema(id)) await readyFilm(id, client);
         return tv.isOn
             ? tv.sourceOf(id)
             : isCinema(id)
             ? cinema.source(id, isBlind: audioOnly)
-            : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded);
+            : await (isTv ? one.resolve : resolver.resolve)(
+                id,
+                audioOnly: audioOnly,
+                lightest: lightest,
+                excluded: excluded,
+              );
       },
       saved: (id) => library[id],
       sponsorsOf: Sponsors(client, device.sha256).of,
