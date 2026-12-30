@@ -65,6 +65,7 @@ public final class WebWindow: NSObject {
         case "stop": page.stopLoading()
         case "ask": tellFilms("tell")
         case "calm": calm()
+        case "pass": page.evaluateJavaScript("postMessage(\(about as? String ?? "0"), '*'); 0")
         case "shrink": page.closeAllMediaPresentations()
         case "keep": keep()
         // Пока страницу не видно, она не играет.

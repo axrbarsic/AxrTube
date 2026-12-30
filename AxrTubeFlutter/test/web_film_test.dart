@@ -1,6 +1,8 @@
 import 'package:axrtube/cinema/web_film.dart';
 import 'package:axrtube/core/json.dart';
 import 'package:axrtube/core/saved_map.dart';
+import 'package:axrtube/feed/video.dart';
+import 'package:axrtube/tv/tv_news.dart';
 import 'package:axrtube/web/web_cast.dart';
 import 'package:axrtube/web/web_memory.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'dart:io';
 
+import 'neighbours_test.dart' show until;
 import 'tv_test.dart' show PaperTv, Room;
 import 'web_test.dart' show PaperPane;
 
@@ -17,6 +20,9 @@ class CastPane extends PaperPane {
   void ask() => asked.add('ask');
   @override
   void calm() => asked.add('calm');
+  final passed = <String>[];
+  @override
+  void pass(String word) => passed.add(word);
 }
 
 Map<String, Object?> said({
@@ -25,13 +31,16 @@ Map<String, Object?> said({
   String kind = 'hls',
   String page = 'https://kino.org/f?id=1',
   bool locked = false,
+  String mark = '',
+  double at = 61.5,
 }) => {
+  'mark': mark,
   'what': what,
   'url': url,
   'kind': kind,
   'page': page,
   'pulled': true,
-  'at': 61.5,
+  'at': at,
   'live': false,
   'locked': locked,
   'title': 'Кино',
@@ -181,6 +190,96 @@ void main() {
       await pumpEventQueue();
       expect(pane.asked, isEmpty, reason: 'на сайте видео играет дальше');
       expect(shown().length, 1);
+    });
+
+    group('страница и телевизор вровень', () {
+      Future<void> play({int at = 70, bool isPlaying = true, String? id}) async {
+        final video = phone.services.playback.current!;
+        paper.news = TvNews(
+          video: id == null ? video : Video(id: id, title: id),
+          isPlaying: isPlaying,
+          position: Duration(seconds: at),
+        );
+        phone.services.tv.wakeUp();
+        await pumpEventQueue();
+      }
+
+      Future<void> send([String mark = 'м', String url = 'https://cdn.org/a.m3u8']) async {
+        pane.onFilm!(said(mark: mark, url: url));
+        await pumpEventQueue();
+      }
+
+      List<Object?> told() => [for (final one in paper.orders) one['do']];
+
+      test('страница не закрывается, молчит и повторяет за телевизором', () async {
+        await start();
+        await send();
+        expect(pane.asked, isEmpty, reason: 'полный экран остаётся');
+        expect(pane.passed.last, 'tie:{"mark":"м","plays":false,"at":61.5}');
+        await play();
+        expect(pane.passed.last, startsWith('tie:{"mark":"м","plays":true,"at":70'));
+        await play(at: 71, isPlaying: false);
+        expect(pane.passed.last, startsWith('tie:{"mark":"м","plays":false,"at":71'));
+      });
+
+      test('пауза, пуск и перемотка на странице уходят на телевизор, чужие нет', () async {
+        await start();
+        await send();
+        await play();
+        paper.orders.clear();
+        pane.onFilm!(said(what: 'pause', mark: 'чужой'));
+        pane.onFilm!(said(what: 'pause', mark: 'м'));
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        expect(told(), ['pause']);
+        await play(isPlaying: false);
+        pane.onFilm!(said(what: 'play', mark: 'м'));
+        pane.onFilm!(said(what: 'seek', mark: 'м', at: 300));
+        await pumpEventQueue();
+        expect(told(), ['pause', 'play', 'seek']);
+        expect(paper.orders.last['to'], 300000);
+      });
+
+      test('короткая остановка перед пуском телевизор не дёргает', () async {
+        await start();
+        await send();
+        await play();
+        paper.orders.clear();
+        pane.onFilm!(said(what: 'pause', mark: 'м'));
+        pane.onFilm!(said(what: 'play', mark: 'м'));
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        expect(told(), isEmpty);
+      });
+
+      test('вышли из полного экрана: телевизор освобождается, страница продолжает с его места', () async {
+        await start();
+        await send();
+        await play(at: 200);
+        pane.onFilm!(said(what: 'small', mark: 'м'));
+        await pumpEventQueue();
+        expect(told(), contains('stop'));
+        expect(pane.passed.last, startsWith('free:{"at":200'));
+        expect(phone.services.playback.current, isNull);
+      });
+
+      test('следующее видео уходит само, даже если прежнее ещё отправлялось', () async {
+        await start();
+        pane.onFilm!(said(mark: '1'));
+        pane.onFilm!(said(mark: '2', url: 'https://cdn.org/b.m3u8'));
+        pane.onFilm!(said(mark: '3', url: 'https://cdn.org/c.m3u8'));
+        await pumpEventQueue();
+        final source = phone.services.cinema.source(phone.services.playback.current!.id);
+        expect(source.url, Uri.parse('https://cdn.org/c.m3u8'));
+        expect(pane.passed.last, startsWith('tie:{"mark":"3"'));
+      });
+
+      test('с пульта закрыли: страница снова сама по себе', () async {
+        await start();
+        await send();
+        await play(at: 90);
+        paper.news = const TvNews();
+        phone.services.tv.wakeUp();
+        await until(() => pane.passed.last.startsWith('free'));
+      });
     });
 
     test('рамка сама о видео не знает: берём то, что сказал вложенный плеер', () async {

@@ -79,6 +79,7 @@ class WebWindow(activity: Activity, private val channel: MethodChannel, about: M
             "reload" -> web.reload()
             "stop" -> web.stopLoading()
             "ask" -> films.tell("tell")
+            "pass" -> films.pass(call.arguments as String)
             // Видео ушло на телевизор: здесь оно закрывает полный экран и замолкает.
             "calm" -> {
                 full.hide()

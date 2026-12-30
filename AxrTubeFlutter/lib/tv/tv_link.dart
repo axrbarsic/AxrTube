@@ -8,6 +8,7 @@ import '../cinema/cinema_file.dart';
 import '../cinema/web_film.dart';
 import 'air.dart';
 import 'tv_air.dart';
+import 'tv_mode.dart';
 
 export 'tv_wake.dart' show TvWake;
 
@@ -41,6 +42,8 @@ extension TvLink on Services {
     if (isTv) {
       playback.mayGoOn = tvHost.mayGoOn;
       tvHost.last = recent.last.toMap;
+      transcripts.given = tvHost.words.of;
+      tvHost.words.onNews = transcripts.renew;
     }
     profile.addListener(near.refresh);
     near.refresh();
@@ -71,6 +74,7 @@ extension TvLink on Services {
 
     tv.addListener(check);
     playback.addListener(check);
+    TvMode(tv, playback, transcripts);
     tv
       ..isAway = (() => _isAway)
       ..current = (() => playback.current)

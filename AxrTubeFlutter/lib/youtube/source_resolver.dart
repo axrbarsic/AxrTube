@@ -17,6 +17,7 @@ class PlayableSource {
     this.isKept = false,
     this.mime,
     this.headers,
+    this.isBlind = false,
   });
 
   final PlayerInfo info;
@@ -29,6 +30,9 @@ class PlayableSource {
   /// Вид видео с чужого сайта и слова, с которыми сайт его отдаёт.
   final String? mime;
   final Map<String, String>? headers;
+
+  /// Картинка в файле есть, но сейчас не нужна: её не качают и не разбирают.
+  final bool isBlind;
 
   /// Звук отдельным файлом: так лежит скачанное видео.
   final Uri? sound;

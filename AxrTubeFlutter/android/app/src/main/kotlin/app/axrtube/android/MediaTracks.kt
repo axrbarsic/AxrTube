@@ -1,6 +1,7 @@
 package app.axrtube.android
 
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import java.util.Locale
@@ -31,6 +32,21 @@ object MediaTracks {
                 "selected" to same.any { it.second },
             )
         }
+    }
+
+    /** Нужна ли картинка: в боевом режиме её не качаем и не разбираем. */
+    fun see(player: Player, isNeeded: Boolean) {
+        if (isNeeded != (C.TRACK_TYPE_VIDEO in player.trackSelectionParameters.disabledTrackTypes)) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !isNeeded).build()
+    }
+
+    /** Просят открыть чужой фильм, который и так играет без ошибок. */
+    fun isSame(player: Player, item: MediaItem): Boolean {
+        val now = player.currentMediaItem ?: return false
+        val isFine = player.playerError == null && player.playbackState in intArrayOf(Player.STATE_READY, Player.STATE_BUFFERING)
+        val isFilm = item.mediaId.startsWith("film-")
+        return isFine && isFilm && now.mediaId == item.mediaId && now.requestMetadata.mediaUri == item.requestMetadata.mediaUri
     }
 
     /** Предел высоты кадра; `null` — на усмотрение плеера. */

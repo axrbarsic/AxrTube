@@ -11,6 +11,7 @@ import '../player/stage_notes.dart';
 import '../torrents/pulse_note.dart';
 import 'axr_mark.dart';
 import 'full_screen.dart';
+import 'tv_stage.dart';
 import 'tv_welcome.dart';
 
 /// Всё приложение на телевизоре: ролик во весь экран, а без него — как им пользоваться. Управляют пультом.
@@ -161,6 +162,8 @@ class _TvScreenState extends State<TvScreen> {
                     child: NativeView.video(state.picture!.texture),
                   ),
                 )
+              else if (_playback.settings.combatMode)
+                const TvStage()
               else
                 SoundCover(playback: _playback),
               if ((_playback.isOpening || state.isLoading) && _playback.problem == null)

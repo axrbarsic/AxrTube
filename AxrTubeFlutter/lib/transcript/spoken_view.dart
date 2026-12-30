@@ -18,11 +18,20 @@ import 'transcript_style.dart';
 /// Бегущая стенограмма под плеером боевого режима или на весь экран:
 /// резиновое полотно, море слов, монолит или спокойный список.
 class SpokenView extends StatefulWidget {
-  const SpokenView({required this.onToggle, this.isStage = false, this.isCovered = false, super.key});
+  const SpokenView({
+    required this.onToggle,
+    this.isStage = false,
+    this.isCovered = false,
+    this.isBare = false,
+    super.key,
+  });
 
   /// Раскрывает полосу или закрывает сцену.
   final VoidCallback onToggle;
   final bool isStage;
+
+  /// Без кнопок: на телевизоре нажимать нечем.
+  final bool isBare;
 
   /// Полосу закрыла сцена: рисовать под ней незачем.
   final bool isCovered;
@@ -190,11 +199,12 @@ class _SpokenViewState extends State<SpokenView> {
                     builder: (_, text, _) => Text(text, style: TextStyle(fontSize: 12, color: look.primary)),
                   ),
                 ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: _buttons(look, isLiving || _picked == TranscriptStyle.calm ? _picked : null),
-              ),
+              if (!widget.isBare)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: _buttons(look, isLiving || _picked == TranscriptStyle.calm ? _picked : null),
+                ),
             ],
           ),
         ),
@@ -282,7 +292,7 @@ class _SpokenViewState extends State<SpokenView> {
             style: TextStyle(fontSize: size, color: look.secondary),
           ),
         ),
-        if (_problem != null && _canRetry)
+        if (_problem != null && _canRetry && !widget.isBare)
           Press(
             squeezes: false,
             onTap: _load,

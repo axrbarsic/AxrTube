@@ -59,6 +59,7 @@ class PlaybackService : MediaSessionService() {
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .build()
         player.addAnalyticsListener(StreamStats)
+        player.addAnalyticsListener(SmoothPicture(player, isTv))
         SoundTap.forget()
         SoundTap.heard = {
             player.currentPosition.also { SoundTap.align(it, SystemClock.elapsedRealtime(), player.playbackParameters.speed) }
@@ -72,9 +73,11 @@ class PlaybackService : MediaSessionService() {
         return MediaSession.Builder(this, QueuePlayer(player)).setCallback(Opening).setSessionActivity(screen).build()
     }
 
+    private val isTv get() = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
     /** Фильму в высоком качестве обычный запас в 140 МБ занял бы всю память телевизора. Телефону он не мешает. */
     private fun roomForBuffer(): Int =
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) (Runtime.getRuntime().maxMemory() / 3).toInt().coerceAtMost(64 shl 20)
+        if (isTv) (Runtime.getRuntime().maxMemory() / 3).toInt().coerceAtMost(64 shl 20)
         else C.LENGTH_UNSET
 
     /** Плеер заводит только само приложение. Системе и наушникам после закрытия оживлять его незачем. */

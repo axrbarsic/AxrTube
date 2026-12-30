@@ -31,6 +31,9 @@ class WebFilms(private val web: WebView, private val say: (String, Any?) -> Unit
     /** Просьба всем плеерам страницы, в том числе вложенным. */
     fun tell(word: String) = web.evaluateJavascript("postMessage('axr-$word', '*')", null)
 
+    /** Готовое сообщение, уже в кавычках. */
+    fun pass(text: String) = web.evaluateJavascript("postMessage($text, '*')", null)
+
     companion object {
         private const val ROAD = "axrFilm"
 

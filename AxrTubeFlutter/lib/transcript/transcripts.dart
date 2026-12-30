@@ -51,9 +51,15 @@ class Transcripts {
   final _languages = <String, String>{};
   String? languageOf(String videoId) => _languages[videoId];
 
+  /// Текст, который отдаёт другое устройство; `null` — не отдало, спрашиваем сами.
+  Future<List<Cue>?> Function(String videoId)? given;
+
   /// Ролики, чей текст за это время стал русским.
   final _renewed = StreamController<String>.broadcast();
   Stream<String> get renewed => _renewed.stream;
+
+  /// Другое устройство прислало текст этого ролика.
+  void renew(String videoId) => _renewed.add(videoId);
 
   /// Человек нажал «Повторить»: одна попытка разрешена раньше срока.
   void allowOnce() => _source.allowOnce();
@@ -61,6 +67,7 @@ class Transcripts {
   Future<List<Cue>> of(String videoId) async {
     if (isCinema(videoId)) return const [];
     if (_recent[videoId] case final known?) return known;
+    if (await given?.call(videoId) case final ready?) return ready;
     final offline = _saved(videoId)?.readCues() ?? const [];
     final List<Cue> cues =
         _translated(videoId) ?? (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));

@@ -57,6 +57,7 @@ class PaperTv {
 
   Future<Object?> tell(Map<String, Object?> order) async {
     if (order['do'] != 'look') orders.add(order);
+    if (order['do'] == 'stop' && news != null) news = const TvNews();
     return news?.toMap();
   }
 }

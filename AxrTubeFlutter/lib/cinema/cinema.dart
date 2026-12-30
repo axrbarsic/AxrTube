@@ -231,8 +231,9 @@ class Cinema {
 
   // MARK: Плеер
 
-  PlayableSource source(String id) {
-    if (isWebFilm(id)) return _webSource(id, _webOf(id));
+  /// [isBlind] — в боевом режиме нужен один звук.
+  PlayableSource source(String id, {bool isBlind = false}) {
+    if (isWebFilm(id)) return _webSource(id, _webOf(id), isBlind: isBlind);
     final uri = locate(_tickets[id] ?? Uri.parse(fileOf(id).uri)), file = CinemaFile.read(id, _shelf[id]);
     return PlayableSource(
       info: PlayerInfo(
@@ -247,10 +248,11 @@ class Cinema {
       url: uri,
       agent: '',
       isHls: false,
+      isBlind: isBlind,
     );
   }
 
-  PlayableSource _webSource(String id, WebFilm film) => PlayableSource(
+  PlayableSource _webSource(String id, WebFilm film, {required bool isBlind}) => PlayableSource(
     info: PlayerInfo(
       videoId: id,
       title: '',
@@ -265,5 +267,6 @@ class Cinema {
     isHls: film.kind == WebKind.hls,
     mime: film.kind.mime,
     headers: film.headers,
+    isBlind: isBlind,
   );
 }

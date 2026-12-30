@@ -4,7 +4,11 @@ import '../cinema/cinema.dart';
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../player/playback.dart';
+import '../settings/settings.dart';
+import '../transcript/transcript_style.dart';
+import 'tv_mode.dart';
 import 'tv_news.dart';
+import 'tv_words.dart';
 
 /// Приложение на телевизоре: исполняет просьбы телефона и рассказывает, что на экране.
 /// Ролик дальше играет сам, телефон может уснуть.
@@ -26,6 +30,9 @@ class TvHost {
 
   /// Телефон, у которого сейчас пульт. Он один: последний, на котором нажали AXR.
   String? _holder;
+
+  /// Текст, который прислал телефон.
+  final words = TvWords();
   final _silence = Stopwatch()..start();
 
   /// Ролики остановились, потому что ими давно никто не управлял.
@@ -96,6 +103,7 @@ class TvHost {
             'next': final List<Object?> next,
           }
           when video['id'] is String:
+        _follow(order['mode']);
         _speak(order['language']);
         _cinema?.closeNet();
         _open(Video.fromMap(video), Duration(milliseconds: at), [
@@ -108,6 +116,7 @@ class TvHost {
           when video['id'] is String:
         final isOurs = await _cinema?.accept(video['id']! as String, film) ?? false;
         if (!isOurs) return false;
+        _follow(order['mode']);
         // Раздачу телевизор качает сам, поэтому и следующие серии включит без телефона.
         final next = order['next'], isOwn = _cinema?.isStream(video['id']! as String) ?? false;
         _open(Video.fromMap(video), Duration(milliseconds: at), [
@@ -129,6 +138,10 @@ class TvHost {
         await _playback.player.setSpeed(speed.toDouble());
       case {'do': 'sound'}:
         _speak(order['language']);
+      case {'do': 'mode'}:
+        _follow(order);
+      case {'do': 'words', 'id': final String id}:
+        words.take(id, TvMode.unpack(order['cues']));
       case {'do': 'stop'}:
         await _playback.close();
         _cinema?.closeNet();
@@ -136,6 +149,15 @@ class TvHost {
         return false;
     }
     return true;
+  }
+
+  /// Боевой режим телефона действует и здесь. Прежние версии о нём молчат: тогда обычное видео.
+  void _follow(Object? mode) {
+    final map = mode is Map ? mode : const <Object?, Object?>{}, settings = _playback.settings;
+    settings
+      ..transcriptStyle = TranscriptStyle.values.asNameMap()[map['words']] ?? settings.transcriptStyle
+      ..appearance = map['matrix'] == true ? Appearance.matrix : null
+      ..combatMode = map['combat'] == true;
   }
 
   void _speak(Object? language) {
@@ -176,6 +198,7 @@ class TvHost {
       problem: _playback.problem,
       sounds: isOwn ? state.sounds : const [],
       says: says(),
+      mode: TvMode.of(_playback.settings),
     );
   }
 }

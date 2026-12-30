@@ -22,6 +22,7 @@ class PlayerState {
     this.isPlaying = false,
     this.isLoading = false,
     this.isEnded = false,
+    this.wants,
     this.videoId,
     this.buffered = Duration.zero,
     this.kept = const [],
@@ -43,6 +44,7 @@ class PlayerState {
     isPlaying: data['playing'] == true,
     isLoading: data['loading'] == true,
     isEnded: data['ended'] == true,
+    wants: data['wants'] as bool?,
     videoId: data['video'] as String?,
     buffered: Duration(milliseconds: data['buffered'] as int? ?? 0),
     kept: switch (data['kept']) {
@@ -106,6 +108,9 @@ class PlayerState {
   static Duration _time(double seconds) => Duration(milliseconds: (seconds * 1000).round());
 
   final bool isPlaying, isLoading, isEnded;
+
+  /// Плеер играет или заиграет, как только сможет; `null` — плеер об этом не говорит.
+  final bool? wants;
 
   /// Какой ролик открыт в службе: она живёт дольше экрана.
   final String? videoId;
@@ -207,6 +212,7 @@ class SystemPlayer implements Player {
         'mime': source.isHls ? 'application/x-mpegURL' : source.mime,
         'headers': source.headers,
         'live': source.info.isLive,
+        'blind': source.isBlind,
         'title': source.info.title,
         'artist': source.info.channel,
         'artwork': hasCover && !isCinema(source.info.videoId)

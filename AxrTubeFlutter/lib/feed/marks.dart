@@ -18,6 +18,7 @@ import 'wording.dart';
 /// Состояние карточки, чей ролик сейчас в плеере.
 enum NowPlaying {
   playing('Играет', 'Сейчас играет'),
+  onTv('На ТВ', 'На телевизоре'),
   paused('Пауза', 'На паузе');
 
   const NowPlaying(this.short, this.long);
@@ -26,7 +27,9 @@ enum NowPlaying {
   static NowPlaying? of(Video video, Playback playback) {
     final state = playback.state.value;
     if (playback.current?.id != video.id || state.videoId == video.id && state.isEnded) return null;
-    return state.isPlaying ? playing : paused;
+    // Загрузка — не пауза: ролик заиграет сам.
+    if (!state.isPlaying && !playback.isOpening && !(playback.isWanted && state.isLoading)) return paused;
+    return state.receiver?.isApp ?? false ? onTv : playing;
   }
 }
 
@@ -229,7 +232,7 @@ class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStat
   }
 
   void _follow() {
-    final moves = widget.state == NowPlaying.playing && !MediaQuery.disableAnimationsOf(context);
+    final moves = widget.state != NowPlaying.paused && !MediaQuery.disableAnimationsOf(context);
     if (!moves) return _clock.stop();
     if (!_clock.isAnimating) {
       unawaited(_clock.animateTo(_clock.value + 36000, duration: const Duration(hours: 10)));

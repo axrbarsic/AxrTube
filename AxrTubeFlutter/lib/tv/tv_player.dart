@@ -10,6 +10,7 @@ import '../player/receiver.dart';
 import '../youtube/player_info.dart';
 import '../youtube/source_resolver.dart';
 import 'tv_news.dart';
+import 'tv_wish.dart';
 
 /// Просьба телевизору и его ответ; `null` — не отозвался.
 typedef TellTv = Future<Object?> Function(Map<String, Object?> order);
@@ -26,7 +27,7 @@ class TvPlayer extends ChangeNotifier implements Player {
   }
 
   /// Столько вопросов подряд без ответа, и телевизор считается пропавшим.
-  static const _patience = 6;
+  static const _patience = 6, _longest = Duration(seconds: 12);
   static const _log = AppLog('TV');
 
   final Player _phone;
@@ -55,6 +56,9 @@ class TvPlayer extends ChangeNotifier implements Player {
   /// Записка о видео с сайта: файл с телефона для него не нужен.
   Future<Map<String, Object?>?> Function(String id)? webTicket;
 
+  /// Боевой режим и вид заставки: телевизор открывает ролик сразу в них.
+  Map<String, Object?> Function() mode = () => const {};
+
   /// Имя этого телефона для телевизора: случайное, живёт, пока стоит приложение.
   String hand = '';
 
@@ -64,6 +68,7 @@ class TvPlayer extends ChangeNotifier implements Player {
   TvNews _news = const TvNews();
   final _since = Stopwatch();
   ReceiverStage _stage = ReceiverStage.connecting;
+  final _wish = TvWish();
   int _misses = 0, _orders = 0, _beats = 0;
   bool _isAsking = false;
 
@@ -75,6 +80,16 @@ class TvPlayer extends ChangeNotifier implements Player {
 
   /// Играет не телефон, а телевизор.
   bool get isOn => _tell != null;
+
+  /// Что телевизор показывает на самом деле и в каком режиме.
+  Video? get shown => _stage == ReceiverStage.playing ? _news.video : null;
+  Map<String, Object?>? get shownMode => _news.mode;
+
+  /// Просьба, у которой нет своей кнопки в плеере.
+  Future<void> ask(Map<String, Object?> order) => _order(order);
+
+  /// То, что телевизору полезно знать: на пульт это не влияет.
+  Future<Object?> whisper(Map<String, Object?> order) async => _tell?.call(order);
 
   /// Для телевизора искать поток на телефоне незачем: он спросит YouTube сам, и вопрос будет один.
   PlayableSource sourceOf(String videoId) {
@@ -98,10 +113,12 @@ class TvPlayer extends ChangeNotifier implements Player {
   /// `true` — подхватили то, что на телевизоре уже идёт ([picksUp]). Иначе свой ролик надо открыть заново:
   /// он пойдёт на телевизор. [showsOwn]: он вот-вот откроется, чужое подхватывать незачем.
   Future<bool> connect(TellTv send, {bool picksUp = false, bool showsOwn = false}) async {
-    Future<Object?> tell(Map<String, Object?> order) => send({...order, 'hand': hand});
+    // `await` здесь нужен: у ответа бывает свой, более узкий вид, и срок ожидания на нём ломается.
+    Future<Object?> tell(Map<String, Object?> order) async => await send({...order, 'hand': hand});
 
     _log.notice('[tv] выбран телевизор с AxrTube');
     _tell = tell;
+    _wish.forget();
     _claims = true;
     _misses = 0;
     _stage = ReceiverStage.connecting;
@@ -158,8 +175,16 @@ class TvPlayer extends ChangeNotifier implements Player {
   Future<void> _look() async {
     if (_isAsking || !isOn) return;
     _isAsking = true;
-    final before = _orders, answer = await _tell?.call({'do': 'look'});
-    _isAsking = false;
+    final before = _orders;
+    Object? answer;
+    try {
+      // Связь бывает рвётся на полуслове: без срока экран застыл бы на старом ответе навсегда.
+      answer = await _tell?.call({'do': 'look'}).timeout(_longest, onTimeout: () => null);
+    } on Exception catch (error) {
+      _log.notice('[tv] вопрос не ушёл: $error');
+    } finally {
+      _isAsking = false;
+    }
     // Пока ждали, ушла новая просьба: этот ответ уже о прошлом.
     if (before == _orders) _heard(answer);
   }
@@ -191,7 +216,7 @@ class TvPlayer extends ChangeNotifier implements Player {
     // Ролик закрыли с пульта: место помним, чтобы продолжить с него.
     _news = news.video == null
         ? TvNews(position: _news.position, duration: _news.duration, isLoading: news.isLoading)
-        : news;
+        : _wish.over(news);
     _since
       ..reset()
       ..start();
@@ -228,6 +253,7 @@ class TvPlayer extends ChangeNotifier implements Player {
   }
 
   Future<void> _send(String videoId, Duration start) async {
+    _wish.forget();
     final tell = _tell, web = await webTicket?.call(videoId);
     final film = web ?? (isCinema(videoId) && tell != null ? await lendFilm?.call(videoId, tell) : null);
     final video = current();
@@ -236,6 +262,7 @@ class TvPlayer extends ChangeNotifier implements Player {
       'do': film == null ? 'open' : 'film',
       'film': ?film,
       if (_claims) 'claims': true,
+      'mode': mode(),
       'video': video != null && video.id == videoId ? video.toMap() : {'id': videoId},
       'at': start.inMilliseconds,
       'language': _sound,
@@ -250,15 +277,33 @@ class TvPlayer extends ChangeNotifier implements Player {
     if (current() case final video? when _news.video == null || _news.isEnded) {
       return _send(video.id, _news.isEnded ? Duration.zero : _news.position);
     }
-    await _order({'do': _news.isPlaying ? 'pause' : 'play'});
+    final plays = !_news.isPlaying;
+    _wish.play(isOn: plays);
+    _pretend(_news.change(isPlaying: plays, position: _news.position + (plays ? Duration.zero : _passed)));
+    await _order({'do': plays ? 'play' : 'pause'});
   }
 
   @override
   Future<void> stop() async => isOn ? await _order({'do': 'stop'}) : await _phone.stop();
 
   @override
-  Future<void> seek(Duration position) async =>
-      isOn ? await _order({'do': 'seek', 'to': position.inMilliseconds}) : await _phone.seek(position);
+  Future<void> seek(Duration position) async {
+    if (!isOn) return _phone.seek(position);
+    if (_news.video != null) {
+      _wish.seek(position);
+      _pretend(_news.change(position: position));
+    }
+    await _order({'do': 'seek', 'to': position.inMilliseconds});
+  }
+
+  /// Показываем просьбу исполненной, не дожидаясь ответа.
+  void _pretend(TvNews news) {
+    _news = news;
+    _since
+      ..reset()
+      ..start();
+    _report();
+  }
 
   @override
   Future<void> setSpeed(double speed) async =>

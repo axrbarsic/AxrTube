@@ -73,7 +73,14 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
                 val start = (call.argument<Number>("start") ?: 0).toLong()
                 // Чужой эфир начинается с того, что идёт сейчас, а не с самого старого куска.
                 val isAir = call.argument<Any>("headers") != null && call.argument<Boolean>("live") == true
-                player.setMediaItem(item(call, address), if (isAir) C.TIME_UNSET else start)
+                val item = item(call, address)
+                MediaTracks.see(player, call.argument<Boolean>("blind") != true)
+                // Боевой режим включили посреди того же фильма: меняется только картинка, звук не прерывается.
+                if (MediaTracks.isSame(player, item)) {
+                    player.play()
+                    return result.success(null)
+                }
+                player.setMediaItem(item, if (isAir) C.TIME_UNSET else start)
                 player.prepare()
                 player.play()
             }
@@ -148,6 +155,7 @@ class PlayerChannel(private val context: Context, renderer: FlutterRenderer) :
         sink.success(
             mapOf(
                 "playing" to player.isPlaying,
+                "wants" to player.playWhenReady,
                 "loading" to (player.playbackState == Player.STATE_BUFFERING),
                 "ended" to (player.playbackState == Player.STATE_ENDED),
                 "video" to player.currentMediaItem?.mediaId,

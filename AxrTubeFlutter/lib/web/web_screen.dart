@@ -66,6 +66,7 @@ class _WebScreenState extends State<WebScreen> {
     final isNeeded = _isStart || (isHidden ?? !TickerMode.valuesOf(context).enabled);
     if (isNeeded == _isResting) return;
     _isResting = isNeeded;
+    _cast.mirror.rest(isNeeded: isNeeded);
     _pane.rest(isNeeded: isNeeded);
   }
 

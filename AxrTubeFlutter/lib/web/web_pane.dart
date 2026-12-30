@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +76,9 @@ class WebPane extends ChangeNotifier {
 
   /// Пусть страница скажет, что играет и на каком месте.
   void ask() => _tell('ask');
+
+  /// Рассказать странице о телевизоре: её видео повторяет за ним.
+  void pass(String word) => _tell('pass', jsonEncode('axr-$word'));
 
   /// Видео ушло на телевизор: здесь оно замолкает и выходит из полного экрана.
   void calm() => _tell('calm');

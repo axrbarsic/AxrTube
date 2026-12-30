@@ -15,6 +15,7 @@ class TvNews {
     this.problem,
     this.sounds = const [],
     this.says,
+    this.mode,
   });
 
   /// `null`, если это не рассказ телевизора.
@@ -36,6 +37,10 @@ class TvNews {
       problem: json['problem'] as String?,
       sounds: PlayerState.readSounds(json['sounds']),
       says: json['says'] as String?,
+      mode: switch (json['mode']) {
+        final Map<String, Object?> map => map,
+        _ => null,
+      },
     ),
     _ => null,
   };
@@ -48,6 +53,9 @@ class TvNews {
 
   /// Что происходит с фильмом из раздачи, словами.
   final String? says;
+
+  /// Боевой ли режим и какая заставка; `null` — телевизор этого ещё не умеет.
+  final Map<String, Object?>? mode;
 
   /// На каких языках может звучать ролик.
   final List<SoundTrack> sounds;
@@ -62,11 +70,26 @@ class TvNews {
     'duration': duration?.inMilliseconds,
     'problem': problem,
     'says': ?says,
+    'mode': ?mode,
     'sounds': [
       for (final one in sounds)
         {'language': one.language, 'name': one.name, 'original': one.isOriginal, 'selected': one.isSelected},
     ],
   };
+
+  TvNews change({bool? isPlaying, Duration? position}) => TvNews(
+    video: video,
+    isPlaying: isPlaying ?? this.isPlaying,
+    isLoading: isLoading,
+    isEnded: isEnded,
+    position: position ?? this.position,
+    buffered: buffered,
+    duration: duration,
+    problem: problem,
+    sounds: sounds,
+    says: says,
+    mode: mode,
+  );
 
   /// Тот же рассказ глазами экранов телефона. [since] — сколько прошло с тех пор: между ответами время идёт само.
   PlayerState toState(ReceiverStage stage, {Duration since = Duration.zero}) {

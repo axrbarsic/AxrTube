@@ -90,8 +90,7 @@ class Playback extends ChangeNotifier {
   Timer? _repair;
 
   /// Человек хочет слышать ролик: на паузе обрыв чинить незачем.
-  bool _isWanted = true;
-  bool _isFinished = false, _wasSoundOnly = false;
+  bool isWanted = true, _isFinished = false, _wasSoundOnly = false;
   Duration _kept = Duration.zero, _from = Duration.zero;
 
   final PictureChoice _choice;
@@ -184,7 +183,7 @@ class Playback extends ChangeNotifier {
   Future<void> _open(Video video, {bool asShort = false, bool isAgain = false, Duration? from}) async {
     final opening = ++_opening;
     _repair?.cancel();
-    _isWanted = true;
+    isWanted = true;
     _keepPlace();
     final isNew = current?.id != video.id;
     current = video;
@@ -333,8 +332,9 @@ class Playback extends ChangeNotifier {
     if (current == null || isOpening || now.videoId != current!.id) return;
     if (_receiver.isNeeded(now.receiver, source, withPicture: !isSoundOnly)) return unawaited(_reopen());
     if (now.error case final error? when problem == null) {
-      final isLocal = source?.url.isScheme('file') ?? false;
-      if (_isWanted && !isLocal && _repairAfter(_repairs.failed(source, now.position - _from), now.position)) {
+      isWanted = now.wants ?? isWanted;
+      final mayRepair = isWanted && source?.url.scheme != 'file';
+      if (mayRepair && _repairAfter(_repairs.failed(source, now.position - _from), now.position)) {
         return const AppLog('Player').notice('[source] ${current!.id}: $error, ищу другой адрес');
       }
       problem = 'Не играет: $error';
@@ -343,7 +343,7 @@ class Playback extends ChangeNotifier {
     }
     if (now.isEnded) return _ended();
     _isFinished = false;
-    _isWanted = now.isPlaying || now.isLoading && _isWanted;
+    isWanted = now.wants ?? (now.isPlaying || now.isLoading && isWanted);
     if (!now.isPlaying) return _keepPlace();
     if (!isShort) unawaited(_watchNetwork());
     // Место пишется и при показе на телевизоре: приложение могут закрыть в любую секунду.

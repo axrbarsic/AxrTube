@@ -156,7 +156,7 @@ class Services {
         return tv.isOn
             ? tv.sourceOf(id)
             : isCinema(id)
-            ? cinema.source(id)
+            ? cinema.source(id, isBlind: audioOnly)
             : await resolver.resolve(id, audioOnly: audioOnly, lightest: lightest, excluded: excluded);
       },
       saved: (id) => library[id],
