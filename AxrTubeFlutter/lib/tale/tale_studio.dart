@@ -46,7 +46,7 @@ class TaleStudio extends ChangeNotifier {
   /// Приложение свёрнуто, и процессор надо беречь; голос ролика важнее, и пока его готовят, ждём.
   bool Function() mustRest = () => false, mustYield = () => false;
   bool isYielding = false;
-  static const _nap = Duration(milliseconds: 300);
+  static const _nap = Duration(milliseconds: 300), _longest = Duration(seconds: 20);
 
   TaleStage stage = TaleStage.idle;
 
@@ -238,7 +238,9 @@ class TaleStudio extends ChangeNotifier {
 
   /// Свёрнутое приложение iPhone закрывает за долгую работу процессора: работаем пятую часть времени.
   Future<void> _rest(Duration spent) async {
-    for (var left = spent * 4; !_isStopped && (mustYield() || left > Duration.zero && mustRest()); left -= _nap) {
+    // Замороженное системой приложение по часам «работало» бы минутами.
+    final real = spent < _longest ? spent : _longest;
+    for (var left = real * 4; !_isStopped && (mustYield() || left > Duration.zero && mustRest()); left -= _nap) {
       _yield(isYielding: mustYield());
       await Future<void>.delayed(_nap);
     }

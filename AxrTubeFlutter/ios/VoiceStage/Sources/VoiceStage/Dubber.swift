@@ -137,16 +137,20 @@ private final class Job {
                 Thread.sleep(forTimeInterval: 0.15)
                 continue
             }
-            let from = ProcessInfo.processInfo.systemUptime
+            let effort = Effort()
             let sound = autoreleasepool { voice.say(task) }
-            let spent = ProcessInfo.processInfo.systemUptime - from
+            let spent = effort.spent
             script.keep(task, sound, rate: Double(voice.rate), spent: spent, isKept: isKept)
             if !isKept, let packed = autoreleasepool(invoking: { Adts.pack(sound, rate: voice.rate) }) {
                 let span = script.span(task.index)
                 hand(Piece(index: task.index, at: span.at, end: span.end, text: task.text, sound: packed))
             }
             // Свёрнутому приложению нельзя занимать процессор подолгу. Срочную фразу всё же не задерживаем.
-            if now.isAway, script.supply(at: now.position) > 10 { Thread.sleep(forTimeInterval: spent * 3) }
+            // Очередь общая: пока отдыхает прежний ролик, новый ждёт, поэтому лишнего не отдыхаем.
+            Effort.rest(spent * 3) {
+                let now = shared.now
+                return now.isOn && now.isAway && script.supply(at: now.position) > 10
+            }
         }
     }
 

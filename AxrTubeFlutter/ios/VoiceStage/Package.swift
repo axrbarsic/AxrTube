@@ -13,7 +13,7 @@ let package = Package(
         .binaryTarget(name: "AxrInterpreter", path: "Vendor/AxrInterpreter.xcframework"),
         .target(name: "VoiceScript"),
         .target(name: "TaleFilm"),
-        .target(name: "VoiceInterpreter", dependencies: ["AxrInterpreter"]),
+        .target(name: "VoiceInterpreter", dependencies: ["AxrInterpreter", "VoiceScript"]),
         .target(
             name: "VoiceStage", dependencies: [
                 "VoiceScript", "VoiceInterpreter", "TaleFilm", .target(name: "SherpaOnnxC", condition: .when(platforms: [.iOS])),

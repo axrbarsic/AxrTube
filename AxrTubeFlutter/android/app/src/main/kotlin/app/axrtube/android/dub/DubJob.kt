@@ -57,8 +57,11 @@ class DubJob(
                     continue
                 }
                 val from = SystemClock.elapsedRealtime()
+                val own = Process.getElapsedCpuTime()
                 val sound = voice.say(task.text, task.steps, task.speed)
-                script.keep(task, sound, voice.rate, SystemClock.elapsedRealtime() - from, isKept = out == null)
+                // Замороженное системой приложение не работает: это время не считаем.
+                val spent = minOf(SystemClock.elapsedRealtime() - from, Process.getElapsedCpuTime() - own)
+                script.keep(task, sound, voice.rate, spent, isKept = out == null)
                 if (out != null && sound.isNotEmpty()) hand(task, Adts.pack(sound, voice.rate), out)
             }
         }

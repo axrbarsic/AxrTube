@@ -9,6 +9,7 @@ import 'music_loop.dart';
 abstract final class MusicMix {
   /// Громкость под речью и в паузах, доли от громкости куска.
   static const _under = 0.30, _open = 0.75;
+  static const _longest = Duration(seconds: 2);
   static const _cross = 3.0, _start = 1.0, _farewell = 2.5;
 
   /// [sound] — моно, 16 бит, без заголовка; [out] появляется только целиком.
@@ -47,7 +48,8 @@ abstract final class MusicMix {
         }
         to.writeFromSync(bytes, 0, voice.lengthInBytes);
         // Без передышек свёрнутое приложение iPhone закрыл бы за долгую работу процессора.
-        sleep(watch.elapsed);
+        // Дольше двух секунд кусок не сводится: значит, приложение было заморожено.
+        sleep(watch.elapsed < _longest ? watch.elapsed : _longest);
         watch.reset();
       }
     } finally {

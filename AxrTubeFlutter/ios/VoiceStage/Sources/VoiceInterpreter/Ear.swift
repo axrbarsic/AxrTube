@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import AxrInterpreter
+import VoiceScript
 
 /// Слышит речь в звуке ролика: TinyASR на самом iPhone, модели лежат в папке. Звук берёт из файла.
 public final class Ear: @unchecked Sendable {
@@ -42,11 +43,11 @@ public final class Ear: @unchecked Sendable {
             defer { axr_ear_close(ear) }
             var hold: [Float] = [], place = 0.0
             func pass(_ sound: [Float]) -> Bool {
-                let from = ProcessInfo.processInfo.systemUptime
+                let effort = Effort()
                 guard let words = Self.text(axr_ear_hear(ear, sound, sound.count, UInt32(Self.rate))) else { return false }
                 place += Double(sound.count) / Double(Self.rate)
                 heard(words, place)
-                if self.isAway { Thread.sleep(forTimeInterval: (ProcessInfo.processInfo.systemUptime - from) * 4) }
+                Effort.rest(effort.spent * 4) { self.isAway && isOn() }
                 return isOn()
             }
             var isFine = true
