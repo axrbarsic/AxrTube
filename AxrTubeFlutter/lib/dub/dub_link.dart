@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 
+import 'dub_words.dart';
 import 'phrases.dart';
 
 /// Что рассказывает голос: насколько он впереди ролика, во сколько раз быстрее речи и звучит ли прямо сейчас.
-typedef DubNews = ({String id, Duration supply, double ratio, bool talks, String? error});
+/// [plan] — когда прозвучат готовые фразы; пусто, если с прошлого раза ничего не сдвинулось.
+typedef DubNews = ({String id, Duration supply, double ratio, bool talks, Map<int, DubSlot> plan, String? error});
 
 /// Голос на самом телефоне: готовит фразы и говорит их вместе с роликом.
 abstract interface class DubLink {
@@ -30,6 +32,18 @@ abstract interface class DubLink {
 
 class SystemDub implements DubLink {
   static const _channel = MethodChannel('axrtube/dub');
+
+  /// Тройками: номер фразы, начало и конец в миллисекундах.
+  static Map<int, DubSlot> slots(Object? list) {
+    final all = [if (list is List) ...list.whereType<num>()];
+    return {
+      for (var at = 0; at + 2 < all.length; at += 3)
+        all[at].toInt(): (
+          start: Duration(milliseconds: all[at + 1].round()),
+          end: Duration(milliseconds: all[at + 2].round()),
+        ),
+    };
+  }
 
   @override
   Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases) async =>
@@ -75,6 +89,7 @@ class SystemDub implements DubLink {
         supply: Duration(milliseconds: (facts['supply'] as num? ?? 0).round()),
         ratio: (facts['ratio'] as num? ?? 0).toDouble(),
         talks: facts['talks'] as bool? ?? false,
+        plan: slots(facts['plan']),
         error: facts['error'] as String?,
       ));
     }

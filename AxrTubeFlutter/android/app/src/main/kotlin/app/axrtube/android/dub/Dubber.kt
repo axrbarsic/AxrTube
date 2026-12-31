@@ -61,6 +61,7 @@ object Dubber {
         private var seenAt = 0L
         private var told = 0L
         private var talked = false
+        private var turn = -1
 
         fun start() {
             script.jump(position)
@@ -116,7 +117,12 @@ object Dubber {
                 told = time
                 talked = talks
                 script.clean(now)
-                tell("supply" to script.supply(now), "ratio" to script.ratio, "talks" to talks)
+                val isNew = script.turn != turn
+                turn = script.turn
+                tell(
+                    "supply" to script.supply(now), "ratio" to script.ratio, "talks" to talks,
+                    "plan" to if (isNew) script.plan() else emptyList(),
+                )
             }
         }
 

@@ -46,6 +46,9 @@ class _SpokenViewState extends State<SpokenView> {
   String? _videoId, _problem;
   bool _canRetry = false;
   List<SpokenLine>? _lines;
+
+  /// Слова русского голоса и его время: пока он говорит, стенограмма идёт за ним.
+  List<SpokenLine>? _voiced;
   bool _isListening = false, _isAsked = false;
   late final StreamSubscription<String> _renewed;
   late final AppLifecycleListener _phases;
@@ -65,6 +68,8 @@ class _SpokenViewState extends State<SpokenView> {
     _isListening = true;
     _playback.addListener(_changed);
     _services.settings.addListener(_changed);
+    _services.dub?.words.addListener(_voice);
+    _voice();
     // Телефон перевёл текст: берём его уже готовым.
     _renewed = _services.transcripts.renewed.listen((id) => id == _videoId ? unawaited(_load()) : null);
     _phases = AppLifecycleListener(onResume: _changed);
@@ -76,10 +81,19 @@ class _SpokenViewState extends State<SpokenView> {
     _again?.cancel();
     _playback.removeListener(_changed);
     _services.settings.removeListener(_changed);
+    _services.dub?.words.removeListener(_voice);
     unawaited(_renewed.cancel());
     _phases.dispose();
     _frames.dispose();
     super.dispose();
+  }
+
+  void _voice() {
+    final words = _services.dub?.words.value;
+    final isHere = words != null && words.id == _playback.current?.id;
+    if (!isHere && _voiced == null) return;
+    _voiced = isHere ? SpokenTranscript.lines(words.cues) : null;
+    if (mounted) setState(() {});
   }
 
   void _changed() {
@@ -163,7 +177,7 @@ class _SpokenViewState extends State<SpokenView> {
     listenable: _services.settings,
     builder: (context, _) {
       final look = Look.of(context), isCode = _showsCode(context), style = isCode ? TranscriptStyle.code : _picked;
-      final lines = isCode ? const <SpokenLine>[] : _lines ?? const <SpokenLine>[];
+      final lines = isCode ? const <SpokenLine>[] : _voiced ?? _lines ?? const <SpokenLine>[];
       final isLiving = isCode || _moves(context) && lines.isNotEmpty;
       return ClipRRect(
         borderRadius: BorderRadius.circular(widget.isStage ? 0 : 12),
@@ -188,10 +202,11 @@ class _SpokenViewState extends State<SpokenView> {
                         isUnder: widget.isBare,
                         isCovered: widget.isCovered,
                         onToggle: widget.onToggle,
+                        origin: _services.dub?.words.origin,
                         onFailed: () => _failed(style),
                         onMeasured: (pace) => _frames.value = pace.text,
                       )
-                    : SpokenList(lines: lines, playback: _playback),
+                    : SpokenList(lines: lines, playback: _playback, origin: _services.dub?.words.origin),
               ),
               if (isCode && _picked != TranscriptStyle.code)
                 Positioned(left: 8, right: 8, bottom: 8, child: _badge(look)),

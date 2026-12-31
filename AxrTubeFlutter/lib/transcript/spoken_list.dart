@@ -11,10 +11,13 @@ import 'spoken_transcript.dart';
 /// Спокойная стенограмма: список фраз идёт за голосом, касание перематывает к фразе.
 /// Список можно листать, слежение на это время замирает.
 class SpokenList extends StatefulWidget {
-  const SpokenList({required this.lines, required this.playback, super.key});
+  const SpokenList({required this.lines, required this.playback, this.origin, super.key});
 
   final List<SpokenLine> lines;
   final Playback playback;
+
+  /// Где в ролике то, что сказано в этом месте стенограммы.
+  final Duration Function(Duration place)? origin;
 
   @override
   State<SpokenList> createState() => _SpokenListState();
@@ -104,7 +107,7 @@ class _SpokenListState extends State<SpokenList> with SingleTickerProviderStateM
     Touch.act();
     _release?.cancel();
     _release = null;
-    unawaited(widget.playback.player.seek(line.start));
+    unawaited(widget.playback.player.seek(widget.origin?.call(line.start) ?? line.start));
   }
 
   @override

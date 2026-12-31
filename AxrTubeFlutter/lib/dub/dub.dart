@@ -8,6 +8,7 @@ import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
 import '../transcript/web_vtt.dart';
 import 'dub_link.dart';
+import 'dub_words.dart';
 import 'interpreter.dart';
 import 'live_translation.dart';
 import 'phrases.dart';
@@ -72,6 +73,9 @@ class Dub extends ChangeNotifier {
 
   /// Голос звучит прямо сейчас, а не ждёт следующей фразы.
   final talks = ValueNotifier(false);
+
+  /// Что и когда говорит голос: стенограмма идёт за ним.
+  final words = DubWords();
 
   /// Для какого ролика и каким голосом уже начали.
   String? _id;
@@ -140,6 +144,7 @@ class Dub extends ChangeNotifier {
 
   void _hush() {
     talks.value = false;
+    words.clear();
     if (_translation case final old?) {
       old.stop();
       _translation = null;
@@ -178,6 +183,7 @@ class Dub extends ChangeNotifier {
       if (attempt != _attempt) return;
       if (_isNative(id)) return _show(DubStage.native);
       if (!_isReadable(phrases)) return await _translateAlong(id, attempt, phrases);
+      words.begin(id, phrases);
       if (!await _link.start(id, pack.path, _speaker, phrases) && attempt == _attempt) {
         _log.error('[dub] $id: плеер не готов');
         _show(DubStage.failed);
@@ -214,16 +220,21 @@ class Dub extends ChangeNotifier {
     }
     _show(DubStage.preparing);
     final blank = [for (final phrase in phrases) (start: phrase.start, end: phrase.end, text: '')];
+    words.begin(id, blank);
     if (!await _link.start(id, pack.path, _speaker, blank)) throw const FormatException('плеер не готов');
     if (attempt != _attempt) return;
     final translation = _translation = LiveTranslation(
       phrases,
       translate: (texts) => interpreter.translate(language, texts),
       place: () => _playback.state.value.position,
-      give: (fresh) => unawaited(_link.add(id, fresh)),
+      give: (fresh) {
+        unawaited(_link.add(id, fresh));
+        words.tell(fresh, _playback.state.value.position);
+      },
     );
     final whole = await translation.run();
     if (whole == null) return;
+    words.show();
     unawaited(interpreter.rest());
     _log.notice('[dub] $id: переведён целиком, фраз ${whole.length}');
     _transcripts.keepRussian(id, [for (final one in whole) Cue(start: one.start, end: one.end, text: one.text)]);
@@ -240,6 +251,7 @@ class Dub extends ChangeNotifier {
       return _show(DubStage.failed);
     }
     talks.value = news.talks;
+    words.plan(news.plan, _playback.state.value.position);
     if (news.ratio == 0) return;
     if (!_isTold) {
       _isTold = true;
@@ -265,6 +277,7 @@ class Dub extends ChangeNotifier {
     }
     unawaited(_renewed.cancel());
     talks.dispose();
+    words.dispose();
     super.dispose();
   }
 }

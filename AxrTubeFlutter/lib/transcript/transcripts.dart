@@ -153,6 +153,8 @@ class Transcripts {
     try {
       final texts = await translate(videoId, [for (final cue in cues) cue.text]);
       if (texts == null || texts.length != cues.length) return;
+      // Русский голос успел раньше: его слова и остаются, иначе текст разошёлся бы с голосом.
+      if (_languages[videoId] == 'ru') return;
       final russian = [
         for (final (index, cue) in cues.indexed)
           Cue(start: cue.start, end: cue.end, text: texts[index], shownAt: cue.shownAt),

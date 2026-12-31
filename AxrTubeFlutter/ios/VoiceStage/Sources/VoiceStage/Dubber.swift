@@ -20,7 +20,8 @@ public protocol DubbedPlayer: AnyObject {
 /// а оригинал на это время делает тише.
 @MainActor
 public final class Dubber {
-    public var news: ((_ id: String, _ supply: Double, _ ratio: Double, _ talks: Bool, _ problem: String?) -> Void)?
+    /// `plan` — номер фразы, начало и конец в миллисекундах, подряд; пусто, если ничего не сдвинулось.
+    public var news: ((_ id: String, _ supply: Double, _ ratio: Double, _ talks: Bool, _ plan: [Int], _ problem: String?) -> Void)?
     private let player: any DubbedPlayer
     private var job: Job?
 
@@ -28,7 +29,7 @@ public final class Dubber {
 
     public func start(id: String, folder: String, speaker: Int, phrases: [Phrase]) {
         stop()
-        let job = Job(id, Script(phrases), player) { [weak self] in self?.news?(id, $0, $1, $2, $3) }
+        let job = Job(id, Script(phrases), player) { [weak self] in self?.news?(id, $0, $1, $2, $3, $4) }
         self.job = job
         job.start(folder: folder, speaker: speaker)
     }
@@ -65,7 +66,7 @@ private final class Job {
     let id: String
     let script: Script
     private let player: any DubbedPlayer
-    private let tell: (Double, Double, Bool, String?) -> Void
+    private let tell: (Double, Double, Bool, [Int], String?) -> Void
     private let shared = Shared()
     private var speaker: Speaker?
     private var clock: Task<Void, Never>?
@@ -73,8 +74,9 @@ private final class Job {
     private var seen: (place: Double, at: TimeInterval)?
     private var told = 0.0
     private var talked = false
+    private var turn = -1
 
-    init(_ id: String, _ script: Script, _ player: any DubbedPlayer, _ tell: @escaping (Double, Double, Bool, String?) -> Void) {
+    init(_ id: String, _ script: Script, _ player: any DubbedPlayer, _ tell: @escaping (Double, Double, Bool, [Int], String?) -> Void) {
         (self.id, self.script, self.player, self.tell) = (id, script, player, tell)
     }
 
@@ -84,7 +86,7 @@ private final class Job {
         Self.work.async { [script, shared, weak self] in
             guard shared.now.isOn else { return }
             guard let voice = Voice(folder: folder, speaker: speaker) else {
-                return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, false, "модель не открылась") } }
+                return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, false, [], "модель не открылась") } }
             }
             shared.tune(voice.rate)
             Self.prepare(voice, script, shared)
@@ -131,7 +133,10 @@ private final class Job {
         if time - told > 1 || talks != talked {
             (told, talked) = (time, talks)
             script.clean(around: now)
-            tell(script.supply(at: now), script.ratio, talks, nil)
+            let plan = script.plan, isNew = plan.turn != turn
+            turn = plan.turn
+            let slots = isNew ? plan.slots.flatMap { [$0.index, Int($0.at * 1000), Int($0.end * 1000)] } : []
+            tell(script.supply(at: now), script.ratio, talks, slots, nil)
         }
     }
 

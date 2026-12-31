@@ -24,6 +24,7 @@ class LivingWords extends StatefulWidget {
     required this.onFailed,
     this.isUnder = false,
     this.onMeasured,
+    this.origin,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class LivingWords extends StatefulWidget {
   final bool isCovered;
   final VoidCallback onToggle, onFailed;
   final ValueChanged<EffectPace>? onMeasured;
+
+  /// Где в ролике то, что сказано в этом месте стенограммы.
+  final Duration Function(Duration place)? origin;
 
   @override
   State<LivingWords> createState() => _LivingWordsState();
@@ -111,7 +115,7 @@ class _LivingWordsState extends State<LivingWords> {
 
   void _jump(Duration place) {
     Touch.act();
-    unawaited(widget.playback.player.seek(place));
+    unawaited(widget.playback.player.seek(widget.origin?.call(place) ?? place));
   }
 
   Float64List _spot(Offset at) => Float64List.fromList([at.dx, at.dy]);

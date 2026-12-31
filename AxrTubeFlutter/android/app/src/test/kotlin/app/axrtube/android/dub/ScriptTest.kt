@@ -39,7 +39,7 @@ class ScriptTest {
     @Test fun `длинная фраза ускоряется, но не до скороговорки`() {
         val script = script(step = 1000)
         val task = script.task(0)!!
-        assertTrue(task.speed > 1.3f && task.speed <= 1.4f)
+        assertTrue(task.speed > 1.3f && task.speed <= Script.FASTEST.toFloat())
         assertEquals("первые фразы нужны быстро", Script.FEW, task.steps)
     }
 
@@ -48,6 +48,23 @@ class ScriptTest {
         repeat(2) { script.keep(script.task(0)!!, ShortArray(1500), 1000, 300) }
         assertEquals(0L, script.due(0)?.at)
         assertEquals(1580L, script.due(1600)?.at)
+    }
+
+    @Test fun `опоздали с началом - всё следующее сдвигается`() {
+        val script = script(count = 3, step = 2000)
+        repeat(3) { script.keep(script.task(0)!!, ShortArray(1900), 1000, 300) }
+        val turn = script.turn
+        assertEquals(1500L, script.due(1500)?.at)
+        assertTrue(script.turn > turn)
+        assertEquals(listOf(0L, 1500L, 3400L, 1L, 3480L, 5380L, 2L, 5460L, 7360L), script.plan())
+        script.jump(2000)
+        assertEquals("прежнее опоздание забыто", listOf(1L, 2000L, 3900L, 2L, 4000L, 5900L), script.plan())
+    }
+
+    @Test fun `отстал безнадёжно - фраза пропускается`() {
+        val script = script(count = 12, step = 1000)
+        assertTrue(fill(script, 0, length = 3000) < 12)
+        assertTrue(script.plan().chunked(3).all { (index, at) -> at - index * 1000 <= 7000 })
     }
 
     @Test fun `после перемотки старое не договаривает`() {

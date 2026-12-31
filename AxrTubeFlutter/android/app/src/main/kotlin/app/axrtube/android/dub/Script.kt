@@ -4,7 +4,7 @@ package app.axrtube.android.dub
 class Phrase(val at: Long, val end: Long, @Volatile var text: String?)
 
 /** Готовый звук фразы: [at] — когда её сказать, [length] — сколько она звучит. */
-class Speech(val at: Long, val length: Long, val sound: ShortArray) {
+class Speech(@Volatile var at: Long, val length: Long, val sound: ShortArray) {
     val end get() = at + length
 }
 
@@ -23,6 +23,18 @@ class Script(private val phrases: List<Phrase>) {
     private var from = 0L
     private var said = -1
 
+    /** Последняя фраза до перемотки: сказанное там на новое место не влияет. */
+    private var base = -1
+    private val skipped = mutableSetOf<Int>()
+
+    /** Меняется вместе с расписанием. */
+    @Volatile var turn = 0
+        private set
+
+    /** Когда прозвучат готовые фразы: номер, начало и конец, подряд. */
+    @Synchronized fun plan(): List<Long> =
+        (base + 1 until phrases.size).flatMap { index -> ready[index]?.let { listOf(index.toLong(), it.at, it.end) }.orEmpty() }
+
     class Task(val index: Int, val text: String, val speed: Float, val steps: Int)
 
     /** Следующая фраза, которую пора приготовить; `null` — запас уже есть. */
@@ -31,17 +43,21 @@ class Script(private val phrases: List<Phrase>) {
         for ((index, phrase) in phrases.withIndex()) {
             val known = ready[index]
             if (known != null) {
-                free = known.end
+                if (index > base) free = known.end
                 continue
             }
             val text = phrase.text
-            if (text != null && text.isEmpty()) continue
+            if (text?.isEmpty() == true || index in skipped) continue
             val length = (text?.length ?: 0) * pace
             // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
             val work = if (ratio > 0) length / ratio else 0.0
             if (index <= said || phrase.at + LATE < position + work) continue
             // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
             if (text == null || phrase.at > position + AHEAD) return null
+            if (free > phrase.at + BEHIND) {
+                skipped += index
+                continue
+            }
             val room = phrase.end - maxOf(phrase.at, free) - GAP
             val speed = if (room <= 0) FASTEST else (length / room).coerceIn(1.0, FASTEST)
             val isCalm = phrase.at - position > CALM && ratio * FEW / MANY > 1.2
@@ -53,8 +69,9 @@ class Script(private val phrases: List<Phrase>) {
     @Synchronized fun keep(task: Task, sound: ShortArray, rate: Int, spent: Long) {
         val length = sound.size * 1000L / rate
         val phrase = phrases[task.index]
-        val before = (task.index - 1 downTo 0).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
+        val before = (task.index - 1 downTo base + 1).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
         ready[task.index] = Speech(maxOf(phrase.at, before), length, sound)
+        turn++
         if (length > 500) pace = pace * .8 + length * task.speed / task.text.length * .2
         // Подробный голос дольше: считаем так, будто все фразы быстрые.
         if (spent > 0 && length > 0) {
@@ -75,9 +92,24 @@ class Script(private val phrases: List<Phrase>) {
             if (speech.at > position) return null
             if (speech.at < from || position - speech.at > LATE) continue
             said = index
+            // Начали позже, чем собирались: всё следующее сдвигается, а не теряется.
+            if (position - speech.at > 100) {
+                speech.at = position
+                chain(index + 1, speech.end + GAP)
+            }
             return speech
         }
         return null
+    }
+
+    private fun chain(first: Int, start: Long) {
+        var free = start
+        for (index in first until phrases.size) {
+            val speech = ready[index] ?: continue
+            speech.at = maxOf(phrases[index].at, free)
+            free = speech.end + GAP
+        }
+        turn++
     }
 
     /** Вот-вот заговорит: оригинал пора приглушить. */
@@ -90,6 +122,9 @@ class Script(private val phrases: List<Phrase>) {
     @Synchronized fun jump(position: Long) {
         from = position - 500
         said = phrases.indexOfFirst { it.at >= from }.let { if (it < 0) phrases.size else it } - 1
+        base = said
+        skipped.clear()
+        chain(base + 1, 0)
     }
 
     /** Освобождает память от сказанного и от далёкого после перемотки. */
@@ -114,7 +149,12 @@ class Script(private val phrases: List<Phrase>) {
         const val LATE = 2_500L
         private const val GAP = 80L
         private const val CALM = 30_000L
-        private const val FASTEST = 1.4
+
+        /** Быстрее обычного голос говорит, только когда не укладывается. */
+        const val FASTEST = 1.7
+
+        /** Отстал сильнее — фраза пропускается. */
+        private const val BEHIND = 7_000L
         const val FEW = 4
         const val MANY = 8
     }

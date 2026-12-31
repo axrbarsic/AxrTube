@@ -27,10 +27,35 @@ import Testing
 
     @Test func `длинные фразы ускоряются и не ложатся друг на друга`() throws {
         let script = script(step: 1), task = try #require(script.task(at: 0))
-        #expect(task.speed > 1.3 && task.speed <= 1.4 && task.steps == Script.few)
+        #expect(task.speed > 1.3 && task.speed <= Script.fastest && task.steps == Script.few)
         for _ in 0..<2 { script.keep(try #require(script.task(at: 0)), Array(repeating: 1, count: 1500), rate: 1000, spent: 0.3) }
         #expect(script.due(at: 0)?.at == 0)
         #expect(try abs(#require(script.due(at: 1.6)).at - 1.58) < 0.001)
+    }
+
+    @Test func `опоздали с началом: всё следующее сдвигается, расписание об этом знает`() throws {
+        let script = script(count: 3, step: 2)
+        for _ in 0..<3 { script.keep(try #require(script.task(at: 0)), Array(repeating: 1, count: 1900), rate: 1000, spent: 0.3) }
+        let turn = script.plan.turn
+        #expect(script.due(at: 1.5)?.at == 1.5)
+        let plan = script.plan
+        #expect(plan.turn > turn)
+        #expect(plan.slots.map(\.index) == [0, 1, 2])
+        #expect(abs(plan.slots[1].at - 3.48) < 0.001 && abs(plan.slots[2].at - 5.46) < 0.001)
+        // Перемотали: прежнее опоздание забыто.
+        script.jump(to: 2)
+        #expect(script.plan.slots.map(\.at) == [2, 4])
+    }
+
+    @Test func `отстал безнадёжно: фраза пропускается, голос догоняет`() throws {
+        let script = script(count: 12, step: 1)
+        var asked: [Int] = []
+        while let task = script.task(at: 0) {
+            asked.append(task.index)
+            script.keep(task, Array(repeating: 1, count: 3000), rate: 1000, spent: 0.3)
+        }
+        #expect(asked.count < 12)
+        #expect(script.plan.slots.allSatisfy { $0.at - Double($0.index) <= Script.behind })
     }
 
     @Test func `после перемотки старое не договаривает`() {

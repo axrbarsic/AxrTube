@@ -158,7 +158,7 @@ void main() {
       await settle();
       expect(voice.started.single.$1, 'a');
       expect(voice.started.single.$3.single.text, words);
-      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 2.5, talks: true, error: null));
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 2.5, talks: true, plan: const {}, error: null));
       expect(dub.stage, DubStage.speaking);
       final before = voice.stops;
       dub.turn(isOn: false);
@@ -223,7 +223,7 @@ void main() {
     test('поломка голоса не трогает ролик', () async {
       settings.russianVoice = true;
       await play('a');
-      voice.say((id: 'a', supply: Duration.zero, ratio: 0, talks: true, error: 'нет файла'));
+      voice.say((id: 'a', supply: Duration.zero, ratio: 0, talks: true, plan: const {}, error: 'нет файла'));
       expect(dub.stage, DubStage.failed);
       expect(notices, hasLength(1));
       expect(playback.problem, isNull);
@@ -324,15 +324,26 @@ void main() {
 
     test('знак светится, только пока голос звучит', () async {
       await play('a');
-      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: true, error: null));
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: true, plan: const {}, error: null));
       await settle();
       expect((dub.talks.value, DubNote.textOf(dub)), (true, 'По-русски'));
-      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: false, error: null));
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: false, plan: const {}, error: null));
       await settle();
       expect(dub.talks.value, isFalse);
       dub.turn(isOn: false);
       await settle();
       expect(DubNote.textOf(dub), isNull);
+    });
+
+    test('стенограмма идёт по расписанию голоса, замолчал — обычная', () async {
+      await play('a');
+      expect(dub.words.value?.id, 'a');
+      final slot = (start: const Duration(seconds: 2), end: const Duration(seconds: 4));
+      voice.say((id: 'a', supply: Duration.zero, ratio: 6.0, talks: true, plan: {0: slot}, error: null));
+      expect(dub.words.value!.cues.first.start, slot.start);
+      dub.turn(isOn: false);
+      await settle();
+      expect(dub.words.value, isNull);
     });
 
     test('обрыв докачки не мешает: продолжает сам', () async {

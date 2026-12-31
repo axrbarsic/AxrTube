@@ -13,8 +13,10 @@ final class DubBridge {
     init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
         dubber = Dubber(DubbedVideo(player))
         let channel = FlutterMethodChannel(name: "axrtube/dub", binaryMessenger: registrar.messenger())
-        dubber.news = { id, supply, ratio, talks, problem in
-            channel.invokeMethod("news", arguments: ["id": id, "supply": supply * 1000, "ratio": ratio, "talks": talks, "error": problem].compactMapValues { $0 })
+        dubber.news = { id, supply, ratio, talks, plan, problem in
+            var facts: [String: Any] = ["id": id, "supply": supply * 1000, "ratio": ratio, "talks": talks, "plan": plan]
+            facts["error"] = problem
+            channel.invokeMethod("news", arguments: facts)
         }
         channel.setMethodCallHandler { [dubber, interpreter] call, result in
             switch call.method {
