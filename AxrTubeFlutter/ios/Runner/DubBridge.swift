@@ -8,6 +8,7 @@ import VoiceStage
 @MainActor
 final class DubBridge {
     private let dubber: Dubber
+    private let interpreter = Interpreter()
 
     init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
         dubber = Dubber(DubbedVideo(player))
@@ -15,11 +16,13 @@ final class DubBridge {
         dubber.news = { id, supply, ratio, problem in
             channel.invokeMethod("news", arguments: ["id": id, "supply": supply * 1000, "ratio": ratio, "error": problem].compactMapValues { $0 })
         }
-        channel.setMethodCallHandler { [dubber] call, result in
+        channel.setMethodCallHandler { [dubber, interpreter] call, result in
             switch call.method {
             case "start":
-                let asked = Words(call.arguments), texts = asked.texts("texts")
-                let times = (call.arguments as? [String: Any])?["times"] as? [NSNumber] ?? []
+                let asked = Words(call.arguments), map = call.arguments as? [String: Any]
+                // Пустое место — перевод придёт позже.
+                let texts = (map?["texts"] as? [Any] ?? []).map { $0 as? String }
+                let times = map?["times"] as? [NSNumber] ?? []
                 guard let id = asked.text("id"), let folder = asked.text("folder"), times.count == texts.count * 2 else { return result(false) }
                 dubber.start(id: id, folder: folder, speaker: Int(asked.number("speaker") ?? 0), phrases: texts.enumerated().map { index, text in
                     Phrase(at: times[index * 2].doubleValue / 1000, end: times[index * 2 + 1].doubleValue / 1000, text: text)
@@ -28,17 +31,37 @@ final class DubBridge {
             case "stop":
                 dubber.stop()
                 result(nil)
-            case "hash":
-                let path = call.arguments as? String ?? ""
-                Task { @MainActor in result(await Self.hash(path)) }
+            case "add":
+                let asked = Words(call.arguments), places = (call.arguments as? [String: Any])?["places"] as? [Int] ?? []
+                dubber.add(id: asked.text("id") ?? "", zip(places, asked.texts("texts")).map { ($0, $1) })
+                result(nil)
+            case "translate":
+                let asked = Words(call.arguments)
+                Task { @MainActor in
+                    result(await interpreter.translate(
+                        folder: asked.text("folder") ?? "", language: asked.text("language") ?? "", texts: asked.texts("texts")
+                    ))
+                }
+            case "rest":
+                interpreter.rest()
+                result(nil)
+            case "hash", "blob":
+                let path = call.arguments as? String ?? "", isBlob = call.method == "blob"
+                Task { @MainActor in result(await Self.hash(path, isBlob: isBlob)) }
             default: result(FlutterMethodNotImplemented)
             }
         }
     }
 
-    @concurrent private nonisolated static func hash(_ path: String) async -> String? {
+    /// Сумма SHA-256 или та, под которой файл хранит git: там перед файлом стоит его размер.
+    @concurrent private nonisolated static func hash(_ path: String, isBlob: Bool) async -> String? {
         guard let data = try? Data(contentsOf: URL(filePath: path), options: .alwaysMapped) else { return nil }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        func text(_ sum: some Sequence<UInt8>) -> String { sum.map { String(format: "%02x", $0) }.joined() }
+        guard isBlob else { return text(SHA256.hash(data: data)) }
+        var sum = Insecure.SHA1()
+        sum.update(data: Data("blob \(data.count)\0".utf8))
+        sum.update(data: data)
+        return text(sum.finalize())
     }
 }
 

@@ -20,10 +20,7 @@ extension StartDub on Services {
       settings,
       link,
       pack,
-      // iPhone переводит сам, система умеет это без докачки.
-      interpreter: Platform.isAndroid
-          ? Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link)
-          : null,
+      interpreter: Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link),
       onNotice: (text) => toasts.show(text),
     );
     unawaited(dub!.look());

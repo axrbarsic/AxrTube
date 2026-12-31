@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import VoiceScript
+@_exported import class VoiceInterpreter.Interpreter
 @_exported import struct VoiceScript.Phrase
 
 /// Ролик, поверх которого говорит голос.
@@ -32,6 +33,12 @@ public final class Dubber {
         job.start(folder: folder, speaker: speaker)
     }
 
+    /// Готов перевод ещё нескольких фраз.
+    public func add(id: String, _ texts: [(place: Int, text: String)]) {
+        guard let job, job.id == id else { return }
+        texts.forEach { job.script.tell($0.place, $0.text) }
+    }
+
     public func stop() {
         job?.stop()
         job = nil
@@ -55,8 +62,8 @@ private final class Job {
     private static let work = DispatchQueue(label: "axr.dub", qos: .userInitiated)
     private static let quiet: Float = 0.18
 
-    private let id: String
-    private let script: Script
+    let id: String
+    let script: Script
     private let player: any DubbedPlayer
     private let tell: (Double, Double, String?) -> Void
     private let shared = Shared()

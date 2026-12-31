@@ -89,7 +89,10 @@ class Transcripts {
         _translated(videoId) ?? (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));
     _remember(videoId, cues);
     if (!_isRussian(cues) && _translate != null) {
-      _translating[videoId] ??= _translateHere(videoId, cues).whenComplete(() => _translating.remove(videoId));
+      _translating[videoId] ??= _translateHere(videoId, cues).whenComplete(() {
+        // Вернуть отсюда удалённое нельзя: ожидание стало бы ждать само себя.
+        unawaited(_translating.remove(videoId));
+      });
     }
     return cues;
   }

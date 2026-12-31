@@ -7,11 +7,13 @@ description = "Тонкая обёртка вокруг переводчика T
 publish = false
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
 # Исходники приносит `Tools/voice_engine.sh`: вместе с моделями хранилище автора весит больше гигабайта.
 tinytranslate = { path = "../../build/tools/tinytranslate" }
+
+[target.'cfg(target_os = "android")'.dependencies]
 jni = { version = "0.21", default-features = false }
 
 [profile.release]

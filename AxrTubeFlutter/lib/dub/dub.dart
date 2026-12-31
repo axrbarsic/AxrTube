@@ -60,7 +60,7 @@ class Dub extends ChangeNotifier {
   final VoicePack pack;
   final void Function(String text) _onNotice;
 
-  /// Переводчик на телефоне. Без него текст переводит сам iPhone или YouTube.
+  /// Переводчик на телефоне. Без него ждём перевода от системы или YouTube.
   final Interpreter? interpreter;
   LiveTranslation? _translation;
   late final StreamSubscription<String> _renewed;
@@ -161,8 +161,7 @@ class Dub extends ChangeNotifier {
     _isTold = false;
     try {
       var phrases = Phrases.of(await _transcripts.of(id));
-      if (!_isReadable(phrases)) {
-        // iPhone переводит текст сам, и первые секунды тот ещё на языке ролика.
+      if (!_isReadable(phrases) && interpreter == null) {
         await _transcripts.settled(id);
         phrases = Phrases.of(await _transcripts.of(id));
       }

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Движок голоса sherpa-onnx (Apache-2.0): готовые сборки авторов, версии и суммы в engines.json.
-# Переводчик TinyTranslate (Apache-2.0) для Android собирается из исходников: нужны Rust из rustup и Android NDK.
+# Переводчик TinyTranslate (Apache-2.0) собирается из исходников: нужны Rust из rustup и Android NDK.
 # Без слов готовит Android, со словом iphone — iPhone. Сам голос приложение скачивает по просьбе человека.
 # Готовое второй раз не трогает.
 set -e
@@ -19,6 +19,56 @@ fetch() {
   mv $2.part $2
 }
 
+# Собирает переводчик для Android или, со словом iphone, для iPhone и Mac (там идут проверки). Место готового — в $engine.
+interpreter() {
+  local version=$(about tinytranslate version) source=$root/build/tools/tinytranslate wrap=$root/native/interpreter
+  if [[ $(git -C $source rev-parse HEAD 2>/dev/null) != $version ]]; then
+    # Берём один снимок без моделей: они весят больше гигабайта, и телефон скачивает только нужные.
+    rm -rf $source
+    git init -q $source
+    git -C $source remote add origin "$(about tinytranslate link)"
+    git -C $source config remote.origin.promisor true
+    git -C $source config remote.origin.partialclonefilter blob:none
+    git -C $source sparse-checkout set --no-cone '/*' '!/models'
+    git -C $source fetch -q --depth 1 --filter=blob:none origin $version
+    git -C $source checkout -q FETCH_HEAD
+  fi
+  local mark=$(cat $wrap/Cargo.toml $wrap/Cargo.lock $wrap/src/*.rs $wrap/include/AxrInterpreter/* $tools/voice_engine.sh | shasum -a 256 | cut -c1-12)
+  engine=$root/build/tools/AxrInterpreter-${version:0:8}-$mark-${1:-android}
+  [[ -d $engine ]] && return
+  local work=$engine.work
+  rm -rf $work
+  mkdir -p $work
+  export PATH="${$(rustup which cargo):h}:$(echo ${ANDROID_HOME:-$HOME/Library/Android/sdk}/ndk/*(n[-1]))/toolchains/llvm/prebuilt/darwin-x86_64/bin:$PATH"
+  export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/build/tools/rust} CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android24-clang
+  cd $wrap
+  if [[ $1 == iphone ]]; then
+    rustup target add aarch64-apple-ios aarch64-apple-darwin >/dev/null 2>&1
+    grep -oE 'axr_interpreter_[a-z]+' include/AxrInterpreter/axr_interpreter.h | sort -u | sed 's/^/_/' > $work/names
+    local frame=()
+    for target sdk system least in aarch64-apple-ios iphoneos ios 26.0 aarch64-apple-darwin macosx macos 14.0; do
+      IPHONEOS_DEPLOYMENT_TARGET=26.0 MACOSX_DEPLOYMENT_TARGET=14.0 cargo rustc --locked --lib --release --target $target --crate-type staticlib
+      # Движков на Rust в приложении несколько. Наружу выпускаем только свои имена, иначе они перепутаются.
+      mkdir -p $work/$system
+      xcrun --sdk $sdk ld -r -arch arm64 -platform_version $system $least $least -force_load $CARGO_TARGET_DIR/$target/release/libaxr_interpreter.a \
+        -exported_symbols_list $work/names -o $work/$system/all.o
+      # Обработчиков сбоев в одной программе бывает не больше трёх, и они уже заняты. Переводчик обходится без своего.
+      llvm-objcopy --remove-section __LD,__compact_unwind --remove-section __TEXT,__eh_frame $work/$system/all.o
+      xcrun ar -crs $work/$system/libaxr_interpreter.a $work/$system/all.o
+      frame+=(-library $work/$system/libaxr_interpreter.a -headers $wrap/include)
+    done
+    xcodebuild -create-xcframework $frame -output $work/AxrInterpreter.xcframework >/dev/null
+    rm -r $work/ios $work/macos $work/names
+  else
+    rustup target add aarch64-linux-android >/dev/null 2>&1
+    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" \
+      cargo rustc --locked --lib --release --target aarch64-linux-android --crate-type cdylib
+    llvm-strip --strip-unneeded $CARGO_TARGET_DIR/aarch64-linux-android/release/libaxr_interpreter.so -o $work/libaxr_interpreter.so
+  fi
+  mv $work $engine
+  cd $root
+}
+
 if [[ $1 == iphone ]]; then
   vendor=$root/ios/VoiceStage/Vendor
   mkdir -p $vendor
@@ -34,7 +84,9 @@ if [[ $1 == iphone ]]; then
     fi
     ln -sfn $ready/$kit.xcframework $vendor/$kit.xcframework
   done
-  echo "Движок голоса для iPhone готов"
+  interpreter iphone
+  ln -sfn $engine/AxrInterpreter.xcframework $vendor/AxrInterpreter.xcframework
+  echo "Движок голоса и переводчик для iPhone готовы"
   exit
 fi
 
@@ -44,31 +96,6 @@ mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/libs
 unzip -p $file jni/arm64-v8a/libsherpa-onnx-jni.so > android/app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so
 unzip -p $file classes.jar > android/app/libs/sherpa-onnx.jar
 
-version=$(about tinytranslate version)
-source=$root/build/tools/tinytranslate
-if [[ $(git -C $source rev-parse HEAD 2>/dev/null) != $version ]]; then
-  # Берём один снимок без моделей: они весят больше гигабайта, и телефон скачивает только нужные.
-  rm -rf $source
-  git init -q $source
-  git -C $source remote add origin "$(about tinytranslate link)"
-  git -C $source config remote.origin.promisor true
-  git -C $source config remote.origin.partialclonefilter blob:none
-  git -C $source sparse-checkout set --no-cone '/*' '!/models'
-  git -C $source fetch -q --depth 1 --filter=blob:none origin $version
-  git -C $source checkout -q FETCH_HEAD
-fi
-wrap=$root/native/interpreter
-mark=$(cat $wrap/Cargo.toml $wrap/Cargo.lock $wrap/src/*.rs $0 | shasum -a 256 | cut -c1-12)
-engine=$root/build/tools/libaxr_interpreter-${version:0:8}-$mark.so
-if [[ ! -f $engine ]]; then
-  robot=aarch64-linux-android
-  rustup target add $robot >/dev/null 2>&1
-  export PATH="${$(rustup which cargo):h}:$(echo ${ANDROID_HOME:-$HOME/Library/Android/sdk}/ndk/*(n[-1]))/toolchains/llvm/prebuilt/darwin-x86_64/bin:$PATH"
-  export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/build/tools/rust} CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=aarch64-linux-android24-clang
-  cd $wrap
-  RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" cargo build --locked --release --target $robot
-  llvm-strip --strip-unneeded $CARGO_TARGET_DIR/$robot/release/libaxr_interpreter.so -o $engine
-  cd $root
-fi
-cp $engine android/app/src/main/jniLibs/arm64-v8a/libaxr_interpreter.so
+interpreter
+cp $engine/libaxr_interpreter.so android/app/src/main/jniLibs/arm64-v8a/
 echo "Движок голоса и переводчик готовы"

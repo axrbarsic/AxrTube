@@ -10,14 +10,17 @@ let package = Package(
         // Движки приносит `Tools/voice_engine.sh iphone`, в репозитории их нет.
         .binaryTarget(name: "SherpaOnnxC", path: "Vendor/SherpaOnnxC.xcframework"),
         .binaryTarget(name: "onnxruntime", path: "Vendor/onnxruntime.xcframework"),
+        .binaryTarget(name: "AxrInterpreter", path: "Vendor/AxrInterpreter.xcframework"),
         .target(name: "VoiceScript"),
+        .target(name: "VoiceInterpreter", dependencies: ["AxrInterpreter"]),
         .target(
             name: "VoiceStage", dependencies: [
-                "VoiceScript", .target(name: "SherpaOnnxC", condition: .when(platforms: [.iOS])),
+                "VoiceScript", "VoiceInterpreter", .target(name: "SherpaOnnxC", condition: .when(platforms: [.iOS])),
                 .target(name: "onnxruntime", condition: .when(platforms: [.iOS])),
             ],
             linkerSettings: [.linkedLibrary("c++"), .linkedFramework("CoreML"), .linkedFramework("Accelerate")]
         ),
         .testTarget(name: "VoiceScriptTests", dependencies: ["VoiceScript"]),
+        .testTarget(name: "VoiceInterpreterTests", dependencies: ["VoiceInterpreter"]),
     ]
 )

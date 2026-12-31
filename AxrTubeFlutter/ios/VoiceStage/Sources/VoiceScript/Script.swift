@@ -1,11 +1,11 @@
 import Foundation
 
-/// Фраза перевода и её место в ролике, секунды.
+/// Фраза и её место в ролике, секунды. `text` — `nil`, пока перевод не готов; пустая фраза не звучит.
 public struct Phrase: Sendable {
     public let at, end: Double
-    public let text: String
+    public internal(set) var text: String?
 
-    public init(at: Double, end: Double, text: String) { (self.at, self.end, self.text) = (at, end, text) }
+    public init(at: Double, end: Double, text: String?) { (self.at, self.end, self.text) = (at, end, text) }
 }
 
 /// Готовый звук фразы: `at` — когда её сказать.
@@ -27,7 +27,7 @@ public final class Script: @unchecked Sendable {
     private static let gap = 0.08, calm = 30.0, fastest = 1.4
 
     private let lock = NSLock()
-    private let phrases: [Phrase]
+    private var phrases: [Phrase]
     private var ready: [Speech?]
     /// Сколько секунд занимает буква; уточняется по каждой готовой фразе.
     private var pace = 0.065
@@ -50,15 +50,17 @@ public final class Script: @unchecked Sendable {
             var free = 0.0
             for (index, phrase) in phrases.enumerated() {
                 if let known = ready[index] { free = known.end; continue }
-                let length = Double(phrase.text.count) * pace
+                if phrase.text == "" { continue }
+                let length = Double(phrase.text?.count ?? 0) * pace
                 // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
                 let work = speed > 0 ? length / speed : 0
                 if index <= said || phrase.at + Self.late < position + work { continue }
-                if phrase.at > position + Self.ahead { return nil }
+                // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
+                guard let text = phrase.text, phrase.at <= position + Self.ahead else { return nil }
                 let room = phrase.end - max(phrase.at, free) - Self.gap
                 let isCalm = !isSparing && phrase.at - position > Self.calm && speed * Double(Self.few) / Double(Self.many) > 1.2
                 return Task(
-                    index: index, text: phrase.text,
+                    index: index, text: text,
                     speed: room <= 0 ? Self.fastest : min(max(length / room, 1), Self.fastest), steps: isCalm ? Self.many : Self.few
                 )
             }
@@ -71,13 +73,18 @@ public final class Script: @unchecked Sendable {
             let length = Double(sound.count) / rate, phrase = phrases[task.index]
             let before = ready[..<task.index].last { $0 != nil }?.map { $0.end + Self.gap } ?? 0
             ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: sound)
-            if length > 0.5 { pace = pace * 0.8 + length * task.speed / Double(phrase.text.count) * 0.2 }
+            if length > 0.5 { pace = pace * 0.8 + length * task.speed / Double(task.text.count) * 0.2 }
             // Подробный голос дольше: считаем так, будто все фразы быстрые.
             if spent > 0, length > 0 {
                 let now = length / spent * Double(task.steps) / Double(Self.few)
                 speed = speed == 0 ? now : speed * 0.8 + now * 0.2
             }
         }
+    }
+
+    /// Перевод фразы готов.
+    public func tell(_ index: Int, _ text: String) {
+        lock.withLock { if phrases.indices.contains(index) { phrases[index].text = text } }
     }
 
     /// Фраза, которой пора звучать. Каждая отдаётся один раз.

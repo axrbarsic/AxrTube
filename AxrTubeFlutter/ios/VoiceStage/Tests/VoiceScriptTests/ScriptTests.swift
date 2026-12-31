@@ -60,4 +60,18 @@ import Testing
         #expect(trimmed.count == 270)
         #expect(abs(Double(trimmed.max() ?? 0) - 0.9 * 32767) < 2)
     }
+
+    @Test func `ждёт перевода фразы, пустую пропускает`() throws {
+        let script = Script((0..<3).map { Phrase(at: Double($0) * 4, end: Double($0 + 1) * 4, text: nil) })
+        #expect(script.task(at: 0) == nil)
+        script.tell(0, "")
+        script.tell(1, "Двадцать букв фразы.")
+        script.tell(9, "мимо")
+        let task = try #require(script.task(at: 0))
+        #expect(task.index == 1)
+        script.keep(task, Array(repeating: 1, count: 1300), rate: 1000, spent: 0.5)
+        #expect(script.task(at: 0) == nil)
+        #expect(script.due(at: 0.01) == nil)
+        #expect(script.due(at: 4.01)?.at == 4)
+    }
 }
