@@ -29,7 +29,7 @@ void askForVoice(BuildContext context, Dub dub) => unawaited(() async {
 class DubScreen extends StatelessWidget {
   const DubScreen({super.key});
 
-  static const _voices = {5: 'Мужской', 6: 'Мужской, низкий', 2: 'Женский', 1: 'Женский, высокий'};
+  static const voices = {5: 'Мужской', 6: 'Мужской, низкий', 2: 'Женский', 1: 'Женский, высокий'};
 
   static String? _state(DubStage stage) => switch (stage) {
     DubStage.idle => null,
@@ -49,7 +49,7 @@ class DubScreen extends StatelessWidget {
     return SubPage(
       title: 'Русский голос',
       builder: (context, insets) => ListenableBuilder(
-        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter, ?dub.ears]),
+        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter, ?dub.ears, ?dub.stress]),
         builder: (context, _) => ListView(
           padding: insets.copyWith(bottom: insets.bottom + 24),
           children: [
@@ -61,9 +61,10 @@ class DubScreen extends StatelessWidget {
               children: [
                 SwitchRow(
                   title: 'Озвучивать по-русски',
-                  note: switch ((dub.interpreter?.part, dub.ears?.part)) {
-                    (final part?, _) => 'Докачиваю переводчик: ${(part * 100).floor()}%',
-                    (_, final part?) => 'Докачиваю распознавание речи: ${(part * 100).floor()}%',
+                  note: switch ((dub.interpreter?.part, dub.ears?.part, dub.stress?.part)) {
+                    (final part?, _, _) => 'Докачиваю переводчик: ${(part * 100).floor()}%',
+                    (_, final part?, _) => 'Докачиваю распознавание речи: ${(part * 100).floor()}%',
+                    (_, _, final part?) => 'Докачиваю ударения: ${(part * 100).floor()}%',
                     _ => _state(dub.stage),
                   },
                   value: settings.russianVoice,
@@ -72,7 +73,7 @@ class DubScreen extends StatelessWidget {
                 ChoiceRow(
                   title: 'Голос',
                   value: settings.voice,
-                  options: _voices,
+                  options: voices,
                   onChanged: (voice) => settings.voice = voice,
                 ),
               ],
@@ -114,5 +115,6 @@ class DubScreen extends StatelessWidget {
     dub.pack.delete();
     dub.interpreter?.delete();
     dub.ears?.delete();
+    dub.stress?.delete();
   }
 }

@@ -12,15 +12,17 @@ let package = Package(
         .binaryTarget(name: "onnxruntime", path: "Vendor/onnxruntime.xcframework"),
         .binaryTarget(name: "AxrInterpreter", path: "Vendor/AxrInterpreter.xcframework"),
         .target(name: "VoiceScript"),
+        .target(name: "TaleFilm"),
         .target(name: "VoiceInterpreter", dependencies: ["AxrInterpreter"]),
         .target(
             name: "VoiceStage", dependencies: [
-                "VoiceScript", "VoiceInterpreter", .target(name: "SherpaOnnxC", condition: .when(platforms: [.iOS])),
+                "VoiceScript", "VoiceInterpreter", "TaleFilm", .target(name: "SherpaOnnxC", condition: .when(platforms: [.iOS])),
                 .target(name: "onnxruntime", condition: .when(platforms: [.iOS])),
             ],
             linkerSettings: [.linkedLibrary("c++"), .linkedFramework("CoreML"), .linkedFramework("Accelerate")]
         ),
         .testTarget(name: "VoiceScriptTests", dependencies: ["VoiceScript"]),
+        .testTarget(name: "TaleFilmTests", dependencies: ["TaleFilm"]),
         .testTarget(name: "VoiceInterpreterTests", dependencies: ["VoiceInterpreter"]),
     ]
 )

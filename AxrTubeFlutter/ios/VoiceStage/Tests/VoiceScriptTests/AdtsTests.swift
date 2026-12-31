@@ -33,4 +33,10 @@ import Testing
         let first = script.due(at: 0.01)
         #expect(first?.length == 1.3 && first?.sound.isEmpty == true)
     }
+
+    @Test func `паузы внутри фразы находятся, а тишина по краям нет`() {
+        func tone(_ milliseconds: Int, _ level: Int16) -> [Int16] { (0..<(milliseconds * 16)).map { $0 % 2 == 0 ? level : -level } }
+        let sound = tone(50, 0) + tone(300, 8000) + tone(200, 10) + tone(300, 8000) + tone(50, 0) + tone(100, 8000) + tone(90, 0)
+        #expect(Script.gaps(sound, rate: 16_000) == [350, 550])
+    }
 }

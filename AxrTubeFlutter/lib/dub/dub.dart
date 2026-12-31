@@ -6,6 +6,7 @@ import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../player/receiver.dart';
 import '../settings/settings.dart';
+import '../stress/stress.dart';
 import '../transcript/transcripts.dart';
 import 'dub_link.dart';
 import 'dub_words.dart';
@@ -29,6 +30,7 @@ class Dub extends ChangeNotifier {
     required this._onNotice,
     this.interpreter,
     this.ears,
+    this.stress,
     this._tellTv,
     this._canTvTalk,
   }) {
@@ -56,6 +58,9 @@ class Dub extends ChangeNotifier {
 
   /// Слух: без него ролик без субтитров остаётся без голоса.
   final Ears? ears;
+
+  /// Ударения: расставляет их сам голос, а здесь только закачка.
+  final Stress? stress;
 
   /// Дорога к телевизору и умеет ли он говорить нашим голосом.
   final Future<Object?> Function(Map<String, Object?> order)? _tellTv;
@@ -114,10 +119,12 @@ class Dub extends ChangeNotifier {
   Future<void> _prepare() async {
     if (!(interpreter?.isReady('en') ?? true)) await interpreter?.prepare('en');
     if (!(ears?.isReady('en') ?? true)) await ears?.prepare('en');
+    if (!(stress?.isReady ?? true)) await stress?.prepare();
   }
 
   /// Сколько всего скачивать, байты.
-  int get size => pack.missing + (interpreter?.missing('en') ?? 0) + (ears?.missing('en') ?? 0);
+  int get size =>
+      pack.missing + (interpreter?.missing('en') ?? 0) + (ears?.missing('en') ?? 0) + (stress?.missing ?? 0);
 
   /// Ролик, которому голос нужен прямо сейчас.
   String? get _wanted {
@@ -158,7 +165,7 @@ class Dub extends ChangeNotifier {
   /// Начинает работу. Переводчик качает заранее, на безлимитной сети: посреди ролика его пришлось бы ждать.
   Future<void> look({Future<bool> Function()? isUnmetered}) async {
     _changed();
-    final isWhole = (interpreter?.isReady('en') ?? true) && (ears?.isReady('en') ?? true);
+    final isWhole = (interpreter?.isReady('en') ?? true) && (ears?.isReady('en') ?? true) && (stress?.isReady ?? true);
     if (!_settings.russianVoice || !pack.isReady || isWhole) return;
     if (await isUnmetered?.call() ?? false) await _prepare();
   }

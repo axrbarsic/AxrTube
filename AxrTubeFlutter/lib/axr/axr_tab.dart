@@ -9,6 +9,7 @@ import '../look/look.dart';
 import '../parcels/parcels_screen.dart';
 import '../settings/storage_screen.dart';
 import '../storage/room_card.dart';
+import '../tale/tale_screen.dart';
 import '../torrents/films_screen.dart';
 import '../web/web_screen.dart';
 import 'axr_settings.dart';
@@ -76,6 +77,13 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
                 title: 'Русский голос',
                 note: 'Читает перевод вслух',
                 onTap: () => _open(const DubScreen()),
+              ),
+            if (_services.tale != null)
+              AxrTile(
+                icon: Icons.subtitles_outlined,
+                title: 'Текст в видео',
+                note: 'Озвучит и переведёт',
+                onTap: () => _open(const TaleScreen()),
               ),
             AxrTile(
               icon: Icons.tune,

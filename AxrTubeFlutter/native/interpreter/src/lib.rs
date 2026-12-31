@@ -11,9 +11,9 @@ mod apple;
 mod ear;
 mod narrow;
 
-fn open(folder: &str, language: &str) -> Option<Box<Translator>> {
+fn open(folder: &str, language: &str, target: &str) -> Option<Box<Translator>> {
     let file = |name: &str| format!("{folder}/{name}.ttpack");
-    let work = || Translator::load_files(file("core"), file(language), file(&format!("{language}_in")), file("ru"), file("ru_out"));
+    let work = || Translator::load_files(file("core"), file(language), file(&format!("{language}_in")), file(target), file(&format!("{target}_out")));
     let mut engine = catch_unwind(AssertUnwindSafe(work)).ok()?.ok()?;
     engine.set_threads(2);
     Some(Box::new(engine))

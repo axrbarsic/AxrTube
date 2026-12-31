@@ -9,12 +9,12 @@ import java.util.concurrent.Executors
 object InterpreterEngine {
     val isHere = runCatching { System.loadLibrary("axr_interpreter") }.isSuccess
 
-    @JvmStatic external fun open(folder: String, language: String): Long
+    @JvmStatic external fun open(folder: String, language: String, target: String): Long
     @JvmStatic external fun say(engine: Long, text: String): String?
     @JvmStatic external fun close(engine: Long)
 }
 
-/** Переводит на русский в своём потоке. Держит открытым один язык, пока он нужен. */
+/** Переводит в своём потоке. Держит открытой одну пару языков, пока она нужна. */
 class Interpreter {
     private val work = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -22,15 +22,16 @@ class Interpreter {
     private var opened = ""
 
     /** Ответ приходит на главный поток; `null` — перевести не вышло. */
-    fun translate(folder: String, language: String, texts: List<String>, answer: (List<String>?) -> Unit) = work.execute {
+    fun translate(folder: String, language: String, target: String, texts: List<String>, answer: (List<String>?) -> Unit) = work.execute {
         val done = runCatching {
             Process.setThreadPriority(4)
             check(InterpreterEngine.isHere)
-            if (opened != language) {
+            val pair = "$language $target"
+            if (opened != pair) {
                 close()
-                engine = InterpreterEngine.open(folder, language)
+                engine = InterpreterEngine.open(folder, language, target)
                 check(engine != 0L)
-                opened = language
+                opened = pair
             }
             texts.map { InterpreterEngine.say(engine, it).orEmpty() }
         }.getOrNull()

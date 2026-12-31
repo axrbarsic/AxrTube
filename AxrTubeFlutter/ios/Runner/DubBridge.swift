@@ -59,7 +59,8 @@ final class DubBridge {
                 let asked = Words(call.arguments)
                 Task { @MainActor in
                     result(await interpreter.translate(
-                        folder: asked.text("folder") ?? "", language: asked.text("language") ?? "", texts: asked.texts("texts")
+                        folder: asked.text("folder") ?? "", language: asked.text("language") ?? "", to: asked.text("target") ?? "ru",
+                        texts: asked.texts("texts")
                     ))
                 }
             case "rest":

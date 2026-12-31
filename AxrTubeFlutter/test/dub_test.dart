@@ -61,7 +61,7 @@ class PaperVoice implements DubLink {
   @override
   Future<void> add(String id, Map<int, String> texts) async => added.addAll(texts);
   @override
-  Future<List<String>?> translate(String folder, String language, List<String> texts) async {
+  Future<List<String>?> translate(String folder, String language, String target, List<String> texts) async {
     languages.add(language);
     return interpret(texts);
   }
@@ -292,7 +292,8 @@ void main() {
         voice,
         pause: Duration.zero,
         common: [('core.ttpack.gz', size, '$size')],
-        languages: {'en': file, 'he': file},
+        languages: {'en': file, 'he': file, 'ru': file},
+        writers: {'ru': (size, '$size')},
       );
       final pack = VoicePack(Directory('${folder.path}/voice'), site, voice.hash, files: const []);
       dub = Dub(playback, transcripts, settings, voice, pack, onNotice: notices.add, interpreter: interpreter);
@@ -319,14 +320,14 @@ void main() {
 
     test('английский ролик: докачал, перевёл, отдал голосу и запомнил', () async {
       await play('a');
-      expect(asked, ['core.ttpack.gz', 'en.ttpack.gz', 'en_in.ttpack.gz']);
+      expect(asked, ['core.ttpack.gz', 'ru.ttpack.gz', 'ru_out.ttpack.gz', 'en.ttpack.gz', 'en_in.ttpack.gz']);
       expect(File('${folder.path}/interpreter/core.ttpack').readAsStringSync(), 'слова');
       expect(notices.single, contains('Докачиваю переводчик'));
       expect([for (final one in voice.started.single.$3) one.text], ['', '']);
       expect(voice.added, {0: 'по-русски: Hello there.', 1: 'по-русски: This is English.'});
       expect(voice.languages.toSet(), {'en'});
       await play('b');
-      expect(asked, hasLength(3), reason: 'второй раз не качает');
+      expect(asked, hasLength(5), reason: 'второй раз не качает');
     });
 
     test('перевод названия и пустой список дорожек за русский ролик не принимаются', () async {
@@ -402,7 +403,7 @@ void main() {
     test('языки названы так, как их зовёт YouTube', () {
       expect(dub.interpreter!.known('en-US'), 'en');
       expect(dub.interpreter!.known('iw'), 'he');
-      expect(dub.interpreter!.known('ru'), null);
+      expect(dub.interpreter!.known('ru'), 'ru');
     });
 
     test('переводит то, что скоро прозвучит, после перемотки начинает оттуда', () async {

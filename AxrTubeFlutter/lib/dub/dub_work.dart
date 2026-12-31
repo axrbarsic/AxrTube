@@ -147,7 +147,7 @@ class DubWork {
   /// Готовит переводчик с этого языка; `null` — не вышло, и об этом уже сказано.
   Future<String?> _interpret(String told) async {
     final interpreter = _tools.interpreter, language = interpreter?.known(told);
-    if (interpreter == null || language == null) {
+    if (interpreter == null || language == null || language == 'ru') {
       _refuse('нечем перевести, язык $told', 'Перевода у ролика нет, звучит оригинал');
       return null;
     }

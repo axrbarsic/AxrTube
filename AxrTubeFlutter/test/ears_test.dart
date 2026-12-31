@@ -118,7 +118,8 @@ void main() {
           voice,
           pause: Duration.zero,
           common: [('core.ttpack.gz', size, '$size')],
-          languages: {'en': file, 'de': file},
+          languages: {'en': file, 'de': file, 'ru': file},
+          writers: {'ru': (size, '$size')},
         ),
         ears: Ears(
           Directory('${folder.path}/ears'),

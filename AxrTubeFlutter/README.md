@@ -36,6 +36,9 @@
 - `lib/dub`, `ios/VoiceStage` — русский голос поверх ролика: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
   Телевизору готовый голос отправляет `voice_post.dart`, принимает `lib/tv/tv_voice.dart`.
   Перед первой сборкой его приносит `../Tools/voice_engine.sh`, для iPhone — `../Tools/voice_engine.sh iphone`.
+- `lib/stress`, `voice` — ударения для русского голоса: словарь и модель из [RUAccent](https://huggingface.co/ruaccent/accentuator) (MIT),
+  собирает `../Tools/stress_pack.py`.
+- `lib/tale`, `ios/VoiceStage/Sources/TaleFilm` — «Текст в видео»: чтение вслух, музыка и сборка видео.
 - `native/interpreter` — перевод на телефоне без сети: [TinyTranslate](https://github.com/dkaraush/tinytranslate) (Apache-2.0),
   и распознавание речи: [TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0),
   собирает тот же `../Tools/voice_engine.sh`.

@@ -15,6 +15,8 @@ import VoiceInterpreter
         #expect(english.count == 2 && english[1].contains("кофе"))
         let spanish = try #require(await interpreter.translate(folder: folder, language: "es", texts: ["Me gusta el café."]))
         #expect(spanish[0].contains("кофе"))
+        let back = try #require(await interpreter.translate(folder: folder, language: "ru", to: "en", texts: ["Я люблю кофе."]))
+        #expect(back[0].lowercased().contains("coffee"))
         interpreter.rest()
         #expect(await interpreter.translate(folder: folder, language: "en", texts: ["Coffee"])?.count == 1)
     }

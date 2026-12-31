@@ -27,8 +27,8 @@ abstract interface class DubLink {
   /// Дальше в ролике услышаны ещё фразы.
   Future<void> more(String id, List<Phrase> phrases);
 
-  /// Перевод на русский на самом телефоне; `null` — не вышло.
-  Future<List<String>?> translate(String folder, String language, List<String> texts);
+  /// Перевод на самом телефоне; `null` — не вышло.
+  Future<List<String>?> translate(String folder, String language, String target, List<String> texts);
 
   /// Переводчик больше не нужен.
   Future<void> rest();
@@ -116,8 +116,8 @@ class SystemDub implements DubLink, VoiceMouth {
   });
 
   @override
-  Future<List<String>?> translate(String folder, String language, List<String> texts) =>
-      _channel.invokeListMethod('translate', {'folder': folder, 'language': language, 'texts': texts});
+  Future<List<String>?> translate(String folder, String language, String target, List<String> texts) => _channel
+      .invokeListMethod('translate', {'folder': folder, 'language': language, 'target': target, 'texts': texts});
 
   @override
   Future<void> rest() => _channel.invokeMethod('rest');

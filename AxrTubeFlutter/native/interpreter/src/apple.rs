@@ -11,9 +11,11 @@ unsafe fn read(text: *const c_char) -> String {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn axr_interpreter_open(folder: *const c_char, language: *const c_char) -> *mut Translator {
-    let (folder, language) = unsafe { (read(folder), read(language)) };
-    crate::open(&folder, &language).map_or(std::ptr::null_mut(), Box::into_raw)
+pub unsafe extern "C" fn axr_interpreter_open(
+    folder: *const c_char, language: *const c_char, target: *const c_char,
+) -> *mut Translator {
+    let (folder, language, target) = unsafe { (read(folder), read(language), read(target)) };
+    crate::open(&folder, &language, &target).map_or(std::ptr::null_mut(), Box::into_raw)
 }
 
 #[unsafe(no_mangle)]

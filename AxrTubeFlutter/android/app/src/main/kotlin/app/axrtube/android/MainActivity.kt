@@ -14,6 +14,7 @@ import app.axrtube.android.effects.UnderScreen
 import app.axrtube.android.film.FilmChannel
 import app.axrtube.android.parcel.ParcelChannel
 import app.axrtube.android.streams.StreamChannel
+import app.axrtube.android.tale.TaleChannel
 import app.axrtube.android.torrent.TorrentChannel
 import app.axrtube.android.web.WebWindows
 import io.flutter.embedding.android.FlutterActivity
@@ -33,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private var parcels: ParcelChannel? = null
     private var dub: DubChannel? = null
     private var ears: EarChannel? = null
+    private var tale: TaleChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -138,6 +140,7 @@ class MainActivity : FlutterActivity() {
         parcels = ParcelChannel(this, messenger)
         dub = DubChannel(this, messenger)
         ears = EarChannel(messenger)
+        tale = TaleChannel(this, messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -170,6 +173,8 @@ class MainActivity : FlutterActivity() {
         dub = null
         ears?.close()
         ears = null
+        tale?.close()
+        tale = null
         effects?.release()
         effects = null
         player?.disconnect()

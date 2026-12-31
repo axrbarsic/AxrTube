@@ -70,6 +70,7 @@ import '../transcript/phone_translator.dart';
 import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
 import '../tv/tv_finder.dart';
+import '../tale/tale_studio.dart';
 import '../tv/tv_hold.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
@@ -310,6 +311,7 @@ class Services {
   /// Русский голос поверх ролика; `null` — на этом устройстве его пока нет.
   Dub? dub;
   TvHold? tvHold;
+  TaleStudio? tale;
 
   /// Что происходит с фильмом из раздачи.
   PulseWatch? pulse;

@@ -18,6 +18,7 @@ class Interpreter extends PackQueue {
     this._common = interpreterCommon,
     Duration pause = const Duration(seconds: 3),
     this._languages = interpreterLanguages,
+    this._writers = interpreterWriters,
   }) : super(pause);
 
   static final _home = Uri.parse(
@@ -32,6 +33,7 @@ class Interpreter extends PackQueue {
   final DubLink _link;
   final List<(String, int, String)> _common;
   final Map<String, (int, String, int, String)> _languages;
+  final Map<String, (int, String)> _writers;
 
   /// Имя языка у переводчика; `null` — такого языка он не знает.
   String? known(String language) {
@@ -39,27 +41,35 @@ class Interpreter extends PackQueue {
     return _languages.containsKey(name) ? name : null;
   }
 
-  VoicePack _pack(String language) {
+  VoicePack _pack(String language, String target) {
     final (words, wordsHash, reader, readerHash) = _languages[language]!;
+    final (ownWords, ownHash, _, _) = _languages[target]!;
+    final (writer, writerHash) = _writers[target]!;
     return VoicePack(
       _folder,
       _client,
       _link.blob,
       home: _home,
-      files: [..._common, ('$language.ttpack.gz', words, wordsHash), ('${language}_in.ttpack.gz', reader, readerHash)],
+      files: [
+        ..._common,
+        ('$target.ttpack.gz', ownWords, ownHash),
+        ('${target}_out.ttpack.gz', writer, writerHash),
+        ('$language.ttpack.gz', words, wordsHash),
+        ('${language}_in.ttpack.gz', reader, readerHash),
+      ],
     );
   }
 
-  bool isReady(String language) => _pack(language).isReady;
+  bool isReady(String language, [String target = 'ru']) => _pack(language, target).isReady;
 
   /// Сколько осталось скачать для этого языка, байты.
-  int missing(String language) => _pack(language).missing;
+  int missing(String language, [String target = 'ru']) => _pack(language, target).missing;
 
   /// Докачивает язык. Языки идут по очереди: общие файлы у них одни.
-  Future<bool> prepare(String language) => bring(() => _pack(language));
+  Future<bool> prepare(String language, [String target = 'ru']) => bring(() => _pack(language, target));
 
-  Future<List<String>?> translate(String language, List<String> texts) =>
-      _link.translate(_folder.path, language, texts);
+  Future<List<String>?> translate(String language, List<String> texts, {String target = 'ru'}) =>
+      _link.translate(_folder.path, language, target, texts);
 
   Future<void> rest() => _link.rest();
 

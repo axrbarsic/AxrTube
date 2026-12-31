@@ -1,11 +1,11 @@
-// Переводчик на русский и распознавание речи. Строки в UTF-8.
+// Переводчик и распознавание речи. Строки в UTF-8.
 #pragma once
 
 #include <stddef.h>
 #include <stdint.h>
 
-/// Открывает язык из папки с моделями. NULL — не вышло.
-void *axr_interpreter_open(const char *folder, const char *language);
+/// Открывает перевод с language на target, модели лежат в папке. NULL — не вышло.
+void *axr_interpreter_open(const char *folder, const char *language, const char *target);
 /// Перевод; NULL — не вышло. Ответ вернуть через axr_interpreter_forget.
 char *axr_interpreter_say(const void *engine, const char *text);
 void axr_interpreter_forget(char *text);

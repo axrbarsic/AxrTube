@@ -3,7 +3,7 @@ import Foundation
 import SherpaOnnxC
 import VoiceScript
 
-/// Русский голос Supertonic 3 через sherpa-onnx: весь на iPhone, сеть не нужна.
+/// Голос Supertonic 3 через sherpa-onnx, знает 31 язык: весь на iPhone, сеть не нужна.
 final class Voice {
     private let engine: OpaquePointer
     private let speaker: Int32
@@ -34,16 +34,18 @@ final class Voice {
         rate = Int(SherpaOnnxOfflineTtsSampleRate(engine))
     }
 
+    func say(_ task: Script.Task) -> [Int16] { say(task.text, speed: task.speed, steps: task.steps) }
+
     /// Чем больше шагов, тем чище голос и дольше работа.
-    func say(_ task: Script.Task) -> [Int16] {
-        "{\"lang\":\"ru\"}".withCString { extra in
+    func say(_ text: String, speed: Double, steps: Int, language: String = "ru") -> [Int16] {
+        "{\"lang\":\"\(language)\"}".withCString { extra in
             var how = SherpaOnnxGenerationConfig()
             how.silence_scale = 0.2
-            how.speed = Float(task.speed)
+            how.speed = Float(speed)
             how.sid = speaker
-            how.num_steps = Int32(task.steps)
+            how.num_steps = Int32(steps)
             how.extra = extra
-            guard let sound = SherpaOnnxOfflineTtsGenerateWithConfig(engine, task.text, &how, nil, nil) else { return [] }
+            guard let sound = SherpaOnnxOfflineTtsGenerateWithConfig(engine, text, &how, nil, nil) else { return [] }
             defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(sound) }
             return Script.trim(UnsafeBufferPointer(start: sound.pointee.samples, count: Int(sound.pointee.n)), rate: rate)
         }

@@ -55,7 +55,8 @@ class DubChannel(private val context: Context, messenger: BinaryMessenger) : Met
                 result.success(null)
             }
             "translate" -> interpreter.translate(
-                call.argument("folder")!!, call.argument("language")!!, call.argument("texts")!!, result::success,
+                call.argument("folder")!!, call.argument("language")!!, call.argument("target")!!, call.argument("texts")!!,
+                result::success,
             )
             "rest" -> {
                 interpreter.rest()

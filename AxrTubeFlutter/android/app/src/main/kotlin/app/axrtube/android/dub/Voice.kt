@@ -7,7 +7,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import kotlin.math.abs
 
-/** Русский голос Supertonic 3 через sherpa-onnx: весь на телефоне, сеть не нужна. */
+/** Голос Supertonic 3 через sherpa-onnx, знает 31 язык: весь на телефоне, сеть не нужна. */
 class Voice(folder: String, private val speaker: Int) : AutoCloseable {
     private val engine = OfflineTts(
         null,
@@ -32,12 +32,12 @@ class Voice(folder: String, private val speaker: Int) : AutoCloseable {
     val rate = engine.sampleRate()
 
     /** Чем больше [steps], тем чище голос и дольше работа. */
-    fun say(text: String, steps: Int, speed: Float): ShortArray {
+    fun say(text: String, steps: Int, speed: Float, language: String = "ru"): ShortArray {
         val settings = GenerationConfig().apply {
             sid = speaker
             this.speed = speed
             numSteps = steps
-            extra = mapOf("lang" to "ru")
+            extra = mapOf("lang" to language)
         }
         return trim(engine.generateWithConfig(text, settings).samples, rate)
     }

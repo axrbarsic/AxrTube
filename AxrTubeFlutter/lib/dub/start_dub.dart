@@ -7,6 +7,11 @@ import '../app/services.dart';
 import '../downloads/sound_download.dart';
 import '../downloads/track_pull.dart';
 import '../player/playback_view.dart';
+import '../stress/stress.dart';
+import '../stress/stressed_dub.dart';
+import '../tale/tale_link.dart';
+import '../tale/tale_shelf.dart';
+import '../tale/tale_studio.dart';
 import '../tv/tv_hold.dart';
 import '../youtube/source_resolver.dart';
 import 'dub.dart';
@@ -21,16 +26,18 @@ extension StartDub on Services {
   DubWords? get voiceWords => isTv ? tvHost.voice?.words : dub?.words;
 
   void startDub(Directory folder) {
-    final link = SystemDub();
+    final system = SystemDub(), stress = Stress(Directory('${folder.path}/stress'), http.Client(), system.hash);
+    final link = StressedDub(system, stress);
     // Свой клиент: голос не идёт в счёт трафика роликов.
     final pack = VoicePack(Directory('${folder.path}/voice'), http.Client(), link.hash);
+    final interpreter = Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link);
     dub = Dub(
       playback,
       transcripts,
       settings,
       link,
       pack,
-      interpreter: Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link),
+      interpreter: interpreter,
       ears: Ears(
         Directory('${folder.path}/ears'),
         http.Client(),
@@ -38,6 +45,7 @@ extension StartDub on Services {
         link.blob,
         _soundTaker(Directory('${folder.path}/hearing')),
       ),
+      stress: stress,
       onNotice: (text) => toasts.show(text),
       tellTv: tv.whisper,
       canTvTalk: () => tv.shownMode?['voice'] == true,
@@ -48,6 +56,14 @@ extension StartDub on Services {
       keep: link.hold,
       // Свёрнутому приложению Bluetooth больше не нужен.
       onChange: () => air?.refresh(),
+    );
+    tale = TaleStudio(
+      SystemTale(device),
+      pack,
+      interpreter,
+      stress,
+      TaleShelf(Directory('${folder.path}/tales')),
+      device.freeSpace,
     );
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }

@@ -1,7 +1,7 @@
 import AxrInterpreter
 import Foundation
 
-/// Перевод на русский самим iPhone: TinyTranslate, модели лежат в папке. Держит открытым один язык, пока он нужен.
+/// Перевод самим iPhone: TinyTranslate, модели лежат в папке. Держит открытой одну пару языков, пока она нужна.
 public final class Interpreter: @unchecked Sendable {
     /// Всё, что ниже, трогает только эта очередь.
     private let work = DispatchQueue(label: "axr.interpreter", qos: .userInitiated)
@@ -11,20 +11,21 @@ public final class Interpreter: @unchecked Sendable {
     public init() {}
 
     /// `nil` — перевести не вышло.
-    public func translate(folder: String, language: String, texts: [String]) async -> [String]? {
+    public func translate(folder: String, language: String, to target: String = "ru", texts: [String]) async -> [String]? {
         await withCheckedContinuation { answer in
-            work.async { answer.resume(returning: self.open(folder, language) ? texts.map(self.say) : nil) }
+            work.async { answer.resume(returning: self.open(folder, language, target) ? texts.map(self.say) : nil) }
         }
     }
 
     /// Больше не нужен: возвращает память.
     public func rest() { work.async { self.close() } }
 
-    private func open(_ folder: String, _ language: String) -> Bool {
-        if opened == language, engine != nil { return true }
+    private func open(_ folder: String, _ language: String, _ target: String) -> Bool {
+        let pair = "\(language) \(target)"
+        if opened == pair, engine != nil { return true }
         close()
-        engine = axr_interpreter_open(folder, language)
-        opened = language
+        engine = axr_interpreter_open(folder, language, target)
+        opened = pair
         return engine != nil
     }
 

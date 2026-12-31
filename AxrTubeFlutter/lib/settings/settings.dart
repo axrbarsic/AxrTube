@@ -174,6 +174,10 @@ class Settings extends ChangeNotifier {
   int get voice => _memory['voice'] as int? ?? 5;
   set voice(int value) => _set('voice', value);
 
+  /// Музыка в видео из текста: `auto` — по смыслу, `none` — без неё, иначе имя настроения.
+  String get taleMusic => _memory['taleMusic'] as String? ?? 'auto';
+  set taleMusic(String value) => _set('taleMusic', value);
+
   // MARK: Вставки
 
   SponsorAction sponsorAction(SponsorKind kind) =>

@@ -73,9 +73,11 @@ class DeviceChannel(
 
     private fun shareFiles(paths: List<*>) {
         val links = ArrayList(paths.map { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it as String)) })
-        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain").putParcelableArrayListExtra(Intent.EXTRA_STREAM, links)
-            .putExtra(Intent.EXTRA_SUBJECT, "AxrTube: журнал Android")
+        val isFilm = paths.all { (it as String).endsWith(".mp4") }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType(if (isFilm) "video/mp4" else "text/plain")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, links)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!isFilm) send.putExtra(Intent.EXTRA_SUBJECT, "AxrTube: журнал Android")
         // Право читать файлы передаётся вместе с этим списком.
         send.clipData = ClipData.newRawUri(null, links.first()).apply { links.drop(1).forEach { addItem(ClipData.Item(it)) } }
         context.startActivity(

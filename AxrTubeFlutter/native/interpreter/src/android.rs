@@ -14,10 +14,10 @@ fn read(env: &mut JNIEnv, text: &JString) -> String {
 /// Ноль — переводчик не открылся.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_app_axrtube_android_dub_InterpreterEngine_open(
-    mut env: JNIEnv, _: JClass, folder: JString, language: JString,
+    mut env: JNIEnv, _: JClass, folder: JString, language: JString, target: JString,
 ) -> jlong {
-    let (folder, language) = (read(&mut env, &folder), read(&mut env, &language));
-    crate::open(&folder, &language).map_or(0, |engine| Box::into_raw(engine) as jlong)
+    let (folder, language, target) = (read(&mut env, &folder), read(&mut env, &language), read(&mut env, &target));
+    crate::open(&folder, &language, &target).map_or(0, |engine| Box::into_raw(engine) as jlong)
 }
 
 /// `null` — не перевелось.
