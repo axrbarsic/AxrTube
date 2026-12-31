@@ -120,9 +120,14 @@ class Dub extends ChangeNotifier {
     if (_isNative(id)) return _show(DubStage.native);
     _isTold = false;
     try {
-      final phrases = Phrases.of(await _transcripts.of(id));
+      var phrases = Phrases.of(await _transcripts.of(id));
+      if (!_isReadable(phrases)) {
+        // iPhone переводит текст сам, и первые секунды тот ещё на языке ролика.
+        await _transcripts.settled(id);
+        phrases = Phrases.of(await _transcripts.of(id));
+      }
       if (attempt != _attempt) return;
-      if (phrases.isEmpty || !Phrases.isRussian(phrases.map((phrase) => phrase.text))) {
+      if (!_isReadable(phrases)) {
         _onNotice('Русского текста у ролика пока нет, звучит оригинал');
         return _show(DubStage.noText);
       }
@@ -134,6 +139,9 @@ class Dub extends ChangeNotifier {
       _show(DubStage.noText);
     }
   }
+
+  static bool _isReadable(List<Phrase> phrases) =>
+      phrases.isNotEmpty && Phrases.isRussian(phrases.map((phrase) => phrase.text));
 
   void _heard(DubNews news) {
     if (news.id != _id || stage == DubStage.native) return;

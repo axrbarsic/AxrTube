@@ -67,4 +67,5 @@ print(next(os.path.dirname(p["manifest_path"]) for p in json.load(sys.stdin)["pa
 fi
 ln -sfn $engine/AxrTorrents.xcframework ios/FilmStage/Vendor/AxrTorrents.xcframework
 $tools/shield_engine.sh
+$tools/voice_engine.sh iphone
 echo "Движки для iPhone готовы"

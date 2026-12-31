@@ -77,5 +77,23 @@
     "latest": {
       "github": "k2-fsa/sherpa-onnx"
     }
+  },
+  "sherpa-onnx-ios": {
+    "about": "голос на iPhone, Apache-2.0",
+    "version": "2.0.4",
+    "sha256": "4a4e58ea56acfb240003cb2fcf15c88117b3afbc75e779ab7fa12c7a005c8979",
+    "link": "https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v{version}-ios-static.xcframework.zip",
+    "latest": {
+      "github": "k2-fsa/sherpa-onnx"
+    }
+  },
+  "onnxruntime-ios": {
+    "about": "вычисления для голоса на iPhone, MIT",
+    "version": "1.28.2",
+    "sha256": "2c2299acbb461d26d4bac4bc85985d40e7c7177ed6072703ae0846d88b0b4599",
+    "link": "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v{version}/onnxruntime-ios-static-xcframework-{version}.xcframework.zip",
+    "latest": {
+      "github": "csukuangfj/onnxruntime-libs"
+    }
   }
 }

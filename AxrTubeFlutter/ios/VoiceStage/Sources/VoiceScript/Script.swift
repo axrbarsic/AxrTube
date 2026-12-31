@@ -1,0 +1,141 @@
+import Foundation
+
+/// Фраза перевода и её место в ролике, секунды.
+public struct Phrase: Sendable {
+    public let at, end: Double
+    public let text: String
+
+    public init(at: Double, end: Double, text: String) { (self.at, self.end, self.text) = (at, end, text) }
+}
+
+/// Готовый звук фразы: `at` — когда её сказать.
+public struct Speech: Sendable {
+    public let at, length: Double
+    public let sound: [Int16]
+    public var end: Double { at + length }
+}
+
+/// Что говорить, когда и как быстро. То же расписание, что в `Script.kt` для Android: менять вместе.
+public final class Script: @unchecked Sendable {
+    public struct Task: Sendable {
+        public let index: Int, text: String, speed: Double, steps: Int
+    }
+
+    /// Запас готового голоса и опоздание, после которого фразу лучше пропустить.
+    public static let ahead = 90.0, late = 2.5
+    public static let few = 4, many = 8
+    private static let gap = 0.08, calm = 30.0, fastest = 1.4
+
+    private let lock = NSLock()
+    private let phrases: [Phrase]
+    private var ready: [Speech?]
+    /// Сколько секунд занимает буква; уточняется по каждой готовой фразе.
+    private var pace = 0.065
+    /// Раньше этого места фразы не нужны: ролик перемотали сюда.
+    private var from = 0.0
+    private var said = -1
+    private var speed = 0.0
+
+    /// Во сколько раз голос готовится быстрее, чем звучит.
+    public var ratio: Double { lock.withLock { speed } }
+
+    public init(_ phrases: [Phrase]) {
+        self.phrases = phrases
+        ready = Array(repeating: nil, count: phrases.count)
+    }
+
+    /// Следующая фраза, которую пора приготовить; `nil` — запас уже есть. `isSparing` — беречь процессор.
+    public func task(at position: Double, isSparing: Bool = false) -> Task? {
+        lock.withLock {
+            var free = 0.0
+            for (index, phrase) in phrases.enumerated() {
+                if let known = ready[index] { free = known.end; continue }
+                let length = Double(phrase.text.count) * pace
+                // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
+                let work = speed > 0 ? length / speed : 0
+                if index <= said || phrase.at + Self.late < position + work { continue }
+                if phrase.at > position + Self.ahead { return nil }
+                let room = phrase.end - max(phrase.at, free) - Self.gap
+                let isCalm = !isSparing && phrase.at - position > Self.calm && speed * Double(Self.few) / Double(Self.many) > 1.2
+                return Task(
+                    index: index, text: phrase.text,
+                    speed: room <= 0 ? Self.fastest : min(max(length / room, 1), Self.fastest), steps: isCalm ? Self.many : Self.few
+                )
+            }
+            return nil
+        }
+    }
+
+    public func keep(_ task: Task, _ sound: [Int16], rate: Double, spent: Double) {
+        lock.withLock {
+            let length = Double(sound.count) / rate, phrase = phrases[task.index]
+            let before = ready[..<task.index].last { $0 != nil }?.map { $0.end + Self.gap } ?? 0
+            ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: sound)
+            if length > 0.5 { pace = pace * 0.8 + length * task.speed / Double(phrase.text.count) * 0.2 }
+            // Подробный голос дольше: считаем так, будто все фразы быстрые.
+            if spent > 0, length > 0 {
+                let now = length / spent * Double(task.steps) / Double(Self.few)
+                speed = speed == 0 ? now : speed * 0.8 + now * 0.2
+            }
+        }
+    }
+
+    /// Фраза, которой пора звучать. Каждая отдаётся один раз.
+    public func due(at position: Double) -> Speech? {
+        lock.withLock {
+            for index in phrases.indices.dropFirst(said + 1) {
+                guard let speech = ready[index] else {
+                    if phrases[index].at > position { return nil }
+                    continue
+                }
+                if speech.at > position { return nil }
+                if speech.at < from || position - speech.at > Self.late { continue }
+                said = index
+                return speech
+            }
+            return nil
+        }
+    }
+
+    /// Вот-вот заговорит: оригинал пора приглушить.
+    public func isNear(_ position: Double) -> Bool {
+        lock.withLock {
+            let next = phrases.indices.dropFirst(said + 1).lazy.compactMap { self.ready[$0] }.first { $0.at > position }
+            return next.map { $0.at - position < 0.35 } ?? false
+        }
+    }
+
+    /// Ролик перемотали. Готовое рядом остаётся.
+    public func jump(to position: Double) {
+        lock.withLock {
+            from = position - 0.5
+            said = (phrases.firstIndex { $0.at >= from } ?? phrases.count) - 1
+        }
+    }
+
+    /// Освобождает память от сказанного и от далёкого после перемотки.
+    public func clean(around position: Double) {
+        lock.withLock {
+            for index in ready.indices {
+                guard let speech = ready[index] else { continue }
+                if speech.end < position - 30 || speech.at > position + Self.ahead * 2 { ready[index] = nil }
+            }
+        }
+    }
+
+    /// На сколько секунд вперёд всё готово.
+    public func supply(at position: Double) -> Double {
+        lock.withLock {
+            let gap = phrases.indices.first { phrases[$0].at >= position && ready[$0] == nil }
+            return gap.map { phrases[$0].at - position } ?? Self.ahead
+        }
+    }
+
+    /// Тишина по краям мешает уложиться в реплику; громкость у всех фраз одна.
+    public static func trim(_ sound: UnsafeBufferPointer<Float>, rate: Int) -> [Int16] {
+        let silence: Float = 0.01
+        guard let first = sound.firstIndex(where: { abs($0) > silence }), let last = sound.lastIndex(where: { abs($0) > silence }) else { return [] }
+        let gain = 0.9 / (sound.lazy.map(abs).max() ?? 1) * Float(Int16.max)
+        return sound[max(0, first - rate / 50)..<min(sound.count, last + rate / 20)].map { Int16($0 * gain) }
+    }
+}

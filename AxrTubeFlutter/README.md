@@ -33,7 +33,8 @@
 - `lib/iphone`, `ios/FilmStage`, `ios/TorrentEngine` — фильмы и торренты на iPhone: тот же rqbit, собранный библиотекой, и
   MobileVLCKit (LGPL-2.1). Перед первой сборкой для iPhone оба готовит `../Tools/ios_engines.sh`, нужен Rust.
   Просмотр без закачки добавляет в rqbit правка `ios/TorrentEngine/rqbit.patch`: её применяет тот же скрипт.
-- Русский голос на Android читает sherpa-onnx (Apache-2.0). Перед первой сборкой его приносит `../Tools/voice_engine.sh`.
+- `lib/dub`, `ios/VoiceStage` — русский голос поверх ролика: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
+  Перед первой сборкой его приносит `../Tools/voice_engine.sh`, для iPhone — `../Tools/voice_engine.sh iphone`.
 - Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).

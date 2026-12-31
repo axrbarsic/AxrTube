@@ -57,7 +57,7 @@ void main() {
       expect(seen.last.isPlaying, isTrue);
       expect([for (final one in paper.orders) one['do']], ['open', 'pause', 'play']);
       unawaited(tv.seek(const Duration(seconds: 100)));
-      expect(seen.last.position, const Duration(seconds: 100));
+      expect(seen.last.position.inMilliseconds, 100000);
     });
 
     test('телевизор не послушался: через срок показываем правду', () async {

@@ -105,6 +105,7 @@ AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Report.swift	886965f996c4	ес�
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Revival.swift	85595ed58ade	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Route.swift	05e2c5da437e	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Survival.swift	d8be0d66850f	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Voice.swift	7f85652d7748	есть	есть	Тихий оригинал под русским голосом; на Android его роль у Dubber.kt
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer.swift	5a42084a8ce6	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedRoutePicker.swift	099c1bb62c09	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedScreen.swift	0bb9a282626b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3

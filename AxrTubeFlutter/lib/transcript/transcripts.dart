@@ -45,7 +45,12 @@ class Transcripts {
   /// Готовые русские тексты: каждый лишний запрос приближает отказ YouTube.
   final Directory? _folder;
   final _recent = <String, List<Cue>>{};
-  final _translating = <String>{};
+
+  /// Тексты, которые телефон переводит прямо сейчас.
+  final _translating = <String, Future<void>>{};
+
+  /// Ждёт, пока телефон закончит перевод этого ролика, если он идёт.
+  Future<void> settled(String videoId) => _translating[videoId] ?? Future.value();
 
   /// Языки полученных дорожек.
   final _languages = <String, String>{};
@@ -72,7 +77,9 @@ class Transcripts {
     final List<Cue> cues =
         _translated(videoId) ?? (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));
     _remember(videoId, cues);
-    if (!_isRussian(cues)) unawaited(_translateHere(videoId, cues));
+    if (!_isRussian(cues) && _translate != null) {
+      _translating[videoId] ??= _translateHere(videoId, cues).whenComplete(() => _translating.remove(videoId));
+    }
     return cues;
   }
 
@@ -125,7 +132,7 @@ class Transcripts {
   /// Пока телефон переводит, на экране остаётся язык ролика.
   Future<void> _translateHere(String videoId, List<Cue> cues) async {
     final translate = _translate;
-    if (translate == null || !_translating.add(videoId)) return;
+    if (translate == null) return;
     try {
       final texts = await translate(videoId, [for (final cue in cues) cue.text]);
       if (texts == null || texts.length != cues.length) return;
@@ -138,8 +145,6 @@ class Transcripts {
       _renewed.add(videoId);
     } on Exception catch (error) {
       _log.notice('$videoId: телефон не перевёл: $error');
-    } finally {
-      _translating.remove(videoId);
     }
   }
 
