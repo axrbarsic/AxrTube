@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../dub/dub_note.dart';
 import '../look/look.dart';
 import '../torrents/pulse_note.dart';
 import '../torrents/pulse_watch.dart';
@@ -101,6 +102,7 @@ class _StageState extends State<Stage> {
                   PulseNote(pulse)
                 else
                   LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),
+              const DubNote(),
               if (hands.isHurrying) const HurryBadge(),
               if (caption != null) CaptionLine(caption, isRaised: hands.areControlsVisible),
               IgnorePointer(

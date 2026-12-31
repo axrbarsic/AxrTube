@@ -16,6 +16,7 @@ class Interpreter extends ChangeNotifier {
     this._client,
     this._link, {
     this._common = interpreterCommon,
+    this._pause = const Duration(seconds: 3),
     this._languages = interpreterLanguages,
   });
 
@@ -31,6 +32,10 @@ class Interpreter extends ChangeNotifier {
   final DubLink _link;
   final List<(String, int, String)> _common;
   final Map<String, (int, String, int, String)> _languages;
+
+  /// Приложение свернули или моргнул Wi-Fi: докачка продолжается сама.
+  static const _attempts = 6;
+  final Duration _pause;
   Future<void> _queue = Future.value();
 
   /// Какая часть скачана; `null` — сейчас не качаем.
@@ -69,7 +74,10 @@ class Interpreter extends ChangeNotifier {
       }
 
       pack.addListener(tell);
-      await pack.fetch();
+      for (var attempt = 1; !pack.isReady && attempt <= _attempts; attempt++) {
+        if (attempt > 1) await Future<void>.delayed(_pause);
+        await pack.fetch();
+      }
       pack
         ..removeListener(tell)
         ..dispose();

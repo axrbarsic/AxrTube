@@ -23,6 +23,6 @@ extension StartDub on Services {
       interpreter: Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link),
       onNotice: (text) => toasts.show(text),
     );
-    unawaited(dub!.look());
+    unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }
 }

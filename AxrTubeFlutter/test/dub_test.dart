@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/dub/dub.dart';
 import 'package:axrtube/dub/dub_link.dart';
+import 'package:axrtube/dub/dub_note.dart';
 import 'package:axrtube/dub/interpreter.dart';
 import 'package:axrtube/dub/live_translation.dart';
 import 'package:axrtube/dub/phrases.dart';
@@ -235,6 +237,8 @@ void main() {
     late Transcripts transcripts;
     late Dub dub;
     late List<String> notices, asked;
+    late int breaks;
+    Completer<void>? gate;
     late List<CaptionTrack> captions;
     final packed = gzip.encode(utf8.encode('слова'));
 
@@ -243,6 +247,8 @@ void main() {
       voice = PaperVoice();
       notices = [];
       asked = [];
+      breaks = 0;
+      gate = null;
       captions = [track('en')];
       final memory = SavedMap(File('${folder.path}/settings.json'));
       final settings = Settings(memory)..russianVoice = true;
@@ -257,6 +263,8 @@ void main() {
         memory: memory,
       );
       final site = MockClient((request) async {
+        await gate?.future;
+        if (breaks-- > 0) throw http.ClientException('обрыв');
         asked.add(request.url.pathSegments.last);
         return http.Response.bytes(packed, 200);
       });
@@ -267,6 +275,7 @@ void main() {
         Directory('${folder.path}/interpreter'),
         site,
         voice,
+        pause: Duration.zero,
         common: [('core.ttpack.gz', size, '$size')],
         languages: {'en': file, 'he': file},
       );
@@ -311,6 +320,37 @@ void main() {
       playback.state.value = const PlayerState(videoId: 'c', isPlaying: true);
       await finished();
       expect(voice.started.single.$1, 'c');
+    });
+
+    test('обрыв докачки не мешает: продолжает сам', () async {
+      breaks = 2;
+      await play('a');
+      expect(voice.added, hasLength(2));
+      expect(notices.where((one) => one.contains('не скачался')), isEmpty);
+    });
+
+    test('переводчик качается заранее, но только на безлимитной сети', () async {
+      await dub.look(isUnmetered: () async => false);
+      expect(asked, isEmpty);
+      await dub.look(isUnmetered: () async => true);
+      expect(dub.interpreter!.isReady('en'), isTrue);
+    });
+
+    test('система перевела раньше, чем скачался переводчик: голос не ждёт', () async {
+      gate = Completer<void>();
+      await playback.open(video('a'));
+      playback.state.value = const PlayerState(videoId: 'a', isPlaying: true);
+      await settle();
+      expect(dub.stage, DubStage.fetching);
+      expect(DubNote.textOf(dub), contains('качаю переводчик'));
+      transcripts
+        ..given = ((_) async => [cue(0, 2000, 'Перевод системы готов.')])
+        ..renew('a');
+      await settle();
+      expect(voice.started.single.$3.single.text, 'Перевод системы готов.');
+      gate!.complete();
+      await settle();
+      expect(voice.started, hasLength(1));
     });
 
     test('переводчик сломался: звучит оригинал, и об этом сказано', () async {

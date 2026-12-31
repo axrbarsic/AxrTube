@@ -46,7 +46,8 @@ class Dub extends ChangeNotifier {
   }) {
     _link.onNews = _heard;
     _renewed = _transcripts.renewed.listen((id) {
-      if (id == _id && stage == DubStage.noText) _restart();
+      // Система перевела раньше, чем скачался свой переводчик, — говорим, не дожидаясь.
+      if (id == _id && (stage == DubStage.noText || stage == DubStage.fetching)) _restart();
     });
     for (final source in _sources) {
       source.addListener(_changed);
@@ -108,7 +109,12 @@ class Dub extends ChangeNotifier {
     return isFit ? video.id : null;
   }
 
-  Future<void> look() async => _changed();
+  /// Начинает работу. Переводчик качает заранее, на безлимитной сети: посреди ролика его пришлось бы ждать.
+  Future<void> look({Future<bool> Function()? isUnmetered}) async {
+    _changed();
+    if (!_settings.russianVoice || !pack.isReady || (interpreter?.isReady('en') ?? true)) return;
+    if (await isUnmetered?.call() ?? false) await interpreter?.prepare('en');
+  }
 
   void _changed() {
     final id = _wanted;
