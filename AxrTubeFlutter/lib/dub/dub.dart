@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../journal/journal.dart';
 import '../player/playback.dart';
+import '../player/receiver.dart';
 import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
 import 'dub_link.dart';
@@ -13,6 +14,7 @@ import 'ears.dart';
 import 'interpreter.dart';
 import 'phrases.dart';
 import 'voice_pack.dart';
+import 'voice_post.dart';
 
 export 'dub_work.dart' show DubStage;
 
@@ -27,8 +29,12 @@ class Dub extends ChangeNotifier {
     required this._onNotice,
     this.interpreter,
     this.ears,
+    this._tellTv,
+    this._canTvTalk,
   }) {
-    _link.onNews = _heard;
+    _link
+      ..onNews = _heard
+      ..onPiece = (id, piece) => _post?.add(id, piece);
     _renewed = _transcripts.renewed.listen((id) {
       // Система перевела раньше, чем скачался свой переводчик, — говорим, не дожидаясь.
       if (id == _id && (stage == DubStage.noText || stage == DubStage.fetching)) _restart();
@@ -50,6 +56,18 @@ class Dub extends ChangeNotifier {
 
   /// Слух: без него ролик без субтитров остаётся без голоса.
   final Ears? ears;
+
+  /// Дорога к телевизору и умеет ли он говорить нашим голосом.
+  final Future<Object?> Function(Map<String, Object?> order)? _tellTv;
+  final bool Function()? _canTvTalk;
+  late final _post = switch (_tellTv) {
+    final tell? => VoicePost(tell, place: () => _playback.state.value.position, onLost: _again),
+    null => null,
+  };
+  Timer? _waiting;
+
+  /// Голос готовится для телевизора.
+  bool _isAway = false;
   DubWork? _work;
   late final _tools = DubTools(
     transcripts: _transcripts,
@@ -112,10 +130,29 @@ class Dub extends ChangeNotifier {
         !_playback.isFilm &&
         !_playback.isOpening &&
         _playback.source?.info.isLive != true &&
-        // На телевизоре звучит он сам, голос телефона туда не попал бы.
-        now.receiver == null &&
+        _isReachable(now.receiver) &&
         now.videoId == video.id;
     return isFit ? video.id : null;
+  }
+
+  /// По AirPlay звучит сам телевизор, и наш голос туда не попал бы. А в AxrTube на телевизоре его можно отправить.
+  /// Связь ненадолго пропала — начатое не бросаем.
+  bool _isReachable(Receiver? receiver) =>
+      receiver == null || receiver.isApp && _post != null && (_isAway && _id != null || (_canTvTalk?.call() ?? false));
+
+  bool get _isOnTv => _playback.state.value.receiver?.isApp ?? false;
+
+  /// Телевизор забыл наш голос. Не сразу: он может ещё только открывать ролик.
+  void _again() {
+    _waiting?.cancel();
+    _waiting = Timer(const Duration(seconds: 3), () {
+      if (_isAway && _id != null) _restart();
+    });
+  }
+
+  void _tellPlace() {
+    final now = _playback.state.value;
+    if (_isAway && _id != null) unawaited(_link.place(_id!, now.position, isPlaying: now.isPlaying && !now.isLoading));
   }
 
   /// Начинает работу. Переводчик качает заранее, на безлимитной сети: посреди ролика его пришлось бы ждать.
@@ -128,7 +165,8 @@ class Dub extends ChangeNotifier {
 
   void _changed() {
     final id = _wanted;
-    if (id != _id || id != null && _speaker != _settings.voice) return _restart();
+    if (id != _id || id != null && (_speaker != _settings.voice || _isAway != _isOnTv)) return _restart();
+    _tellPlace();
     // Дорожки ролика узнаём, только когда он уже заиграл.
     if (id != null && stage != DubStage.native && _hasRussianSound) {
       _hush();
@@ -139,11 +177,13 @@ class Dub extends ChangeNotifier {
   void _restart() {
     _id = _wanted;
     _speaker = _settings.voice;
+    _isAway = _isOnTv;
     _hush();
     _show(_id == null ? DubStage.idle : DubStage.preparing);
     if (_id == null) return;
     _isTold = false;
-    final work = _work = DubWork(_playback.current!, _tools, folder: pack.path, speaker: _speaker);
+    if (_isAway) _post?.begin(_id!);
+    final work = _work = DubWork(_playback.current!, _tools, folder: pack.path, speaker: _speaker, isAway: _isAway);
     unawaited(work.run());
   }
 
@@ -152,6 +192,8 @@ class Dub extends ChangeNotifier {
     words.clear();
     _work?.stop();
     _work = null;
+    _waiting?.cancel();
+    _post?.stop();
     unawaited(_link.stop());
   }
 
@@ -202,6 +244,8 @@ class Dub extends ChangeNotifier {
   @override
   void dispose() {
     _work?.stop();
+    _waiting?.cancel();
+    _post?.stop();
     for (final source in _sources) {
       source.removeListener(_changed);
     }

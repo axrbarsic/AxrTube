@@ -61,7 +61,7 @@ class DubTools {
 
 /// Работа над одним роликом: где взять текст, чем перевести и как отдать голосу.
 class DubWork {
-  DubWork(this._video, this._tools, {required this._folder, required this._speaker});
+  DubWork(this._video, this._tools, {required this._folder, required this._speaker, this._isAway = false});
 
   static const _log = AppLog('Dub');
 
@@ -69,6 +69,9 @@ class DubWork {
   final DubTools _tools;
   final String _folder;
   final int _speaker;
+
+  /// Ролик идёт на телевизоре: голос готовим здесь, а звучит он там.
+  final bool _isAway;
   LiveTranslation? _translation;
   bool _isOn = true, _isHearing = false;
 
@@ -108,7 +111,7 @@ class DubWork {
       final phrases = Phrases.of(cues);
       if (!_isReadable(phrases)) return await _translateAll(phrases);
       _tools.words.begin(_id, phrases);
-      if (!await _tools.link.start(_id, _folder, _speaker, phrases) && _isOn) {
+      if (!await _tools.link.start(_id, _folder, _speaker, phrases, isAway: _isAway) && _isOn) {
         _log.error('[dub] $_id: плеер не готов');
         _show(DubStage.failed);
       }
@@ -173,7 +176,8 @@ class DubWork {
       },
       isGrowing: isGrowing,
     );
-    if (!await link.start(_id, _folder, _speaker, blank)) throw const FormatException('плеер не готов');
+    final hasStarted = await link.start(_id, _folder, _speaker, blank, isAway: _isAway);
+    if (!hasStarted) throw const FormatException('плеер не готов');
     final whole = await translation.run();
     if (whole == null || !_isOn) return;
     words.show();

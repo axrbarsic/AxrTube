@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'dub_words.dart';
 import 'phrases.dart';
+import 'voice_piece.dart';
 
 /// Что рассказывает голос: насколько он впереди ролика, во сколько раз быстрее речи и звучит ли прямо сейчас.
 /// [plan] — когда прозвучат готовые фразы; пусто, если с прошлого раза ничего не сдвинулось.
@@ -10,7 +11,11 @@ typedef DubNews = ({String id, Duration supply, double ratio, bool talks, Map<in
 /// Голос на самом телефоне: готовит фразы и говорит их вместе с роликом.
 abstract interface class DubLink {
   /// `false`, если плеер ещё не готов. Пустой текст — перевод придёт позже, через [add].
-  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases);
+  /// [isAway] — ролик идёт на телевизоре: фразы не звучат здесь, а отдаются в [onPiece].
+  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases, {bool isAway = false});
+
+  /// Телевизор рассказал, где сейчас ролик.
+  Future<void> place(String id, Duration position, {required bool isPlaying});
   Future<void> stop();
 
   /// Готов перевод ещё нескольких фраз: место фразы и её текст.
@@ -31,9 +36,17 @@ abstract interface class DubLink {
   /// SHA-256 файла; `null` — прочитать не удалось.
   Future<String?> hash(String path);
   set onNews(void Function(DubNews news) listener);
+  set onPiece(void Function(String id, VoicePiece piece) listener);
 }
 
-class SystemDub implements DubLink {
+class SystemDub implements DubLink, VoiceMouth {
+  SystemDub() {
+    _channel.setMethodCallHandler((call) async {
+      final facts = call.arguments;
+      if (facts is Map<Object?, Object?>) call.method == 'piece' ? _piece(facts) : _news(facts);
+    });
+  }
+
   static const _channel = MethodChannel('axrtube/dub');
 
   /// Тройками: номер фразы, начало и конец в миллисекундах.
@@ -49,11 +62,12 @@ class SystemDub implements DubLink {
   }
 
   @override
-  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases) async =>
+  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases, {bool isAway = false}) async =>
       await _channel.invokeMethod<bool>('start', {
         'id': id,
         'folder': folder,
         'speaker': speaker,
+        'away': isAway,
         ..._facts(phrases),
       }) ??
       false;
@@ -67,6 +81,24 @@ class SystemDub implements DubLink {
 
   @override
   Future<void> more(String id, List<Phrase> phrases) => _channel.invokeMethod('more', {'id': id, ..._facts(phrases)});
+
+  @override
+  Future<void> place(String id, Duration position, {required bool isPlaying}) =>
+      _channel.invokeMethod('place', {'id': id, 'at': position.inMilliseconds, 'playing': isPlaying});
+
+  @override
+  Future<bool> listen(String id) async => await _channel.invokeMethod<bool>('listen', id) ?? false;
+
+  @override
+  Future<bool> give(String id, VoicePiece piece) async =>
+      await _channel.invokeMethod<bool>('give', {
+        'id': id,
+        'index': piece.index,
+        'at': piece.start.inMilliseconds,
+        'end': piece.end.inMilliseconds,
+        'sound': piece.sound,
+      }) ??
+      false;
 
   @override
   Future<void> stop() => _channel.invokeMethod('stop');
@@ -92,9 +124,13 @@ class SystemDub implements DubLink {
   Future<String?> hash(String path) => _channel.invokeMethod('hash', path);
 
   @override
-  set onNews(void Function(DubNews news) listener) => _channel.setMethodCallHandler((call) async {
-    if (call.arguments case {'id': final String id} && final Map<Object?, Object?> facts) {
-      listener((
+  void Function(DubNews news)? onNews;
+  @override
+  void Function(String id, VoicePiece piece)? onPiece;
+
+  void _news(Map<Object?, Object?> facts) {
+    if (facts['id'] case final String id) {
+      onNews?.call((
         id: id,
         supply: Duration(milliseconds: (facts['supply'] as num? ?? 0).round()),
         ratio: (facts['ratio'] as num? ?? 0).toDouble(),
@@ -103,5 +139,24 @@ class SystemDub implements DubLink {
         error: facts['error'] as String?,
       ));
     }
-  });
+  }
+
+  void _piece(Map<Object?, Object?> facts) {
+    if (facts case {
+      'id': final String id,
+      'index': final int index,
+      'at': final int at,
+      'end': final int end,
+      'text': final String text,
+      'sound': final Uint8List sound,
+    }) {
+      onPiece?.call(id, (
+        index: index,
+        start: Duration(milliseconds: at),
+        end: Duration(milliseconds: end),
+        text: text,
+        sound: sound,
+      ));
+    }
+  }
 }

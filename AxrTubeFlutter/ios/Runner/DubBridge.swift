@@ -18,13 +18,25 @@ final class DubBridge {
             facts["error"] = problem
             channel.invokeMethod("news", arguments: facts)
         }
+        dubber.pieces = { id, piece in
+            channel.invokeMethod("piece", arguments: [
+                "id": id, "index": piece.index, "at": Int(piece.at * 1000), "end": Int(piece.end * 1000),
+                "text": piece.text, "sound": FlutterStandardTypedData(bytes: piece.sound),
+            ])
+        }
         channel.setMethodCallHandler { [dubber, interpreter] call, result in
             switch call.method {
             case "start":
                 let asked = Words(call.arguments)
                 guard let id = asked.text("id"), let folder = asked.text("folder"), let phrases = Self.phrases(call.arguments) else { return result(false) }
-                dubber.start(id: id, folder: folder, speaker: Int(asked.number("speaker") ?? 0), phrases: phrases)
+                dubber.start(
+                    id: id, folder: folder, speaker: Int(asked.number("speaker") ?? 0), phrases: phrases, isAway: asked.isOn("away")
+                )
                 result(true)
+            case "place":
+                let asked = Words(call.arguments)
+                dubber.follow(id: asked.text("id") ?? "", place: (asked.number("at") ?? 0) / 1000, isPlaying: asked.isOn("playing"))
+                result(nil)
             case "more":
                 dubber.more(id: Words(call.arguments).text("id") ?? "", Self.phrases(call.arguments) ?? [])
                 result(nil)

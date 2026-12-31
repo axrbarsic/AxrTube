@@ -8,8 +8,11 @@ class Speech(@Volatile var at: Long, val length: Long, val sound: ShortArray) {
     val end get() = at + length
 }
 
-/** Что говорить, когда и как быстро. Знает только время ролика, поэтому проверяется без телефона. */
-class Script(first: List<Phrase>) {
+/**
+ * Что говорить, когда и как быстро. Знает только время ролика, поэтому проверяется без телефона.
+ * [ahead] — на сколько миллисекунд вперёд готовить.
+ */
+class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
     private val phrases = first.toMutableList()
     private val ready = MutableList<Speech?>(first.size) { null }
 
@@ -54,7 +57,7 @@ class Script(first: List<Phrase>) {
             val work = if (ratio > 0) length / ratio else 0.0
             if (index <= said || phrase.at + LATE < position + work) continue
             // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
-            if (text == null || phrase.at > position + AHEAD) return null
+            if (text == null || phrase.at > position + ahead) return null
             if (free > phrase.at + BEHIND) {
                 skipped += index
                 continue
@@ -67,12 +70,10 @@ class Script(first: List<Phrase>) {
         return null
     }
 
-    @Synchronized fun keep(task: Task, sound: ShortArray, rate: Int, spent: Long) {
+    /** [isKept] — сам звук ещё понадобится здесь; иначе помним только его длину. */
+    @Synchronized fun keep(task: Task, sound: ShortArray, rate: Int, spent: Long, isKept: Boolean = true) {
         val length = sound.size * 1000L / rate
-        val phrase = phrases[task.index]
-        val before = (task.index - 1 downTo base + 1).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
-        ready[task.index] = Speech(maxOf(phrase.at, before), length, sound)
-        turn++
+        place(task.index, length, if (isKept) sound else ShortArray(0))
         if (length > 500) pace = pace * .8 + length * task.speed / task.text.length * .2
         // Подробный голос дольше: считаем так, будто все фразы быстрые.
         if (spent > 0 && length > 0) {
@@ -80,6 +81,30 @@ class Script(first: List<Phrase>) {
             ratio = if (ratio == 0.0) now else ratio * .8 + now * .2
         }
     }
+
+    private fun place(index: Int, length: Long, sound: ShortArray) {
+        val before = (index - 1 downTo base + 1).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
+        ready[index] = Speech(maxOf(phrases[index].at, before), length, sound)
+        turn++
+    }
+
+    /** Готовую фразу прислал телефон. О других фразах телевизор ничего не знает: на их местах пусто. */
+    @Synchronized fun give(index: Int, at: Long, end: Long, sound: ShortArray, rate: Int) {
+        while (phrases.size <= index) {
+            phrases += Phrase(0, 0, "")
+            ready += null
+        }
+        phrases[index] = Phrase(at, end, "")
+        // Перемотали назад, к фразам, которых здесь ещё не было: счёт идёт с них.
+        if (index <= base && at >= from && said == base) {
+            said = index - 1
+            base = said
+        }
+        place(index, sound.size * 1000L / rate, sound)
+    }
+
+    /** Место фразы в самом ролике. */
+    @Synchronized fun span(index: Int) = phrases[index].at to phrases[index].end
 
     /** Дальше в ролике услышаны ещё фразы. */
     @Synchronized fun more(next: List<Phrase>) {
@@ -138,13 +163,13 @@ class Script(first: List<Phrase>) {
     @Synchronized fun clean(position: Long) {
         for (index in ready.indices) {
             val speech = ready[index] ?: continue
-            if (speech.end < position - 30_000 || speech.at > position + AHEAD * 2) ready[index] = null
+            if (speech.end < position - 30_000 || speech.at > position + ahead * 2) ready[index] = null
         }
     }
 
     /** На сколько миллисекунд вперёд всё готово. */
     @Synchronized fun supply(position: Long): Long {
-        val gap = phrases.indices.firstOrNull { phrases[it].at >= position && ready[it] == null } ?: return AHEAD
+        val gap = phrases.indices.firstOrNull { phrases[it].at >= position && ready[it] == null } ?: return ahead
         return phrases[gap].at - position
     }
 

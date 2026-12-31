@@ -2,9 +2,27 @@
 import AVFoundation
 import VoiceScript
 
+/// Говорит одну фразу.
+@MainActor
+protocol Mouth {
+    var isOver: Bool { get }
+    func follow(isPlaying: Bool, speed: Float)
+    func stop()
+}
+
+/// Звучит фраза на телевизоре, а телефон только следит, началась ли она и закончилась ли.
+struct Mime: Mouth {
+    let end: Double
+    let player: any DubbedPlayer
+
+    var isOver: Bool { player.place >= end }
+    func follow(isPlaying: Bool, speed: Float) {}
+    func stop() {}
+}
+
 /// Проигрывает одну готовую фразу и останавливается вместе с роликом.
 @MainActor
-final class Speaker {
+final class Speaker: Mouth {
     private let player: AVAudioPlayer
     private var isAsked = false
 

@@ -24,6 +24,7 @@ public final class Script: @unchecked Sendable {
 
     /// Запас готового голоса и опоздание, после которого фразу лучше пропустить.
     public static let ahead = 90.0, late = 2.5
+    private let ahead: Double
     public static let few = 4, many = 8
     private static let gap = 0.08, calm = 30.0
     /// Быстрее обычного голос говорит, только когда не укладывается. Отстал сильнее `behind` — фраза пропускается.
@@ -58,8 +59,9 @@ public final class Script: @unchecked Sendable {
     /// Во сколько раз голос готовится быстрее, чем звучит.
     public var ratio: Double { lock.withLock { speed } }
 
-    public init(_ phrases: [Phrase]) {
+    public init(_ phrases: [Phrase], ahead: Double = Script.ahead) {
         self.phrases = phrases
+        self.ahead = ahead
         ready = Array(repeating: nil, count: phrases.count)
     }
 
@@ -78,7 +80,7 @@ public final class Script: @unchecked Sendable {
                 let work = speed > 0 ? length / speed : 0
                 if index <= said || phrase.at + Self.late < position + work { continue }
                 // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
-                guard let text = phrase.text, phrase.at <= position + Self.ahead else { return nil }
+                guard let text = phrase.text, phrase.at <= position + ahead else { return nil }
                 if free > phrase.at + Self.behind {
                     skipped.insert(index)
                     continue
@@ -94,11 +96,12 @@ public final class Script: @unchecked Sendable {
         }
     }
 
-    public func keep(_ task: Task, _ sound: [Int16], rate: Double, spent: Double) {
+    /// `isKept` — сам звук ещё понадобится здесь; иначе помним только его длину.
+    public func keep(_ task: Task, _ sound: [Int16], rate: Double, spent: Double, isKept: Bool = true) {
         lock.withLock {
             let length = Double(sound.count) / rate, phrase = phrases[task.index]
             let before = ready[min(base + 1, task.index)..<task.index].last { $0 != nil }?.map { $0.end + Self.gap } ?? 0
-            ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: sound)
+            ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: isKept ? sound : [])
             turn += 1
             if length > 0.5 { pace = pace * 0.8 + length * task.speed / Double(task.text.count) * 0.2 }
             // Подробный голос дольше: считаем так, будто все фразы быстрые.
@@ -108,6 +111,9 @@ public final class Script: @unchecked Sendable {
             }
         }
     }
+
+    /// Место фразы в самом ролике.
+    public func span(_ index: Int) -> (at: Double, end: Double) { lock.withLock { (phrases[index].at, phrases[index].end) } }
 
     /// Дальше в ролике услышаны ещё фразы.
     public func more(_ next: [Phrase]) {
@@ -179,7 +185,7 @@ public final class Script: @unchecked Sendable {
         lock.withLock {
             for index in ready.indices {
                 guard let speech = ready[index] else { continue }
-                if speech.end < position - 30 || speech.at > position + Self.ahead * 2 { ready[index] = nil }
+                if speech.end < position - 30 || speech.at > position + ahead * 2 { ready[index] = nil }
             }
         }
     }
@@ -188,7 +194,7 @@ public final class Script: @unchecked Sendable {
     public func supply(at position: Double) -> Double {
         lock.withLock {
             let gap = phrases.indices.first { phrases[$0].at >= position && ready[$0] == nil }
-            return gap.map { phrases[$0].at - position } ?? Self.ahead
+            return gap.map { phrases[$0].at - position } ?? ahead
         }
     }
 

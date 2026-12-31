@@ -119,4 +119,55 @@ class ScriptTest {
         script.tell(3, text)
         assertEquals(3, script.task(5000)!!.index)
     }
+
+    private fun Script.hear(index: Int) = give(index, index * 4000L, index * 4000L + 4000, ShortArray(1300), 1000)
+
+    @Test fun `телевизор знает только присланные фразы и говорит их по порядку`() {
+        val script = Script(emptyList(), 240_000)
+        script.jump(20_000)
+        script.hear(5)
+        script.hear(8)
+        assertEquals(20_000L, script.due(20_010)?.at)
+        assertNull("между ними ничего не прислали", script.due(28_000))
+        assertEquals(32_000L, script.due(32_010)?.at)
+        assertEquals(listOf(5L, 20_000L, 21_300L, 8L, 32_000L, 33_300L), script.plan())
+    }
+
+    @Test fun `перемотали назад - присланное туда звучит`() {
+        val script = Script(emptyList(), 240_000)
+        script.jump(200_000)
+        script.hear(50)
+        script.jump(80_000)
+        script.hear(20)
+        script.hear(21)
+        assertEquals(80_000L, script.due(80_010)?.at)
+        assertEquals(84_000L, script.due(84_010)?.at)
+        // Опоздавшая фраза сказанное не повторяет.
+        script.hear(19)
+        assertNull(script.due(84_050))
+        assertEquals(200_000L, script.due(200_010)?.at)
+    }
+
+    @Test fun `часы телевизора не идут назад из-за медленной связи, а перемотку видят`() {
+        var time = 0L
+        val there = AwayPlayer("a") { time }
+        there.tell(10_000, true)
+        time = 1000
+        assertEquals(11_000L, there.place)
+        there.tell(10_300, true)
+        assertEquals("рассказ опоздал", 11_000L, there.place)
+        time = 2000
+        assertEquals(11_300L, there.place)
+        there.tell(3000, false)
+        assertEquals(3000L, there.place)
+    }
+
+    @Test fun `сжатый звук подписан верно`() {
+        assertEquals(listOf<Short>(15, 35), Adts.thin(shortArrayOf(10, 20, 30, 40, 50), 2).toList())
+        val head = Adts.head(200, 22_050).map { it.toInt() and 0xFF }
+        assertEquals(listOf(0xFF, 0xF1, 0x5C, 0x40, 207 shr 3, (207 and 7 shl 5) or 0x1F, 0xFC), head)
+        val two = Adts.head(3, 22_050) + byteArrayOf(1, 2, 3) + Adts.head(1, 22_050) + byteArrayOf(4)
+        assertEquals(listOf(7..9, 17..17), Adts.parts(two))
+        assertEquals("обрывок и мусор не читаются", listOf(7..9), Adts.parts(two.copyOf(12)))
+    }
 }

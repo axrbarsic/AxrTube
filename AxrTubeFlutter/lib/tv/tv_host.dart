@@ -8,6 +8,7 @@ import '../settings/settings.dart';
 import 'tv_effects.dart';
 import 'tv_mode.dart';
 import 'tv_news.dart';
+import 'tv_voice.dart';
 import 'tv_words.dart';
 
 /// Приложение на телевизоре: исполняет просьбы телефона и рассказывает, что на экране.
@@ -30,6 +31,9 @@ class TvHost {
 
   /// Телефон, у которого сейчас пульт. Он один: последний, на котором нажали AXR.
   String? _holder;
+
+  /// Русский голос, который готовит телефон; `null` — здесь его нет.
+  TvVoice? voice;
 
   /// Текст, который прислал телефон.
   final words = TvWords();
@@ -68,6 +72,7 @@ class TvHost {
     if (_holder == hand) touch();
     // Дверь у каждого фильма новая: прежний при этом закрывается, поэтому просьба идёт вместе с самим фильмом.
     if (what == 'door') return {..._answer(hand), 'door': await _cinema?.openDoor()};
+    if (what == 'voice') return {..._answer(hand), 'voice': await voice?.take(order)};
     if (!await _do(order)) return null;
     if (what == 'stop') _holder = null;
     return {
@@ -200,7 +205,7 @@ class TvHost {
       problem: _playback.problem,
       sounds: isOwn ? state.sounds : const [],
       says: says(),
-      mode: {...TvMode.of(_playback.settings), 'turns': effects.turns},
+      mode: {...TvMode.of(_playback.settings), 'turns': effects.turns, 'voice': voice != null},
     );
   }
 }

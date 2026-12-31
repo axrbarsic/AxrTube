@@ -10,11 +10,15 @@ import '../player/playback_view.dart';
 import '../youtube/source_resolver.dart';
 import 'dub.dart';
 import 'dub_link.dart';
+import 'dub_words.dart';
 import 'ears.dart';
 import 'interpreter.dart';
 import 'voice_pack.dart';
 
 extension StartDub on Services {
+  /// Что говорит русский голос: свой или присланный телефоном.
+  DubWords? get voiceWords => isTv ? tvHost.voice?.words : dub?.words;
+
   void startDub(Directory folder) {
     final link = SystemDub();
     // Свой клиент: голос не идёт в счёт трафика роликов.
@@ -34,6 +38,8 @@ extension StartDub on Services {
         _soundTaker(Directory('${folder.path}/hearing')),
       ),
       onNotice: (text) => toasts.show(text),
+      tellTv: tv.whisper,
+      canTvTalk: () => tv.shownMode?['voice'] == true,
     );
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }

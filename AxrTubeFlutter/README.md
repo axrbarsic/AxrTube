@@ -34,6 +34,7 @@
   MobileVLCKit (LGPL-2.1). Перед первой сборкой для iPhone оба готовит `../Tools/ios_engines.sh`, нужен Rust.
   Просмотр без закачки добавляет в rqbit правка `ios/TorrentEngine/rqbit.patch`: её применяет тот же скрипт.
 - `lib/dub`, `ios/VoiceStage` — русский голос поверх ролика: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
+  Телевизору готовый голос отправляет `voice_post.dart`, принимает `lib/tv/tv_voice.dart`.
   Перед первой сборкой его приносит `../Tools/voice_engine.sh`, для iPhone — `../Tools/voice_engine.sh iphone`.
 - `native/interpreter` — перевод на телефоне без сети: [TinyTranslate](https://github.com/dkaraush/tinytranslate) (Apache-2.0),
   и распознавание речи: [TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0),

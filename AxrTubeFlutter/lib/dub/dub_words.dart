@@ -49,6 +49,15 @@ class DubWords extends ValueNotifier<({String id, List<Cue> cues})?> {
     _refresh(place);
   }
 
+  /// Фразу прислал телефон. О тех, что до неё, здесь могут ещё ничего не знать.
+  void put(int index, Phrase phrase, Duration place) {
+    while (_phrases.length <= index) {
+      _phrases.add((start: Duration.zero, end: Duration.zero, text: ''));
+    }
+    _phrases[index] = phrase;
+    _refresh(place);
+  }
+
   /// Голос сообщил своё расписание.
   void plan(Map<int, DubSlot> slots, Duration place) {
     if (slots.isEmpty) return;

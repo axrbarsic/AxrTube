@@ -18,13 +18,27 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
 
     init {
         Dubber.news = { channel.invokeMethod("news", it) }
+        Dubber.pieces = { channel.invokeMethod("piece", it) }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "start" -> {
-                result.success(Dubber.start(call.argument("id")!!, call.argument("folder")!!, call.argument("speaker")!!, phrases(call)))
+                val id = call.argument<String>("id")!!
+                val isAway = call.argument<Boolean>("away") == true
+                result.success(Dubber.start(id, call.argument("folder")!!, call.argument("speaker")!!, phrases(call), isAway))
             }
+            "place" -> {
+                Dubber.follow(call.argument("id")!!, call.argument<Number>("at")!!.toLong(), call.argument("playing")!!)
+                result.success(null)
+            }
+            "listen" -> result.success(Dubber.listen(call.arguments as String))
+            "give" -> result.success(
+                Dubber.give(
+                    call.argument("id")!!, call.argument("index")!!, call.argument<Number>("at")!!.toLong(),
+                    call.argument<Number>("end")!!.toLong(), call.argument("sound")!!,
+                ),
+            )
             "more" -> {
                 Dubber.more(call.argument("id")!!, phrases(call))
                 result.success(null)
@@ -83,6 +97,7 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     fun close() {
         Dubber.stop()
         Dubber.news = null
+        Dubber.pieces = null
         channel.setMethodCallHandler(null)
         interpreter.shutdown()
         work.shutdown()

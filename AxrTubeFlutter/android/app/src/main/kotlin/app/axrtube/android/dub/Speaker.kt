@@ -5,8 +5,22 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.PlaybackParams
 
+/** Говорит одну фразу. */
+interface Mouth {
+    val isOver: Boolean
+    fun follow(isPlaying: Boolean, speed: Float)
+    fun close()
+}
+
+/** Звучит фраза на телевизоре, а телефон только следит, началась ли она и закончилась ли. */
+class Mime(private val end: Long, private val player: DubbedPlayer) : Mouth {
+    override val isOver get() = player.place >= end
+    override fun follow(isPlaying: Boolean, speed: Float) = Unit
+    override fun close() = Unit
+}
+
 /** Проигрывает одну готовую фразу и останавливается вместе с роликом. */
-class Speaker(speech: Speech, rate: Int) {
+class Speaker(speech: Speech, rate: Int) : Mouth {
     private val frames = speech.sound.size
     private var speed = 1f
     private var isPlaying = false
@@ -23,9 +37,9 @@ class Speaker(speech: Speech, rate: Int) {
         .build()
         .apply { write(speech.sound, 0, frames) }
 
-    val isOver get() = track.playbackHeadPosition >= frames
+    override val isOver get() = track.playbackHeadPosition >= frames
 
-    fun follow(isPlaying: Boolean, speed: Float) {
+    override fun follow(isPlaying: Boolean, speed: Float) {
         if (speed != this.speed) {
             runCatching { track.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f) }
             this.speed = speed
@@ -37,5 +51,5 @@ class Speaker(speech: Speech, rate: Int) {
         this.isPlaying = isPlaying
     }
 
-    fun close() = track.release()
+    override fun close() = track.release()
 }

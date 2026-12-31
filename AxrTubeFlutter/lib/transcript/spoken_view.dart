@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../dub/start_dub.dart';
 import '../effects/effect_channel.dart';
 import '../journal/journal.dart';
 import '../journal/journal_record.dart';
@@ -68,7 +69,7 @@ class _SpokenViewState extends State<SpokenView> {
     _isListening = true;
     _playback.addListener(_changed);
     _services.settings.addListener(_changed);
-    _services.dub?.words.addListener(_voice);
+    _services.voiceWords?.addListener(_voice);
     _voice();
     // Телефон перевёл текст: берём его уже готовым.
     _renewed = _services.transcripts.renewed.listen((id) => id == _videoId ? unawaited(_load()) : null);
@@ -81,7 +82,7 @@ class _SpokenViewState extends State<SpokenView> {
     _again?.cancel();
     _playback.removeListener(_changed);
     _services.settings.removeListener(_changed);
-    _services.dub?.words.removeListener(_voice);
+    _services.voiceWords?.removeListener(_voice);
     unawaited(_renewed.cancel());
     _phases.dispose();
     _frames.dispose();
@@ -89,7 +90,7 @@ class _SpokenViewState extends State<SpokenView> {
   }
 
   void _voice() {
-    final words = _services.dub?.words.value;
+    final words = _services.voiceWords?.value;
     final isHere = words != null && words.id == _playback.current?.id;
     if (!isHere && _voiced == null) return;
     _voiced = isHere ? SpokenTranscript.lines(words.cues) : null;
@@ -202,11 +203,11 @@ class _SpokenViewState extends State<SpokenView> {
                         isUnder: widget.isBare,
                         isCovered: widget.isCovered,
                         onToggle: widget.onToggle,
-                        origin: _services.dub?.words.origin,
+                        origin: _services.voiceWords?.origin,
                         onFailed: () => _failed(style),
                         onMeasured: (pace) => _frames.value = pace.text,
                       )
-                    : SpokenList(lines: lines, playback: _playback, origin: _services.dub?.words.origin),
+                    : SpokenList(lines: lines, playback: _playback, origin: _services.voiceWords?.origin),
               ),
               if (isCode && _picked != TranscriptStyle.code)
                 Positioned(left: 8, right: 8, bottom: 8, child: _badge(look)),

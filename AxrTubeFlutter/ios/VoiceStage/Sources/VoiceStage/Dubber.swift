@@ -23,16 +23,31 @@ public protocol DubbedPlayer: AnyObject {
 public final class Dubber {
     /// `plan` — номер фразы, начало и конец в миллисекундах, подряд; пусто, если ничего не сдвинулось.
     public var news: ((_ id: String, _ supply: Double, _ ratio: Double, _ talks: Bool, _ plan: [Int], _ problem: String?) -> Void)?
+    /// Готовые фразы, которые прозвучат на телевизоре.
+    public var pieces: ((_ id: String, _ piece: Piece) -> Void)?
     private let player: any DubbedPlayer
+    private var away: AwayPlayer?
     private var job: Job?
+    /// Запас для телевизора больше: дорога к нему медленная, и телефон могут ненадолго свернуть.
+    private static let far = 240.0
 
     public init(_ player: any DubbedPlayer) { self.player = player }
 
-    public func start(id: String, folder: String, speaker: Int, phrases: [Phrase]) {
+    /// `isAway` — ролик идёт на телевизоре: голос здесь только готовится.
+    public func start(id: String, folder: String, speaker: Int, phrases: [Phrase], isAway: Bool) {
         stop()
-        let job = Job(id, Script(phrases), player) { [weak self] in self?.news?(id, $0, $1, $2, $3, $4) }
+        away = isAway ? AwayPlayer(id: id, player) : nil
+        let out: ((Piece) -> Void)? = isAway ? { [weak self] in self?.pieces?(id, $0) } : nil
+        let job = Job(id, Script(phrases, ahead: isAway ? Self.far : Script.ahead), away ?? player, out) { [weak self] in
+            self?.news?(id, $0, $1, $2, $3, $4)
+        }
         self.job = job
         job.start(folder: folder, speaker: speaker)
+    }
+
+    /// Телевизор рассказал, где сейчас ролик.
+    public func follow(id: String, place: Double, isPlaying: Bool) {
+        if let away, away.id == id { away.tell(place, isPlaying: isPlaying) }
     }
 
     /// Готов перевод ещё нескольких фраз.
@@ -49,6 +64,7 @@ public final class Dubber {
     public func stop() {
         job?.stop()
         job = nil
+        away = nil
     }
 }
 
@@ -74,7 +90,8 @@ private final class Job {
     private let player: any DubbedPlayer
     private let tell: (Double, Double, Bool, [Int], String?) -> Void
     private let shared = Shared()
-    private var speaker: Speaker?
+    private let out: ((Piece) -> Void)?
+    private var speaker: (any Mouth)?
     private var clock: Task<Void, Never>?
     private var volume: Float = 1
     private var seen: (place: Double, at: TimeInterval)?
@@ -82,20 +99,26 @@ private final class Job {
     private var talked = false
     private var turn = -1
 
-    init(_ id: String, _ script: Script, _ player: any DubbedPlayer, _ tell: @escaping (Double, Double, Bool, [Int], String?) -> Void) {
-        (self.id, self.script, self.player, self.tell) = (id, script, player, tell)
+    init(
+        _ id: String, _ script: Script, _ player: any DubbedPlayer, _ out: ((Piece) -> Void)?,
+        _ tell: @escaping (Double, Double, Bool, [Int], String?) -> Void
+    ) {
+        (self.id, self.script, self.player, self.out, self.tell) = (id, script, player, out, tell)
     }
 
     func start(folder: String, speaker: Int) {
         shared.see(player.place, isAway: player.isAway)
         script.jump(to: player.place)
+        let isAway = out != nil
         Self.work.async { [script, shared, weak self] in
             guard shared.now.isOn else { return }
             guard let voice = Voice(folder: folder, speaker: speaker) else {
                 return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, false, [], "модель не открылась") } }
             }
             shared.tune(voice.rate)
-            Self.prepare(voice, script, shared)
+            Self.prepare(voice, script, shared, isKept: !isAway) { piece in
+                DispatchQueue.main.async { if let self, self.shared.now.isOn { self.out?(piece) } }
+            }
         }
         clock = Task { [weak self] in
             while !Task.isCancelled, let self {
@@ -106,7 +129,9 @@ private final class Job {
         }
     }
 
-    private nonisolated static func prepare(_ voice: Voice, _ script: Script, _ shared: Shared) {
+    private nonisolated static func prepare(
+        _ voice: Voice, _ script: Script, _ shared: Shared, isKept: Bool, _ hand: (Piece) -> Void
+    ) {
         while case let now = shared.now, now.isOn {
             guard let task = script.task(at: now.position, isSparing: now.isAway) else {
                 Thread.sleep(forTimeInterval: 0.15)
@@ -115,7 +140,11 @@ private final class Job {
             let from = ProcessInfo.processInfo.systemUptime
             let sound = autoreleasepool { voice.say(task) }
             let spent = ProcessInfo.processInfo.systemUptime - from
-            script.keep(task, sound, rate: Double(voice.rate), spent: spent)
+            script.keep(task, sound, rate: Double(voice.rate), spent: spent, isKept: isKept)
+            if !isKept, let packed = autoreleasepool(invoking: { Adts.pack(sound, rate: voice.rate) }) {
+                let span = script.span(task.index)
+                hand(Piece(index: task.index, at: span.at, end: span.end, text: task.text, sound: packed))
+            }
             // Свёрнутому приложению нельзя занимать процессор подолгу. Срочную фразу всё же не задерживаем.
             if now.isAway, script.supply(at: now.position) > 10 { Thread.sleep(forTimeInterval: spent * 2) }
         }
@@ -131,7 +160,9 @@ private final class Job {
         seen = (now, time)
         shared.see(now, isAway: player.isAway)
         if speaker?.isOver == true { hush() }
-        if isPlaying, speaker == nil, let speech = script.due(at: now) { speaker = Speaker(speech, rate: shared.now.rate) }
+        if isPlaying, speaker == nil, let speech = script.due(at: now) {
+            speaker = out == nil ? Speaker(speech, rate: shared.now.rate) : Mime(end: speech.end, player: player)
+        }
         speaker?.follow(isPlaying: isPlaying, speed: speed)
         fade(speaker != nil || script.isNear(now) ? Self.quiet : 1)
         // Раз в секунду, а о начале и конце фразы сразу: по ним светится значок.

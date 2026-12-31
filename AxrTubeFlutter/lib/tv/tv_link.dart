@@ -6,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
 import '../cinema/web_film.dart';
+import '../dub/dub_link.dart';
 import 'air.dart';
 import 'tv_air.dart';
 import 'tv_mode.dart';
+import 'tv_voice.dart';
 
 export 'tv_wake.dart' show TvWake;
 
@@ -43,6 +45,8 @@ extension TvLink on Services {
       playback.mayGoOn = tvHost.mayGoOn;
       tvHost.last = recent.last.toMap;
       transcripts.given = tvHost.words.of;
+      final mouth = SystemDub(), voice = tvHost.voice = TvVoice(playback, mouth);
+      mouth.onNews = voice.hear;
       tvHost.words.onNews = transcripts.renew;
     }
     profile.addListener(near.refresh);

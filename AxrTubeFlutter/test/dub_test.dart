@@ -10,6 +10,7 @@ import 'package:axrtube/dub/interpreter.dart';
 import 'package:axrtube/dub/live_translation.dart';
 import 'package:axrtube/dub/phrases.dart';
 import 'package:axrtube/dub/voice_pack.dart';
+import 'package:axrtube/dub/voice_piece.dart';
 import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
@@ -32,10 +33,19 @@ class PaperVoice implements DubLink {
   late void Function(DubNews news) say;
 
   @override
-  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases) async {
+  Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases, {bool isAway = false}) async {
     started.add((id, speaker, phrases));
+    away.add(isAway);
     return true;
   }
+
+  final away = <bool>[], places = <Duration>[];
+  late void Function(String id, VoicePiece piece) hand;
+
+  @override
+  Future<void> place(String id, Duration position, {required bool isPlaying}) async => places.add(position);
+  @override
+  set onPiece(void Function(String id, VoicePiece piece) listener) => hand = listener;
 
   @override
   Future<void> stop() async => stops++;
@@ -216,7 +226,7 @@ void main() {
       expect(notices, hasLength(1));
     });
 
-    test('на телевизоре голос телефона молчит', () async {
+    test('по AirPlay и на прежней версии телевизора голос молчит', () async {
       settings.russianVoice = true;
       await play('a');
       playback.state.value = at('a', receiver: const Receiver(ReceiverStage.playing, 'ТВ', isApp: true));
