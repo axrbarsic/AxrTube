@@ -40,7 +40,7 @@ void main() {
   late SavedMap memory;
   late Map<String, String> site;
   late List<String> prepared;
-  var asked = 0, works = true;
+  var asked = 0, works = true, isPatched = true;
 
   WebShield shield() => WebShield(
     folder,
@@ -50,6 +50,7 @@ void main() {
       final name = request.url.pathSegments.last;
       if (name == 'list_catalog.json') return http.Response(jsonEncode(_catalog), 200);
       if (name == 'resources.json') return http.Response('[]', 200);
+      if (name == 'patches.json') return isPatched ? http.Response('[1]', 200) : http.Response('', 404);
       final text = site[name];
       return text == null ? http.Response('', 404) : http.Response.bytes(utf8.encode(text), 200);
     }),
@@ -66,7 +67,7 @@ void main() {
     folder = temporaryFolder();
     memory = SavedMap(File('${folder.path}/web.json'));
     site = {'main.txt': '! главный', 'ios.txt': '! iPhone', 'ru.txt': '[Adblock Plus 2.0]'};
-    (prepared, asked, works) = ([], 0, true);
+    (prepared, asked, works, isPatched) = ([], 0, true, true);
   });
 
   test('берём то же, что Brave включает сам, и русские списки, каждый один раз', () {
@@ -81,13 +82,13 @@ void main() {
   test('списки приходят раз в несколько дней, движок собирается один раз', () async {
     final one = shield();
     await Future.wait([one.wake(), one.wake()]);
-    expect((one.isReady, prepared.length, asked), (true, 1, 5));
+    expect((one.isReady, prepared.length, asked), (true, 1, 6));
     expect(file('brave-01.txt').readAsStringSync(), '! iPhone');
     await one.wake();
-    expect((prepared.length, asked), (1, 5));
+    expect((prepared.length, asked), (1, 6));
     // Приложение открыли заново: списки свежие, нужен только движок.
     await shield().wake();
-    expect((prepared.length, asked), (2, 5));
+    expect((prepared.length, asked), (2, 6));
   });
 
   test('сеть подвела: прежние списки целы, недостающий берётся из прежних', () async {
@@ -106,6 +107,19 @@ void main() {
     final alone = shield();
     await alone.wake();
     expect((alone.isReady, file('about.json').existsSync()), (false, false));
+  });
+
+  test('списки прежней версии без набора заплаток скачиваются сразу, а набор не теряется', () async {
+    await shield().wake();
+    file('patches.json').deleteSync();
+    await shield().wake();
+    expect(file('patches.json').readAsStringSync(), '[1]');
+    isPatched = false;
+    file('about.json').setLastModifiedSync(DateTime.now().subtract(const Duration(days: 9)));
+    site['main.txt'] = '! новый';
+    await shield().wake();
+    expect(file('brave-00.txt').readAsStringSync(), '! новый');
+    expect(file('patches.json').readAsStringSync(), '[1]');
   });
 
   test('движок не собрался: списки скачаются заново', () async {

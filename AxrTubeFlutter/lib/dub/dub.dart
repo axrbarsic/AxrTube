@@ -99,6 +99,7 @@ class Dub extends ChangeNotifier {
 
   /// На сколько вперёд готов голос.
   Duration _supply = Duration.zero;
+  bool _isShort = false;
 
   /// Голос ролика готовится прямо сейчас: другой тяжёлой работе лучше подождать.
   bool get isHungry => switch (stage) {
@@ -247,6 +248,7 @@ class Dub extends ChangeNotifier {
     _supply = news.supply;
     words.plan(news.plan, _playback.state.value.position);
     if (news.ratio == 0) return;
+    _watchSupply(news.id);
     if (!_isTold) {
       _isTold = true;
       _log.notice('[dub] ${news.id}: голос быстрее речи в ${news.ratio.toStringAsFixed(1)} раза');
@@ -254,6 +256,13 @@ class Dub extends ChangeNotifier {
     final isSlow = news.ratio < 1 && news.supply < const Duration(seconds: 2);
     if (isSlow && stage != DubStage.slow) _log.notice('[dub] ${news.id}: не успевает, ${news.ratio}');
     _show(isSlow ? DubStage.slow : DubStage.speaking);
+  }
+
+  /// Запас для телевизора кончается: в журнале видно, голос не успевает или дорога.
+  void _watchSupply(String id) {
+    final isShort = _isAway && _playback.state.value.isPlaying && _supply < const Duration(seconds: 8);
+    if (isShort && !_isShort) _log.notice('[dub] $id: запас ${_supply.inSeconds} с, не ушло фраз ${_post?.waiting}');
+    _isShort = isShort || _isShort && _supply < const Duration(seconds: 20);
   }
 
   void _show(DubStage now) {

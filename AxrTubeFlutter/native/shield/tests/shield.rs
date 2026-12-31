@@ -13,6 +13,7 @@ kino.org###promo
 kino.org#@#.banner-top
 kino.org##+js(set-constant, ads, false)
 kino.org##.row:has-text(Реклама)
+kino.org##+js(noeval, 7)
 ";
 
 /// Наш набор списков во временной папке.
@@ -25,6 +26,12 @@ fn folder(name: &str) -> PathBuf {
         {"name": "set-constant.js", "aliases": [], "kind": "template", "content": "c2V0KCd7ezF9fScsICd7ezJ9fScp"}
     ]);
     fs::write(folder.join("resources.json"), noop.to_string()).unwrap();
+    // Набор uBlock Origin: заплатка-функция и то, что ей нужно.
+    let more = json!([
+        {"name": "safe.fn", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24gc2FmZSgpIHt9"},
+        {"name": "noeval.js", "aliases": [], "kind": {"mime": "application/javascript"}, "content": "ZnVuY3Rpb24gbm9ldmFsKGEpIHsgc2FmZSgpOyB9", "dependencies": ["safe.fn"]}
+    ]);
+    fs::write(folder.join("patches.json"), more.to_string()).unwrap();
     folder
 }
 
@@ -49,7 +56,11 @@ fn page_is_cleaned_with_exceptions() {
     let shield = Shield::build(&folder).unwrap();
     let page = shield.page("https://kino.org/film");
     assert_eq!(page["hide"], json!(["#promo"]));
-    assert!(page["script"].as_str().unwrap().contains("ads"));
+    let script = page["script"].as_str().unwrap();
+    for part in ["ads", "function safe()", "noeval(\"7\")", "scriptletGlobals"] {
+        assert!(script.contains(part), "{part}: {script}");
+    }
+    assert_eq!(shield.page("https://a.org/")["script"], "", "лишнего на чужие страницы не ставим");
     assert!(page["rules"][0].as_str().unwrap().contains("has-text"));
     let ask = |except: &serde_json::Value| shield.names(&json!({"classes": ["banner-top", "x"], "ids": [], "except": except}).to_string());
     assert_eq!(ask(&json!([])), json!([".banner-top"]));

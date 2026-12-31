@@ -14,8 +14,8 @@ extension WebWindow: WKNavigationDelegate {
         if isOurs(url) || !WebRules.isPage(url) { return .cancel }
         guard action.shouldPerformDownload else {
             let isMain = action.targetFrame?.isMainFrame ?? false
-            // Страница уводит на рекламу сама, без нажатия.
-            if isMain, action.navigationType == .other, action.sourceFrame.isMainFrame, WebShield.shared.isTrap(url, page: page.url) {
+            // Страница уводит на рекламу сама или прячет её под нажатием.
+            if isMain, [.other, .linkActivated].contains(action.navigationType), action.sourceFrame.isMainFrame, WebShield.shared.isTrap(url, page: page.url) {
                 say("popup", nil)
                 return .cancel
             }
@@ -71,7 +71,8 @@ extension WebWindow: WKUIDelegate {
     public func webView(_ page: WKWebView, createWebViewWith about: WKWebViewConfiguration, for action: WKNavigationAction,
                         windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let url = action.request.url, !url.absoluteString.isEmpty, !isOurs(url), WebRules.isPage(url) else { return nil }
-        if action.navigationType == .linkActivated || WebRules.isSameSite(url, page.url) {
+        let isLink = action.navigationType == .linkActivated && !WebShield.shared.isTrap(url, page: page.url)
+        if isLink || WebRules.isSameSite(url, page.url) {
             page.load(action.request)
         } else {
             say("popup", nil)

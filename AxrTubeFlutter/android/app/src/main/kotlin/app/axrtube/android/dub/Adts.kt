@@ -56,6 +56,7 @@ object Adts {
      * он ходит в другую программу.
      */
     fun unpack(data: ByteArray): Pair<ShortArray, Int> {
+        if (OpusPack.isOurs(data)) return OpusPack.unpack(data)
         val parts = parts(data)
         if (parts.isEmpty()) return ShortArray(0) to 0
         val place = data[2].toInt() and 0xFF shr 2 and 15
@@ -74,7 +75,7 @@ object Adts {
         }
     }
 
-    private fun decode(codec: MediaCodec, data: ByteArray, parts: List<IntRange>): ShortArray {
+    fun decode(codec: MediaCodec, data: ByteArray, parts: List<IntRange>): ShortArray {
         val about = MediaCodec.BufferInfo()
         var sound = ShortArray(parts.size * 1024)
         var held = 0

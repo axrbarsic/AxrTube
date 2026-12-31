@@ -12,7 +12,10 @@ class VoicePost {
 
   /// Столько байт уходит за один раз: около половины секунды по Bluetooth.
   static const portion = 4000;
-  static const _late = Duration(seconds: 3), _measured = 60000;
+  static const _measured = 60000;
+
+  /// Фразу, опоздавшую сильнее, телевизор уже не скажет.
+  static const _late = Duration(milliseconds: 2500);
   static const _log = AppLog('Dub');
 
   final Future<Object?> Function(Map<String, Object?> order) _ask;
@@ -27,6 +30,12 @@ class VoicePost {
   bool _isBusy = false, _hasBegun = false, _isMeasured = false;
   int _sent = 0;
   final _spent = Stopwatch();
+
+  /// Байт в миллисекунду; уточняется по каждой ушедшей части.
+  double _pace = 4;
+
+  /// Сколько фраз ещё не ушло.
+  int get waiting => _waiting.length;
 
   void begin(String id) {
     stop();
@@ -65,11 +74,15 @@ class VoicePost {
     }
   }
 
-  /// Сначала то, что прозвучит раньше. Прошедшее — в последнюю очередь: вдруг перемотают назад.
+  /// Успеет ли фраза доехать, пока её ещё есть смысл говорить.
+  bool _isInTime(VoicePiece piece, [int sent = 0]) =>
+      piece.start + _late >= _place() + Duration(milliseconds: (piece.sound.length - sent) ~/ _pace);
+
+  /// Сначала то, что прозвучит раньше, но ещё успеет доехать: иначе опаздывали бы и все следующие.
+  /// Опоздавшее — в последнюю очередь: вдруг перемотают назад.
   VoicePiece _next() {
-    final from = _place() - _late;
     return _waiting.reduce((a, b) {
-      final isPastA = a.start < from, isPastB = b.start < from;
+      final isPastA = !_isInTime(a), isPastB = !_isInTime(b);
       if (isPastA != isPastB) return isPastA ? b : a;
       return a.start <= b.start ? a : b;
     });
@@ -78,7 +91,9 @@ class VoicePost {
   Future<void> _deliver(VoicePiece piece) async {
     final run = _run, size = piece.sound.length;
     for (var from = 0; from < size && run == _run;) {
-      final to = min(from + portion, size);
+      // Пока ехало начало, стало ясно, что фраза опоздает, а следующая ещё успеет.
+      if (!_isInTime(piece, from) && _waiting.any(_isInTime)) return _waiting.add(piece);
+      final to = min(from + portion, size), clock = Stopwatch()..start();
       _spent.start();
       final answer = await _quietly({
         'do': 'voice',
@@ -99,6 +114,7 @@ class VoicePost {
         case {'voice': true}:
           _hasBegun = true;
           _sent += to - from;
+          _pace = _pace * 0.7 + (to - from) / max(1, clock.elapsedMilliseconds) * 0.3;
           from = to;
         case {'voice': false}:
           _log.notice('[dub] $_id: телевизор потерял голос, начинаю сначала');

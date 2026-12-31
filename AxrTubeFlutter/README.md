@@ -29,6 +29,7 @@
   Собирает и ставит `../Tools/mac_build.sh install`.
 - `native/shield` — блокировка рекламы в браузере: движок [adblock-rust](https://github.com/brave/adblock-rust) из Brave
   (MPL-2.0), списки и заплатки из [adblock-resources](https://github.com/brave/adblock-resources) приложение берёт само.
+  Папка `shield` — заплатки [uBlock Origin](https://github.com/gorhill/uBlock) (GPL-3.0), собирает `../Tools/shield_pack.mjs`.
   Собирает `Tools/shield_engine.sh`; перед сборкой Android его надо запустить один раз.
 - `lib/iphone`, `ios/FilmStage`, `ios/TorrentEngine` — фильмы и торренты на iPhone: тот же rqbit, собранный библиотекой, и
   MobileVLCKit (LGPL-2.1). Перед первой сборкой для iPhone оба готовит `../Tools/ios_engines.sh`, нужен Rust.

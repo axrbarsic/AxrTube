@@ -29,7 +29,7 @@ public final class Dubber {
     private var away: AwayPlayer?
     private var job: Job?
     /// Запас для телевизора больше: дорога к нему медленная, и телефон могут ненадолго свернуть.
-    private static let far = 240.0
+    private static let far = 240.0, road = 3.0
 
     public init(_ player: any DubbedPlayer) { self.player = player }
 
@@ -38,7 +38,7 @@ public final class Dubber {
         stop()
         away = isAway ? AwayPlayer(id: id, player) : nil
         let out: ((Piece) -> Void)? = isAway ? { [weak self] in self?.pieces?(id, $0) } : nil
-        let job = Job(id, Script(phrases, ahead: isAway ? Self.far : Script.ahead), away ?? player, out) { [weak self] in
+        let job = Job(id, Script(phrases, ahead: isAway ? Self.far : Script.ahead, road: isAway ? Self.road : 0), away ?? player, out) { [weak self] in
             self?.news?(id, $0, $1, $2, $3, $4)
         }
         self.job = job
@@ -132,24 +132,25 @@ private final class Job {
     private nonisolated static func prepare(
         _ voice: Voice, _ script: Script, _ shared: Shared, isKept: Bool, _ hand: (Piece) -> Void
     ) {
+        var budget = Budget()
         while case let now = shared.now, now.isOn {
+            // Свёрнутому приложению процессор отмерен: лишнее iPhone карает закрытием, и голос пропал бы совсем.
+            if !now.isAway { budget.reset() } else if !budget.hasRoom() {
+                Thread.sleep(forTimeInterval: 0.1)
+                continue
+            }
             guard let task = script.task(at: now.position, isSparing: now.isAway) else {
                 Thread.sleep(forTimeInterval: 0.15)
                 continue
             }
-            let effort = Effort()
+            let effort = Effort(), own = Effort.processor
             let sound = autoreleasepool { voice.say(task) }
             let spent = effort.spent
+            budget.spent(Effort.processor - own)
             script.keep(task, sound, rate: Double(voice.rate), spent: spent, isKept: isKept)
-            if !isKept, let packed = autoreleasepool(invoking: { Adts.pack(sound, rate: voice.rate) }) {
+            if !isKept, let packed = autoreleasepool(invoking: { OpusPack.pack(sound, rate: voice.rate) ?? Adts.pack(sound, rate: voice.rate) }) {
                 let span = script.span(task.index)
                 hand(Piece(index: task.index, at: span.at, end: span.end, text: task.text, sound: packed))
-            }
-            // Свёрнутому приложению нельзя занимать процессор подолгу. Срочную фразу всё же не задерживаем.
-            // Очередь общая: пока отдыхает прежний ролик, новый ждёт, поэтому лишнего не отдыхаем.
-            Effort.rest(spent * 3) {
-                let now = shared.now
-                return now.isOn && now.isAway && script.supply(at: now.position) > 10
             }
         }
     }

@@ -112,10 +112,10 @@ void main() {
       await until(() => mouth.given.length == 4);
       expect(
         [for (final one in mouth.given) one.index],
-        [1, 3, 4, 9],
-        reason: 'первая ушла сразу, прошедшее не держит',
+        [3, 4, 9, 1],
+        reason: 'прошедшее не держит то, что ещё прозвучит',
       );
-      expect(mouth.given.last.sound, piece(9).sound);
+      expect(mouth.given[2].sound, piece(9).sound);
       expect(orders.where((one) => one['index'] == 9), hasLength(3));
       expect([for (final one in orders) '${one['data'] ?? ''}'.length].every((size) => size < 5600), isTrue);
       expect(mouth.listened, ['a'], reason: 'голос начинается один раз');
@@ -123,6 +123,28 @@ void main() {
       await settle();
       expect(mouth.stops, 1);
       expect(voice.words.value, isNull);
+    });
+
+    test('медленная дорога: опоздавшая фраза уступает той, что ещё успеет', () async {
+      var place = Duration.zero;
+      final post = VoicePost(
+        (order) async {
+          // Каждая часть едет дольше, чем телефон ждал.
+          if (order['data'] != null) place += const Duration(seconds: 3);
+          return tell(order);
+        },
+        place: () => place,
+        onLost: () => fail('ничего не терялось'),
+      )..begin('a');
+      for (final index in [0, 1, 2, 3]) {
+        post.add('a', piece(index, size: 12000));
+      }
+      await until(() => mouth.given.length == 4);
+      final order = [for (final one in mouth.given) one.index];
+      expect(order.first, isNot(0), reason: 'начатая фраза опаздывала и пропустила вперёд следующую');
+      expect(order.toSet(), {0, 1, 2, 3}, reason: 'опоздавшее тоже доедет: вдруг перемотают назад');
+      expect([for (final one in mouth.given) one.sound.length], everyElement(12000));
+      post.stop();
     });
 
     test('ответ потерялся: часть уходит ещё раз, а звук не портится', () async {

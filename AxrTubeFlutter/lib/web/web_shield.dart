@@ -20,6 +20,10 @@ class WebShield extends ChangeNotifier {
   static const _isOff = 'web.adsAllowed', _open = 'web.openSites';
   static const _root = 'https://raw.githubusercontent.com/brave/adblock-resources/master';
 
+  /// Заплатки uBlock Origin: Brave добавляет их при сборке браузера, а мы собираем сами, `Tools/shield_pack.mjs`.
+  static const _patches =
+      'https://raw.githubusercontent.com/axrbarsic/AxrTube/alex-personal/AxrTubeFlutter/shield/patches.json';
+
   /// Столько же живут списки у их авторов.
   static const _fresh = Duration(days: 4);
   static const _patience = Duration(seconds: 60), _most = 8 << 20, _atOnce = 4;
@@ -85,17 +89,21 @@ class WebShield extends ChangeNotifier {
   }
 
   File get _about => File('${_folder.path}/about.json');
-  bool get _isStale => !_about.existsSync() || DateTime.now().difference(_about.lastModifiedSync()) > _fresh;
+  File get _more => File('${_folder.path}/patches.json');
+  bool get _isStale =>
+      !_about.existsSync() || !_more.existsSync() || DateTime.now().difference(_about.lastModifiedSync()) > _fresh;
 
   Future<bool> _renew() async {
     final catalog = await _take('$_root/filter_lists/list_catalog.json');
     final patches = await _take('$_root/dist/resources.json');
-    if (catalog == null || patches == null) return false;
+    final more = await _take(_patches) ?? (_more.existsSync() ? _more.readAsBytesSync() : null);
+    if (catalog == null || patches == null || more == null) return false;
     final wanted = lists(jsonDecode(utf8.decode(catalog)), system ?? (Platform.isIOS ? 'IOS' : 'ANDROID'));
     final draft = Directory('${_folder.path}.new');
     if (draft.existsSync()) draft.deleteSync(recursive: true);
     draft.createSync(recursive: true);
     File('${draft.path}/resources.json').writeAsBytesSync(patches);
+    File('${draft.path}/patches.json').writeAsBytesSync(more);
     var missed = 0, place = 0;
     Future<void> next() async {
       while (place < wanted.length) {

@@ -12,6 +12,21 @@ use serde_json::{Value, json};
 /// Спискам Brave можно подставлять на страницы доверенные заплатки, остальным нельзя: так же решает и сам Brave.
 const TRUSTED: &str = "brave-";
 
+/// Заплатки uBlock Origin, на которых держатся почти все правила для плееров, и собственные заплатки Brave.
+const PATCHES: [&str; 2] = ["patches.json", "resources.json"];
+
+/// Общие переменные, без которых заплатки падают. В Brave их ставит `scriptlet_constants.cc`.
+const GLOBALS: &str = r#"
+const scriptletGlobals = (() => {
+  const own = ["has", "get", "set"];
+  return new Proxy(new Map(), {
+    get(map, name) { return own.includes(name) ? Map.prototype[name].bind(map) : map.get(name); },
+    set(map, name, value) { if (!own.includes(name)) map.set(name, value); return true; },
+  });
+})();
+let deAmpEnabled = false;
+"#;
+
 #[derive(Debug, PartialEq)]
 pub enum Verdict {
     Pass,
@@ -66,11 +81,12 @@ impl Shield {
 
     /// Заплатки для страниц: без них движок работает, но реклама внутри плееров остаётся.
     fn with_patches(mut self, folder: &Path) -> Self {
-        let patches: Option<Vec<Resource>> =
-            fs::read(folder.join("resources.json")).ok().and_then(|text| serde_json::from_slice(&text).ok());
-        if let Some(patches) = patches {
-            self.engine.use_resources(patches);
-        }
+        let patches = PATCHES
+            .iter()
+            .filter_map(|name| fs::read(folder.join(name)).ok())
+            .filter_map(|text| serde_json::from_slice::<Vec<Resource>>(&text).ok())
+            .flatten();
+        self.engine.use_resources(patches.collect::<Vec<_>>());
         self
     }
 
@@ -86,12 +102,13 @@ impl Shield {
     /// Что спрятать на странице и какие заплатки ей поставить.
     pub fn page(&self, url: &str) -> Value {
         let found = self.engine.url_cosmetic_resources(url);
+        let script = if found.injected_script.is_empty() { String::new() } else { format!("{GLOBALS}{}", found.injected_script) };
         json!({
             "hide": found.hide_selectors,
             "rules": found.procedural_actions,
             "except": found.exceptions,
             "plain": found.generichide,
-            "script": found.injected_script,
+            "script": script,
         })
     }
 

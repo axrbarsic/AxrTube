@@ -39,7 +39,7 @@ class WebDoors(private val say: (String, Any?) -> Unit, private val isOurs: (Str
                 when {
                     isOurs(url) -> Unit
                     !WebPages.isPage(url) -> Unit
-                    isPicture || mayOpen(url, link, view.url) -> view.loadUrl(url)
+                    !WebShield.isTrap(url, view.url) && (isPicture || mayOpen(url, link, view.url)) -> view.loadUrl(url)
                     else -> say("popup", null)
                 }
                 guest.post { guest.destroy() }

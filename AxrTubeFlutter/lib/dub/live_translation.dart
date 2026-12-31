@@ -16,6 +16,9 @@ class LiveTranslation {
   static const _portion = 3, _ahead = Duration(minutes: 5), _late = Duration(seconds: 3);
   static const _rest = Duration(seconds: 1);
 
+  /// Дальше этого перевод не горит: пусть процессор достаётся голосу.
+  static const _calm = Duration(minutes: 1);
+
   final List<Phrase> _phrases;
   final Future<List<String>?> Function(List<String> texts) _translate;
   final Duration Function() _place;
@@ -50,6 +53,7 @@ class LiveTranslation {
       final fresh = {for (final (order, index) in next.indexed) index: texts[order]};
       fresh.forEach((index, text) => _ready[index] = text);
       _give(fresh);
+      if (_phrases[next.first].start > _place() + _calm) await Future<void>.delayed(_rest);
     }
     if (_isStopped) return null;
     return [

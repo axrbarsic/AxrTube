@@ -46,9 +46,12 @@ object WebShield {
 
     fun names(about: String) = ShieldEngine.names(engine, about)
 
-    /** Страница, которую сайт подсунул сам, без нажатия. */
-    fun isTrap(url: String, page: String?) =
-        page != null && site(url) != site(page) && guards(page) && ShieldEngine.check(engine, url, page, "document") != null
+    /**
+     * Страница рекламы: сайт уводит на неё сам или вместо ссылки, на которую нажали.
+     * Правил для целых страниц в списках мало: чужой адрес, который не пустили бы и рамкой, — тоже реклама.
+     */
+    fun isTrap(url: String, page: String?) = page != null && site(url) != site(page) && guards(page) &&
+        listOf("document", "subdocument").any { ShieldEngine.check(engine, url, page, it) != null }
 
     /** `null` — пусть грузится. */
     fun answer(request: WebResourceRequest, page: String?): WebResourceResponse? {

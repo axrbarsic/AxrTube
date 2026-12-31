@@ -25,6 +25,8 @@ public final class Script: @unchecked Sendable {
     /// Запас готового голоса и опоздание, после которого фразу лучше пропустить.
     public static let ahead = 90.0, late = 2.5
     private let ahead: Double
+    /// Столько готовая фраза ещё едет до телевизора: ту, что не успеет, не готовим вовсе.
+    private let road: Double
     public static let few = 4, many = 8
     private static let gap = 0.08, calm = 30.0
     /// Быстрее обычного голос говорит, только когда не укладывается. Отстал сильнее `behind` — фраза пропускается.
@@ -59,7 +61,8 @@ public final class Script: @unchecked Sendable {
     /// Во сколько раз голос готовится быстрее, чем звучит.
     public var ratio: Double { lock.withLock { speed } }
 
-    public init(_ phrases: [Phrase], ahead: Double = Script.ahead) {
+    public init(_ phrases: [Phrase], ahead: Double = Script.ahead, road: Double = 0) {
+        self.road = road
         self.phrases = phrases
         self.ahead = ahead
         ready = Array(repeating: nil, count: phrases.count)
@@ -78,7 +81,7 @@ public final class Script: @unchecked Sendable {
                 let length = Double(phrase.text?.count ?? 0) * pace
                 // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
                 let work = speed > 0 ? length / speed : 0
-                if index <= said || phrase.at + Self.late < position + work { continue }
+                if index <= said || phrase.at + Self.late < position + work + road { continue }
                 // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
                 guard let text = phrase.text, phrase.at <= position + ahead else { return nil }
                 if free > phrase.at + Self.behind {

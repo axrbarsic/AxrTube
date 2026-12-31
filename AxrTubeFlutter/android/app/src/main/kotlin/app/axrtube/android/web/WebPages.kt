@@ -18,8 +18,8 @@ class WebPages(
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url.toString()
         if (isOurs(url)) return true
-        // Страница уводит на рекламу сама, без нажатия.
-        if (request.isForMainFrame && !request.hasGesture() && !request.isRedirect && WebShield.isTrap(url, view.url)) {
+        // Страница уводит на рекламу сама или прячет её под нажатием.
+        if (request.isForMainFrame && !request.isRedirect && WebShield.isTrap(url, view.url)) {
             say("popup", null)
             return true
         }

@@ -25,10 +25,11 @@ public final class WebShield {
         return !open.contains(host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)
     }
 
-    /// Страница, которую сайт подсунул сам, без нажатия.
+    /// Страница рекламы: сайт уводит на неё сам или вместо ссылки, на которую нажали.
     func isTrap(_ url: URL, page: URL?) -> Bool {
         guard let page, let engine, guards(page), !WebRules.isSameSite(url, page) else { return false }
-        return engine.blocks(url.absoluteString, page: page.absoluteString, kind: "document")
+        // Правил для целых страниц в списках мало: чужой адрес, который не пустили бы и рамкой, — тоже реклама.
+        return ["document", "subdocument"].contains { engine.blocks(url.absoluteString, page: page.absoluteString, kind: $0) }
     }
 
     /// Собрать движок из списков, если они новее, и поставить на стражу.

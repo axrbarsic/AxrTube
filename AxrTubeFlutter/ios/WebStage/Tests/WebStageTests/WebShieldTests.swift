@@ -36,7 +36,7 @@ struct WebShieldTests {
         """
 
     /// Тот же текст, что уходит в приложение.
-    private static let guardScript: String = {
+    static let guardScript: String = {
         let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../lib/web/page_guard.dart")
         let all = (try? String(contentsOf: file, encoding: .utf8))?.components(separatedBy: "'''") ?? []
         return all.enumerated().filter { $0.offset % 2 == 1 }.map(\.element).joined() + "})();"
