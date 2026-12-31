@@ -24,6 +24,8 @@ import '../downloads/saves.dart';
 import '../downloads/sound_library.dart';
 import '../downloads/track_pull.dart';
 import '../downloads/warnings.dart';
+import '../dub/dub.dart';
+import '../dub/start_dub.dart';
 import '../feed/feed_shelf.dart';
 import '../feed/feeds.dart';
 import '../feed/news.dart';
@@ -72,6 +74,7 @@ import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
 import '../watch/comments.dart';
+import '../watch/page_or_search.dart';
 import '../watch/watch_page.dart';
 import '../watch/recent.dart';
 import '../watch/watch_reports.dart';
@@ -166,7 +169,7 @@ class Services {
       memory: memory,
       streams: KeptStreams(streams, file('streams')),
       settings: settings,
-      pageOf: _pageOf,
+      pageOf: (id) => pageOrSearch(this, id),
       isMetered: () async => !await device.isUnmetered(),
       isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
     );
@@ -240,7 +243,11 @@ class Services {
     unawaited(services.profile.load());
     // Телевизор ничего не хранит: раздачу он держит, только пока её смотрят.
     if (services.isTv) return services..startTvFilms(folder);
-    if (Platform.isAndroid) services.openShop(PhoneTorrents(services.settings));
+    if (Platform.isAndroid) {
+      services
+        ..openShop(PhoneTorrents(services.settings))
+        ..startDub(folder);
+    }
     if (Platform.isIOS) services.startIphoneFilms(folder);
     services
       ..startShield(folder)
@@ -301,6 +308,9 @@ class Services {
   /// Блокировка рекламы в браузере.
   WebShield? shield;
   Parcels? parcels;
+
+  /// Русский голос поверх ролика; `null` — на этом устройстве его пока нет.
+  Dub? dub;
 
   /// Что происходит с фильмом из раздачи.
   PulseWatch? pulse;
@@ -377,19 +387,6 @@ class Services {
 
   void _heard(String id) {
     if (settings.deletesWatched) saves.removeLocal(id);
-  }
-
-  /// YouTube не дал похожих роликов: ищем их по названию.
-  Future<WatchPage> _pageOf(String id) async {
-    if (isCinema(id)) return const WatchPage();
-    final page = await watchPages.of(id), title = playback.current?.title ?? '';
-    if (page.related.isNotEmpty || title.isEmpty || playback.current?.id != id) return page;
-    try {
-      final found = await feeds.search(title);
-      return page.withRelated([...found.videos.where((video) => video.id != id).take(20)]);
-    } on Exception {
-      return page;
-    }
   }
 
   /// Открытый ролик новым больше не считается, где бы он ни встретился.

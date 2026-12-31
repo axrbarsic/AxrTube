@@ -49,3 +49,6 @@ app.*.map.json
 
 # Движок торрентов для телевизора собирает Tools/tv_engine.sh
 /android/app/src/main/jniLibs/
+
+# Движок голоса приносит Tools/voice_engine.sh
+/android/app/libs/

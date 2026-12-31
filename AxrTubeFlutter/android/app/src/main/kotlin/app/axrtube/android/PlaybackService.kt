@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import app.axrtube.android.dub.Dubber
 import app.axrtube.android.streams.StreamFill
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -66,6 +67,7 @@ class PlaybackService : MediaSessionService() {
         }
         SoundTap.pace = { if (player.isPlaying) player.playbackParameters.speed else 0f }
         fill = StreamFill(this, player).apply { start() }
+        Dubber.player = player
         // Нажатие на плеер в шторке возвращает в приложение.
         val screen = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -127,6 +129,7 @@ class PlaybackService : MediaSessionService() {
         clock.removeCallbacks(watch)
         SoundTap.heard = null
         SoundTap.pace = null
+        Dubber.player = null
         fill?.stop()
         fill = null
         session?.let {

@@ -1,7 +1,4 @@
-import 'dart:math';
-
-import 'package:flutter/foundation.dart';
-
+import '../dub/phrases.dart';
 import '../feed/video.dart';
 import '../feed/wording.dart';
 import 'web_vtt.dart';
@@ -17,7 +14,7 @@ class TranscriptBook {
 
   /// `code` — язык дорожки; у сохранённого текста он неизвестен и виден по буквам.
   factory TranscriptBook.of(Video video, List<Cue> source, {String? code}) {
-    final cues = _novel(source);
+    final cues = Phrases.novel(source);
     final sections = <Section>[];
     for (final paragraph in _paragraphs(cues)) {
       final part = paragraph.start.inSeconds ~/ _sectionSeconds;
@@ -33,25 +30,6 @@ class TranscriptBook {
       'en' => 'English',
       final other => other,
     });
-  }
-
-  /// Распознанная речь повторяет конец прошлой реплики в начале следующей: оставляем только новое.
-  static List<Cue> _novel(List<Cue> cues) {
-    List<String> words(String text) => [...text.split(RegExp(r'\s+')).where((word) => word.isNotEmpty)];
-    String bare(String word) =>
-        word.toLowerCase().replaceAll(RegExp(r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$', unicode: true), '');
-    final result = <Cue>[];
-    var before = const <String>[];
-    for (final cue in cues) {
-      final all = words(cue.text), now = [for (final word in all) bare(word)];
-      var same = min(min(before.length, now.length), 32);
-      while (same > 0 && !listEquals(before.sublist(before.length - same), now.sublist(0, same))) {
-        same--;
-      }
-      before = now;
-      if (same < all.length) result.add(Cue(start: cue.start, end: cue.end, text: all.skip(same).join(' ')));
-    }
-    return result;
   }
 
   static const _sectionSeconds = 300;

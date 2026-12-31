@@ -1,0 +1,113 @@
+package app.axrtube.android.dub
+
+/** Фраза перевода и её место в ролике, миллисекунды. */
+class Phrase(val at: Long, val end: Long, val text: String)
+
+/** Готовый звук фразы: [at] — когда её сказать, [length] — сколько она звучит. */
+class Speech(val at: Long, val length: Long, val sound: ShortArray) {
+    val end get() = at + length
+}
+
+/** Что говорить, когда и как быстро. Знает только время ролика, поэтому проверяется без телефона. */
+class Script(private val phrases: List<Phrase>) {
+    private val ready = arrayOfNulls<Speech>(phrases.size)
+
+    /** Сколько миллисекунд занимает буква; уточняется по каждой готовой фразе. */
+    private var pace = 65.0
+
+    /** Во сколько раз голос готовится быстрее, чем звучит. */
+    var ratio = 0.0
+        private set
+
+    /** Раньше этого места фразы не нужны: ролик перемотали сюда. */
+    private var from = 0L
+    private var said = -1
+
+    class Task(val index: Int, val text: String, val speed: Float, val steps: Int)
+
+    /** Следующая фраза, которую пора приготовить; `null` — запас уже есть. */
+    @Synchronized fun task(position: Long): Task? {
+        var free = 0L
+        for ((index, phrase) in phrases.withIndex()) {
+            val known = ready[index]
+            if (known != null) {
+                free = known.end
+                continue
+            }
+            val length = phrase.text.length * pace
+            // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
+            val work = if (ratio > 0) length / ratio else 0.0
+            if (index <= said || phrase.at + LATE < position + work) continue
+            if (phrase.at > position + AHEAD) return null
+            val room = phrase.end - maxOf(phrase.at, free) - GAP
+            val speed = if (room <= 0) FASTEST else (length / room).coerceIn(1.0, FASTEST)
+            val isCalm = phrase.at - position > CALM && ratio * FEW / MANY > 1.2
+            return Task(index, phrase.text, speed.toFloat(), if (isCalm) MANY else FEW)
+        }
+        return null
+    }
+
+    @Synchronized fun keep(task: Task, sound: ShortArray, rate: Int, spent: Long) {
+        val length = sound.size * 1000L / rate
+        val phrase = phrases[task.index]
+        val before = (task.index - 1 downTo 0).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
+        ready[task.index] = Speech(maxOf(phrase.at, before), length, sound)
+        if (length > 500) pace = pace * .8 + length * task.speed / phrase.text.length * .2
+        // Подробный голос дольше: считаем так, будто все фразы быстрые.
+        if (spent > 0 && length > 0) {
+            val now = length.toDouble() / spent * task.steps / FEW
+            ratio = if (ratio == 0.0) now else ratio * .8 + now * .2
+        }
+    }
+
+    /** Фраза, которой пора звучать. Каждая отдаётся один раз. */
+    @Synchronized fun due(position: Long): Speech? {
+        for (index in said + 1 until phrases.size) {
+            val speech = ready[index] ?: if (phrases[index].at > position) return null else continue
+            if (speech.at > position) return null
+            if (speech.at < from || position - speech.at > LATE) continue
+            said = index
+            return speech
+        }
+        return null
+    }
+
+    /** Вот-вот заговорит: оригинал пора приглушить. */
+    @Synchronized fun isNear(position: Long): Boolean {
+        val next = (said + 1 until phrases.size).firstNotNullOfOrNull { index -> ready[index]?.takeIf { it.at > position } }
+        return next != null && next.at - position < 350
+    }
+
+    /** Ролик перемотали. Готовое рядом остаётся. */
+    @Synchronized fun jump(position: Long) {
+        from = position - 500
+        said = phrases.indexOfFirst { it.at >= from }.let { if (it < 0) phrases.size else it } - 1
+    }
+
+    /** Освобождает память от сказанного и от далёкого после перемотки. */
+    @Synchronized fun clean(position: Long) {
+        for (index in ready.indices) {
+            val speech = ready[index] ?: continue
+            if (speech.end < position - 30_000 || speech.at > position + AHEAD * 2) ready[index] = null
+        }
+    }
+
+    /** На сколько миллисекунд вперёд всё готово. */
+    @Synchronized fun supply(position: Long): Long {
+        val gap = phrases.indices.firstOrNull { phrases[it].at >= position && ready[it] == null } ?: return AHEAD
+        return phrases[gap].at - position
+    }
+
+    companion object {
+        /** Запас готового голоса. */
+        const val AHEAD = 90_000L
+
+        /** Опоздавшую сильнее фразу лучше пропустить. */
+        const val LATE = 2_500L
+        private const val GAP = 80L
+        private const val CALM = 30_000L
+        private const val FASTEST = 1.4
+        const val FEW = 4
+        const val MANY = 8
+    }
+}

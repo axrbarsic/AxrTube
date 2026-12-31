@@ -68,5 +68,14 @@
     "latest": {
       "github": "brave/adblock-rust"
     }
+  },
+  "sherpa-onnx": {
+    "about": "голос на Android, Apache-2.0",
+    "version": "2.0.4",
+    "sha256": "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087",
+    "link": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v{version}/sherpa-onnx-static-link-onnxruntime-{version}.aar",
+    "latest": {
+      "github": "k2-fsa/sherpa-onnx"
+    }
   }
 }

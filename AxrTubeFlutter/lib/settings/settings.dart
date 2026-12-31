@@ -166,6 +166,14 @@ class Settings extends ChangeNotifier {
   bool get spokenTranscript => _flag('spokenTranscript', orElse: true);
   set spokenTranscript(bool value) => _set('spokenTranscript', value);
 
+  /// Ролики на чужом языке пересказывает русский голос.
+  bool get russianVoice => _flag('russianVoice');
+  set russianVoice(bool value) => _set('russianVoice', value);
+
+  /// Номер голоса в модели.
+  int get voice => _memory['voice'] as int? ?? 5;
+  set voice(int value) => _set('voice', value);
+
   // MARK: Вставки
 
   SponsorAction sponsorAction(SponsorKind kind) =>

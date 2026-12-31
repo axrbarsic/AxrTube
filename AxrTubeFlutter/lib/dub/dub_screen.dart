@@ -1,0 +1,108 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../app/services.dart';
+import '../home/chrome.dart';
+import '../look/dialogs.dart';
+import '../look/look.dart';
+import '../settings/rows.dart';
+import 'dub.dart';
+import 'voice_pack.dart';
+
+String _megabytes(VoicePack pack) => '${(pack.size / 1000000).round()} МБ';
+
+/// Голоса ещё нет на телефоне: спрашиваем, прежде чем тратить трафик.
+void askForVoice(BuildContext context, Dub dub) => unawaited(() async {
+  final isSure = await askBelow<bool>(
+    context,
+    title: 'Скачать русский голос? ${_megabytes(dub.pack)}, один раз. Потом он работает без интернета.',
+    choices: [('Скачать и включить', true)],
+    cancel: 'Не сейчас',
+  );
+  if (!(isSure ?? false)) return;
+  dub.turn(isOn: true);
+  unawaited(dub.pack.fetch());
+}());
+
+/// «Русский голос»: включение, выбор голоса и сама модель.
+class DubScreen extends StatelessWidget {
+  const DubScreen({super.key});
+
+  static const _voices = {5: 'Мужской', 6: 'Мужской, низкий', 2: 'Женский', 1: 'Женский, высокий'};
+
+  static String? _state(DubStage stage) => switch (stage) {
+    DubStage.idle => null,
+    DubStage.preparing => 'Готовлю голос…',
+    DubStage.speaking => 'Говорит по-русски',
+    DubStage.noText => 'У этого ролика нет русского текста, звучит оригинал',
+    DubStage.native => 'Этот ролик и так на русском',
+    DubStage.slow => 'Телефон не успевает, часть фраз пропускается',
+    DubStage.failed => 'Голос не запустился, звучит оригинал',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final services = Scope.of(context), dub = services.dub!, settings = services.settings, pack = dub.pack;
+    return SubPage(
+      title: 'Русский голос',
+      builder: (context, insets) => ListenableBuilder(
+        listenable: Listenable.merge([dub, settings, pack]),
+        builder: (context, _) => ListView(
+          padding: insets.copyWith(bottom: insets.bottom + 24),
+          children: [
+            SettingsSection(
+              note:
+                  'Телефон сам читает русский перевод вслух, а оригинал звучит тише. Текст берётся из субтитров YouTube, '
+                  'поэтому без субтитров голоса не будет. На телевизоре и в Shorts пока не работает.',
+              children: [
+                SwitchRow(
+                  title: 'Озвучивать по-русски',
+                  note: _state(dub.stage),
+                  value: settings.russianVoice,
+                  onChanged: (isOn) => isOn && !pack.isReady ? askForVoice(context, dub) : dub.turn(isOn: isOn),
+                ),
+                ChoiceRow(
+                  title: 'Голос',
+                  value: settings.voice,
+                  options: _voices,
+                  onChanged: (voice) => settings.voice = voice,
+                ),
+              ],
+            ),
+            SettingsSection(title: 'Голос на телефоне', note: pack.problem, children: [_pack(context, pack)]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pack(BuildContext context, VoicePack pack) => switch (pack) {
+    VoicePack(:final part?) => SettingsRow(
+      title: 'Скачиваю: ${(part * 100).floor()}%',
+      note: 'Нажмите, чтобы остановить. Скачанное не пропадёт',
+      onTap: pack.stop,
+      trailing: SizedBox.square(
+        dimension: 24,
+        child: CircularProgressIndicator(value: part, color: Look.cached, strokeWidth: 3),
+      ),
+    ),
+    VoicePack(isReady: true) => SettingsRow(
+      title: 'Удалить голос',
+      note: 'Освободит ${_megabytes(pack)}',
+      color: const Color(0xFFFF453A),
+      onTap: () => unawaited(_askToDelete(context, pack)),
+    ),
+    _ => SettingsRow(
+      title: 'Скачать голос',
+      note: _megabytes(pack),
+      icon: Icons.download,
+      onTap: () => unawaited(pack.fetch()),
+    ),
+  };
+
+  Future<void> _askToDelete(BuildContext context, VoicePack pack) async {
+    final isSure = await askBelow<bool>(context, title: 'Удалить голос с телефона?', choices: [('Удалить', true)]);
+    if (isSure ?? false) pack.delete();
+  }
+}

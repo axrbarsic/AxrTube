@@ -79,6 +79,8 @@ flutter {
 
 dependencies {
     val media3 = "1.10.2"
+    // Русский голос поверх ролика: файл приносит Tools/voice_engine.sh.
+    implementation(files("libs/sherpa-onnx.jar"))
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     // Видео с чужих сайтов бывает и таким.

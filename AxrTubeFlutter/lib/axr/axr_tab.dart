@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/pages.dart';
 import '../app/services.dart';
+import '../dub/dub_screen.dart';
 import '../home/chrome.dart';
 import '../home/tab_scroll.dart';
 import '../look/look.dart';
@@ -68,6 +69,13 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
                 title: 'Передача файлов',
                 note: 'iPhone, Android и Mac',
                 onTap: () => _open(const ParcelsScreen()),
+              ),
+            if (_services.dub != null)
+              AxrTile(
+                icon: Icons.record_voice_over_outlined,
+                title: 'Русский голос',
+                note: 'Читает перевод вслух',
+                onTap: () => _open(const DubScreen()),
               ),
             AxrTile(
               icon: Icons.tune,

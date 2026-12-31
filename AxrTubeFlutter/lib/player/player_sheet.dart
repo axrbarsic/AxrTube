@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
+import '../dub/dub_screen.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../settings/settings.dart';
@@ -76,6 +77,17 @@ void openPlayerSettings(BuildContext context, CaptionsModel captions) {
           value: settings.combatMode,
           onChanged: (isOn) => settings.combatMode = isOn,
         ),
+        if (services.dub case final dub? when !isCinema(playback.current?.id))
+          _Toggle(
+            Icons.record_voice_over_outlined,
+            'Русский голос',
+            value: settings.russianVoice,
+            onChanged: (isOn) {
+              if (!isOn || dub.pack.isReady) return dub.turn(isOn: isOn);
+              Navigator.of(sheet).pop();
+              askForVoice(context, dub);
+            },
+          ),
         if (!settings.combatMode)
           _Row(
             icon: Icons.tune,
