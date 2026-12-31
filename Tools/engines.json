@@ -69,6 +69,14 @@
       "github": "brave/adblock-rust"
     }
   },
+  "ublock": {
+    "about": "заплатки для рекламы в плеерах, GPL-3.0; обновлять Tools/shield_pack.mjs",
+    "version": "1.78.2",
+    "link": "https://github.com/gorhill/uBlock",
+    "latest": {
+      "github": "gorhill/uBlock"
+    }
+  },
   "sherpa-onnx": {
     "about": "голос на Android, Apache-2.0",
     "version": "2.0.4",
