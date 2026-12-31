@@ -10,19 +10,19 @@ import '../settings/rows.dart';
 import 'dub.dart';
 import 'voice_pack.dart';
 
-String _megabytes(VoicePack pack) => '${(pack.size / 1000000).round()} МБ';
+String _megabytes(int bytes) => '${(bytes / 1000000).round()} МБ';
 
 /// Голоса ещё нет на телефоне: спрашиваем, прежде чем тратить трафик.
 void askForVoice(BuildContext context, Dub dub) => unawaited(() async {
   final isSure = await askBelow<bool>(
     context,
-    title: 'Скачать русский голос? ${_megabytes(dub.pack)}, один раз. Потом он работает без интернета.',
+    title: 'Скачать русский голос? ${_megabytes(dub.size)}, один раз. Потом он работает без интернета.',
     choices: [('Скачать и включить', true)],
     cancel: 'Не сейчас',
   );
   if (!(isSure ?? false)) return;
   dub.turn(isOn: true);
-  unawaited(dub.pack.fetch());
+  unawaited(dub.fetch());
 }());
 
 /// «Русский голос»: включение, выбор голоса и сама модель.
@@ -34,8 +34,9 @@ class DubScreen extends StatelessWidget {
   static String? _state(DubStage stage) => switch (stage) {
     DubStage.idle => null,
     DubStage.preparing => 'Готовлю голос…',
+    DubStage.fetching => 'Докачиваю переводчик',
     DubStage.speaking => 'Говорит по-русски',
-    DubStage.noText => 'У этого ролика нет русского текста, звучит оригинал',
+    DubStage.noText => 'У этого ролика нет субтитров или их не вышло перевести, звучит оригинал',
     DubStage.native => 'Этот ролик и так на русском',
     DubStage.slow => 'Телефон не успевает, часть фраз пропускается',
     DubStage.failed => 'Голос не запустился, звучит оригинал',
@@ -47,7 +48,7 @@ class DubScreen extends StatelessWidget {
     return SubPage(
       title: 'Русский голос',
       builder: (context, insets) => ListenableBuilder(
-        listenable: Listenable.merge([dub, settings, pack]),
+        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter]),
         builder: (context, _) => ListView(
           padding: insets.copyWith(bottom: insets.bottom + 24),
           children: [
@@ -58,7 +59,10 @@ class DubScreen extends StatelessWidget {
               children: [
                 SwitchRow(
                   title: 'Озвучивать по-русски',
-                  note: _state(dub.stage),
+                  note: switch (dub.interpreter?.part) {
+                    final part? => 'Докачиваю переводчик: ${(part * 100).floor()}%',
+                    null => _state(dub.stage),
+                  },
                   value: settings.russianVoice,
                   onChanged: (isOn) => isOn && !pack.isReady ? askForVoice(context, dub) : dub.turn(isOn: isOn),
                 ),
@@ -70,18 +74,18 @@ class DubScreen extends StatelessWidget {
                 ),
               ],
             ),
-            SettingsSection(title: 'Голос на телефоне', note: pack.problem, children: [_pack(context, pack)]),
+            SettingsSection(title: 'Голос на телефоне', note: pack.problem, children: [_pack(context, dub)]),
           ],
         ),
       ),
     );
   }
 
-  Widget _pack(BuildContext context, VoicePack pack) => switch (pack) {
+  Widget _pack(BuildContext context, Dub dub) => switch (dub.pack) {
     VoicePack(:final part?) => SettingsRow(
       title: 'Скачиваю: ${(part * 100).floor()}%',
       note: 'Нажмите, чтобы остановить. Скачанное не пропадёт',
-      onTap: pack.stop,
+      onTap: dub.pack.stop,
       trailing: SizedBox.square(
         dimension: 24,
         child: CircularProgressIndicator(value: part, color: Look.cached, strokeWidth: 3),
@@ -89,20 +93,22 @@ class DubScreen extends StatelessWidget {
     ),
     VoicePack(isReady: true) => SettingsRow(
       title: 'Удалить голос',
-      note: 'Освободит ${_megabytes(pack)}',
+      note: 'Вместе с переводчиком. Освободит около ${_megabytes(dub.pack.size)}',
       color: const Color(0xFFFF453A),
-      onTap: () => unawaited(_askToDelete(context, pack)),
+      onTap: () => unawaited(_askToDelete(context, dub)),
     ),
     _ => SettingsRow(
       title: 'Скачать голос',
-      note: _megabytes(pack),
+      note: _megabytes(dub.size),
       icon: Icons.download,
-      onTap: () => unawaited(pack.fetch()),
+      onTap: () => unawaited(dub.fetch()),
     ),
   };
 
-  Future<void> _askToDelete(BuildContext context, VoicePack pack) async {
+  Future<void> _askToDelete(BuildContext context, Dub dub) async {
     final isSure = await askBelow<bool>(context, title: 'Удалить голос с телефона?', choices: [('Удалить', true)]);
-    if (isSure ?? false) pack.delete();
+    if (!(isSure ?? false)) return;
+    dub.pack.delete();
+    dub.interpreter?.delete();
   }
 }

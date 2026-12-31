@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:axrtube/core/saved_map.dart';
 import 'package:axrtube/dub/dub.dart';
 import 'package:axrtube/dub/dub_link.dart';
+import 'package:axrtube/dub/interpreter.dart';
+import 'package:axrtube/dub/live_translation.dart';
 import 'package:axrtube/dub/phrases.dart';
 import 'package:axrtube/dub/voice_pack.dart';
+import 'package:axrtube/feed/video.dart';
 import 'package:axrtube/player/playback.dart';
 import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/receiver.dart';
@@ -34,6 +37,22 @@ class PaperVoice implements DubLink {
 
   @override
   Future<void> stop() async => stops++;
+  final added = <int, String>{};
+  final languages = <String>[];
+  List<String>? Function(List<String> texts) interpret = (texts) => [for (final text in texts) 'по-русски: $text'];
+
+  @override
+  Future<void> add(String id, Map<int, String> texts) async => added.addAll(texts);
+  @override
+  Future<List<String>?> translate(String folder, String language, List<String> texts) async {
+    languages.add(language);
+    return interpret(texts);
+  }
+
+  @override
+  Future<void> rest() async {}
+  @override
+  Future<String?> blob(String path) => hash(path);
   @override
   Future<String?> hash(String path) async => '${File(path).lengthSync()}';
   @override
@@ -206,6 +225,127 @@ void main() {
       expect(dub.stage, DubStage.failed);
       expect(notices, hasLength(1));
       expect(playback.problem, isNull);
+    });
+  });
+
+  group('переводчик на телефоне', () {
+    late Directory folder;
+    late PaperVoice voice;
+    late Playback playback;
+    late Transcripts transcripts;
+    late Dub dub;
+    late List<String> notices, asked;
+    late List<CaptionTrack> captions;
+    final packed = gzip.encode(utf8.encode('слова'));
+
+    setUp(() {
+      folder = temporaryFolder();
+      voice = PaperVoice();
+      notices = [];
+      asked = [];
+      captions = [track('en')];
+      final memory = SavedMap(File('${folder.path}/settings.json'));
+      final settings = Settings(memory)..russianVoice = true;
+      playback = Playback(
+        player: FakePlayer(),
+        settings: settings,
+        resolve: (id, {audioOnly = false, lightest = false, excluded = const {}}) async =>
+            sourceOf(id, captions: captions),
+        saved: (_) => null,
+        pageOf: (_) async => const WatchPage(),
+        sponsorsOf: (_, _) async => const [],
+        memory: memory,
+      );
+      final site = MockClient((request) async {
+        asked.add(request.url.pathSegments.last);
+        return http.Response.bytes(packed, 200);
+      });
+      transcripts = Transcripts(InnerTube(site), saved: (_) => null)
+        ..given = (id) async => [cue(0, 2000, 'Hello there.'), cue(2000, 4000, 'This is English.')];
+      final size = packed.length, file = (size, '$size', size, '$size');
+      final interpreter = Interpreter(
+        Directory('${folder.path}/interpreter'),
+        site,
+        voice,
+        common: [('core.ttpack.gz', size, '$size')],
+        languages: {'en': file, 'he': file},
+      );
+      final pack = VoicePack(Directory('${folder.path}/voice'), site, voice.hash, files: const []);
+      dub = Dub(playback, transcripts, settings, voice, pack, onNotice: notices.add, interpreter: interpreter);
+    });
+    tearDown(() {
+      dub.dispose();
+      playback.dispose();
+      folder.deleteSync(recursive: true);
+    });
+
+    /// Ждёт, пока перевод дойдёт до конца или сорвётся: на занятом компьютере это дольше.
+    Future<void> finished() async {
+      for (var wait = 0; wait < 250 && voice.added.length < 2 && dub.stage != DubStage.noText; wait++) {
+        await settle();
+      }
+      await settle();
+    }
+
+    Future<void> play(String id) async {
+      await playback.open(video(id));
+      playback.state.value = PlayerState(videoId: id, isPlaying: true);
+      await finished();
+    }
+
+    test('английский ролик: докачал, перевёл, отдал голосу и запомнил', () async {
+      await play('a');
+      expect(asked, ['core.ttpack.gz', 'en.ttpack.gz', 'en_in.ttpack.gz']);
+      expect(File('${folder.path}/interpreter/core.ttpack').readAsStringSync(), 'слова');
+      expect(notices.single, contains('Докачиваю переводчик'));
+      expect([for (final one in voice.started.single.$3) one.text], ['', '']);
+      expect(voice.added, {0: 'по-русски: Hello there.', 1: 'по-русски: This is English.'});
+      expect(voice.languages.toSet(), {'en'});
+      await play('b');
+      expect(asked, hasLength(3), reason: 'второй раз не качает');
+    });
+
+    test('перевод названия и пустой список дорожек за русский ролик не принимаются', () async {
+      captions = const [];
+      await playback.open(const Video(id: 'c', title: 'Как варить кофе', channel: 'Coffee Lab'));
+      playback.state.value = const PlayerState(videoId: 'c', isPlaying: true);
+      await finished();
+      expect(voice.started.single.$1, 'c');
+    });
+
+    test('переводчик сломался: звучит оригинал, и об этом сказано', () async {
+      voice.interpret = (_) => null;
+      await play('a');
+      expect(dub.stage, DubStage.noText);
+      expect(notices.last, contains('Не вышло перевести'));
+    });
+
+    test('языки названы так, как их зовёт YouTube', () {
+      expect(dub.interpreter!.known('en-US'), 'en');
+      expect(dub.interpreter!.known('iw'), 'he');
+      expect(dub.interpreter!.known('ru'), null);
+    });
+
+    test('переводит то, что скоро прозвучит, после перемотки начинает оттуда', () async {
+      var place = const Duration(minutes: 30);
+      final given = <int>[];
+      final translation = LiveTranslation(
+        [
+          for (var minute = 0; minute < 60; minute++)
+            (start: Duration(minutes: minute), end: Duration(minutes: minute + 1), text: 'one'),
+        ],
+        translate: (texts) async => texts,
+        place: () => place,
+        give: (fresh) => given.addAll(fresh.keys),
+      );
+      final work = translation.run();
+      await settle();
+      expect(given, [30, 31, 32, 33, 34]);
+      place = const Duration(minutes: 3);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      expect(given.skip(5), [3, 4, 5, 6, 7]);
+      translation.stop();
+      expect(await work, isNull);
     });
   });
 

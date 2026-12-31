@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "axrtube/dub").also { it.setMethodCallHandler(this) }
     private val work = Executors.newSingleThreadExecutor()
+    private val interpreter = Interpreter()
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -22,7 +23,7 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "start" -> {
-                val texts = call.argument<List<String>>("texts").orEmpty()
+                val texts = call.argument<List<String?>>("texts").orEmpty()
                 val times = call.argument<List<Number>>("times").orEmpty()
                 val phrases = texts.mapIndexed { index, text -> Phrase(times[index * 2].toLong(), times[index * 2 + 1].toLong(), text) }
                 result.success(Dubber.start(call.argument("id")!!, call.argument("folder")!!, call.argument("speaker")!!, phrases))
@@ -31,19 +32,35 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
                 Dubber.stop()
                 result.success(null)
             }
-            "hash" -> {
-                val path = call.arguments as String
-                work.execute {
-                    val hash = runCatching { hash(File(path)) }.getOrNull()
-                    main.post { result.success(hash) }
-                }
+            "add" -> {
+                Dubber.add(call.argument("id")!!, call.argument("places")!!, call.argument("texts")!!)
+                result.success(null)
             }
+            "translate" -> interpreter.translate(
+                call.argument("folder")!!, call.argument("language")!!, call.argument("texts")!!, result::success,
+            )
+            "rest" -> {
+                interpreter.rest()
+                result.success(null)
+            }
+            "hash" -> count(call, result) { hash(it, "SHA-256") }
+            // Так считает суммы git: перед файлом стоит его размер.
+            "blob" -> count(call, result) { hash(it, "SHA-1", "blob ${it.length()}\u0000") }
             else -> result.notImplemented()
         }
     }
 
-    private fun hash(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
+    private fun count(call: MethodCall, result: MethodChannel.Result, hash: (File) -> String) {
+        val file = File(call.arguments as String)
+        work.execute {
+            val answer = runCatching { hash(file) }.getOrNull()
+            main.post { result.success(answer) }
+        }
+    }
+
+    private fun hash(file: File, kind: String, before: String = ""): String {
+        val digest = MessageDigest.getInstance(kind)
+        digest.update(before.toByteArray())
         val bytes = ByteArray(1 shl 16)
         file.inputStream().use { input ->
             while (true) {
@@ -59,6 +76,7 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
         Dubber.stop()
         Dubber.news = null
         channel.setMethodCallHandler(null)
+        interpreter.shutdown()
         work.shutdown()
     }
 }

@@ -35,6 +35,8 @@
   Просмотр без закачки добавляет в rqbit правка `ios/TorrentEngine/rqbit.patch`: её применяет тот же скрипт.
 - `lib/dub`, `ios/VoiceStage` — русский голос поверх ролика: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0).
   Перед первой сборкой его приносит `../Tools/voice_engine.sh`, для iPhone — `../Tools/voice_engine.sh iphone`.
+- `native/interpreter` — перевод на Android без сети: [TinyTranslate](https://github.com/dkaraush/tinytranslate) (Apache-2.0),
+  собирает тот же `../Tools/voice_engine.sh`.
 - Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).

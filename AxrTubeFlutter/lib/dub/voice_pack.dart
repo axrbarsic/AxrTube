@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../journal/journal.dart';
 
-/// Модель русского голоса Supertonic 3 (OpenRAIL-M). Скачивается один раз, дальше сеть не нужна.
+/// Файлы, которые скачиваются один раз и дальше работают без сети. Без уточнений — модель русского голоса
+/// Supertonic 3 (OpenRAIL-M).
 class VoicePack extends ChangeNotifier {
-  VoicePack(this._folder, this._client, this._hash, {this._files = files});
+  VoicePack(this._folder, this._client, this._hash, {this._files = files, Uri? home}) : _home = home ?? _voice;
 
-  static final _home = Uri.parse(
+  static final _voice = Uri.parse(
     'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/'
     'resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/',
   );
@@ -28,6 +30,7 @@ class VoicePack extends ChangeNotifier {
 
   static const _patience = Duration(seconds: 30);
 
+  final Uri _home;
   final Directory _folder;
   final http.Client _client;
   final Future<String?> Function(String path) _hash;
@@ -37,7 +40,14 @@ class VoicePack extends ChangeNotifier {
   int get size => _files.fold(0, (sum, file) => sum + file.$2);
 
   /// Все ли файлы на месте. Имя без «.part» файл получает только после проверки.
-  late bool isReady = _files.every((file) => File('$path/${file.$1}').existsSync());
+  late bool isReady = missing == 0;
+
+  /// Сколько ещё скачать, байты.
+  int get missing => _files.where((file) => !_isHere(file.$1)).fold(0, (sum, file) => sum + file.$2);
+
+  /// Сжатые файлы лежат на телефоне уже распакованными.
+  String _place(String name) => '$path/${name.replaceFirst(RegExp(r'\.gz$'), '')}';
+  bool _isHere(String name) => File(_place(name)).existsSync();
 
   /// Какая часть скачана; `null` — сейчас не качаем.
   double? part;
@@ -54,14 +64,14 @@ class VoicePack extends ChangeNotifier {
     try {
       await _folder.create(recursive: true);
       for (final file in _files) {
-        if (!File('$path/${file.$1}').existsSync()) await _pull(file, before);
+        if (!_isHere(file.$1)) await _pull(file, before);
         if (_isStopped) break;
         before += file.$2;
         _tell(before);
       }
       isReady = !_isStopped;
     } on Exception catch (error) {
-      const AppLog('Dub').error('голос не скачан: $error');
+      const AppLog('Dub').error('не скачано: $error');
       problem = error is FormatException ? 'Файл пришёл повреждённым. Попробуйте ещё раз' : 'Связь прервалась';
     }
     part = null;
@@ -95,7 +105,14 @@ class VoicePack extends ChangeNotifier {
       draft.deleteSync();
       throw FormatException('сумма не та: $name');
     }
-    draft.renameSync('$path/$name');
+    if (name.endsWith('.gz')) {
+      final from = draft.path, to = '${_place(name)}.new';
+      await Isolate.run(() => File(from).openRead().transform(gzip.decoder).pipe(File(to).openWrite()));
+      File(to).renameSync(_place(name));
+      draft.deleteSync();
+    } else {
+      draft.renameSync(_place(name));
+    }
   }
 
   int _percent = -1;

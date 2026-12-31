@@ -56,6 +56,17 @@ class Transcripts {
   final _languages = <String, String>{};
   String? languageOf(String videoId) => _languages[videoId];
 
+  /// На каком языке в ролике говорят: эту речь распознал сам YouTube.
+  final _spoken = <String, String>{};
+  String? spokenIn(String videoId) => _spoken[videoId];
+
+  /// Русский текст, готовый целиком: дальше он берётся с телефона.
+  void keepRussian(String videoId, List<Cue> cues) {
+    _remember(videoId, cues);
+    _keep(videoId, WebVtt.text(cues));
+    _renewed.add(videoId);
+  }
+
   /// Текст, который отдаёт другое устройство; `null` — не отдало, спрашиваем сами.
   Future<List<Cue>?> Function(String videoId)? given;
 
@@ -104,7 +115,10 @@ class Transcripts {
     Object? reason;
     for (final ClientProfile client in SourceResolver.ladder.take(_clients)) {
       try {
-        final track = (await _tube.player(videoId, client)).bestCaptions;
+        final info = await _tube.player(videoId, client), track = info.bestCaptions;
+        for (final one in info.captions) {
+          if (one.isRecognized) _spoken[videoId] = one.language;
+        }
         if (track == null) continue;
         final text = await textOf(track), cues = WebVtt.read(text);
         if (cues.isEmpty) continue;
@@ -140,9 +154,7 @@ class Transcripts {
         for (final (index, cue) in cues.indexed)
           Cue(start: cue.start, end: cue.end, text: texts[index], shownAt: cue.shownAt),
       ];
-      _remember(videoId, russian);
-      _keep(videoId, WebVtt.text(russian));
-      _renewed.add(videoId);
+      keepRussian(videoId, russian);
     } on Exception catch (error) {
       _log.notice('$videoId: телефон не перевёл: $error');
     }

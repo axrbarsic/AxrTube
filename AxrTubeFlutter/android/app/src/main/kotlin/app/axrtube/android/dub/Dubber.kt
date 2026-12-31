@@ -36,16 +36,21 @@ object Dubber {
         return true
     }
 
+    /** Готов перевод ещё нескольких фраз. */
+    fun add(id: String, places: List<Int>, texts: List<String>) {
+        job?.takeIf { it.id == id }?.let { job -> places.zip(texts).forEach { (place, text) -> job.script.tell(place, text) } }
+    }
+
     fun stop() {
         job?.stop()
         job = null
     }
 
     private class Job(
-        private val id: String,
+        val id: String,
         private val folder: String,
         private val voice: Int,
-        private val script: Script,
+        val script: Script,
         private val player: Player,
     ) : Runnable {
         @Volatile private var isOn = true

@@ -7,9 +7,21 @@ typedef DubNews = ({String id, Duration supply, double ratio, String? error});
 
 /// Голос на самом телефоне: готовит фразы и говорит их вместе с роликом.
 abstract interface class DubLink {
-  /// `false`, если плеер ещё не готов.
+  /// `false`, если плеер ещё не готов. Пустой текст — перевод придёт позже, через [add].
   Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases);
   Future<void> stop();
+
+  /// Готов перевод ещё нескольких фраз: место фразы и её текст.
+  Future<void> add(String id, Map<int, String> texts);
+
+  /// Перевод на русский на самом телефоне; `null` — не вышло.
+  Future<List<String>?> translate(String folder, String language, List<String> texts);
+
+  /// Переводчик больше не нужен.
+  Future<void> rest();
+
+  /// Сумма файла, под которой его хранит git; `null` — прочитать не удалось.
+  Future<String?> blob(String path);
 
   /// SHA-256 файла; `null` — прочитать не удалось.
   Future<String?> hash(String path);
@@ -25,7 +37,7 @@ class SystemDub implements DubLink {
         'id': id,
         'folder': folder,
         'speaker': speaker,
-        'texts': [for (final phrase in phrases) phrase.text],
+        'texts': [for (final phrase in phrases) phrase.text.isEmpty ? null : phrase.text],
         'times': [
           for (final phrase in phrases) ...[phrase.start.inMilliseconds, phrase.end.inMilliseconds],
         ],
@@ -34,6 +46,23 @@ class SystemDub implements DubLink {
 
   @override
   Future<void> stop() => _channel.invokeMethod('stop');
+
+  @override
+  Future<void> add(String id, Map<int, String> texts) => _channel.invokeMethod('add', {
+    'id': id,
+    'places': [...texts.keys],
+    'texts': [...texts.values],
+  });
+
+  @override
+  Future<List<String>?> translate(String folder, String language, List<String> texts) =>
+      _channel.invokeListMethod('translate', {'folder': folder, 'language': language, 'texts': texts});
+
+  @override
+  Future<void> rest() => _channel.invokeMethod('rest');
+
+  @override
+  Future<String?> blob(String path) => _channel.invokeMethod('blob', path);
 
   @override
   Future<String?> hash(String path) => _channel.invokeMethod('hash', path);

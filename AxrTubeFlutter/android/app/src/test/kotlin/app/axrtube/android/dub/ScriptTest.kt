@@ -83,4 +83,18 @@ class ScriptTest {
         assertEquals(.9 * Short.MAX_VALUE, trimmed.max().toDouble(), 2.0)
         assertEquals(0, Voice.trim(FloatArray(10), 1000).size)
     }
+
+    @Test fun `ждёт перевода фразы, пустую пропускает`() {
+        val script = Script(List(3) { Phrase(it * 4000L, (it + 1) * 4000L, null) })
+        assertNull(script.task(0))
+        script.tell(0, "")
+        script.tell(1, text)
+        script.tell(9, text)
+        val task = script.task(0)!!
+        assertEquals(1, task.index)
+        script.keep(task, ShortArray(1300), 1000, 500)
+        assertNull(script.task(0))
+        assertNull(script.due(10))
+        assertEquals(4000L, script.due(4010)?.at)
+    }
 }

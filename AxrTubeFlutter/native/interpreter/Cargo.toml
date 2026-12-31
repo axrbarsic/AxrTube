@@ -1,0 +1,22 @@
+[package]
+name = "axr_interpreter"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Тонкая обёртка вокруг переводчика TinyTranslate для русского голоса AxrTube"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Исходники приносит `Tools/voice_engine.sh`: вместе с моделями хранилище автора весит больше гигабайта.
+tinytranslate = { path = "../../build/tools/tinytranslate" }
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"

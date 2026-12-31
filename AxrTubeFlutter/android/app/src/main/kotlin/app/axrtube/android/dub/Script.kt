@@ -1,7 +1,7 @@
 package app.axrtube.android.dub
 
-/** Фраза перевода и её место в ролике, миллисекунды. */
-class Phrase(val at: Long, val end: Long, val text: String)
+/** Фраза и её место в ролике, миллисекунды. [text] — `null`, пока перевод не готов; пустая фраза не звучит. */
+class Phrase(val at: Long, val end: Long, @Volatile var text: String?)
 
 /** Готовый звук фразы: [at] — когда её сказать, [length] — сколько она звучит. */
 class Speech(val at: Long, val length: Long, val sound: ShortArray) {
@@ -34,15 +34,18 @@ class Script(private val phrases: List<Phrase>) {
                 free = known.end
                 continue
             }
-            val length = phrase.text.length * pace
+            val text = phrase.text
+            if (text != null && text.isEmpty()) continue
+            val length = (text?.length ?: 0) * pace
             // Пока фраза готовится, ролик уходит вперёд: безнадёжные пропускаем.
             val work = if (ratio > 0) length / ratio else 0.0
             if (index <= said || phrase.at + LATE < position + work) continue
-            if (phrase.at > position + AHEAD) return null
+            // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
+            if (text == null || phrase.at > position + AHEAD) return null
             val room = phrase.end - maxOf(phrase.at, free) - GAP
             val speed = if (room <= 0) FASTEST else (length / room).coerceIn(1.0, FASTEST)
             val isCalm = phrase.at - position > CALM && ratio * FEW / MANY > 1.2
-            return Task(index, phrase.text, speed.toFloat(), if (isCalm) MANY else FEW)
+            return Task(index, text, speed.toFloat(), if (isCalm) MANY else FEW)
         }
         return null
     }
@@ -52,12 +55,17 @@ class Script(private val phrases: List<Phrase>) {
         val phrase = phrases[task.index]
         val before = (task.index - 1 downTo 0).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
         ready[task.index] = Speech(maxOf(phrase.at, before), length, sound)
-        if (length > 500) pace = pace * .8 + length * task.speed / phrase.text.length * .2
+        if (length > 500) pace = pace * .8 + length * task.speed / task.text.length * .2
         // Подробный голос дольше: считаем так, будто все фразы быстрые.
         if (spent > 0 && length > 0) {
             val now = length.toDouble() / spent * task.steps / FEW
             ratio = if (ratio == 0.0) now else ratio * .8 + now * .2
         }
+    }
+
+    /** Перевод фразы готов. */
+    fun tell(index: Int, text: String) {
+        phrases.getOrNull(index)?.text = text
     }
 
     /** Фраза, которой пора звучать. Каждая отдаётся один раз. */
