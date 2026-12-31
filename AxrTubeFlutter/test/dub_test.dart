@@ -43,6 +43,8 @@ class PaperVoice implements DubLink {
   late void Function(String id, VoicePiece piece) hand;
 
   @override
+  Future<void> hold({required bool isNeeded}) async {}
+  @override
   Future<void> place(String id, Duration position, {required bool isPlaying}) async => places.add(position);
   @override
   set onPiece(void Function(String id, VoicePiece piece) listener) => hand = listener;

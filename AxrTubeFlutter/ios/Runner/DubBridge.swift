@@ -9,6 +9,7 @@ import VoiceStage
 final class DubBridge {
     private let dubber: Dubber
     private let interpreter = Interpreter()
+    private let sleep = SleepHold()
 
     init(_ registrar: any FlutterPluginRegistrar, _ player: EmbeddedPlayer) {
         dubber = Dubber(DubbedVideo(player))
@@ -24,7 +25,7 @@ final class DubBridge {
                 "text": piece.text, "sound": FlutterStandardTypedData(bytes: piece.sound),
             ])
         }
-        channel.setMethodCallHandler { [dubber, interpreter] call, result in
+        channel.setMethodCallHandler { [dubber, interpreter, sleep] call, result in
             switch call.method {
             case "start":
                 let asked = Words(call.arguments)
@@ -40,6 +41,13 @@ final class DubBridge {
             case "more":
                 dubber.more(id: Words(call.arguments).text("id") ?? "", Self.phrases(call.arguments) ?? [])
                 result(nil)
+            case "hold":
+                do {
+                    try sleep.set(call.arguments as? Bool ?? false)
+                    result(nil)
+                } catch {
+                    result(FlutterError(code: "hold", message: error.localizedDescription, details: nil))
+                }
             case "stop":
                 dubber.stop()
                 result(nil)

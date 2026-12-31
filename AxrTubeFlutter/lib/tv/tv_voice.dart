@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import '../dub/dub_link.dart';
 import '../dub/dub_words.dart';
 import '../dub/voice_piece.dart';
@@ -25,6 +27,9 @@ class TvVoice {
   /// Стенограмма боевого режима идёт за голосом, как на телефоне.
   final words = DubWords();
 
+  /// Для знака в углу экрана: `null` — перевода нет, `true` — голос прямо сейчас говорит.
+  final talks = ValueNotifier<bool?>(null);
+
   String? _id, _run;
   int _index = -1;
   bool _isMeasured = false;
@@ -33,6 +38,7 @@ class TvVoice {
   void hear(DubNews news) {
     if (news.id != _id) return;
     if (news.error case final error?) return _log.error('${news.id}: голос телевизора: $error');
+    talks.value = news.talks;
     words.plan(news.plan, _playback.state.value.position);
     if (_isMeasured || news.ratio == 0) return;
     _isMeasured = true;
@@ -96,6 +102,7 @@ class TvVoice {
     _run = run;
     _id = id;
     _isMeasured = false;
+    talks.value = false;
     words.begin(id, const []);
     return true;
   }
@@ -115,6 +122,7 @@ class TvVoice {
     _id = _run = null;
     _index = -1;
     _parts.clear();
+    talks.value = null;
     words.clear();
   }
 }

@@ -11,6 +11,7 @@ import '../player/stage_notes.dart';
 import '../torrents/pulse_note.dart';
 import 'axr_mark.dart';
 import 'full_screen.dart';
+import 'tv_badge.dart';
 import 'tv_stage.dart';
 import 'tv_welcome.dart';
 
@@ -182,6 +183,7 @@ class _TvScreenState extends State<TvScreen> {
                   PulseNote(pulse)
                 else
                   LoadingNote(text: _playback.isRepairing ? 'Ждём сеть…' : null),
+              if (widget.services.tvHost.voice case final voice?) TvBadge(voice.talks),
               if (_playback.problem != null) ProblemNote(playback: _playback),
               if (widget.services.tvHost.hasStopped && state.isEnded)
                 const Center(

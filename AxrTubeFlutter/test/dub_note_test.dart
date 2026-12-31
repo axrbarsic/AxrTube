@@ -1,4 +1,5 @@
 import 'package:axrtube/dub/dub_note.dart';
+import 'package:axrtube/tv/tv_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,5 +35,33 @@ void main() {
     expect(shades.take(2), everyElement(0));
     expect(shades.last, greaterThan(0));
     await shoot(tester, 'dub-note');
+  });
+
+  testWidgets('телевизор: знак стоит в правом углу, пока ролик говорит по-русски', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(960, 540));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final talks = ValueNotifier<bool?>(null);
+    addTearDown(talks.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: const Color(0xFF6B7480),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              const Center(child: Text('Ролик', style: TextStyle(fontSize: 90))),
+              TvBadge(talks),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('По-русски'), findsNothing);
+    talks.value = true;
+    await tester.pumpAndSettle();
+    final place = tester.getRect(find.byType(DubBadge));
+    expect((place.right, place.top), (960 - 48, 27));
+    await shoot(tester, 'tv-badge');
   });
 }

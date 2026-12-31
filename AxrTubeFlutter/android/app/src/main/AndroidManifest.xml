@@ -121,6 +121,10 @@
             </intent-filter>
         </receiver>
         <service
+            android:name=".dub.VoiceService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"/>
+        <service
             android:name=".film.FilmService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice"/>

@@ -7,6 +7,7 @@ import '../app/services.dart';
 import '../downloads/sound_download.dart';
 import '../downloads/track_pull.dart';
 import '../player/playback_view.dart';
+import '../tv/tv_hold.dart';
 import '../youtube/source_resolver.dart';
 import 'dub.dart';
 import 'dub_link.dart';
@@ -40,6 +41,13 @@ extension StartDub on Services {
       onNotice: (text) => toasts.show(text),
       tellTv: tv.whisper,
       canTvTalk: () => tv.shownMode?['voice'] == true,
+    );
+    tvHold = TvHold(
+      playback,
+      isTalking: () => settings.russianVoice && pack.isReady && tv.shownMode?['voice'] == true,
+      keep: link.hold,
+      // Свёрнутому приложению Bluetooth больше не нужен.
+      onChange: () => air?.refresh(),
     );
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }

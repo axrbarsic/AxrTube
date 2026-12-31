@@ -12,6 +12,7 @@ import 'package:axrtube/player/player.dart';
 import 'package:axrtube/player/receiver.dart';
 import 'package:axrtube/settings/settings.dart';
 import 'package:axrtube/transcript/transcripts.dart';
+import 'package:axrtube/tv/tv_hold.dart';
 import 'package:axrtube/tv/tv_host.dart';
 import 'package:axrtube/tv/tv_voice.dart';
 import 'package:axrtube/watch/watch_page.dart';
@@ -172,13 +173,15 @@ void main() {
         id: 'a',
         supply: Duration.zero,
         ratio: 0,
-        talks: false,
+        talks: true,
         plan: {2: (start: const Duration(seconds: 11), end: const Duration(seconds: 14))},
         error: null,
       ));
       expect(voice.words.value!.cues.single.start, const Duration(seconds: 11));
+      expect(voice.talks.value, isTrue, reason: 'знак в углу горит');
       await there.open(video('b'));
       expect(voice.words.value, isNull);
+      expect(voice.talks.value, isNull);
       expect(mouth.stops, 1);
       post.stop();
     });
@@ -247,6 +250,42 @@ void main() {
     expect(link.away, [false, true, false]);
     expect(mouth.stops, 1, reason: 'на телевизоре голос замолчал');
     dub.dispose();
+    here.dispose();
+  });
+
+  test('телефон не засыпает, пока озвучивает для телевизора, а на паузе и после отпускает', () async {
+    final here = playbackIn(folder, 'phone'), asked = <bool>[];
+    var isTalking = true, changes = 0;
+    final hold = TvHold(
+      here,
+      isTalking: () => isTalking,
+      keep: ({required isNeeded}) async => asked.add(isNeeded),
+      onChange: () => changes++,
+      patience: const Duration(milliseconds: 30),
+    );
+    void see({required bool isPlaying, ReceiverStage? stage = ReceiverStage.playing}) => here.state.value = PlayerState(
+      videoId: 'a',
+      isPlaying: isPlaying,
+      receiver: stage == null ? null : Receiver(stage, 'ТВ', isApp: true),
+    );
+    see(isPlaying: true, stage: null);
+    expect(asked, isEmpty, reason: 'ролик играет на телефоне');
+    see(isPlaying: true);
+    expect((asked.join(','), hold.isOn), ('true', true));
+    see(isPlaying: false);
+    see(isPlaying: true);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(hold.isOn, isTrue, reason: 'короткая пауза между роликами не в счёт');
+    hold.look(isBack: true);
+    expect(asked, [true, true], reason: 'с экрана просим заново');
+    see(isPlaying: false);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(asked, [true, true, false]);
+    see(isPlaying: true);
+    isTalking = false;
+    hold.look();
+    expect((asked.last, changes), (false, 4));
+    hold.dispose();
     here.dispose();
   });
 }

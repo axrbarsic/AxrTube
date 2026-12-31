@@ -64,6 +64,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _services.library.wokeUp();
       unawaited(_services.neighbours?.refresh());
+      _services.tvHold?.look(isBack: true);
       _services.air?.refresh();
       unawaited(_services.newsCheck.run());
     }

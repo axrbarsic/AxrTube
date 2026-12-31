@@ -146,7 +146,7 @@ private final class Job {
                 hand(Piece(index: task.index, at: span.at, end: span.end, text: task.text, sound: packed))
             }
             // Свёрнутому приложению нельзя занимать процессор подолгу. Срочную фразу всё же не задерживаем.
-            if now.isAway, script.supply(at: now.position) > 10 { Thread.sleep(forTimeInterval: spent * 2) }
+            if now.isAway, script.supply(at: now.position) > 10 { Thread.sleep(forTimeInterval: spent * 3) }
         }
     }
 

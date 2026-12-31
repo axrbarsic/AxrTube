@@ -1,5 +1,6 @@
 package app.axrtube.android.dub
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
@@ -10,7 +11,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /** Команды русскому голосу и новости от него. */
-class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
+class DubChannel(private val context: Context, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "axrtube/dub").also { it.setMethodCallHandler(this) }
     private val work = Executors.newSingleThreadExecutor()
     private val interpreter = Interpreter()
@@ -43,6 +44,8 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
                 Dubber.more(call.argument("id")!!, phrases(call))
                 result.success(null)
             }
+            "hold" -> runCatching { VoiceService.set(context, call.arguments as Boolean) }
+                .onSuccess { result.success(null) }.onFailure { result.error("hold", it.message, null) }
             "stop" -> {
                 Dubber.stop()
                 result.success(null)

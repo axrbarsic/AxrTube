@@ -62,12 +62,15 @@ class DubNote extends StatelessWidget {
 
 /// Сам знак. Цвет меняется только в начале и в конце фразы: постоянной анимации нет.
 class DubBadge extends StatelessWidget {
-  const DubBadge({required this.text, required this.isOn, required this.isTalking, super.key});
+  const DubBadge({required this.text, required this.isOn, required this.isTalking, this.zoom = 1, super.key});
 
   static const _light = Color(0xFF4FFF94);
 
   final String text;
   final bool isOn, isTalking;
+
+  /// На телевизор смотрят с дивана: там знак крупнее.
+  final double zoom;
 
   @override
   Widget build(BuildContext context) {
@@ -78,23 +81,28 @@ class DubBadge extends StatelessWidget {
         : Colors.white;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+      padding: EdgeInsets.symmetric(vertical: 5 * zoom, horizontal: 10 * zoom),
       decoration: BoxDecoration(
         color: const Color(0xB3000000),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(14 * zoom),
         border: Border.all(color: color.withValues(alpha: isTalking ? 1 : 0.35)),
-        boxShadow: [BoxShadow(color: _light.withValues(alpha: isTalking ? 0.55 : 0), blurRadius: 12)],
+        boxShadow: [
+          BoxShadow(
+            color: _light.withValues(alpha: isTalking ? 0.55 : 0),
+            blurRadius: 12 * zoom,
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 7,
+        spacing: 7 * zoom,
         children: [
           // Красным знак залит, когда ролик на телевизоре; здесь он зелёный, чтобы не спутать.
-          AxrMark(color: color, height: 15),
+          AxrMark(color: color, height: 15 * zoom),
           Text(
             text,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13 * zoom,
               fontWeight: FontWeight.w600,
               color: color,
               fontFeatures: const [FontFeature.tabularFigures()],

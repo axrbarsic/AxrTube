@@ -136,7 +136,7 @@ class MainActivity : FlutterActivity() {
         films = FilmChannel(this, messenger)
         torrents = TorrentChannel(applicationContext, messenger)
         parcels = ParcelChannel(this, messenger)
-        dub = DubChannel(messenger)
+        dub = DubChannel(this, messenger)
         ears = EarChannel(messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)

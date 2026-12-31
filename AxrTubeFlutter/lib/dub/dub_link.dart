@@ -14,6 +14,9 @@ abstract interface class DubLink {
   /// [isAway] — ролик идёт на телевизоре: фразы не звучат здесь, а отдаются в [onPiece].
   Future<bool> start(String id, String folder, int speaker, List<Phrase> phrases, {bool isAway = false});
 
+  /// Телефон озвучивает для телевизора: свёрнутым не засыпать.
+  Future<void> hold({required bool isNeeded});
+
   /// Телевизор рассказал, где сейчас ролик.
   Future<void> place(String id, Duration position, {required bool isPlaying});
   Future<void> stop();
@@ -82,6 +85,8 @@ class SystemDub implements DubLink, VoiceMouth {
   @override
   Future<void> more(String id, List<Phrase> phrases) => _channel.invokeMethod('more', {'id': id, ..._facts(phrases)});
 
+  @override
+  Future<void> hold({required bool isNeeded}) => _channel.invokeMethod('hold', isNeeded);
   @override
   Future<void> place(String id, Duration position, {required bool isPlaying}) =>
       _channel.invokeMethod('place', {'id': id, 'at': position.inMilliseconds, 'playing': isPlaying});

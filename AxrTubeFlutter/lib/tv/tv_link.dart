@@ -69,7 +69,8 @@ extension TvLink on Services {
     return [for (var index = 0; index < 4; index++) chance.nextInt(1 << 32).toRadixString(16)].join();
   }
 
-  bool get _isAway => WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
+  /// Приложение свёрнуто и спит. Пока оно озвучивает для телевизора, связь работает как обычно.
+  bool get _isAway => WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused && !(tvHold?.isOn ?? false);
 
   void watchTv() {
     void check() {
