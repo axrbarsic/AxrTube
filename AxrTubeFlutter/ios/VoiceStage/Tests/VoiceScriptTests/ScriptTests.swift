@@ -98,5 +98,10 @@ import Testing
         #expect(script.task(at: 0) == nil)
         #expect(script.due(at: 0.01) == nil)
         #expect(script.due(at: 4.01)?.at == 4)
+        // Дальше в ролике услышали ещё одну фразу.
+        script.more([Phrase(at: 12, end: 16, text: nil)])
+        script.tell(2, "")
+        script.tell(3, "Двадцать букв фразы.")
+        #expect(script.task(at: 5)?.index == 3)
     }
 }

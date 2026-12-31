@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/services.dart';
 import '../tv/axr_mark.dart';
 import 'dub.dart';
+import 'ears.dart';
 
 /// Знак в углу видео: звучит наш перевод. Горит всё время, пока он включён, и ярче, когда голос говорит.
 /// Пока голос только готовится, рядом написано, чего он ждёт.
@@ -13,11 +14,19 @@ class DubNote extends StatelessWidget {
   final bool isLowered;
 
   static String? textOf(Dub dub) => switch (dub.stage) {
-    DubStage.fetching => 'Качаю переводчик ${((dub.interpreter?.part ?? 0) * 100).floor()}%',
+    DubStage.fetching when dub.ears?.part != null => 'Качаю распознавание ${_percent(dub.ears?.part)}',
+    DubStage.fetching => 'Качаю переводчик ${_percent(dub.interpreter?.part)}',
+    DubStage.hearing => switch (dub.ears) {
+      Ears(:final part?) => 'Качаю распознавание ${_percent(part)}',
+      Ears(:final taken?) => 'Беру звук ${_percent(taken)}',
+      _ => 'Слушаю ролик…',
+    },
     DubStage.preparing => 'Сейчас заговорит…',
     DubStage.speaking || DubStage.slow => 'По-русски',
     _ => null,
   };
+
+  static String _percent(double? part) => '${((part ?? 0) * 100).floor()}%';
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +34,7 @@ class DubNote extends StatelessWidget {
     if (dub == null) return const SizedBox.shrink();
     return IgnorePointer(
       child: ListenableBuilder(
-        listenable: Listenable.merge([dub, dub.talks, ?dub.interpreter]),
+        listenable: Listenable.merge([dub, dub.talks, ?dub.interpreter, ?dub.ears]),
         builder: (_, _) => switch (textOf(dub)) {
           final text? => Align(
             alignment: Alignment.topLeft,

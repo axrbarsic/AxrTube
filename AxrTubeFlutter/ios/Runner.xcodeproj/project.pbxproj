@@ -35,6 +35,7 @@
 		F11A00000000000000000204 /* WebStage in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000203 /* WebStage */; };
 		F11A00000000000000000504 /* VoiceStage in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000503 /* VoiceStage */; };
 		F11A00000000000000000501 /* DubBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000500 /* DubBridge.swift */; };
+		F11A00000000000000000601 /* EarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000600 /* EarBridge.swift */; };
 		F11A00000000000000000404 /* Courier in Frameworks */ = {isa = PBXBuildFile; productRef = F11A00000000000000000403 /* Courier */; };
 		F11A00000000000000000108 /* LongWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000000000107 /* LongWork.swift */; };
 		F11A00000000000020000108 /* TvGuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11A00000000000020000107 /* TvGuest.swift */; };
@@ -101,6 +102,7 @@
 		F11A00000000000000000105 /* IphoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IphoneBridge.swift; path = IphoneBridge.swift; sourceTree = "<group>"; };
 		F11A00000000000000000200 /* WebBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebBridge.swift; path = WebBridge.swift; sourceTree = "<group>"; };
 		F11A00000000000000000500 /* DubBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DubBridge.swift; path = DubBridge.swift; sourceTree = "<group>"; };
+		F11A00000000000000000600 /* EarBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EarBridge.swift; path = EarBridge.swift; sourceTree = "<group>"; };
 		F11A00000000000000000107 /* LongWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LongWork.swift; path = LongWork.swift; sourceTree = "<group>"; };
 		F11A00000000000020000107 /* TvGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TvGuest.swift; path = TvGuest.swift; sourceTree = "<group>"; };
 		F11A00000000000020000409 /* PhoneGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhoneGuest.swift; path = PhoneGuest.swift; sourceTree = "<group>"; };
@@ -173,6 +175,7 @@
 				F11A00000000000000000105 /* IphoneBridge.swift */,
 				F11A00000000000000000200 /* WebBridge.swift */,
 				F11A00000000000000000500 /* DubBridge.swift */,
+				F11A00000000000000000600 /* EarBridge.swift */,
 				F11A00000000000000000103 /* FilmFiles.swift */,
 				F11A00000000000000000407 /* ParcelDesk.swift */,
 				F11A00000000000000000101 /* PlayerStage.swift */,
@@ -363,6 +366,7 @@
 				F11A00000000000000000106 /* IphoneBridge.swift in Sources */,
 				F11A00000000000000000201 /* WebBridge.swift in Sources */,
 				F11A00000000000000000501 /* DubBridge.swift in Sources */,
+				F11A00000000000000000601 /* EarBridge.swift in Sources */,
 				F11A00000000000000000104 /* FilmFiles.swift in Sources */,
 				F11A00000000000000000408 /* ParcelDesk.swift in Sources */,
 				F11A00000000000000000102 /* PlayerStage.swift in Sources */,

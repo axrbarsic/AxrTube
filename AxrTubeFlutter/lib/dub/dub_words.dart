@@ -28,6 +28,9 @@ class DubWords extends ValueNotifier<({String id, List<Cue> cues})?> {
     _phrases = [...phrases];
   }
 
+  /// Дальше в ролике услышаны ещё фразы.
+  void more(List<Phrase> phrases) => _phrases.addAll(phrases);
+
   void clear() {
     _id = null;
     _phrases = const [];

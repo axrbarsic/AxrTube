@@ -1,4 +1,4 @@
-//! Переводчик TinyTranslate для русского голоса.
+//! Переводчик TinyTranslate и распознавание речи TinyASR для русского голоса.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -8,6 +8,8 @@ use tinytranslate::{TranslateOptions, Translator};
 mod android;
 #[cfg(target_vendor = "apple")]
 mod apple;
+mod ear;
+mod narrow;
 
 fn open(folder: &str, language: &str) -> Option<Box<Translator>> {
     let file = |name: &str| format!("{folder}/{name}.ttpack");

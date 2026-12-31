@@ -9,8 +9,9 @@ class Speech(@Volatile var at: Long, val length: Long, val sound: ShortArray) {
 }
 
 /** Что говорить, когда и как быстро. Знает только время ролика, поэтому проверяется без телефона. */
-class Script(private val phrases: List<Phrase>) {
-    private val ready = arrayOfNulls<Speech>(phrases.size)
+class Script(first: List<Phrase>) {
+    private val phrases = first.toMutableList()
+    private val ready = MutableList<Speech?>(first.size) { null }
 
     /** Сколько миллисекунд занимает буква; уточняется по каждой готовой фразе. */
     private var pace = 65.0
@@ -80,8 +81,14 @@ class Script(private val phrases: List<Phrase>) {
         }
     }
 
+    /** Дальше в ролике услышаны ещё фразы. */
+    @Synchronized fun more(next: List<Phrase>) {
+        phrases += next
+        repeat(next.size) { ready += null }
+    }
+
     /** Перевод фразы готов. */
-    fun tell(index: Int, text: String) {
+    @Synchronized fun tell(index: Int, text: String) {
         phrases.getOrNull(index)?.text = text
     }
 

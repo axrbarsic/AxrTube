@@ -41,6 +41,11 @@ object Dubber {
         job?.takeIf { it.id == id }?.let { job -> places.zip(texts).forEach { (place, text) -> job.script.tell(place, text) } }
     }
 
+    /** Дальше в ролике услышаны ещё фразы. */
+    fun more(id: String, phrases: List<Phrase>) {
+        job?.takeIf { it.id == id }?.script?.more(phrases)
+    }
+
     fun stop() {
         job?.stop()
         job = null

@@ -39,9 +39,12 @@ class PaperVoice implements DubLink {
 
   @override
   Future<void> stop() async => stops++;
-  final added = <int, String>{};
+  final added = <int, String>{}, later = <Phrase>[];
   final languages = <String>[];
   List<String>? Function(List<String> texts) interpret = (texts) => [for (final text in texts) 'по-русски: $text'];
+
+  @override
+  Future<void> more(String id, List<Phrase> phrases) async => later.addAll(phrases);
 
   @override
   Future<void> add(String id, Map<int, String> texts) async => added.addAll(texts);

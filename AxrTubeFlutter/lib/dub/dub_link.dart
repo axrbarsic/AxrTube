@@ -16,6 +16,9 @@ abstract interface class DubLink {
   /// Готов перевод ещё нескольких фраз: место фразы и её текст.
   Future<void> add(String id, Map<int, String> texts);
 
+  /// Дальше в ролике услышаны ещё фразы.
+  Future<void> more(String id, List<Phrase> phrases);
+
   /// Перевод на русский на самом телефоне; `null` — не вышло.
   Future<List<String>?> translate(String folder, String language, List<String> texts);
 
@@ -51,12 +54,19 @@ class SystemDub implements DubLink {
         'id': id,
         'folder': folder,
         'speaker': speaker,
-        'texts': [for (final phrase in phrases) phrase.text.isEmpty ? null : phrase.text],
-        'times': [
-          for (final phrase in phrases) ...[phrase.start.inMilliseconds, phrase.end.inMilliseconds],
-        ],
+        ..._facts(phrases),
       }) ??
       false;
+
+  static Map<String, Object> _facts(List<Phrase> phrases) => {
+    'texts': [for (final phrase in phrases) phrase.text.isEmpty ? null : phrase.text],
+    'times': [
+      for (final phrase in phrases) ...[phrase.start.inMilliseconds, phrase.end.inMilliseconds],
+    ],
+  };
+
+  @override
+  Future<void> more(String id, List<Phrase> phrases) => _channel.invokeMethod('more', {'id': id, ..._facts(phrases)});
 
   @override
   Future<void> stop() => _channel.invokeMethod('stop');

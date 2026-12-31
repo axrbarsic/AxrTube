@@ -109,6 +109,14 @@ public final class Script: @unchecked Sendable {
         }
     }
 
+    /// Дальше в ролике услышаны ещё фразы.
+    public func more(_ next: [Phrase]) {
+        lock.withLock {
+            phrases += next
+            ready += Array(repeating: nil, count: next.count)
+        }
+    }
+
     /// Перевод фразы готов.
     public func tell(_ index: Int, _ text: String) {
         lock.withLock { if phrases.indices.contains(index) { phrases[index].text = text } }

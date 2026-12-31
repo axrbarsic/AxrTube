@@ -12,7 +12,7 @@ abstract final class Phrases {
   static const _most = 170, _enough = 90;
   static const _pause = Duration(milliseconds: 900);
   static final _spaces = RegExp(r'\s+');
-  static final _isEnd = RegExp(r'[.!?…]["»)]?$');
+  static final _isEnd = RegExp(r'[.!?…。！？؟।]["»)」]?$');
   static final _isStop = RegExp(r'[,;:—]$');
 
   /// Пометки вроде «[Музыка]», знаки мелодии и стрелки говорящих вслух не читаются.

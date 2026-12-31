@@ -21,15 +21,13 @@ final class DubBridge {
         channel.setMethodCallHandler { [dubber, interpreter] call, result in
             switch call.method {
             case "start":
-                let asked = Words(call.arguments), map = call.arguments as? [String: Any]
-                // Пустое место — перевод придёт позже.
-                let texts = (map?["texts"] as? [Any] ?? []).map { $0 as? String }
-                let times = map?["times"] as? [NSNumber] ?? []
-                guard let id = asked.text("id"), let folder = asked.text("folder"), times.count == texts.count * 2 else { return result(false) }
-                dubber.start(id: id, folder: folder, speaker: Int(asked.number("speaker") ?? 0), phrases: texts.enumerated().map { index, text in
-                    Phrase(at: times[index * 2].doubleValue / 1000, end: times[index * 2 + 1].doubleValue / 1000, text: text)
-                })
+                let asked = Words(call.arguments)
+                guard let id = asked.text("id"), let folder = asked.text("folder"), let phrases = Self.phrases(call.arguments) else { return result(false) }
+                dubber.start(id: id, folder: folder, speaker: Int(asked.number("speaker") ?? 0), phrases: phrases)
                 result(true)
+            case "more":
+                dubber.more(id: Words(call.arguments).text("id") ?? "", Self.phrases(call.arguments) ?? [])
+                result(nil)
             case "stop":
                 dubber.stop()
                 result(nil)
@@ -52,6 +50,16 @@ final class DubBridge {
                 Task { @MainActor in result(await Self.hash(path, isBlob: isBlob)) }
             default: result(FlutterMethodNotImplemented)
             }
+        }
+    }
+
+    private static func phrases(_ arguments: Any?) -> [Phrase]? {
+        let map = arguments as? [String: Any], times = map?["times"] as? [NSNumber] ?? []
+        // Пустое место — перевод придёт позже.
+        let texts = (map?["texts"] as? [Any] ?? []).map { $0 as? String }
+        guard times.count == texts.count * 2 else { return nil }
+        return texts.enumerated().map { index, text in
+            Phrase(at: times[index * 2].doubleValue / 1000, end: times[index * 2 + 1].doubleValue / 1000, text: text)
         }
     }
 

@@ -35,8 +35,9 @@ class DubScreen extends StatelessWidget {
     DubStage.idle => null,
     DubStage.preparing => 'Готовлю голос…',
     DubStage.fetching => 'Докачиваю переводчик',
+    DubStage.hearing => 'Субтитров нет, слушаю ролик сам',
     DubStage.speaking => 'Говорит по-русски',
-    DubStage.noText => 'У этого ролика нет субтитров или их не вышло перевести, звучит оригинал',
+    DubStage.noText => 'Речь этого ролика не вышло разобрать или перевести, звучит оригинал',
     DubStage.native => 'Этот ролик и так на русском',
     DubStage.slow => 'Телефон не успевает, часть фраз пропускается',
     DubStage.failed => 'Голос не запустился, звучит оригинал',
@@ -48,20 +49,21 @@ class DubScreen extends StatelessWidget {
     return SubPage(
       title: 'Русский голос',
       builder: (context, insets) => ListenableBuilder(
-        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter]),
+        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter, ?dub.ears]),
         builder: (context, _) => ListView(
           padding: insets.copyWith(bottom: insets.bottom + 24),
           children: [
             SettingsSection(
               note:
-                  'Телефон сам читает русский перевод вслух, а оригинал звучит тише. Текст берётся из субтитров YouTube, '
-                  'поэтому без субтитров голоса не будет. На телевизоре и в Shorts пока не работает.',
+                  'Телефон сам читает русский перевод вслух, а оригинал звучит тише. Текст берётся из субтитров, '
+                  'а если их нет, телефон сам разбирает речь. На телевизоре и в Shorts пока не работает.',
               children: [
                 SwitchRow(
                   title: 'Озвучивать по-русски',
-                  note: switch (dub.interpreter?.part) {
-                    final part? => 'Докачиваю переводчик: ${(part * 100).floor()}%',
-                    null => _state(dub.stage),
+                  note: switch ((dub.interpreter?.part, dub.ears?.part)) {
+                    (final part?, _) => 'Докачиваю переводчик: ${(part * 100).floor()}%',
+                    (_, final part?) => 'Докачиваю распознавание речи: ${(part * 100).floor()}%',
+                    _ => _state(dub.stage),
                   },
                   value: settings.russianVoice,
                   onChanged: (isOn) => isOn && !pack.isReady ? askForVoice(context, dub) : dub.turn(isOn: isOn),
@@ -93,7 +95,7 @@ class DubScreen extends StatelessWidget {
     ),
     VoicePack(isReady: true) => SettingsRow(
       title: 'Удалить голос',
-      note: 'Вместе с переводчиком. Освободит около ${_megabytes(dub.pack.size)}',
+      note: 'Вместе с переводчиком и распознаванием. Освободит около ${_megabytes(dub.pack.size)}',
       color: const Color(0xFFFF453A),
       onTap: () => unawaited(_askToDelete(context, dub)),
     ),
@@ -110,5 +112,6 @@ class DubScreen extends StatelessWidget {
     if (!(isSure ?? false)) return;
     dub.pack.delete();
     dub.interpreter?.delete();
+    dub.ears?.delete();
   }
 }

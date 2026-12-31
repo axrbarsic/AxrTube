@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Движок голоса sherpa-onnx (Apache-2.0): готовые сборки авторов, версии и суммы в engines.json.
-# Переводчик TinyTranslate (Apache-2.0) собирается из исходников: нужны Rust из rustup и Android NDK.
+# Переводчик TinyTranslate и распознавание речи TinyASR (Apache-2.0) собираются из исходников вместе:
+# нужны Rust из rustup и Android NDK.
 # Без слов готовит Android, со словом iphone — iPhone. Сам голос приложение скачивает по просьбе человека.
 # Готовое второй раз не трогает.
 set -e
@@ -19,22 +20,28 @@ fetch() {
   mv $2.part $2
 }
 
-# Собирает переводчик для Android или, со словом iphone, для iPhone и Mac (там идут проверки). Место готового — в $engine.
+# Берёт исходники движка $1: один снимок без моделей. Они весят больше гигабайта, и телефон скачивает только нужные.
+source_of() {
+  local version=$(about $1 version) source=$root/build/tools/$1
+  [[ $(git -C $source rev-parse HEAD 2>/dev/null) == $version ]] && return
+  rm -rf $source
+  git init -q $source
+  git -C $source remote add origin "$(about $1 link)"
+  git -C $source config remote.origin.promisor true
+  git -C $source config remote.origin.partialclonefilter blob:none
+  git -C $source sparse-checkout set --no-cone '/*' '!/models'
+  git -C $source fetch -q --depth 1 --filter=blob:none origin $version
+  git -C $source checkout -q FETCH_HEAD
+}
+
+# Собирает переводчик и распознавание для Android или, со словом iphone, для iPhone и Mac (там идут проверки).
+# Место готового — в $engine.
 interpreter() {
-  local version=$(about tinytranslate version) source=$root/build/tools/tinytranslate wrap=$root/native/interpreter
-  if [[ $(git -C $source rev-parse HEAD 2>/dev/null) != $version ]]; then
-    # Берём один снимок без моделей: они весят больше гигабайта, и телефон скачивает только нужные.
-    rm -rf $source
-    git init -q $source
-    git -C $source remote add origin "$(about tinytranslate link)"
-    git -C $source config remote.origin.promisor true
-    git -C $source config remote.origin.partialclonefilter blob:none
-    git -C $source sparse-checkout set --no-cone '/*' '!/models'
-    git -C $source fetch -q --depth 1 --filter=blob:none origin $version
-    git -C $source checkout -q FETCH_HEAD
-  fi
+  local version=$(about tinytranslate version) ear=$(about tinyasr version) wrap=$root/native/interpreter
+  source_of tinytranslate
+  source_of tinyasr
   local mark=$(cat $wrap/Cargo.toml $wrap/Cargo.lock $wrap/src/*.rs $wrap/include/AxrInterpreter/* $tools/voice_engine.sh | shasum -a 256 | cut -c1-12)
-  engine=$root/build/tools/AxrInterpreter-${version:0:8}-$mark-${1:-android}
+  engine=$root/build/tools/AxrInterpreter-${version:0:8}-${ear:0:8}-$mark-${1:-android}
   [[ -d $engine ]] && return
   local work=$engine.work
   rm -rf $work
@@ -44,7 +51,7 @@ interpreter() {
   cd $wrap
   if [[ $1 == iphone ]]; then
     rustup target add aarch64-apple-ios aarch64-apple-darwin >/dev/null 2>&1
-    grep -oE 'axr_interpreter_[a-z]+' include/AxrInterpreter/axr_interpreter.h | sort -u | sed 's/^/_/' > $work/names
+    grep -oE 'axr_(interpreter|ear)_[a-z]+' include/AxrInterpreter/axr_interpreter.h | sort -u | sed 's/^/_/' > $work/names
     local frame=()
     for target sdk system least in aarch64-apple-ios iphoneos ios 26.0 aarch64-apple-darwin macosx macos 14.0; do
       IPHONEOS_DEPLOYMENT_TARGET=26.0 MACOSX_DEPLOYMENT_TARGET=14.0 cargo rustc --locked --lib --release --target $target --crate-type staticlib

@@ -7,6 +7,7 @@ import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON as KEEP_SCREE
 import androidx.lifecycle.Lifecycle
 import app.axrtube.android.air.AirChannel
 import app.axrtube.android.dub.DubChannel
+import app.axrtube.android.dub.EarChannel
 import app.axrtube.android.effects.EffectChannel
 import app.axrtube.android.effects.EffectWindows
 import app.axrtube.android.effects.UnderScreen
@@ -31,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private var torrents: TorrentChannel? = null
     private var parcels: ParcelChannel? = null
     private var dub: DubChannel? = null
+    private var ears: EarChannel? = null
     private var isGuest = false
     private val fastScreen = FastScreen(this)
     private val links = LinkChannel()
@@ -135,6 +137,7 @@ class MainActivity : FlutterActivity() {
         torrents = TorrentChannel(applicationContext, messenger)
         parcels = ParcelChannel(this, messenger)
         dub = DubChannel(messenger)
+        ears = EarChannel(messenger)
         EventChannel(messenger, "axrtube/links").setStreamHandler(links)
         EventChannel(messenger, "axrtube/player/state").setStreamHandler(channel)
         EventChannel(messenger, "axrtube/scope").setStreamHandler(ScopeChannel())
@@ -165,6 +168,8 @@ class MainActivity : FlutterActivity() {
         parcels = null
         dub?.close()
         dub = null
+        ears?.close()
+        ears = null
         effects?.release()
         effects = null
         player?.disconnect()

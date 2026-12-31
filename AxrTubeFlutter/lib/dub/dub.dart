@@ -6,33 +6,15 @@ import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../settings/settings.dart';
 import '../transcript/transcripts.dart';
-import '../transcript/web_vtt.dart';
 import 'dub_link.dart';
 import 'dub_words.dart';
+import 'dub_work.dart';
+import 'ears.dart';
 import 'interpreter.dart';
-import 'live_translation.dart';
 import 'phrases.dart';
 import 'voice_pack.dart';
 
-enum DubStage {
-  /// Голос сейчас не нужен.
-  idle,
-  preparing,
-
-  /// Докачивает переводчик.
-  fetching,
-  speaking,
-
-  /// Субтитров нет или перевести их не вышло.
-  noText,
-
-  /// Ролик и так на русском.
-  native,
-
-  /// Телефон не успевает за роликом.
-  slow,
-  failed,
-}
+export 'dub_work.dart' show DubStage;
 
 /// Русский голос поверх ролика: берёт русскую стенограмму и отдаёт её голосу, пока ролик играет на телефоне.
 class Dub extends ChangeNotifier {
@@ -44,6 +26,7 @@ class Dub extends ChangeNotifier {
     this.pack, {
     required this._onNotice,
     this.interpreter,
+    this.ears,
   }) {
     _link.onNews = _heard;
     _renewed = _transcripts.renewed.listen((id) {
@@ -64,7 +47,21 @@ class Dub extends ChangeNotifier {
 
   /// Переводчик на телефоне. Без него ждём перевода от системы или YouTube.
   final Interpreter? interpreter;
-  LiveTranslation? _translation;
+
+  /// Слух: без него ролик без субтитров остаётся без голоса.
+  final Ears? ears;
+  DubWork? _work;
+  late final _tools = DubTools(
+    transcripts: _transcripts,
+    link: _link,
+    words: words,
+    place: () => _playback.state.value.position,
+    show: _show,
+    notice: _onNotice,
+    isNative: _isNative,
+    interpreter: interpreter,
+    ears: ears,
+  );
   late final StreamSubscription<String> _renewed;
   late final List<Listenable> _sources = [_playback, _playback.state, _settings, pack];
   static const _log = AppLog('Dub');
@@ -79,7 +76,7 @@ class Dub extends ChangeNotifier {
 
   /// Для какого ролика и каким голосом уже начали.
   String? _id;
-  int _speaker = 0, _attempt = 0;
+  int _speaker = 0;
   bool _isTold = false;
 
   /// Человек включил голос именно на этом ролике: догадке о русском языке не верим.
@@ -90,14 +87,19 @@ class Dub extends ChangeNotifier {
     _settings.russianVoice = isOn;
   }
 
-  /// Скачивает всё нужное заранее: голос и перевод с английского.
+  /// Скачивает всё нужное заранее: голос, перевод с английского и распознавание английской речи.
   Future<void> fetch() async {
     await pack.fetch();
-    if (pack.isReady) await interpreter?.prepare('en');
+    if (pack.isReady) await _prepare();
+  }
+
+  Future<void> _prepare() async {
+    if (!(interpreter?.isReady('en') ?? true)) await interpreter?.prepare('en');
+    if (!(ears?.isReady('en') ?? true)) await ears?.prepare('en');
   }
 
   /// Сколько всего скачивать, байты.
-  int get size => pack.missing + (interpreter?.missing('en') ?? 0);
+  int get size => pack.missing + (interpreter?.missing('en') ?? 0) + (ears?.missing('en') ?? 0);
 
   /// Ролик, которому голос нужен прямо сейчас.
   String? get _wanted {
@@ -119,8 +121,9 @@ class Dub extends ChangeNotifier {
   /// Начинает работу. Переводчик качает заранее, на безлимитной сети: посреди ролика его пришлось бы ждать.
   Future<void> look({Future<bool> Function()? isUnmetered}) async {
     _changed();
-    if (!_settings.russianVoice || !pack.isReady || (interpreter?.isReady('en') ?? true)) return;
-    if (await isUnmetered?.call() ?? false) await interpreter?.prepare('en');
+    final isWhole = (interpreter?.isReady('en') ?? true) && (ears?.isReady('en') ?? true);
+    if (!_settings.russianVoice || !pack.isReady || isWhole) return;
+    if (await isUnmetered?.call() ?? false) await _prepare();
   }
 
   void _changed() {
@@ -136,20 +139,19 @@ class Dub extends ChangeNotifier {
   void _restart() {
     _id = _wanted;
     _speaker = _settings.voice;
-    final attempt = ++_attempt;
     _hush();
     _show(_id == null ? DubStage.idle : DubStage.preparing);
-    if (_id case final id?) unawaited(_begin(id, attempt));
+    if (_id == null) return;
+    _isTold = false;
+    final work = _work = DubWork(_playback.current!, _tools, folder: pack.path, speaker: _speaker);
+    unawaited(work.run());
   }
 
   void _hush() {
     talks.value = false;
     words.clear();
-    if (_translation case final old?) {
-      old.stop();
-      _translation = null;
-      unawaited(interpreter?.rest());
-    }
+    _work?.stop();
+    _work = null;
     unawaited(_link.stop());
   }
 
@@ -170,78 +172,6 @@ class Dub extends ChangeNotifier {
     final heard = tracks.where((track) => track.isRecognized);
     return heard.isNotEmpty ? heard.any((track) => track.isRussian) : tracks.every((track) => track.isRussian);
   }
-
-  Future<void> _begin(String id, int attempt) async {
-    if (_isNative(id)) return _show(DubStage.native);
-    _isTold = false;
-    try {
-      var phrases = Phrases.of(await _transcripts.of(id));
-      if (!_isReadable(phrases) && interpreter == null) {
-        await _transcripts.settled(id);
-        phrases = Phrases.of(await _transcripts.of(id));
-      }
-      if (attempt != _attempt) return;
-      if (_isNative(id)) return _show(DubStage.native);
-      if (!_isReadable(phrases)) return await _translateAlong(id, attempt, phrases);
-      words.begin(id, phrases);
-      if (!await _link.start(id, pack.path, _speaker, phrases) && attempt == _attempt) {
-        _log.error('[dub] $id: плеер не готов');
-        _show(DubStage.failed);
-      }
-    } on Exception catch (error) {
-      if (attempt != _attempt) return;
-      _refuse('$id: $error', 'Не вышло перевести этот ролик, звучит оригинал');
-    }
-  }
-
-  void _refuse(String reason, String notice) {
-    _hush();
-    _log.notice('[dub] $reason');
-    _onNotice(notice);
-    _show(DubStage.noText);
-  }
-
-  /// Голос начинает сразу, а перевод подаётся ему по ходу ролика.
-  Future<void> _translateAlong(String id, int attempt, List<Phrase> phrases) async {
-    final interpreter = this.interpreter, told = _transcripts.languageOf(id) ?? _transcripts.spokenIn(id) ?? 'en';
-    final language = interpreter?.known(told);
-    if (interpreter == null || language == null || phrases.isEmpty) {
-      return _refuse(
-        '$id: нечем перевести, язык $told, фраз ${phrases.length}',
-        'Перевода у ролика нет, звучит оригинал',
-      );
-    }
-    if (!interpreter.isReady(language)) {
-      _show(DubStage.fetching);
-      _onNotice('Докачиваю переводчик, ${(interpreter.missing(language) / 1000000).ceil()} МБ, один раз');
-      final isHere = await interpreter.prepare(language);
-      if (attempt != _attempt) return;
-      if (!isHere) return _refuse('$id: переводчик не скачан', 'Переводчик не скачался, звучит оригинал');
-    }
-    _show(DubStage.preparing);
-    final blank = [for (final phrase in phrases) (start: phrase.start, end: phrase.end, text: '')];
-    words.begin(id, blank);
-    if (!await _link.start(id, pack.path, _speaker, blank)) throw const FormatException('плеер не готов');
-    if (attempt != _attempt) return;
-    final translation = _translation = LiveTranslation(
-      phrases,
-      translate: (texts) => interpreter.translate(language, texts),
-      place: () => _playback.state.value.position,
-      give: (fresh) {
-        unawaited(_link.add(id, fresh));
-        words.tell(fresh, _playback.state.value.position);
-      },
-    );
-    final whole = await translation.run();
-    if (whole == null) return;
-    words.show();
-    unawaited(interpreter.rest());
-    _log.notice('[dub] $id: переведён целиком, фраз ${whole.length}');
-    _transcripts.keepRussian(id, [for (final one in whole) Cue(start: one.start, end: one.end, text: one.text)]);
-  }
-
-  static bool _isReadable(List<Phrase> phrases) =>
-      phrases.isNotEmpty && Phrases.isRussian(phrases.map((phrase) => phrase.text));
 
   void _heard(DubNews news) {
     if (news.id != _id || stage == DubStage.native) return;
@@ -271,7 +201,7 @@ class Dub extends ChangeNotifier {
 
   @override
   void dispose() {
-    _translation?.stop();
+    _work?.stop();
     for (final source in _sources) {
       source.removeListener(_changed);
     }

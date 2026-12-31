@@ -60,6 +60,18 @@ class Transcripts {
   final _spoken = <String, String>{};
   String? spokenIn(String videoId) => _spoken[videoId];
 
+  /// Распознавание на телефоне узнало язык ролика без субтитров.
+  void hearLanguage(String videoId, String language) => _spoken[videoId] = language;
+
+  /// Речь ролика без субтитров, которую телефон расслышал сам. Второй раз слушать не придётся.
+  void keepHeard(String videoId, String language, List<Cue> cues) {
+    if (cues.isEmpty || _languages[videoId] == 'ru') return;
+    _languages[videoId] = language;
+    _remember(videoId, cues);
+    _write('$videoId.$language', WebVtt.text(cues));
+    _renewed.add(videoId);
+  }
+
   /// Русский текст, готовый целиком: дальше он берётся с телефона.
   void keepRussian(String videoId, List<Cue> cues) {
     _remember(videoId, cues);
@@ -86,7 +98,9 @@ class Transcripts {
     if (await given?.call(videoId) case final ready?) return ready;
     final offline = _saved(videoId)?.readCues() ?? const [];
     final List<Cue> cues =
-        _translated(videoId) ?? (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));
+        _translated(videoId) ??
+        _heard(videoId) ??
+        (offline.isNotEmpty ? offline : await Facts.timed('стенограмма', () => _load(videoId)));
     _remember(videoId, cues);
     if (!_isRussian(cues) && _translate != null) {
       _translating[videoId] ??= _translateHere(videoId, cues).whenComplete(() {
@@ -178,13 +192,30 @@ class Transcripts {
     return cues;
   }
 
+  /// Язык услышанного стоит в имени файла.
+  List<Cue>? _heard(String videoId) {
+    final folder = _folder;
+    if (folder == null || !folder.existsSync()) return null;
+    for (final file in folder.listSync().whereType<File>()) {
+      final name = file.uri.pathSegments.last.split('.');
+      if (name.length != 3 || name.first != videoId) continue;
+      _languages[videoId] = _spoken[videoId] = name[1];
+      return WebVtt.read(utf8.decode(file.readAsBytesSync(), allowMalformed: true));
+    }
+    return null;
+  }
+
   void _keep(String videoId, String text) {
     _languages[videoId] = 'ru';
+    _write(videoId, text);
+  }
+
+  void _write(String name, String text) {
     final folder = _folder;
     if (folder == null) return;
     try {
       folder.createSync(recursive: true);
-      _file(videoId)!.writeAsStringSync(text);
+      File('${folder.path}/$name.vtt').writeAsStringSync(text);
       final files = folder.listSync().whereType<File>().toList()
         ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
       for (final old in files.skip(_keptTranslations)) {

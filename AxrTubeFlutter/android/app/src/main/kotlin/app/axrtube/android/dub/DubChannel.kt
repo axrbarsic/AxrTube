@@ -23,10 +23,11 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "start" -> {
-                val texts = call.argument<List<String?>>("texts").orEmpty()
-                val times = call.argument<List<Number>>("times").orEmpty()
-                val phrases = texts.mapIndexed { index, text -> Phrase(times[index * 2].toLong(), times[index * 2 + 1].toLong(), text) }
-                result.success(Dubber.start(call.argument("id")!!, call.argument("folder")!!, call.argument("speaker")!!, phrases))
+                result.success(Dubber.start(call.argument("id")!!, call.argument("folder")!!, call.argument("speaker")!!, phrases(call)))
+            }
+            "more" -> {
+                Dubber.more(call.argument("id")!!, phrases(call))
+                result.success(null)
             }
             "stop" -> {
                 Dubber.stop()
@@ -47,6 +48,13 @@ class DubChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
             // Так считает суммы git: перед файлом стоит его размер.
             "blob" -> count(call, result) { hash(it, "SHA-1", "blob ${it.length()}\u0000") }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun phrases(call: MethodCall): List<Phrase> {
+        val times = call.argument<List<Number>>("times").orEmpty()
+        return call.argument<List<String?>>("texts").orEmpty().mapIndexed { index, text ->
+            Phrase(times[index * 2].toLong(), times[index * 2 + 1].toLong(), text)
         }
     }
 

@@ -113,5 +113,10 @@ class ScriptTest {
         assertNull(script.task(0))
         assertNull(script.due(10))
         assertEquals(4000L, script.due(4010)?.at)
+        // Дальше в ролике услышали ещё одну фразу.
+        script.more(listOf(Phrase(12_000, 16_000, null)))
+        script.tell(2, "")
+        script.tell(3, text)
+        assertEquals(3, script.task(5000)!!.index)
     }
 }

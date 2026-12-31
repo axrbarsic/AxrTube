@@ -97,11 +97,19 @@
     }
   },
   "tinytranslate": {
-    "about": "переводчик для русского голоса на Android, Apache-2.0",
+    "about": "переводчик для русского голоса, Apache-2.0",
     "version": "7a5531ca12c0712394664dd7dc9f94d888c9a6c5",
     "link": "https://github.com/dkaraush/tinytranslate",
     "latest": {
       "github": "dkaraush/tinytranslate"
+    }
+  },
+  "tinyasr": {
+    "about": "распознавание речи для русского голоса, Apache-2.0",
+    "version": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+    "link": "https://github.com/dkaraush/tinyasr",
+    "latest": {
+      "github": "dkaraush/tinyasr"
     }
   }
 }

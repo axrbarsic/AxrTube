@@ -15,7 +15,7 @@ import UIKit
             StreamBridge(registrar.messenger()), DeviceBridge(registrar, player), VoiceBridge(registrar),
             TranslationBridge(registrar), BeaconBridge(registrar), AirBridge(registrar), FilmFiles(registrar),
             IphoneBridge(registrar.messenger()), WebBridge(registrar), ParcelDesk(registrar),
-            DubBridge(registrar, player),
+            DubBridge(registrar, player), EarBridge(registrar),
         ]
     }
 }

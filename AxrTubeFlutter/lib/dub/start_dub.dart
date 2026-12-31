@@ -4,8 +4,13 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../app/services.dart';
+import '../downloads/sound_download.dart';
+import '../downloads/track_pull.dart';
+import '../player/playback_view.dart';
+import '../youtube/source_resolver.dart';
 import 'dub.dart';
 import 'dub_link.dart';
+import 'ears.dart';
 import 'interpreter.dart';
 import 'voice_pack.dart';
 
@@ -21,8 +26,56 @@ extension StartDub on Services {
       link,
       pack,
       interpreter: Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link),
+      ears: Ears(
+        Directory('${folder.path}/ears'),
+        http.Client(),
+        SystemEars(),
+        link.blob,
+        _soundTaker(Directory('${folder.path}/hearing')),
+      ),
       onNotice: (text) => toasts.show(text),
     );
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
+  }
+
+  /// Звук ролика целиком: скачанный раньше или самый лёгкий с YouTube. Нужен один раз, поэтому лежит отдельно.
+  TakeSound _soundTaker(Directory folder) {
+    void clear() {
+      if (folder.existsSync()) folder.deleteSync(recursive: true);
+    }
+
+    clear();
+    File? last;
+    final client = http.Client(), resolver = SourceResolver(tube, client);
+    final loader = SoundDownload(
+      folder,
+      device,
+      client,
+      (id) => resolver.resolve(id, audioOnly: true, lightest: true, forSaving: true),
+      Future<void>.delayed,
+      (_) async => '',
+      TrackPull.apart((_) {}, calm),
+    );
+    return (video, {required isCancelled, required onPart}) async {
+      if (library[video.id] case final saved?) return saved.file;
+      if (last case final known? when known.path.contains('/${video.id}.') && known.existsSync()) {
+        return known;
+      }
+      clear();
+      folder.createSync(recursive: true);
+      final saved = await loader.save(
+        DownloadOrder(
+          video: video,
+          isCancelled: isCancelled,
+          isFresh: () => false,
+          // Звук часового ролика весит около 20 МБ. Длиннее — только по Wi-Fi.
+          isWifiOnly: () => (video.duration ?? Duration.zero) > const Duration(hours: 1),
+          onProgress: (part, _) => onPart(part),
+          hands: () => 3,
+          mustYield: () => playback.needsNetwork,
+        ),
+      );
+      return last = saved?.file;
+    };
   }
 }

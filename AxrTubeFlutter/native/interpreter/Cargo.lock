@@ -4,9 +4,10 @@ version = 4
 
 [[package]]
 name = "axr_interpreter"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "jni",
+ "tinyasr",
  "tinytranslate",
 ]
 
@@ -151,6 +152,10 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinytranslate"

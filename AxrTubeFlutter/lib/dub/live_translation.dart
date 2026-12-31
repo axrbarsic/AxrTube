@@ -5,7 +5,13 @@ import 'phrases.dart';
 /// Переводит фразы по ходу ролика: сначала те, что скоро прозвучат, дальше — с запасом.
 /// Ждать перевода всего ролика не надо, и недосмотренное зря не переводится.
 class LiveTranslation {
-  LiveTranslation(this._phrases, {required this._translate, required this._place, required this._give});
+  LiveTranslation(
+    List<Phrase> phrases, {
+    required this._translate,
+    required this._place,
+    required this._give,
+    this._isGrowing = false,
+  }) : _phrases = [...phrases];
 
   static const _portion = 3, _ahead = Duration(minutes: 5), _late = Duration(seconds: 3);
   static const _rest = Duration(seconds: 1);
@@ -14,14 +20,25 @@ class LiveTranslation {
   final Future<List<String>?> Function(List<String> texts) _translate;
   final Duration Function() _place;
   final void Function(Map<int, String> fresh) _give;
-  late final List<String?> _ready = List.filled(_phrases.length, null);
+  late final List<String?> _ready = List.filled(_phrases.length, null, growable: true);
   bool _isStopped = false;
+
+  /// Ролик ещё слушают: фразы прибавятся.
+  bool _isGrowing;
+
+  void more(List<Phrase> phrases) {
+    _ready.addAll(List.filled(phrases.length, null));
+    _phrases.addAll(phrases);
+  }
+
+  /// Больше фраз не будет.
+  void close() => _isGrowing = false;
 
   void stop() => _isStopped = true;
 
   /// Весь ролик по-русски, если его успели перевести целиком; `null` — остановили раньше.
   Future<List<Phrase>?> run() async {
-    while (!_isStopped && _ready.contains(null)) {
+    while (!_isStopped && (_isGrowing || _ready.contains(null))) {
       final next = _next(_place());
       if (next.isEmpty) {
         await Future<void>.delayed(_rest);

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import VoiceScript
+@_exported import class VoiceInterpreter.Ear
 @_exported import class VoiceInterpreter.Interpreter
 @_exported import struct VoiceScript.Phrase
 
@@ -38,6 +39,11 @@ public final class Dubber {
     public func add(id: String, _ texts: [(place: Int, text: String)]) {
         guard let job, job.id == id else { return }
         texts.forEach { job.script.tell($0.place, $0.text) }
+    }
+
+    /// Дальше в ролике услышаны ещё фразы.
+    public func more(id: String, _ phrases: [Phrase]) {
+        if let job, job.id == id { job.script.more(phrases) }
     }
 
     public func stop() {
