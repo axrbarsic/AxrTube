@@ -186,6 +186,37 @@ void main() {
       post.stop();
     });
 
+    test('фразы кончились: знак гаснет, а если пропал телефон, об этом сказано', () async {
+      var isHere = true;
+      voice = host.voice = TvVoice(there, mouth, isPhoneHere: () => isHere);
+      final post = VoicePost(tell, place: () => Duration.zero, onLost: () {})..begin('a');
+      post.add('a', piece(2));
+      await until(() => mouth.given.isNotEmpty);
+      await settle();
+      void at(int seconds) {
+        there.state.value = PlayerState(
+          videoId: 'a',
+          isPlaying: true,
+          position: Duration(seconds: seconds),
+        );
+        voice.hear((id: 'a', supply: Duration.zero, ratio: 0, talks: false, plan: const {}, error: null));
+      }
+
+      at(20);
+      expect((voice.talks.value, voice.isLost.value), (false, false), reason: 'диктор просто молчит');
+      at(26);
+      expect((voice.talks.value, voice.isLost.value), (null, false));
+      isHere = false;
+      at(27);
+      expect(voice.isLost.value, isTrue);
+      post.add('a', piece(6));
+      await until(() => mouth.given.length == 2);
+      await settle();
+      at(29);
+      expect((voice.talks.value, voice.isLost.value), (false, false), reason: 'телефон вернулся');
+      post.stop();
+    });
+
     test('чужой пульт, чужой ролик и ерунда голосом не становятся', () async {
       await host.obey({'do': 'take', 'hand': 'phone'});
       final other = await host.obey({'do': 'voice', 'run': 'x', 'begin': true, 'hand': 'other'});

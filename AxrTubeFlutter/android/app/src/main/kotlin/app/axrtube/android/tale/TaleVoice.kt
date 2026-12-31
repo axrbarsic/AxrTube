@@ -2,16 +2,22 @@ package app.axrtube.android.tale
 
 import app.axrtube.android.dub.Voice
 import java.io.File
-import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
-/** Читает текст вслух в файл: фраза за фразой, с паузами между ними. Все вызовы из одного потока. */
-class TaleVoice(folder: String, speaker: Int, sound: File) : AutoCloseable {
+/**
+ * Читает текст вслух в файл: фраза за фразой, с паузами между ними. Все вызовы из одного потока.
+ * От прежнего файла остаётся [from] байт, дальше дописываем.
+ */
+class TaleVoice(folder: String, speaker: Int, sound: File, from: Long) : AutoCloseable {
     private val voice = Voice(folder, speaker)
-    private val file = FileOutputStream(sound)
-    private var count = 0L
+    private val file = RandomAccessFile(sound, "rw").apply {
+        setLength(from)
+        seek(from)
+    }
+    private var count = from / 2
     val rate get() = voice.rate
 
     /** [pause] — сколько молчать после фразы, миллисекунды. Пустой текст — только пауза. */
@@ -23,7 +29,7 @@ class TaleVoice(folder: String, speaker: Int, sound: File) : AutoCloseable {
         file.write(bytes.array())
         val at = count * 1000 / rate
         count += whole.size
-        return mapOf("at" to at, "length" to sound.size * 1000L / rate, "gaps" to gaps(sound, rate))
+        return mapOf("at" to at, "length" to sound.size * 1000L / rate, "gaps" to gaps(sound, rate), "end" to count * 2)
     }
 
     override fun close() {

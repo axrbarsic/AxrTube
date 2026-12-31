@@ -167,9 +167,11 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
         }
     }
 
-    /** На сколько миллисекунд вперёд всё готово. */
+    /** На сколько миллисекунд вперёд всё готово. Пустые и пропущенные фразы ждать незачем. */
     @Synchronized fun supply(position: Long): Long {
-        val gap = phrases.indices.firstOrNull { phrases[it].at >= position && ready[it] == null } ?: return ahead
+        val gap = phrases.indices.firstOrNull {
+            phrases[it].at >= position && ready[it] == null && phrases[it].text != "" && it !in skipped
+        } ?: return ahead
         return phrases[gap].at - position
     }
 

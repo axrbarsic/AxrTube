@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../app/services.dart';
@@ -9,6 +10,7 @@ import '../downloads/track_pull.dart';
 import '../player/playback_view.dart';
 import '../stress/stress.dart';
 import '../stress/stressed_dub.dart';
+import '../tale/tale_desk.dart';
 import '../tale/tale_link.dart';
 import '../tale/tale_shelf.dart';
 import '../tale/tale_studio.dart';
@@ -63,10 +65,21 @@ extension StartDub on Services {
       interpreter,
       stress,
       TaleShelf(Directory('${folder.path}/tales')),
+      TaleDesk(Directory('${folder.path}/tales/task')),
       device.freeSpace,
     );
+    final studio = tale!
+      ..mustRest = _isAsideOnIphone
+      ..mustYield = (() => _isAsideOnIphone() ? dub!.isAtWork : dub!.isHungry)
+      ..onReady = (film) => toasts.show('Видео готово', action: ('Смотреть', () => unawaited(tale?.watch(film))));
+    // Начатое видео продолжаем сами, но сначала даём открыться ленте.
+    if (studio.isUnfinished) unawaited(Future<void>.delayed(const Duration(seconds: 5), studio.wake));
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }
+
+  /// Свёрнутое приложение, которое долго занимает процессор, iPhone закрывает.
+  static bool _isAsideOnIphone() =>
+      Platform.isIOS && WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
 
   /// Звук ролика целиком: скачанный раньше или самый лёгкий с YouTube. Нужен один раз, поэтому лежит отдельно.
   TakeSound _soundTaker(Directory folder) {

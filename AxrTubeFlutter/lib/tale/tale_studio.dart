@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
@@ -8,10 +7,10 @@ import '../dub/interpreter.dart';
 import '../dub/voice_pack.dart';
 import '../journal/journal.dart';
 import '../stress/stress.dart';
-import 'music/mood.dart';
-import 'music/music_mix.dart';
+import 'tale_desk.dart';
 import 'tale_language.dart';
 import 'tale_link.dart';
+import 'tale_maker.dart';
 import 'tale_reader.dart';
 import 'tale_shelf.dart';
 import 'tale_text.dart';
@@ -20,8 +19,9 @@ enum TaleStage { idle, fetchingLanguage, translating, fetchingVoice, speaking, s
 
 /// Из текста — квадратное видео: перевод, если просили, озвучка и бегущая строка. Всё на самом телефоне.
 class TaleStudio extends ChangeNotifier {
-  TaleStudio(this._link, this._voice, this._interpreter, this._stress, this.shelf, this._freeSpace) {
-    _link.onPart = _tell;
+  TaleStudio(this._link, this._voice, this._interpreter, this._stress, this.shelf, this._desk, this._freeSpace) {
+    text = _desk.task?.text ?? '';
+    target = _desk.task?.target;
     _voice.addListener(_look);
     _interpreter.addListener(_look);
   }
@@ -30,7 +30,7 @@ class TaleStudio extends ChangeNotifier {
   static const longest = 100000;
 
   /// Секунда текста — примерно столько знаков; столько байт на секунду уходит на звук и видео.
-  static const _pace = 14, _weight = 260000, _spare = 300 * 1000 * 1000;
+  static const _pace = 14, _weight = 560000, _spare = 300 * 1000 * 1000;
 
   final TaleLink _link;
   final VoicePack _voice;
@@ -38,6 +38,15 @@ class TaleStudio extends ChangeNotifier {
   final Stress _stress;
   final Future<int> Function() _freeSpace;
   final TaleShelf shelf;
+  final TaleDesk _desk;
+
+  /// Видео готово: человек мог уйти на другой экран.
+  void Function(File film)? onReady;
+
+  /// Приложение свёрнуто, и процессор надо беречь; голос ролика важнее, и пока его готовят, ждём.
+  bool Function() mustRest = () => false, mustYield = () => false;
+  bool isYielding = false;
+  static const _nap = Duration(milliseconds: 300);
 
   TaleStage stage = TaleStage.idle;
 
@@ -49,6 +58,11 @@ class TaleStudio extends ChangeNotifier {
   double? part;
   String? problem;
   bool _isStopped = false;
+
+  /// Сколько ещё займёт этот шаг; `null` — пока непонятно.
+  Duration? left;
+  final _pass = Stopwatch();
+  double _first = 0;
 
   bool get isBusy => stage != TaleStage.idle;
 
@@ -66,17 +80,30 @@ class TaleStudio extends ChangeNotifier {
 
   /// Готовое видео; [target] — на какой язык перевести сначала, [music] — как в `Settings.taleMusic`.
   Future<File?> film(String text, {required int speaker, String? target, String music = 'none'}) => _work(() async {
-    final said = target == null ? text : await _translate(text, target);
-    final language = target ?? await _languageOf(text);
-    if (!taleLanguages.containsKey(language)) {
+    _paragraphs(text);
+    if (!taleLanguages.containsKey(target ?? await _languageOf(text))) {
       throw const TaleTrouble('На этом языке голос не читает. Выберите перевод');
     }
-    await _bringVoice();
-    // Без ударений голос тоже читает, поэтому ждём их, но не настаиваем.
-    if (language == 'ru' && !_stress.isReady) await _stress.prepare();
-    _check();
-    return _film(said, language!, speaker, music);
+    _desk.begin((text: text, speaker: speaker, target: target, music: music));
+    return _carry();
   });
+
+  /// Видео начато, но не готово: приложение закрылось, что-то помешало или остановил человек.
+  bool get isUnfinished => !isBusy && _desk.task != null;
+
+  /// Продолжает с того места, где остановилось.
+  Future<File?> resume() async => isUnfinished ? _work(_carry) : null;
+
+  /// При запуске приложения: продолжить самому. Если прошлые разы обрывались сразу, ждём человека.
+  Future<File?> wake() async => _desk.isWilling ? resume() : null;
+
+  /// Незаконченное больше не нужно.
+  void forget() {
+    if (isBusy) return;
+    _desk.clear();
+    problem = null;
+    notifyListeners();
+  }
 
   Future<T?> _work<T>(Future<T> Function() job) async {
     if (isBusy) return null;
@@ -97,7 +124,13 @@ class TaleStudio extends ChangeNotifier {
     return null;
   }
 
+  /// Останавливает, но сделанное остаётся: см. [resume].
   void stop() {
+    _desk.hold();
+    _halt();
+  }
+
+  void _halt() {
     _isStopped = true;
     if (stage == TaleStage.fetchingVoice) _voice.stop();
     if (stage == TaleStage.filming) unawaited(_link.stop());
@@ -107,7 +140,7 @@ class TaleStudio extends ChangeNotifier {
     if (_isStopped) throw const _Stopped();
   }
 
-  Future<String> _translate(String text, String target) async {
+  Future<String> _translate(String text, String target, {TaleLog? log}) async {
     _begin(TaleStage.translating);
     final paragraphs = _paragraphs(text), source = await _languageOf(text);
     if (source == null) throw const TaleTrouble('Не понял, на каком языке текст');
@@ -122,14 +155,25 @@ class TaleStudio extends ChangeNotifier {
     _check();
     _begin(TaleStage.translating);
     final all = [for (final one in paragraphs) TaleText.sentences(one)];
-    final flat = [for (final one in all) ...one], done = <String>[];
+    final flat = [for (final one in all) ...one], done = <String>[], watch = Stopwatch()..start();
+    for (final (index, row) in (log?.rows ?? const <Map<String, Object?>>[]).indexed) {
+      if (index >= flat.length || row['from'] != flat[index]) break;
+      done.add(row['to']! as String);
+    }
+    log?.cut(done.length);
     try {
       while (done.length < flat.length) {
         _check();
+        watch.reset();
         final some = await _interpreter.translate(source, flat.skip(done.length).take(6).toList(), target: target);
         if (some == null || some.isEmpty) throw const TaleTrouble('Перевод не вышел');
-        done.addAll(some);
+        for (final one in some) {
+          log?.add({'from': flat[done.length], 'to': one});
+          done.add(one);
+        }
+        if (log != null) _desk.progress();
         _tell(done.length / flat.length);
+        await _rest(watch.elapsed);
       }
     } finally {
       unawaited(_interpreter.rest());
@@ -147,6 +191,12 @@ class TaleStudio extends ChangeNotifier {
     return paragraphs;
   }
 
+  void _yield({required bool isYielding}) {
+    if (this.isYielding == isYielding) return;
+    this.isYielding = isYielding;
+    notifyListeners();
+  }
+
   Future<void> _bringVoice() async {
     if (_voice.isReady) return;
     _begin(TaleStage.fetchingVoice);
@@ -162,57 +212,43 @@ class TaleStudio extends ChangeNotifier {
     if (!_voice.isReady) throw TaleTrouble(_voice.problem ?? 'Голос не скачался');
   }
 
-  Future<File> _film(String text, String language, int speaker, String music) async {
-    final lines = TaleText.lines(_paragraphs(text));
-    if (await _freeSpace() < text.length ~/ _pace * _weight + _spare) {
+  /// Всё сделанное лежит на столе, поэтому начинать и продолжать можно одинаково.
+  Future<File> _carry() async {
+    final task = _desk.task!;
+    _desk.start();
+    final said = task.target == null ? task.text : await _translate(task.text, task.target!, log: _desk.words);
+    final language = task.target ?? await _languageOf(task.text);
+    await _bringVoice();
+    // Без ударений голос тоже читает, поэтому ждём их, но не настаиваем.
+    if (language == 'ru' && !_stress.isReady) await _stress.prepare();
+    _check();
+    if (await _freeSpace() + _desk.weight < said.length ~/ _pace * _weight + _spare) {
       throw const TaleTrouble('На телефоне мало места для такого видео');
     }
-    _begin(TaleStage.speaking);
+    final lines = TaleText.lines(_paragraphs(said));
     shelf.prepare();
-    try {
-      final rate = await _link.open(_voice.path, speaker, shelf.sound.path);
-      if (rate == null) throw const TaleTrouble('Голос не запустился');
-      final TaleScript script;
-      final starts = <int>[];
-      try {
-        script = await TaleReader(_link, language == 'ru' ? _stress : null).read(
-          lines,
-          language,
-          tail: music == 'none' ? 750 : 3200,
-          onLine: (at, part) {
-            _check();
-            starts.add(at);
-            _tell(part);
-          },
-        );
-      } finally {
-        await _link.close();
-      }
-      if (music != 'none') {
-        _begin(TaleStage.scoring);
-        final told = [
-          for (final (index, line) in lines.indexed)
-            (at: starts[index], text: line.text, endsParagraph: line.endsParagraph),
-        ];
-        final mood = Mood.values.asNameMap()[music];
-        await _lay(shelf.sound, rate, mood == null ? MoodPlan.of(told) : [(at: 0, mood: mood)], text.length);
-        _check();
-      }
-      _begin(TaleStage.filming);
-      final isWhole = await _link.film(script, sound: shelf.sound.path, rate: rate, out: shelf.draft.path);
-      if (!isWhole) throw const _Stopped();
-      return shelf.accept(lines.first.text);
-    } finally {
-      shelf.sweep();
-    }
+    final maker = TaleMaker(_link, _desk, begin: _begin, tell: _tell, check: _check, rest: _rest);
+    final isWhole = await maker.make(lines, language!, _voice.path, language == 'ru' ? _stress : null, shelf.draft);
+    if (!isWhole) throw const _Stopped();
+    final film = shelf.accept(lines.first.text);
+    _desk.clear();
+    onReady?.call(film);
+    return film;
   }
 
-  static Future<void> _lay(File sound, int rate, List<MoodTurn> turns, int seed) =>
-      Isolate.run(() => MusicMix.lay(sound, rate, turns, seed: seed));
+  /// Свёрнутое приложение iPhone закрывает за долгую работу процессора: работаем пятую часть времени.
+  Future<void> _rest(Duration spent) async {
+    for (var left = spent * 4; !_isStopped && (mustYield() || left > Duration.zero && mustRest()); left -= _nap) {
+      _yield(isYielding: mustYield());
+      await Future<void>.delayed(_nap);
+    }
+    _yield(isYielding: false);
+  }
 
   void _begin(TaleStage next) {
     stage = next;
     part = null;
+    left = null;
     _percent = -1;
     notifyListeners();
   }
@@ -222,6 +258,14 @@ class TaleStudio extends ChangeNotifier {
   void _tell(double value) {
     final percent = (value * 100).floor();
     if (!isBusy || percent == _percent) return;
+    if (_percent < 0) {
+      _first = value;
+      _pass
+        ..reset()
+        ..start();
+    } else if (_pass.elapsed > const Duration(seconds: 8) && value > _first) {
+      left = _pass.elapsed * ((1 - value) / (value - _first));
+    }
     _percent = percent;
     part = value;
     notifyListeners();
@@ -258,7 +302,7 @@ class TaleStudio extends ChangeNotifier {
 
   @override
   void dispose() {
-    stop();
+    _halt();
     _voice.removeListener(_look);
     _interpreter.removeListener(_look);
     super.dispose();

@@ -6,8 +6,6 @@ class TaleShelf {
 
   final Directory _folder;
 
-  /// Черновик звука: после сборки не нужен.
-  File get sound => File('${_folder.path}/sound.pcm');
   File get draft => File('${_folder.path}/draft.mp4');
 
   List<File> get all {
@@ -27,8 +25,9 @@ class TaleShelf {
     sweep();
   }
 
+  /// Черновики прошлых раз.
   void sweep() {
-    for (final file in [sound, draft]) {
+    for (final file in [File('${_folder.path}/sound.pcm'), draft]) {
       if (file.existsSync()) file.deleteSync();
     }
   }

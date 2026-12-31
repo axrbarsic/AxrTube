@@ -9,6 +9,8 @@ public final class TaleVoice: @unchecked Sendable {
     public struct Said: Sendable {
         public let at, length: Int
         public let gaps: [Int]
+        /// Сколько байт теперь в файле.
+        public let end: Int
     }
 
     /// Всё, что ниже, трогает только эта очередь.
@@ -19,15 +21,21 @@ public final class TaleVoice: @unchecked Sendable {
 
     public init() {}
 
-    /// Частота звука; `nil` — голос не открылся.
-    public func open(folder: String, speaker: Int, sound: URL) async -> Int? {
+    /// Частота звука; `nil` — голос не открылся. От прежнего файла остаётся `from` байт, дальше дописываем.
+    public func open(folder: String, speaker: Int, sound: URL, from: Int) async -> Int? {
         await withCheckedContinuation { answer in
             work.async {
                 self.finish()
-                FileManager.default.createFile(atPath: sound.path, contents: nil)
+                if from == 0 { FileManager.default.createFile(atPath: sound.path, contents: nil) }
                 self.voice = Voice(folder: folder, speaker: speaker)
                 self.file = try? FileHandle(forWritingTo: sound)
-                self.count = 0
+                self.count = from / 2
+                do {
+                    try self.file?.truncate(atOffset: UInt64(from))
+                    try self.file?.seekToEnd()
+                } catch {
+                    self.file = nil
+                }
                 guard let voice = self.voice, self.file != nil else { return answer.resume(returning: nil) }
                 answer.resume(returning: voice.rate)
             }
@@ -47,7 +55,9 @@ public final class TaleVoice: @unchecked Sendable {
                     return answer.resume(returning: nil)
                 }
                 self.count += sound.count + silence.count
-                answer.resume(returning: Said(at: at, length: sound.count * 1000 / voice.rate, gaps: Script.gaps(sound, rate: voice.rate)))
+                answer.resume(returning: Said(
+                    at: at, length: sound.count * 1000 / voice.rate, gaps: Script.gaps(sound, rate: voice.rate), end: self.count * 2
+                ))
             }
         }
     }

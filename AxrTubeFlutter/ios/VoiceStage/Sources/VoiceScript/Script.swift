@@ -190,10 +190,12 @@ public final class Script: @unchecked Sendable {
         }
     }
 
-    /// На сколько секунд вперёд всё готово.
+    /// На сколько секунд вперёд всё готово. Пустые и пропущенные фразы ждать незачем.
     public func supply(at position: Double) -> Double {
         lock.withLock {
-            let gap = phrases.indices.first { phrases[$0].at >= position && ready[$0] == nil }
+            let gap = phrases.indices.first {
+                phrases[$0].at >= position && ready[$0] == nil && phrases[$0].text != "" && !skipped.contains($0)
+            }
             return gap.map { phrases[$0].at - position } ?? ahead
         }
     }

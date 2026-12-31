@@ -45,7 +45,7 @@ extension TvLink on Services {
       playback.mayGoOn = tvHost.mayGoOn;
       tvHost.last = recent.last.toMap;
       transcripts.given = tvHost.words.of;
-      final mouth = SystemDub(), voice = tvHost.voice = TvVoice(playback, mouth);
+      final mouth = SystemDub(), voice = tvHost.voice = TvVoice(playback, mouth, isPhoneHere: () => tvHost.isPhoneHere);
       mouth.onNews = voice.hear;
       tvHost.words.onNews = transcripts.renew;
     }

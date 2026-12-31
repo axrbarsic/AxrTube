@@ -25,6 +25,12 @@ import Testing
         #expect(script.due(at: 4.01)?.at == 4)
     }
 
+    @Test func `пустые фразы запас не обрывают`() {
+        let script = Script([Phrase(at: 0, end: 4, text: ""), Phrase(at: 4, end: 8, text: "Слова."), Phrase(at: 8, end: 12, text: nil)])
+        _ = fill(script, 0)
+        #expect(script.supply(at: 0) == 8)
+    }
+
     @Test func `длинные фразы ускоряются и не ложатся друг на друга`() throws {
         let script = script(step: 1), task = try #require(script.task(at: 0))
         #expect(task.speed > 1.3 && task.speed <= Script.fastest && task.steps == Script.few)

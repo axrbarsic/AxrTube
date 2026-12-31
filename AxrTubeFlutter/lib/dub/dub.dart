@@ -97,6 +97,19 @@ class Dub extends ChangeNotifier {
   /// Что и когда говорит голос: стенограмма идёт за ним.
   final words = DubWords();
 
+  /// На сколько вперёд готов голос.
+  Duration _supply = Duration.zero;
+
+  /// Голос ролика готовится прямо сейчас: другой тяжёлой работе лучше подождать.
+  bool get isHungry => switch (stage) {
+    DubStage.fetching || DubStage.hearing || DubStage.preparing => _playback.state.value.isPlaying,
+    DubStage.speaking || DubStage.slow => _supply < const Duration(seconds: 40),
+    _ => false,
+  };
+
+  /// Голос ролика ещё может понадобиться.
+  bool get isAtWork => isHungry || stage == DubStage.speaking || stage == DubStage.slow;
+
   /// Для какого ролика и каким голосом уже начали.
   String? _id;
   int _speaker = 0;
@@ -189,6 +202,7 @@ class Dub extends ChangeNotifier {
     _show(_id == null ? DubStage.idle : DubStage.preparing);
     if (_id == null) return;
     _isTold = false;
+    _supply = Duration.zero;
     if (_isAway) _post?.begin(_id!);
     final work = _work = DubWork(_playback.current!, _tools, folder: pack.path, speaker: _speaker, isAway: _isAway);
     unawaited(work.run());
@@ -230,6 +244,7 @@ class Dub extends ChangeNotifier {
       return _show(DubStage.failed);
     }
     talks.value = news.talks;
+    _supply = news.supply;
     words.plan(news.plan, _playback.state.value.position);
     if (news.ratio == 0) return;
     if (!_isTold) {

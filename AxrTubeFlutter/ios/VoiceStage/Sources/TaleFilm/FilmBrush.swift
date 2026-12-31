@@ -47,21 +47,25 @@ final class FilmBrush {
         )
     }
 
-    /// Кадры идут по порядку: движение считается от прошлого.
-    func draw(_ canvas: CGContext, time: Double, loudness: Double, part: Double) {
-        let whole = Double(FilmLook.side), step = 1 / Double(FilmLook.fps), square = CGRect(x: 0, y: 0, width: whole, height: whole)
+    /// Сдвигает ленту, курсор и свет на один кадр. Кадры идут по порядку: движение считается от прошлого.
+    func move(time: Double, loudness: Double) {
+        let step = 1 / Double(FilmLook.fps), place = layout.places[max(layout.word(at: time), 0)]
         light += (min(1, loudness * 5) - light) * 0.18
+        let goal = place.rect.midY - FilmLook.eye, start = scroll ?? goal
+        scroll = start + (goal - start) * (1 - exp(-step * 5))
+        follow(place, step)
+    }
+
+    func draw(_ canvas: CGContext, time: Double, loudness: Double, part: Double) {
+        move(time: time, loudness: loudness)
+        let whole = Double(FilmLook.side), square = CGRect(x: 0, y: 0, width: whole, height: whole)
         canvas.setFillColor(Self.night)
         canvas.fill(square)
         canvas.setAlpha(0.35 + 0.5 * light)
         canvas.draw(glow, in: square)
         canvas.setAlpha(1)
 
-        let now = layout.word(at: time), place = layout.places[max(now, 0)]
-        let goal = place.rect.midY - FilmLook.eye, start = scroll ?? goal
-        let top = start + (goal - start) * (1 - exp(-step * 5))
-        scroll = top
-        follow(place, step)
+        let now = layout.word(at: time), top = scroll ?? 0
         if now >= 0, let cursor {
             let box = cursor.rect.offsetBy(dx: 0, dy: -top).insetBy(dx: -FilmLook.halo, dy: 6)
             canvas.setFillColor(Self.green)

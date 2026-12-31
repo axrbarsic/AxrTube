@@ -11,15 +11,16 @@ abstract final class MusicMix {
   static const _under = 0.30, _open = 0.75;
   static const _cross = 3.0, _start = 1.0, _farewell = 2.5;
 
-  /// [sound] — моно, 16 бит, без заголовка; файл заменяется готовым.
-  static void lay(File sound, int rate, List<MoodTurn> turns, {int seed = 0}) {
+  /// [sound] — моно, 16 бит, без заголовка; [out] появляется только целиком.
+  static void lay(File sound, File out, int rate, List<MoodTurn> turns, {int seed = 0}) {
     final loops = {for (final turn in turns) turn.mood: MusicLoop.make(turn.mood, seed: seed)};
-    final from = sound.openSync(), draft = File('${sound.path}.mix'), to = draft.openSync(mode: FileMode.write);
+    final from = sound.openSync(), draft = File('${out.path}.new'), to = draft.openSync(mode: FileMode.write);
     final whole = sound.lengthSync() ~/ 2, shares = {for (final mood in loops.keys) mood: 0.0};
     final calm = 1 / (_cross * rate), ratio = MusicLoop.rate / rate;
     final rise = 1 - exp(-1 / (0.05 * rate)), fall = 1 - exp(-1 / (0.6 * rate));
     shares[turns.first.mood] = 1;
     var place = 0, turn = 0, loud = 0.0;
+    final watch = Stopwatch()..start();
     try {
       while (place < whole) {
         final bytes = from.readSync(1 << 17), voice = Int16List.sublistView(bytes, 0, bytes.length ~/ 2 * 2);
@@ -45,11 +46,14 @@ abstract final class MusicMix {
           voice[at] = (sum.clamp(-1, 1) * 32767).round();
         }
         to.writeFromSync(bytes, 0, voice.lengthInBytes);
+        // Без передышек свёрнутое приложение iPhone закрыл бы за долгую работу процессора.
+        sleep(watch.elapsed);
+        watch.reset();
       }
     } finally {
       from.closeSync();
       to.closeSync();
     }
-    draft.renameSync(sound.path);
+    draft.renameSync(out.path);
   }
 }

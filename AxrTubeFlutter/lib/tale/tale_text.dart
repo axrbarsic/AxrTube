@@ -38,7 +38,8 @@ abstract final class TaleText {
           .replaceAll(_noise, ' ')
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
-      if (line.isEmpty) {
+      // «Источник:» без самой ссылки вслух не нужен.
+      if (line.isEmpty || line.endsWith(':') && raw.contains('://')) {
         // Между репликами субтитров всегда пусто: это ещё не новый абзац.
         if (!isTranscript) finish();
         continue;

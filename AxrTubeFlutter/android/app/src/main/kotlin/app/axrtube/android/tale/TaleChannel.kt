@@ -15,6 +15,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /** «Текст в видео»: язык текста, озвучка в файл и сборка квадратного видео. */
@@ -22,8 +23,6 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
     private val channel = MethodChannel(messenger, "axrtube/tale").also { it.setMethodCallHandler(this) }
     private val main = Handler(Looper.getMainLooper())
 
-    /** Голос и видео по очереди: и то и другое занимает телефон целиком. */
-    private val work = Executors.newSingleThreadExecutor()
     private var voice: TaleVoice? = null
 
     @Volatile private var isGoing = false
@@ -39,7 +38,7 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
                 result.success(null)
             }
             else -> {
-                if (call.method == "film") isGoing = true
+                if (call.method == "film" || call.method == "join") isGoing = true
                 work.execute {
                     val answer = runCatching { obey(call) }
                     main.post {
@@ -59,11 +58,12 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
             "language" -> return language(call.arguments as String)
             "open" -> {
                 finish()
-                return TaleVoice(asked("folder"), asked("speaker"), File(asked<String>("sound"))).also { voice = it }.rate
+                return TaleVoice(asked("folder"), asked("speaker"), File(asked<String>("sound")), asked<Number>("from").toLong()).also { voice = it }.rate
             }
             "say" -> return voice?.say(asked("text"), asked("language"), asked<Double>("speed").toFloat(), asked("steps"), asked("pause"))
             "close" -> finish()
             "film" -> return film(call)
+            "join" -> return join(call)
             "keep" -> keep(File(call.arguments as String))
             else -> return Unknown
         }
@@ -92,7 +92,18 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
             FilmWord(text, times[index], index in joined, index in starts)
         }
         val film = TaleFilm(File(call.argument<String>("sound")!!), call.argument<Int>("rate")!!, words, File(call.argument<String>("out")!!))
-        return film.make({ isGoing }) { part -> main.post { channel.invokeMethod("part", part) } }
+        return film.make(call.argument<Int>("from")!!, call.argument<Int>("to")!!, { isGoing }, ::tell)
+    }
+
+    private fun join(call: MethodCall): Boolean {
+        val parts = call.argument<List<String>>("parts")!!.map(::File)
+        val sound = File(call.argument<String>("sound")!!)
+        return TaleJoin(parts, call.argument<Int>("piece")!!, sound, call.argument<Int>("rate")!!, File(call.argument<String>("out")!!))
+            .make({ isGoing }, ::tell)
+    }
+
+    private fun tell(part: Double) {
+        main.post { channel.invokeMethod("part", part) }
     }
 
     private fun link(file: File) = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
@@ -125,10 +136,14 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
         isGoing = false
         channel.setMethodCallHandler(null)
         work.execute(::finish)
-        work.shutdown()
     }
 
     private companion object {
+        /**
+         * Голос и видео по очереди: и то и другое занимает телефон целиком. Очередь одна на приложение:
+         * открытое заново окно ждёт, пока прошлое отпустит файлы.
+         */
+        val work: ExecutorService = Executors.newSingleThreadExecutor()
         const val TYPE = "video/mp4"
     }
 }

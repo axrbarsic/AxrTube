@@ -40,6 +40,7 @@ void main() {
   testWidgets('телевизор: знак стоит в правом углу, пока ролик говорит по-русски', (tester) async {
     await tester.binding.setSurfaceSize(const Size(960, 540));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final isLost = ValueNotifier(false);
     final talks = ValueNotifier<bool?>(null);
     addTearDown(talks.dispose);
     await tester.pumpWidget(
@@ -51,7 +52,7 @@ void main() {
             fit: StackFit.expand,
             children: [
               const Center(child: Text('Ролик', style: TextStyle(fontSize: 90))),
-              TvBadge(talks),
+              TvBadge(talks, isLost),
             ],
           ),
         ),

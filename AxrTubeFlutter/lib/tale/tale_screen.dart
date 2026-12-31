@@ -91,21 +91,21 @@ class _TaleScreenState extends State<TaleScreen> {
   Future<void> _film() async {
     FocusScope.of(context).unfocus();
     final settings = _services.settings;
-    final film = await _studio.film(
-      _text.text,
-      speaker: settings.voice,
-      target: _studio.target,
-      music: settings.taleMusic,
-    );
-    if (film != null) _services.toasts.show('Видео готово', action: ('Смотреть', () => _studio.watch(film)));
+    await _studio.film(_text.text, speaker: settings.voice, target: _studio.target, music: settings.taleMusic);
   }
+
+  static String _left(Duration? left) => switch (left?.inSeconds) {
+    null => '',
+    < 60 => 'Этот шаг ещё меньше минуты. ',
+    final seconds => 'Этот шаг ещё около ${(seconds / 60).ceil()} мин. ',
+  };
 
   static String _stage(TaleStage stage) => switch (stage) {
     TaleStage.idle => '',
     TaleStage.fetchingLanguage => 'Скачиваю язык, один раз',
     TaleStage.translating => 'Перевожу',
     TaleStage.fetchingVoice => 'Скачиваю голос, один раз',
-    TaleStage.speaking => 'Читаю вслух',
+    TaleStage.speaking => 'Озвучиваю',
     TaleStage.scoring => 'Подбираю музыку',
     TaleStage.filming => 'Собираю видео',
   };
@@ -209,17 +209,30 @@ class _TaleScreenState extends State<TaleScreen> {
     if (_studio.isBusy) {
       final part = _studio.part;
       return SettingsSection(
-        note: 'Не закрывайте AxrTube, пока видео не готово.',
+        note:
+            'Приложение можно свернуть. Если оно закроется, работа продолжится с того же места, когда вы его откроете.',
         children: [
           SettingsRow(
             title: '${_stage(_studio.stage)}${part == null ? '…' : ': ${(part * 100).floor()}%'}',
-            note: 'Нажмите, чтобы остановить',
+            note:
+                '${_studio.isYielding ? 'Сначала перевод ролика, потом продолжу. ' : _left(_studio.left)}'
+                'Нажмите, чтобы остановить',
             onTap: _studio.stop,
             trailing: SizedBox.square(
               dimension: 24,
               child: CircularProgressIndicator(value: part, color: Look.cached, strokeWidth: 3),
             ),
           ),
+        ],
+      );
+    }
+    if (_studio.isUnfinished) {
+      return SettingsSection(
+        title: 'Видео не закончено',
+        note: _studio.problem ?? 'Сделанное сохранено, работа продолжится с того же места.',
+        children: [
+          ActionRow(title: 'Продолжить', icon: Icons.play_arrow, onTap: () => unawaited(_studio.resume())),
+          ActionRow(title: 'Не продолжать, удалить', icon: Icons.close, isDangerous: true, onTap: _studio.forget),
         ],
       );
     }

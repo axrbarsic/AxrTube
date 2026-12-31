@@ -13,13 +13,17 @@ import '../player/playback.dart';
 /// Русский голос на телевизоре. Переводит и озвучивает телефон, а здесь фразы собираются из частей
 /// и звучат по часам самого ролика.
 class TvVoice {
-  TvVoice(this._playback, this._mouth) {
+  TvVoice(this._playback, this._mouth, {this._isPhoneHere = _always}) {
     _playback.addListener(_look);
   }
 
   /// Фраза в сжатом виде столько не весит: чужое не принимаем.
   static const _longest = 256 << 10, _most = 20000;
   static const _log = AppLog('Dub');
+
+  /// Столько после последней фразы знак ещё горит: диктор мог просто помолчать.
+  static const _quiet = Duration(seconds: 10);
+  static bool _always() => true;
 
   final Playback _playback;
   final VoiceMouth _mouth;
@@ -30,6 +34,12 @@ class TvVoice {
   /// Для знака в углу экрана: `null` — перевода нет, `true` — голос прямо сейчас говорит.
   final talks = ValueNotifier<bool?>(null);
 
+  /// Телефон замолчал посреди ролика: его приложение закрылось, и переводить больше некому.
+  final isLost = ValueNotifier(false);
+  final bool Function() _isPhoneHere;
+
+  /// Где кончается последняя присланная фраза.
+  Duration _end = Duration.zero;
   String? _id, _run;
   int _index = -1;
   bool _isMeasured = false;
@@ -38,7 +48,12 @@ class TvVoice {
   void hear(DubNews news) {
     if (news.id != _id) return;
     if (news.error case final error?) return _log.error('${news.id}: голос телевизора: $error');
-    talks.value = news.talks;
+    final isDry = !news.talks && _playback.state.value.position > _end + _quiet;
+    talks.value = isDry ? null : news.talks;
+    if (isDry && !isLost.value && !_isPhoneHere()) {
+      isLost.value = true;
+      _log.notice('[dub] ${news.id}: голос кончился, телефон молчит');
+    }
     words.plan(news.plan, _playback.state.value.position);
     if (_isMeasured || news.ratio == 0) return;
     _isMeasured = true;
@@ -87,6 +102,8 @@ class TvVoice {
         _forget();
         return false;
       }
+      if (piece.end > _end) _end = piece.end;
+      isLost.value = false;
       words.put(piece.index, (start: piece.start, end: piece.end, text: text), _playback.state.value.position);
       return true;
     }
@@ -120,6 +137,8 @@ class TvVoice {
 
   void _forget() {
     _id = _run = null;
+    _end = Duration.zero;
+    isLost.value = false;
     _index = -1;
     _parts.clear();
     talks.value = null;

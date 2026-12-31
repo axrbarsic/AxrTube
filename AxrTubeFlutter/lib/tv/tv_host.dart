@@ -39,6 +39,9 @@ class TvHost {
   final words = TvWords();
   final _silence = Stopwatch()..start();
 
+  /// Телефон с пультом недавно спрашивал, что на экране.
+  bool get isPhoneHere => _silence.elapsed < const Duration(seconds: 30);
+
   /// Ролики остановились, потому что ими давно никто не управлял.
   bool hasStopped = false;
 

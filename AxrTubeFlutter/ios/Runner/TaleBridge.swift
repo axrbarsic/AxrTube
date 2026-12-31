@@ -43,19 +43,21 @@ final class TaleBridge {
         case "language":
             return NLLanguageRecognizer.dominantLanguage(for: path)?.rawValue
         case "open":
-            return await voice.open(folder: asked.text("folder") ?? "", speaker: Int(asked.number("speaker") ?? 0), sound: URL(filePath: asked.text("sound") ?? ""))
+            return await voice.open(folder: asked.text("folder") ?? "", speaker: Int(asked.number("speaker") ?? 0), sound: URL(filePath: asked.text("sound") ?? ""), from: Int(asked.number("from") ?? 0))
         case "say":
             let said = await voice.say(
                 asked.text("text") ?? "", language: asked.text("language") ?? "ru", speed: asked.number("speed") ?? 1,
                 steps: Int(asked.number("steps") ?? 8), pause: Int(asked.number("pause") ?? 0)
             )
-            return said.map { ["at": $0.at, "length": $0.length, "gaps": $0.gaps] }
+            return said.map { ["at": $0.at, "length": $0.length, "gaps": $0.gaps, "end": $0.end] }
         case "close":
             await voice.close()
         case "stop":
             going.turnOff()
         case "film":
             return try await film(call.arguments as? [String: Any] ?? [:])
+        case "join":
+            return try await join(call.arguments as? [String: Any] ?? [:])
         case "watch":
             watch(URL(filePath: path))
         case "keep":
@@ -74,18 +76,38 @@ final class TaleBridge {
             FilmWord(text: word.0, at: Double(word.1) / 1000, isJoined: joined.contains(index), startsParagraph: starts.contains(index))
         }
         let sound = URL(filePath: about["sound"] as? String ?? ""), out = URL(filePath: about["out"] as? String ?? "")
+        let rate = about["rate"] as? Int ?? 44100, from = about["from"] as? Int ?? 0, to = about["to"] as? Int ?? 0
+        return try await insist { isOn, onPart in
+            // Рисовать для свёрнутого приложения бесполезно: видеочип не примет.
+            while await UIApplication.shared.applicationState == .background, isOn() { try await Task.sleep(for: .milliseconds(300)) }
+            return try await TaleFilm.draw(sound: sound, rate: rate, words: words, from: from, to: to, out: out, isOn: isOn, onPart: onPart)
+        }
+    }
+
+    private func join(_ about: [String: Any]) async throws -> Bool {
+        let parts = (about["parts"] as? [String] ?? []).map { URL(filePath: $0) }, piece = about["piece"] as? Int ?? 0
+        let sound = URL(filePath: about["sound"] as? String ?? ""), out = URL(filePath: about["out"] as? String ?? "")
+        let rate = about["rate"] as? Int ?? 44100
+        return try await insist { isOn, onPart in
+            try await TaleFilm.join(parts, piece: piece, sound: sound, rate: rate, to: out, isOn: isOn, onPart: onPart)
+        }
+    }
+
+    private typealias Job = @Sendable (_ isOn: @escaping @Sendable () -> Bool, _ onPart: @escaping @Sendable (Double) -> Void) async throws -> Bool
+
+    /// Свёрнутому приложению iPhone видеочип не даёт. Вернулись — делаем этот кусок заново, прошлые целы.
+    private func insist(_ job: Job) async throws -> Bool {
         let isGoing = Switch()
         going = isGoing
         while true {
             let left = farewells
             do {
-                return try await TaleFilm.make(sound: sound, rate: about["rate"] as? Int ?? 44100, words: words, to: out, isOn: { isGoing.isOn }) { part in
+                return try await job({ isGoing.isOn }) { part in
                     DispatchQueue.main.async { [weak self] in self?.channel.invokeMethod("part", arguments: part) }
                 }
             } catch {
-                // Свёрнутому приложению iPhone видеочип не даёт. Вернулись — собираем заново, озвучка уже готова.
-                guard farewells != left, isGoing.isOn else { throw error }
-                while UIApplication.shared.applicationState != .active { try await Task.sleep(for: .milliseconds(300)) }
+                guard farewells != left || UIApplication.shared.applicationState != .active, isGoing.isOn else { throw error }
+                while UIApplication.shared.applicationState != .active, isGoing.isOn { try await Task.sleep(for: .milliseconds(300)) }
             }
         }
     }

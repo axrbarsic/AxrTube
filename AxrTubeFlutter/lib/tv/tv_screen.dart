@@ -183,7 +183,7 @@ class _TvScreenState extends State<TvScreen> {
                   PulseNote(pulse)
                 else
                   LoadingNote(text: _playback.isRepairing ? 'Ждём сеть…' : null),
-              if (widget.services.tvHost.voice case final voice?) TvBadge(voice.talks),
+              if (widget.services.tvHost.voice case final voice?) TvBadge(voice.talks, voice.isLost),
               if (_playback.problem != null) ProblemNote(playback: _playback),
               if (widget.services.tvHost.hasStopped && state.isEnded)
                 const Center(

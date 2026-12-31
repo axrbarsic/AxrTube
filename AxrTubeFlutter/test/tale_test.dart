@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -12,6 +13,7 @@ import 'package:axrtube/stress/stressed_dub.dart';
 import 'package:axrtube/tale/music/mood.dart';
 import 'package:axrtube/tale/music/music_loop.dart';
 import 'package:axrtube/tale/music/music_mix.dart';
+import 'package:axrtube/tale/tale_desk.dart';
 import 'package:axrtube/tale/tale_language.dart';
 import 'package:axrtube/tale/tale_link.dart';
 import 'package:axrtube/tale/tale_screen.dart';
@@ -37,13 +39,20 @@ class PaperTale implements TaleLink {
   int _at = 0;
   bool isOpen = false;
   void Function(String text)? onSay;
+  void Function(int from)? onFilm;
+  final pieces = <int>[];
+  List<int> joined = const [];
+  int length = 0;
 
   @override
   Future<String?> language(String text) async => null;
   @override
-  Future<int?> open(String folder, int speaker, String sound) async {
-    this.sound = File(sound)..writeAsBytesSync(const []);
-    _at = 0;
+  Future<int?> open(String folder, int speaker, String sound, {required int from}) async {
+    this.sound = File(sound)..createSync();
+    this.sound.openSync(mode: FileMode.append)
+      ..truncateSync(from)
+      ..closeSync();
+    _at = from ~/ 32;
     isOpen = true;
     return 16000;
   }
@@ -55,14 +64,37 @@ class PaperTale implements TaleLink {
     final length = text.length * 50, at = _at;
     _at += length + pause;
     sound.writeAsBytesSync(Uint8List((length + pause) * 32), mode: FileMode.append);
-    return (at: at, length: length, gaps: const <(int, int)>[]);
+    return (at: at, length: length, gaps: const <(int, int)>[], end: _at * 32);
   }
 
   @override
   Future<void> close() async => isOpen = false;
   @override
-  Future<bool> film(TaleScript script, {required String sound, required int rate, required String out}) async {
+  Future<bool> film(
+    TaleScript script, {
+    required String sound,
+    required int rate,
+    required int from,
+    required int to,
+    required String out,
+  }) async {
+    onFilm?.call(from);
     films.add(script);
+    pieces.add(from);
+    File(out).writeAsBytesSync([from ~/ 1000]);
+    return true;
+  }
+
+  @override
+  Future<bool> join(
+    List<String> parts, {
+    required int piece,
+    required String sound,
+    required int rate,
+    required String out,
+  }) async {
+    joined = [for (final part in parts) ...File(part).readAsBytesSync()];
+    length = File(sound).lengthSync();
     File(out).writeAsBytesSync([1, 2, 3]);
     return true;
   }
@@ -85,6 +117,7 @@ void main() {
   late PaperTale tale;
   late PaperVoice voice;
   late TaleStudio studio;
+  late TaleStudio Function() open;
   final offline = MockClient((_) async => http.Response('', 404));
 
   setUp(() {
@@ -96,14 +129,16 @@ void main() {
     for (final name in ['core', 'en', 'en_in', 'ru', 'ru_out', 'ja', 'ja_out']) {
       File('${folder.path}/words/$name.ttpack').createSync(recursive: true);
     }
-    studio = TaleStudio(
+    open = () => TaleStudio(
       tale,
       VoicePack(Directory('${folder.path}/voice'), offline, voice.hash, files: const []),
       interpreter,
       stress,
       TaleShelf(Directory('${folder.path}/tales')),
+      TaleDesk(Directory('${folder.path}/tales/task')),
       () async => 10000000000,
     );
+    studio = open();
   });
   tearDown(() {
     studio.dispose();
@@ -117,6 +152,7 @@ void main() {
           '3\n00:00:03,000 --> 00:00:04,000\nсегодня варим <i>кофе</i>.\n';
       expect(TaleText.paragraphs(srt), ['Привет, друзья сегодня варим кофе .']);
       expect(TaleText.paragraphs('# Заголовок\n\nСмотри https://ya.ru тут'), ['Заголовок', 'Смотри тут']);
+      expect(TaleText.paragraphs('Текст\n\nИсходное видео: https://ya.ru/a'), ['Текст']);
       expect(TaleText.paragraphs('  \n 123'), ['123'], reason: 'одно число — это текст, а не субтитры');
     });
 
@@ -171,7 +207,7 @@ void main() {
       expect(studio.problem, 'Здесь нет текста');
     });
 
-    test('остановили посреди чтения: видео нет, ошибки нет, голос отпущен', () async {
+    test('остановили посреди чтения: видео нет, ошибки нет, голос отпущен, сделанное цело', () async {
       tale.onSay = (text) {
         if (text.startsWith('Второе')) studio.stop();
       };
@@ -180,6 +216,125 @@ void main() {
       expect(tale.said, hasLength(2));
       expect(tale.isOpen, isFalse);
       expect(studio.isBusy, isFalse);
+      expect(studio.isUnfinished, isTrue);
+      expect(await open().wake(), isNull, reason: 'остановил человек, без него не продолжаем');
+      tale.onSay = null;
+      expect(await studio.resume(), isNotNull);
+      expect(tale.said, ['Первое.', 'Второе.', 'Третье.'], reason: 'ни одна фраза не прочитана дважды');
+      expect(studio.isUnfinished, isFalse);
+    });
+  });
+
+  test('голос ролика важнее: видео ждёт его и потом доделывается', () async {
+    var isHungry = true;
+    studio.mustYield = () => isHungry;
+    final film = studio.film('Первое. Второе.', speaker: 5);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect((tale.said.length, studio.isYielding), (0, true));
+    isHungry = false;
+    expect(await film, isNotNull);
+    expect(studio.isYielding, isFalse);
+  });
+
+  group('после вылета', () {
+    /// Приложение исчезло посреди работы: старая студия замирает навсегда, новая видит только файлы.
+    Future<TaleStudio> crash(Future<void> Function(void Function() die) job) async {
+      final dead = Completer<void>();
+      await job(() {
+        if (!dead.isCompleted) dead.complete();
+        throw const FileSystemException('вылет');
+      });
+      expect(dead.isCompleted, isTrue);
+      tale
+        ..onSay = null
+        ..onFilm = null;
+      return open();
+    }
+
+    test('озвучка продолжается со следующей фразы, видео такое же, как без вылета', () async {
+      const text = 'Тихая река.\n\nПервое слово. Второе слово! Третье…';
+      await studio.film(text, speaker: 5, music: 'calm');
+      final (whole, length) = (tale.films.last, tale.length);
+      tale.said.clear();
+      final next = await crash((die) async {
+        tale.onSay = (said) {
+          if (said.startsWith('Второе')) die();
+        };
+        await studio.film(text, speaker: 5, music: 'calm');
+      });
+      expect((next.isUnfinished, next.text), (true, text));
+      expect(await next.wake(), isNotNull);
+      expect(tale.said, ['Тихая река.', 'Первое слово.', 'Второе слово!', 'Третье…']);
+      expect(tale.films.last.texts, whole.texts);
+      expect(tale.films.last.times, whole.times);
+      expect(tale.length, length);
+      expect(Directory('${folder.path}/tales/task').existsSync(), isFalse, reason: 'черновики убраны');
+    });
+
+    test('недописанная фраза в звуке и оборванная строка записи не мешают', () async {
+      final next = await crash((die) async {
+        tale.onSay = (said) {
+          if (said.startsWith('Третье')) die();
+        };
+        await studio.film('Первое. Второе. Третье.', speaker: 5);
+      });
+      File('${folder.path}/tales/task/sound.pcm').writeAsBytesSync(Uint8List(999), mode: FileMode.append);
+      File('${folder.path}/tales/task/said.jsonl').writeAsStringSync('{"text":"Тре', mode: FileMode.append);
+      expect(await next.wake(), isNotNull);
+      expect(tale.said, ['Первое.', 'Второе.', 'Третье.']);
+      expect(tale.length, 32 * (350 + 7 * 50 + 320 + 7 * 50 + 320 + 7 * 50 + 750));
+    });
+
+    test('готовые куски видео второй раз не снимаются, голос не читает заново', () async {
+      final text = List.generate(24, (index) => 'Это предложение номер $index, довольно длинное.').join(' ');
+      final next = await crash((die) async {
+        tale.onFilm = (from) {
+          if (from == 40000) die();
+        };
+        await studio.film(text, speaker: 5, music: 'sad');
+      });
+      expect(tale.pieces, [0, 20000]);
+      expect(await next.wake(), isNotNull);
+      expect(tale.pieces, [0, 20000, 40000, 60000]);
+      expect(tale.joined, [0, 20, 40, 60]);
+      expect(tale.said, hasLength(24));
+    });
+
+    test('перевод тоже продолжается', () async {
+      var asked = 0;
+      final usual = voice.interpret;
+      final text = List.generate(14, (index) => 'Sentence number $index.').join(' ');
+      voice.interpret = (texts) {
+        asked += texts.length;
+        return asked > 12 ? null : usual(texts);
+      };
+      await studio.film(text, speaker: 5, target: 'ru');
+      expect(studio.problem, isNotNull);
+      expect(studio.isUnfinished, isTrue);
+      asked = 0;
+      expect(await open().wake(), isNotNull);
+      expect(asked, 2, reason: 'двенадцать предложений уже переведены');
+    });
+
+    test('вылетает снова и снова на одном месте: сам больше не начинает, по просьбе может', () async {
+      for (var time = 0; time < 3; time++) {
+        tale.onSay = (said) => throw const FileSystemException('вылет');
+        await (time == 0 ? studio.film('Первое.', speaker: 5) : open().wake());
+      }
+      tale.onSay = null;
+      final last = open();
+      expect(await last.wake(), isNull);
+      expect(last.isUnfinished, isTrue);
+      expect(await last.resume(), isNotNull);
+    });
+
+    test('ненужное удаляется совсем', () async {
+      final next = await crash((die) async {
+        tale.onSay = (_) => die();
+        await studio.film('Первое.', speaker: 5);
+      });
+      next.forget();
+      expect((next.isUnfinished, open().isUnfinished), (false, false));
     });
   });
 
@@ -225,7 +380,7 @@ void main() {
         voice[at] = at.isEven ? 6000 : -6000;
       }
       final file = File('${folder.path}/voice.pcm')..writeAsBytesSync(voice.buffer.asUint8List());
-      MusicMix.lay(file, rate, [(at: 0, mood: Mood.calm)]);
+      MusicMix.lay(file, file, rate, [(at: 0, mood: Mood.calm)]);
       final mixed = Int16List.sublistView(file.readAsBytesSync());
       expect(mixed.length, voice.length);
       double music(int from, int to) {
@@ -293,5 +448,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Очистить'), findsOneWidget);
     await shoot(tester, 'tale');
+    TaleDesk(Directory('${folder.path}/tales/task'))
+      ..begin((text: 'Старая лодка плыла по реке.', speaker: 5, target: null, music: 'auto'))
+      ..hold();
+    final again = open();
+    services.tale = again;
+    await tester.pumpWidget(
+      Scope(
+        key: UniqueKey(),
+        services: services,
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: Look.dark.theme, home: const TaleScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Продолжить'), findsOneWidget);
+    expect(find.text('Старая лодка плыла по реке.'), findsOneWidget);
+    await shoot(tester, 'tale-left');
   });
 }

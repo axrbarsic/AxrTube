@@ -49,13 +49,17 @@ class FilmBrush(words: List<FilmWord>) {
     private var row = -1
     private val cursor = RectF()
 
-    fun draw(time: Int, part: Float) {
-        picture.eraseColor(Color.TRANSPARENT)
-        val now = layout.wordAt(time)
-        val place = layout.places[maxOf(now, 0)]
+    /** Сдвигает ленту и курсор на один кадр. */
+    fun move(time: Int) {
+        val place = layout.places[maxOf(layout.wordAt(time), 0)]
         val goal = place.rect.centerY() - FilmLook.EYE
         scroll = if (scroll.isNaN()) goal else scroll + (goal - scroll) * share(5f)
         follow(place)
+    }
+
+    fun draw(time: Int, part: Float) {
+        picture.eraseColor(Color.TRANSPARENT)
+        val now = layout.wordAt(time)
         if (now >= 0) {
             fill.color = GREEN
             val box = RectF(cursor).apply { offset(0f, -scroll); inset(-FilmLook.HALO, 6f) }
