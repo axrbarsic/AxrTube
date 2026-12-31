@@ -102,7 +102,7 @@ class _StageState extends State<Stage> {
                   PulseNote(pulse)
                 else
                   LoadingNote(text: playback.isRepairing ? 'Ждём сеть…' : null),
-              const DubNote(),
+              DubNote(isLowered: isCombat || hands.areControlsVisible),
               if (hands.isHurrying) const HurryBadge(),
               if (caption != null) CaptionLine(caption, isRaised: hands.areControlsVisible),
               IgnorePointer(

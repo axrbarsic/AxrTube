@@ -60,6 +60,7 @@ object Dubber {
         private var volume = 1f
         private var seenAt = 0L
         private var told = 0L
+        private var talked = false
 
         fun start() {
             script.jump(position)
@@ -109,10 +110,13 @@ object Dubber {
             if (isPlaying && speaker == null) script.due(now)?.let { if (it.sound.isNotEmpty()) speaker = Speaker(it, rate) }
             speaker?.follow(isPlaying, speed)
             fade(if (speaker != null || script.isNear(now)) QUIET else 1f)
-            if (time - told > 1000) {
+            // Раз в секунду, а о начале и конце фразы сразу: по ним светится значок.
+            val talks = speaker != null && isPlaying
+            if (time - told > 1000 || talks != talked) {
                 told = time
+                talked = talks
                 script.clean(now)
-                tell("supply" to script.supply(now), "ratio" to script.ratio)
+                tell("supply" to script.supply(now), "ratio" to script.ratio, "talks" to talks)
             }
         }
 

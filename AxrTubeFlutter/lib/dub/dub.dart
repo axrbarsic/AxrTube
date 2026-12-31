@@ -70,6 +70,9 @@ class Dub extends ChangeNotifier {
 
   DubStage stage = DubStage.idle;
 
+  /// Голос звучит прямо сейчас, а не ждёт следующей фразы.
+  final talks = ValueNotifier(false);
+
   /// Для какого ролика и каким голосом уже начали.
   String? _id;
   int _speaker = 0, _attempt = 0;
@@ -136,6 +139,7 @@ class Dub extends ChangeNotifier {
   }
 
   void _hush() {
+    talks.value = false;
     if (_translation case final old?) {
       old.stop();
       _translation = null;
@@ -235,6 +239,7 @@ class Dub extends ChangeNotifier {
       _onNotice('Русский голос не запустился, звучит оригинал');
       return _show(DubStage.failed);
     }
+    talks.value = news.talks;
     if (news.ratio == 0) return;
     if (!_isTold) {
       _isTold = true;
@@ -259,6 +264,7 @@ class Dub extends ChangeNotifier {
       source.removeListener(_changed);
     }
     unawaited(_renewed.cancel());
+    talks.dispose();
     super.dispose();
   }
 }

@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 
 import 'phrases.dart';
 
-/// Что рассказывает голос: насколько он впереди ролика и во сколько раз быстрее речи.
-typedef DubNews = ({String id, Duration supply, double ratio, String? error});
+/// Что рассказывает голос: насколько он впереди ролика, во сколько раз быстрее речи и звучит ли прямо сейчас.
+typedef DubNews = ({String id, Duration supply, double ratio, bool talks, String? error});
 
 /// Голос на самом телефоне: готовит фразы и говорит их вместе с роликом.
 abstract interface class DubLink {
@@ -74,6 +74,7 @@ class SystemDub implements DubLink {
         id: id,
         supply: Duration(milliseconds: (facts['supply'] as num? ?? 0).round()),
         ratio: (facts['ratio'] as num? ?? 0).toDouble(),
+        talks: facts['talks'] as bool? ?? false,
         error: facts['error'] as String?,
       ));
     }

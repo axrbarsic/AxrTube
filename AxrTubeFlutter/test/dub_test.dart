@@ -158,7 +158,7 @@ void main() {
       await settle();
       expect(voice.started.single.$1, 'a');
       expect(voice.started.single.$3.single.text, words);
-      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 2.5, error: null));
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 2.5, talks: true, error: null));
       expect(dub.stage, DubStage.speaking);
       final before = voice.stops;
       dub.turn(isOn: false);
@@ -223,7 +223,7 @@ void main() {
     test('поломка голоса не трогает ролик', () async {
       settings.russianVoice = true;
       await play('a');
-      voice.say((id: 'a', supply: Duration.zero, ratio: 0, error: 'нет файла'));
+      voice.say((id: 'a', supply: Duration.zero, ratio: 0, talks: true, error: 'нет файла'));
       expect(dub.stage, DubStage.failed);
       expect(notices, hasLength(1));
       expect(playback.problem, isNull);
@@ -322,6 +322,19 @@ void main() {
       expect(voice.started.single.$1, 'c');
     });
 
+    test('знак светится, только пока голос звучит', () async {
+      await play('a');
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: true, error: null));
+      await settle();
+      expect((dub.talks.value, DubNote.textOf(dub)), (true, 'По-русски'));
+      voice.say((id: 'a', supply: const Duration(seconds: 9), ratio: 6.0, talks: false, error: null));
+      await settle();
+      expect(dub.talks.value, isFalse);
+      dub.turn(isOn: false);
+      await settle();
+      expect(DubNote.textOf(dub), isNull);
+    });
+
     test('обрыв докачки не мешает: продолжает сам', () async {
       breaks = 2;
       await play('a');
@@ -342,7 +355,7 @@ void main() {
       playback.state.value = const PlayerState(videoId: 'a', isPlaying: true);
       await settle();
       expect(dub.stage, DubStage.fetching);
-      expect(DubNote.textOf(dub), contains('качаю переводчик'));
+      expect(DubNote.textOf(dub), contains('Качаю переводчик'));
       transcripts
         ..given = ((_) async => [cue(0, 2000, 'Перевод системы готов.')])
         ..renew('a');

@@ -20,7 +20,7 @@ public protocol DubbedPlayer: AnyObject {
 /// а оригинал на это время делает тише.
 @MainActor
 public final class Dubber {
-    public var news: ((_ id: String, _ supply: Double, _ ratio: Double, _ problem: String?) -> Void)?
+    public var news: ((_ id: String, _ supply: Double, _ ratio: Double, _ talks: Bool, _ problem: String?) -> Void)?
     private let player: any DubbedPlayer
     private var job: Job?
 
@@ -28,7 +28,7 @@ public final class Dubber {
 
     public func start(id: String, folder: String, speaker: Int, phrases: [Phrase]) {
         stop()
-        let job = Job(id, Script(phrases), player) { [weak self] in self?.news?(id, $0, $1, $2) }
+        let job = Job(id, Script(phrases), player) { [weak self] in self?.news?(id, $0, $1, $2, $3) }
         self.job = job
         job.start(folder: folder, speaker: speaker)
     }
@@ -65,15 +65,16 @@ private final class Job {
     let id: String
     let script: Script
     private let player: any DubbedPlayer
-    private let tell: (Double, Double, String?) -> Void
+    private let tell: (Double, Double, Bool, String?) -> Void
     private let shared = Shared()
     private var speaker: Speaker?
     private var clock: Task<Void, Never>?
     private var volume: Float = 1
     private var seen: (place: Double, at: TimeInterval)?
     private var told = 0.0
+    private var talked = false
 
-    init(_ id: String, _ script: Script, _ player: any DubbedPlayer, _ tell: @escaping (Double, Double, String?) -> Void) {
+    init(_ id: String, _ script: Script, _ player: any DubbedPlayer, _ tell: @escaping (Double, Double, Bool, String?) -> Void) {
         (self.id, self.script, self.player, self.tell) = (id, script, player, tell)
     }
 
@@ -83,7 +84,7 @@ private final class Job {
         Self.work.async { [script, shared, weak self] in
             guard shared.now.isOn else { return }
             guard let voice = Voice(folder: folder, speaker: speaker) else {
-                return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, "модель не открылась") } }
+                return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, false, "модель не открылась") } }
             }
             shared.tune(voice.rate)
             Self.prepare(voice, script, shared)
@@ -125,10 +126,12 @@ private final class Job {
         if isPlaying, speaker == nil, let speech = script.due(at: now) { speaker = Speaker(speech, rate: shared.now.rate) }
         speaker?.follow(isPlaying: isPlaying, speed: speed)
         fade(speaker != nil || script.isNear(now) ? Self.quiet : 1)
-        if time - told > 1 {
-            told = time
+        // Раз в секунду, а о начале и конце фразы сразу: по ним светится значок.
+        let talks = speaker != nil && isPlaying
+        if time - told > 1 || talks != talked {
+            (told, talked) = (time, talks)
             script.clean(around: now)
-            tell(script.supply(at: now), script.ratio, nil)
+            tell(script.supply(at: now), script.ratio, talks, nil)
         }
     }
 

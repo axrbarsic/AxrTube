@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../tv/axr_mark.dart';
 import 'dub.dart';
 
-/// В углу видео: что русский голос делает, пока ещё молчит. Заговорил — надпись ушла.
+/// Знак в углу видео: звучит наш перевод. Горит всё время, пока он включён, и ярче, когда голос говорит.
+/// Пока голос только готовится, рядом написано, чего он ждёт.
 class DubNote extends StatelessWidget {
-  const DubNote({super.key});
+  const DubNote({this.isLowered = false, super.key});
+
+  /// Под верхним рядом кнопок, пока он виден.
+  final bool isLowered;
 
   static String? textOf(Dub dub) => switch (dub.stage) {
-    DubStage.fetching => 'Русский голос: качаю переводчик ${((dub.interpreter?.part ?? 0) * 100).floor()}%',
-    DubStage.preparing => 'Русский голос: сейчас заговорит…',
+    DubStage.fetching => 'Качаю переводчик ${((dub.interpreter?.part ?? 0) * 100).floor()}%',
+    DubStage.preparing => 'Сейчас заговорит…',
+    DubStage.speaking || DubStage.slow => 'По-русски',
     _ => null,
   };
 
@@ -19,27 +25,73 @@ class DubNote extends StatelessWidget {
     if (dub == null) return const SizedBox.shrink();
     return IgnorePointer(
       child: ListenableBuilder(
-        listenable: Listenable.merge([dub, ?dub.interpreter]),
+        listenable: Listenable.merge([dub, dub.talks, ?dub.interpreter]),
         builder: (_, _) => switch (textOf(dub)) {
           final text? => Align(
             alignment: Alignment.topLeft,
-            child: Container(
-              margin: const EdgeInsets.all(10),
-              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-              decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(14)),
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                  fontFeatures: [FontFeature.tabularFigures()],
+            child: SafeArea(
+              top: false,
+              right: false,
+              bottom: false,
+              child: AnimatedPadding(
+                duration: const Duration(milliseconds: 200),
+                padding: EdgeInsets.fromLTRB(10, isLowered ? 54 : 10, 10, 10),
+                child: DubBadge(
+                  text: text,
+                  isOn: dub.stage == DubStage.speaking || dub.stage == DubStage.slow,
+                  isTalking: dub.talks.value,
                 ),
               ),
             ),
           ),
           null => const SizedBox.shrink(),
         },
+      ),
+    );
+  }
+}
+
+/// Сам знак. Цвет меняется только в начале и в конце фразы: постоянной анимации нет.
+class DubBadge extends StatelessWidget {
+  const DubBadge({required this.text, required this.isOn, required this.isTalking, super.key});
+
+  static const _light = Color(0xFF4FFF94);
+
+  final String text;
+  final bool isOn, isTalking;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isTalking
+        ? _light
+        : isOn
+        ? const Color(0xFF8FD9AC)
+        : Colors.white;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xB3000000),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: isTalking ? 1 : 0.35)),
+        boxShadow: [BoxShadow(color: _light.withValues(alpha: isTalking ? 0.55 : 0), blurRadius: 12)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 7,
+        children: [
+          // Красным знак залит, когда ролик на телевизоре; здесь он зелёный, чтобы не спутать.
+          AxrMark(color: color, height: 15),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }
