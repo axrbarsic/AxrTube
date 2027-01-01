@@ -49,7 +49,9 @@ class Playback extends ChangeNotifier {
        places = Places(memory),
        queue = PlayQueue(memory) {
     _watching = player.states.listen(_changed);
-    _turns = player.turns.listen((isNext) => unawaited(isNext ? next() : previous()));
+    _turns = player.turns.listen(
+      (isNext) => unawaited(isNext ? next(why: TurnReason.outside) : previous(why: TurnReason.outside)),
+    );
     settings.addListener(_settingsChanged);
   }
 
@@ -142,14 +144,14 @@ class Playback extends ChangeNotifier {
   // MARK: Открытие
 
   /// С [from] ролики играют подряд; без него дальше идут рекомендации.
-  Future<void> open(Video video, {List<Video>? from}) {
+  Future<void> open(Video video, {List<Video>? from, String why = TurnReason.hand}) {
     _remember();
     if (from != null) {
       queue.replace(from, at: from.indexWhere((other) => other.id == video.id));
     } else {
       queue.place = null;
     }
-    return _open(video);
+    return _open(video, why: why);
   }
 
   Future<void> openShort(Video video) {
@@ -168,19 +170,19 @@ class Playback extends ChangeNotifier {
     return current?.id == video.id ? _reopen() : open(video);
   }
 
-  Future<void> playQueue(int place) async {
+  Future<void> playQueue(int place, {String why = TurnReason.hand}) async {
     final video = queue.videos.elementAtOrNull(place);
     if (video == null) return;
     _remember();
     queue.place = place;
-    await _open(video);
+    await _open(video, why: why);
   }
 
   void _remember() {
     if (current case final last? when !isShort) queue.remember(last);
   }
 
-  Future<void> _open(Video video, {bool asShort = false, bool isAgain = false, Duration? from}) async {
+  Future<void> _open(Video video, {bool asShort = false, bool isAgain = false, Duration? from, String? why}) async {
     final opening = ++_opening;
     _repair?.cancel();
     isWanted = true;
@@ -215,7 +217,12 @@ class Playback extends ChangeNotifier {
       );
       if (opening != _opening) return;
       source = found;
-      const AppLog('Player').notice('[open] ${video.id}: ${isSoundOnly ? 'нужен звук' : 'нужно видео'}, ${found.kind}');
+      TurnReason.note(
+        video.id,
+        found.kind,
+        isAgain ? TurnReason.again : why ?? TurnReason.hand,
+        isSoundOnly: isSoundOnly,
+      );
       if (video.title.isEmpty) current = video.named(found.info.title, found.info.channel);
       queue.keep(current!, isShort: isShort);
       _kept = _from = from ?? (asShort ? Duration.zero : places[video.id]);
@@ -260,23 +267,23 @@ class Playback extends ChangeNotifier {
   // MARK: Следующий и предыдущий
 
   /// Сначала очередь, а когда она закончилась — рекомендации.
-  Future<void> next({bool isEnd = false}) async {
+  Future<void> next({bool isEnd = false, String why = TurnReason.hand}) async {
     final last = current;
     if (last == null) return;
     if (queue.next case final video?) {
       _remember();
       queue.place = queue.place! + 1;
-      return _open(video);
+      return _open(video, why: why);
     }
     if (queue.place != null) queue.clear();
     if (isEnd && !settings.autoplay) return notifyListeners();
     await _loadPage(last.id);
     if (current?.id != last.id || isEnd && !_isFinished) return;
-    if (queue.advice(page?.related ?? const [], after: last) case final video?) await open(video);
+    if (queue.advice(page?.related ?? const [], after: last) case final video?) await open(video, why: why);
   }
 
-  Future<void> previous() async {
-    if (queue.goBack() case final video?) return _open(video);
+  Future<void> previous({String why = TurnReason.hand}) async {
+    if (queue.goBack() case final video?) return _open(video, why: why);
     await player.seek(Duration.zero);
   }
 
@@ -350,28 +357,21 @@ class Playback extends ChangeNotifier {
     if ((now.position - _kept).abs() >= const Duration(seconds: 10)) _keepPlace();
     // На телевизоре вставки пропускает он сам.
     if (now.receiver?.isApp ?? false) return;
-    if (sponsors.check(now.position) case final end?) {
-      unawaited(leap(end));
-      return;
-    }
+    if (sponsors.check(now.position) case final end?) unawaited(leap(end));
   }
 
   /// Wi-Fi сменился мобильной сетью посреди ролика или наоборот.
   Future<void> _watchNetwork() async {
-    final opening = _opening;
-    final hasChanged = await _choice.hasChanged(DateTime.now());
+    final opening = _opening, hasChanged = await _choice.hasChanged(DateTime.now());
     if (hasChanged && opening == _opening && isSoundOnly != _wasSoundOnly) await _reopen();
   }
 
   void _ended() {
-    if (isShort) {
-      unawaited(player.toggle());
-      return;
-    }
+    if (isShort) return unawaited(player.toggle());
     if (_isFinished) return;
     _isFinished = true;
     places.finish(current!.id);
-    if (mayGoOn()) unawaited(next(isEnd: true));
+    if (mayGoOn()) unawaited(next(isEnd: true, why: TurnReason.ended));
   }
 
   // MARK: Место остановки

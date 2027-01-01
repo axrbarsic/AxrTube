@@ -5,6 +5,8 @@ import '../watch/watch_page.dart';
 import 'playback.dart';
 import 'sponsor_skipper.dart';
 
+export 'turn_reason.dart';
+
 /// Простые вопросы и просьбы к играющему ролику.
 extension PlaybackView on Playback {
   bool get isFilm => isCinema(current?.id);

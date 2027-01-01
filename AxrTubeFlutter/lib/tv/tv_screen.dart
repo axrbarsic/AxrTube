@@ -126,9 +126,9 @@ class _TvScreenState extends State<TvScreen> {
     } else if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.mediaFastForward) {
       work = _playback.skip(stride);
     } else if (key == LogicalKeyboardKey.mediaTrackNext) {
-      work = isFirst ? _playback.next() : null;
+      work = isFirst ? _playback.next(why: TurnReason.remote) : null;
     } else if (key == LogicalKeyboardKey.mediaTrackPrevious) {
-      work = isFirst ? _playback.previous() : null;
+      work = isFirst ? _playback.previous(why: TurnReason.remote) : null;
     } else if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
       // Вверх и вниз перебирают заставки боевого режима.
       if (isFirst && _playback.settings.combatMode) {

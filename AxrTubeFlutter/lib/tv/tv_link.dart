@@ -7,6 +7,7 @@ import '../app/services.dart';
 import '../cinema/cinema_file.dart';
 import '../cinema/web_film.dart';
 import '../dub/dub_link.dart';
+import '../player/turn_reason.dart';
 import 'air.dart';
 import 'tv_air.dart';
 import 'tv_mode.dart';
@@ -80,6 +81,7 @@ extension TvLink on Services {
     tv.addListener(check);
     playback.addListener(check);
     TvMode(tv, playback, transcripts);
+    const why = TurnReason.tv;
     tv
       ..isAway = (() => _isAway)
       ..current = (() => playback.current)
@@ -98,9 +100,13 @@ extension TvLink on Services {
       ..onTurn = (video, next) {
         // Человек уже выбрал другой ролик, просьба о нём ещё в пути.
         if (playback.isOpening) return;
-        if (next.isNotEmpty) return unawaited(playback.open(video, from: [video, ...next]));
+        if (next.isNotEmpty) return unawaited(playback.open(video, from: [video, ...next], why: why));
         final place = playback.queue.videos.indexWhere((other) => other.id == video.id);
-        unawaited(playback.queue.place != null && place >= 0 ? playback.playQueue(place) : playback.open(video));
+        unawaited(
+          playback.queue.place != null && place >= 0
+              ? playback.playQueue(place, why: why)
+              : playback.open(video, why: why),
+        );
       };
   }
 
