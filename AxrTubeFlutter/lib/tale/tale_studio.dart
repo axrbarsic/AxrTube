@@ -8,6 +8,7 @@ import '../dub/voice_pack.dart';
 import '../journal/journal.dart';
 import '../stress/stress.dart';
 import 'tale_desk.dart';
+import 'language_guess.dart';
 import 'tale_language.dart';
 import 'tale_link.dart';
 import 'tale_maker.dart';

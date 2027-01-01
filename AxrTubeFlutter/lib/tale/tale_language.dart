@@ -90,16 +90,3 @@ const silentLanguages = {
 
 /// Пишут без пробелов между предложениями.
 const wordless = {'ja', 'zh', 'yue', 'th', 'lo', 'km', 'my'};
-
-/// Догадка по буквам: на случай, если система язык не узнала.
-String guessLanguage(String text) {
-  bool has(String letters) => RegExp('[$letters]').hasMatch(text);
-  if (has('іїєґІЇЄҐ')) return 'uk';
-  if (has('а-яА-Я')) return 'ru';
-  if (has('\u3040-\u30ff')) return 'ja';
-  if (has('\uac00-\ud7af')) return 'ko';
-  if (has('\u0600-\u06ff')) return 'ar';
-  if (has('\u0900-\u097f')) return 'hi';
-  if (has('α-ωΑ-Ω')) return 'el';
-  return 'en';
-}

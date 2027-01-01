@@ -1,4 +1,5 @@
 import '../journal/journal.dart';
+import '../tale/language_guess.dart';
 import '../tale/tale_language.dart';
 import '../tale/tale_text.dart';
 import 'remark.dart';
