@@ -34,7 +34,7 @@ final class Voice {
         rate = Int(SherpaOnnxOfflineTtsSampleRate(engine))
     }
 
-    func say(_ task: Script.Task) -> [Int16] { say(task.text, speed: task.speed, steps: task.steps) }
+    func say(_ task: Script.Task) -> [Int16] { say(task.text, speed: task.speed, steps: task.steps, speaker: task.voice) }
 
     /// Чем больше шагов, тем чище голос и дольше работа.
     func say(_ text: String, speed: Double, steps: Int, language: String = "ru", speaker other: Int? = nil) -> [Int16] {

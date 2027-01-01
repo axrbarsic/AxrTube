@@ -40,7 +40,12 @@ interpreter() {
   local version=$(about tinytranslate version) ear=$(about tinyasr version) wrap=$root/native/interpreter
   source_of tinytranslate
   source_of tinyasr
-  local mark=$(cat $wrap/Cargo.toml $wrap/Cargo.lock $wrap/src/*.rs $wrap/include/AxrInterpreter/* $tools/voice_engine.sh | shasum -a 256 | cut -c1-12)
+  local voices=()
+  if [[ $1 == iphone ]]; then
+    $tools/crowd_engine.sh iphone
+    voices=($root/build/tools/AxrVoices-iphone/libaxr_voices.a)
+  fi
+  local mark=$(cat $voices $wrap/Cargo.toml $wrap/Cargo.lock $wrap/src/*.rs $wrap/include/AxrInterpreter/* $tools/voice_engine.sh | shasum -a 256 | cut -c1-12)
   engine=$root/build/tools/AxrInterpreter-${version:0:8}-${ear:0:8}-$mark-${1:-android}
   [[ -d $engine ]] && return
   local work=$engine.work
@@ -51,13 +56,16 @@ interpreter() {
   cd $wrap
   if [[ $1 == iphone ]]; then
     rustup target add aarch64-apple-ios aarch64-apple-darwin >/dev/null 2>&1
-    grep -oE 'axr_(interpreter|ear)_[a-z]+' include/AxrInterpreter/axr_interpreter.h | sort -u | sed 's/^/_/' > $work/names
+    grep -oE 'axr_(interpreter|ear|talk|crowd)_[a-z]+' include/AxrInterpreter/axr_interpreter.h | sort -u | sed 's/^/_/' > $work/names
     local frame=()
     for target sdk system least in aarch64-apple-ios iphoneos ios 26.0 aarch64-apple-darwin macosx macos 14.0; do
       IPHONEOS_DEPLOYMENT_TARGET=26.0 MACOSX_DEPLOYMENT_TARGET=14.0 cargo rustc --locked --lib --release --target $target --crate-type staticlib
       # Движков на Rust в приложении несколько. Наружу выпускаем только свои имена, иначе они перепутаются.
       mkdir -p $work/$system
-      xcrun --sdk $sdk ld -r -arch arm64 -platform_version $system $least $least -force_load $CARGO_TARGET_DIR/$target/release/libaxr_interpreter.a \
+      # Кто говорит, на iPhone внутри, а на Mac лежит отдельно: там это нужно только проверкам.
+      local own=()
+      [[ $system == ios ]] && own=(-force_load $voices)
+      xcrun --sdk $sdk ld -r -arch arm64 -platform_version $system $least $least -force_load $CARGO_TARGET_DIR/$target/release/libaxr_interpreter.a $own \
         -exported_symbols_list $work/names -o $work/$system/all.o
       # Обработчиков сбоев в одной программе бывает не больше трёх, и они уже заняты. Переводчик обходится без своего.
       llvm-objcopy --remove-section __LD,__compact_unwind --remove-section __TEXT,__eh_frame $work/$system/all.o

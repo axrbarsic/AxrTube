@@ -78,7 +78,7 @@ public final class Ear: @unchecked Sendable {
         }
     }
 
-    private static func text(_ answer: UnsafeMutablePointer<CChar>?) -> String? {
+    static func text(_ answer: UnsafeMutablePointer<CChar>?) -> String? {
         guard let answer else { return nil }
         defer { axr_interpreter_forget(answer) }
         return String(cString: answer)

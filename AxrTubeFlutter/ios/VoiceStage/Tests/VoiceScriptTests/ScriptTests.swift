@@ -110,4 +110,25 @@ import Testing
         script.tell(3, "Двадцать букв фразы.")
         #expect(script.task(at: 5)?.index == 3)
     }
+
+    @Test func `пока неизвестно, кто говорит, далёкие фразы ждут, а близкие звучат общим голосом`() {
+        let script = script()
+        script.cast([:], isWhole: false, at: 0)
+        #expect(fill(script, 0) == 3)
+        script.cast([3: 7, 4: 2], isWhole: false, at: 0)
+        #expect(script.task(at: 0)?.voice == 7)
+        #expect(fill(script, 0) == 2)
+        script.cast([:], isWhole: true, at: 0)
+        #expect(script.task(at: 0)?.voice == nil)
+        #expect(fill(script, 0) == 18)
+    }
+
+    @Test func `готовое чужим голосом переделывается, если ещё есть время`() {
+        let script = script()
+        _ = fill(script, 0)
+        script.cast([1: 7, 5: 7, 6: 7, 99: 1], isWhole: true, at: 0)
+        #expect(fill(script, 0) == 2)
+        script.cast([5: 7], isWhole: true, at: 0)
+        #expect(fill(script, 0) == 0)
+    }
 }

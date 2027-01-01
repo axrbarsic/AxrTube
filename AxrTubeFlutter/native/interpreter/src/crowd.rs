@@ -112,8 +112,9 @@ pub fn speaker(turns: &[Turn], span: Range<i32>) -> Option<i32> {
     turns.iter().min_by_key(|one| away(one)).filter(|one| away(one) < 60).map(|one| one.who)
 }
 
-/// Библиотека лежит рядом и открывается, только когда понадобилась.
+/// Библиотека лежит рядом и открывается, только когда понадобилась. На iPhone она вшита в приложение.
 mod library {
+    #[cfg(not(target_os = "ios"))]
     use std::ffi::{CStr, c_char, c_int, c_void};
     use std::sync::OnceLock;
 
@@ -123,6 +124,19 @@ mod library {
         pub close: unsafe extern "C" fn(u64) -> i32,
     }
 
+    #[cfg(target_os = "ios")]
+    unsafe extern "C" {
+        fn axr_voices_open(path: *const u8, size: usize, live: u32) -> u64;
+        fn axr_voices_hear(desk: u64, pcm: *const f32, count: usize, step: u32, out: *mut i32, room: usize) -> i32;
+        fn axr_voices_close(desk: u64) -> i32;
+    }
+
+    #[cfg(target_os = "ios")]
+    unsafe fn find() -> Option<Library> {
+        Some(Library { open: axr_voices_open, hear: axr_voices_hear, close: axr_voices_close })
+    }
+
+    #[cfg(not(target_os = "ios"))]
     unsafe extern "C" {
         fn dlopen(name: *const c_char, mode: c_int) -> *mut c_void;
         fn dlsym(lib: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -143,11 +157,12 @@ mod library {
         }
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn name() -> &'static CStr {
         c"libaxr_voices.dylib"
     }
 
+    #[cfg(not(target_os = "ios"))]
     unsafe fn find() -> Option<Library> {
         unsafe {
             let lib = dlopen(name().as_ptr(), 2);

@@ -156,7 +156,6 @@ class Crowd extends PackQueue {
   void stop() {
     _id = null;
     _tell = null;
-    // На iPhone этой части ещё нет, и останавливать там некого.
     if (isHere) unawaited(_link.stop());
   }
 

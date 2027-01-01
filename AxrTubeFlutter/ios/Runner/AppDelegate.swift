@@ -16,6 +16,7 @@ import UIKit
             TranslationBridge(registrar), BeaconBridge(registrar), AirBridge(registrar), FilmFiles(registrar),
             IphoneBridge(registrar.messenger()), WebBridge(registrar), ParcelDesk(registrar),
             DubBridge(registrar, player), EarBridge(registrar), TaleBridge(registrar),
+            TalkBridge(registrar), CrowdBridge(registrar),
         ]
     }
 }

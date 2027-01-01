@@ -4,6 +4,8 @@ import Foundation
 public struct Phrase: Sendable {
     public let at, end: Double
     public internal(set) var text: String?
+    /// Номер голоса: у каждого человека в ролике свой. `nil` — ещё неизвестно, кто говорит, или голос один на всех.
+    var voice: Int?
 
     public init(at: Double, end: Double, text: String?) { (self.at, self.end, self.text) = (at, end, text) }
 }
@@ -13,13 +15,14 @@ public struct Speech: Sendable {
     public internal(set) var at: Double
     public let length: Double
     public let sound: [Int16]
+    var voice: Int?
     public var end: Double { at + length }
 }
 
 /// Что говорить, когда и как быстро. То же расписание, что в `Script.kt` для Android: менять вместе.
 public final class Script: @unchecked Sendable {
     public struct Task: Sendable {
-        public let index: Int, text: String, speed: Double, steps: Int
+        public let index: Int, text: String, speed: Double, steps: Int, voice: Int?
     }
 
     /// Запас готового голоса и опоздание, после которого фразу лучше пропустить.
@@ -31,6 +34,8 @@ public final class Script: @unchecked Sendable {
     private static let gap = 0.08, calm = 30.0
     /// Быстрее обычного голос говорит, только когда не укладывается. Отстал сильнее `behind` — фраза пропускается.
     static let fastest = 1.7, behind = 7.0
+    /// Ближе этого голос не выясняем: фразу ещё надо успеть приготовить. `common` — сказано общим голосом.
+    private static let patience = 8.0, common = -1
 
     private let lock = NSLock()
     private var phrases: [Phrase]
@@ -46,6 +51,8 @@ public final class Script: @unchecked Sendable {
     /// Меняется вместе с расписанием.
     private var turn = 0
     private var speed = 0.0
+    /// Кто говорит, ещё выясняется: фразы, до которых далеко, подождут.
+    private var isCasting = false
 
     /// Номер расписания и когда прозвучит каждая готовая фраза.
     public var plan: (turn: Int, slots: [(index: Int, at: Double, end: Double)]) {
@@ -68,6 +75,19 @@ public final class Script: @unchecked Sendable {
         ready = Array(repeating: nil, count: phrases.count)
     }
 
+    /// Голоса фраз по номерам; `isWhole` — больше ничего не выяснится.
+    public func cast(_ voices: [Int: Int], isWhole: Bool, at position: Double) {
+        lock.withLock {
+            isCasting = !isWhole
+            for (index, voice) in voices where phrases.indices.contains(index) && phrases[index].voice != voice {
+                phrases[index].voice = voice
+                // Готовое чужим голосом переделываем, если время ещё есть.
+                let isOther = ready[index].map { $0.voice != nil && $0.voice != voice } ?? false
+                if index > said, phrases[index].at > position + Self.patience, isOther { ready[index] = nil }
+            }
+        }
+    }
+
     /// Следующая фраза, которую пора приготовить; `nil` — запас уже есть. `isSparing` — беречь процессор.
     public func task(at position: Double, isSparing: Bool = false) -> Task? {
         lock.withLock {
@@ -84,6 +104,7 @@ public final class Script: @unchecked Sendable {
                 if index <= said || phrase.at + Self.late < position + work + road { continue }
                 // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
                 guard let text = phrase.text, phrase.at <= position + ahead else { return nil }
+                if isCasting, phrase.voice == nil, phrase.at > position + Self.patience { return nil }
                 if free > phrase.at + Self.behind {
                     skipped.insert(index)
                     continue
@@ -92,7 +113,8 @@ public final class Script: @unchecked Sendable {
                 let isCalm = !isSparing && phrase.at - position > Self.calm && speed * Double(Self.few) / Double(Self.many) > 1.2
                 return Task(
                     index: index, text: text,
-                    speed: room <= 0 ? Self.fastest : min(max(length / room, 1), Self.fastest), steps: isCalm ? Self.many : Self.few
+                    speed: room <= 0 ? Self.fastest : min(max(length / room, 1), Self.fastest), steps: isCalm ? Self.many : Self.few,
+                    voice: phrase.voice
                 )
             }
             return nil
@@ -104,7 +126,7 @@ public final class Script: @unchecked Sendable {
         lock.withLock {
             let length = Double(sound.count) / rate, phrase = phrases[task.index]
             let before = ready[min(base + 1, task.index)..<task.index].last { $0 != nil }?.map { $0.end + Self.gap } ?? 0
-            ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: isKept ? sound : [])
+            ready[task.index] = Speech(at: max(phrase.at, before), length: length, sound: isKept ? sound : [], voice: task.voice ?? Self.common)
             turn += 1
             if length > 0.5 { pace = pace * 0.8 + length * task.speed / Double(task.text.count) * 0.2 }
             // Подробный голос дольше: считаем так, будто все фразы быстрые.
@@ -201,31 +223,5 @@ public final class Script: @unchecked Sendable {
             }
             return gap.map { phrases[$0].at - position } ?? ahead
         }
-    }
-
-    /// Паузы внутри фразы, миллисекунды: начало и конец, подряд. По ним узнаём, где в звуке какое слово.
-    public static func gaps(_ sound: [Int16], rate: Int) -> [Int] {
-        let step = rate / 100, quiet = 0.02 * Double(Int16.max), least = 9
-        guard step > 0 else { return [] }
-        let isQuiet = stride(from: 0, to: sound.count - step + 1, by: step).map { from in
-            (sound[from..<(from + step)].reduce(0.0) { $0 + Double($1) * Double($1) } / Double(step)).squareRoot() <= quiet
-        }
-        var result: [Int] = [], start: Int?
-        for (place, isStill) in isQuiet.enumerated() {
-            if isStill { start = start ?? place } else {
-                // Тишина до первого слова — не пауза.
-                if let from = start, from > 0, place - from >= least { result += [from * 10, place * 10] }
-                start = nil
-            }
-        }
-        return result
-    }
-
-    /// Тишина по краям мешает уложиться в реплику; громкость у всех фраз одна.
-    public static func trim(_ sound: UnsafeBufferPointer<Float>, rate: Int) -> [Int16] {
-        let silence: Float = 0.01
-        guard let first = sound.firstIndex(where: { abs($0) > silence }), let last = sound.lastIndex(where: { abs($0) > silence }) else { return [] }
-        let gain = 0.9 / (sound.lazy.map(abs).max() ?? 1) * Float(Int16.max)
-        return sound[max(0, first - rate / 50)..<min(sound.count, last + rate / 20)].map { Int16($0 * gain) }
     }
 }

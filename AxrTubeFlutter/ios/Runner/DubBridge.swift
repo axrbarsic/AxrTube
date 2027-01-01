@@ -41,6 +41,11 @@ final class DubBridge {
             case "more":
                 dubber.more(id: Words(call.arguments).text("id") ?? "", Self.phrases(call.arguments) ?? [])
                 result(nil)
+            case "cast":
+                let asked = Words(call.arguments), map = call.arguments as? [String: Any]
+                let places = map?["places"] as? [Int] ?? [], voices = map?["voices"] as? [Int] ?? []
+                dubber.cast(id: asked.text("id") ?? "", Dictionary(zip(places, voices)) { $1 }, isWhole: asked.isOn("whole"))
+                result(nil)
             case "hold":
                 do {
                     try sleep.set(call.arguments as? Bool ?? false)

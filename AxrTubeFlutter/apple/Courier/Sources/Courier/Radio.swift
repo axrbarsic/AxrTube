@@ -10,6 +10,8 @@ final class Radio {
 
     private let me: String, name: String, secret: Secret
     private var listener: NWListener?, browser: NWBrowser?
+    /// Сколько раз подряд не вышло слушать.
+    private var failures = 0
     private(set) var peers: [String: (peer: Peer, place: NWEndpoint)] = [:]
     /// Дверь, в которую стучат.
     var port: NWEndpoint.Port? { listener?.port }
@@ -41,8 +43,15 @@ final class Radio {
         listener.newConnectionHandler = { [weak self] link in Task { @MainActor in self?.onCall(link) } }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             Task { @MainActor in
-                guard let self, self.listener === listener, case .failed(let error) = state else { return }
-                self.onProblem(Self.words(error))
+                guard let self, self.listener === listener else { return }
+                if case .ready = state {
+                    if self.failures > 1 { self.onProblem(nil) }
+                    self.failures = 0
+                }
+                guard case .failed(let error) = state else { return }
+                // Пока приложение спало, система закрыла дверь. Это обычное дело: сначала молча открываем снова.
+                self.failures += 1
+                if self.failures > 1 { self.onProblem(Self.words(error)) }
                 self.listener = nil
                 try? await Task.sleep(for: .seconds(2))
                 if self.listener == nil, self.browser != nil { self.listen() }

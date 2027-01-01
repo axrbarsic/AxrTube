@@ -56,6 +56,12 @@ public final class Dubber {
         texts.forEach { job.script.tell($0.place, $0.text) }
     }
 
+    /// У каждого человека в ролике свой голос.
+    public func cast(id: String, _ voices: [Int: Int], isWhole: Bool) {
+        guard let job, job.id == id else { return }
+        job.script.cast(voices, isWhole: isWhole, at: (away ?? player).place)
+    }
+
     /// Дальше в ролике услышаны ещё фразы.
     public func more(id: String, _ phrases: [Phrase]) {
         if let job, job.id == id { job.script.more(phrases) }

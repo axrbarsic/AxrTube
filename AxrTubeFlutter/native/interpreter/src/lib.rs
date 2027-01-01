@@ -10,17 +10,15 @@ mod android;
 mod android_talk;
 #[cfg(target_vendor = "apple")]
 mod apple;
-#[cfg(any(target_os = "android", test))]
+#[cfg(target_vendor = "apple")]
+mod apple_talk;
 mod crowd;
-#[cfg(any(target_os = "android", test))]
 mod crowd_live;
 mod ear;
 mod narrow;
-#[cfg(any(target_os = "android", test))]
 mod pitch;
 #[cfg(test)]
 mod probe;
-#[cfg(any(target_os = "android", test))]
 mod talk;
 
 fn open(folder: &str, language: &str, target: &str) -> Option<Box<Translator>> {

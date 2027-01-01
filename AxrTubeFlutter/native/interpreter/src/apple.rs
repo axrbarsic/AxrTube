@@ -6,7 +6,7 @@ use tinytranslate::Translator;
 
 use crate::ear::{self, Ear};
 
-unsafe fn read(text: *const c_char) -> String {
+pub unsafe fn read(text: *const c_char) -> String {
     unsafe { CStr::from_ptr(text) }.to_string_lossy().into_owned()
 }
 
@@ -34,11 +34,11 @@ pub unsafe extern "C" fn axr_interpreter_close(engine: *mut Translator) {
     drop(unsafe { Box::from_raw(engine) });
 }
 
-fn answer(text: Option<String>) -> *mut c_char {
+pub fn answer(text: Option<String>) -> *mut c_char {
     text.and_then(|text| CString::new(text).ok()).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
-unsafe fn sound<'a>(pcm: *const f32, count: usize) -> &'a [f32] {
+pub unsafe fn sound<'a>(pcm: *const f32, count: usize) -> &'a [f32] {
     if count == 0 { &[] } else { unsafe { std::slice::from_raw_parts(pcm, count) } }
 }
 

@@ -80,8 +80,7 @@ extension StartDub on Services {
       ..onReady = (film) => toasts.show('Видео готово', action: ('Смотреть', () => unawaited(tale?.watch(film))));
     // Начатое видео продолжаем сами, но сначала даём открыться ленте.
     if (studio.isUnfinished) unawaited(Future<void>.delayed(const Duration(seconds: 5), studio.wake));
-    // Живой переводчик пока только на Android: на iPhone его часть ещё не готова.
-    if (Platform.isAndroid && !isTv) {
+    if (!isTv) {
       unawaited(crowd.look());
       talk = TalkDesk.open(
         Directory('${folder.path}/talk'),

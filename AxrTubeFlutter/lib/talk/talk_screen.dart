@@ -35,7 +35,7 @@ class _TalkScreenState extends State<TalkScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
   }
 
-  /// Свёрнутому приложению Android микрофон не даёт.
+  /// Свёрнутому приложению телефон микрофон не даёт.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) _talker.leave();
