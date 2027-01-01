@@ -97,7 +97,7 @@ AxrTube/Sources/AxrTube/Account/SignInView.swift	60041ebba4fd	есть	есть
 AxrTube/Sources/AxrTube/Account/SiteCookie.swift	7c4d3f77d5c0	нет	нет	Нет отдельного входа для комментариев
 AxrTube/Sources/AxrTube/AppNotifications.swift	5ef25fe7c3dd	ненужно	ненужно	Обходит особенности SwiftUI; во Flutter то же делают его собственные средства
 AxrTube/Sources/AxrTube/Embedding/EmbeddedArtist.swift	4d1a73e270b4	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
-AxrTube/Sources/AxrTube/Embedding/EmbeddedEffect.swift	85bba7b4e9a0	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/EmbeddedEffect.swift	a4a2fcb839e5	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPicture.swift	51afd4681da1	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Opening.swift	fb772abcbe7a	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/EmbeddedPlayer+Receiver.swift	ab7085c029ad	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
@@ -115,6 +115,7 @@ AxrTube/Sources/AxrTube/Embedding/EmbeddedTranslator.swift	487f271f6bce	есть
 AxrTube/Sources/AxrTube/Embedding/LastBreath.swift	96523a3737fc	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverPlan.swift	3bd2d6737e1b	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Embedding/ReceiverProbe.swift	7eafb4043f1c	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
+AxrTube/Sources/AxrTube/Embedding/RoomArtist.swift	a6094b935aeb	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
 AxrTube/Sources/AxrTube/Embedding/ScreenWake.swift	cedff3a84084	есть	есть	
 AxrTube/Sources/AxrTube/Embedding/SilenceHold.swift	fb6ff397e5e3	есть	ненужно	Сам плеер Flutter на iPhone; на Android его роль у Media3
 AxrTube/Sources/AxrTube/Playback/NowPlaying/NowPlayingController.swift	d9706faf6067	есть	есть	
@@ -278,6 +279,14 @@ AxrTube/Sources/AxrTube/Views/Player/YTProgressBars.swift	f3cc684ad5c6	есть	
 AxrTube/Sources/AxrTube/Views/Player/YTScrubber.swift	8a3c6d9de991	есть	есть	
 AxrTube/Sources/AxrTube/Views/Player/YTUpNextPanel.swift	e284ed1e0bfa	есть	есть	
 AxrTube/Sources/AxrTube/Views/RSS/RSSFeedsView.swift	17f7f6ba5364	есть	есть	
+AxrTube/Sources/AxrTube/Views/Room/RoomCamera.swift	1c987939c35e	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomDepth.swift	06284d865d1d	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomGlyphs.swift	4537c619633d	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomPainter.swift	b7f70a6624f1	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomRenderer.swift	582b82f9e161	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomShader.swift	55747a9b4b01	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomSight.swift	e106da3a4235	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
+AxrTube/Sources/AxrTube/Views/Room/RoomState.swift	c85534c2aa2a	есть	нет	«Матрица» через камеру: проба только для iPhone, глубину считает Core ML
 AxrTube/Sources/AxrTube/Views/RootView.swift	97ef5c7ad9cb	есть	есть	
 AxrTube/Sources/AxrTube/Views/Sea/SeaCue.swift	23bfb7e79ae2	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам
 AxrTube/Sources/AxrTube/Views/Sea/SeaDust.swift	7ed7997e1d09	есть	есть	iPhone: тот же код Swift. Android: перенесён, сверен по числам и своим проверкам

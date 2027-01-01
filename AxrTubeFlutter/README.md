@@ -47,6 +47,7 @@
 - `lib/talk`, `lib/crowd`, `native/voices` — «Переводчик» и кто говорит: blood-stt (Apache-2.0) и модель
   [NVIDIA Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (OpenMDW-1.1), её приложение качает само.
   Перед первой сборкой Android нужен `../Tools/crowd_engine.sh`. Для iPhone его зовёт сам `voice_engine.sh iphone`.
+- `lib/sight`, `AxrTube/Sources/AxrTube/Views/Room` — «Матрица» через камеру: нейросеть глубины Depth Anything 3 Small (Apache-2.0) и рисование знаками.
 - Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).

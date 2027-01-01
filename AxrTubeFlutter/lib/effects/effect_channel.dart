@@ -29,6 +29,9 @@ class Effect {
   /// Коснулись слова: туда и перемотать.
   ValueChanged<Duration>? onJump;
 
+  /// Комната через камеру: что с ней сейчас.
+  ValueChanged<String>? onRoom;
+
   /// Рисует прямо на экран телефона, а не картинкой для Flutter.
   bool get isDirect => texture < 0;
 
@@ -55,6 +58,7 @@ class Effect {
     final news = call.arguments as Map<Object?, Object?>, effect = _live[news['id']];
     if (call.method == 'failed') effect?.onFailed?.call();
     if (call.method == 'deaf') _log.error('эффект не слышит звук: ${news['sound']}');
+    if (call.method == 'room') effect?.onRoom?.call(news['state']! as String);
     if (call.method == 'jump') {
       effect?.onJump?.call(Duration(microseconds: ((news['seconds']! as double) * 1e6).round()));
     }

@@ -14,6 +14,10 @@ public final class EmbeddedEffect {
     }
     /// Видеочип отказался: пора показать запасной вид.
     public var onFailed: (() -> Void)?
+    /// Комната через камеру: что с ней сейчас.
+    public var onRoom: ((_ state: String) -> Void)? {
+        didSet { (artist as? RoomArtist)?.onState = { [weak self] in self?.onRoom?($0.rawValue) } }
+    }
     /// Имя, под которым эффект отчитывается о кадрах.
     public let meterName: String
 
@@ -37,6 +41,7 @@ public final class EmbeddedEffect {
         case "codeStage": (artist, meterName, sharpness) = (CodeArtist(.codeStage), "sheet", screen)
         case "sea": (artist, meterName, sharpness) = (SeaArtist(player), "sea", screen)
         case "wall": (artist, meterName, sharpness) = (WallArtist(player), "wall", screen)
+        case "room": (artist, meterName, sharpness) = (RoomArtist(), "room", min(screen, 2.5))
         default:
             guard let scope = LiveScope.Kind(rawValue: kind == "ridges" ? "waves" : kind) else { return nil }
             (artist, meterName, sharpness) = (ScopeArtist(scope), scope.rawValue, min(scope.sharpest, screen))
@@ -77,6 +82,11 @@ public final class EmbeddedEffect {
             return CaptionCue(startTime: first, endTime: last + 1, text: phrase.words.joined(separator: " "), wordTimes: phrase.starts)
         })
         refresh()
+    }
+
+    /// Комната через камеру: где лежит нейросеть глубины и какой камерой смотреть.
+    public func setRoom(model: String?, isFront: Bool) {
+        (artist as? RoomArtist)?.look(model: model.map { URL(filePath: $0) }, isFront: isFront)
     }
 
     /// Место кнопок в углу: текст его обходит.

@@ -7,6 +7,7 @@ import '../home/tab_scroll.dart';
 import '../look/look.dart';
 import '../parcels/parcels_screen.dart';
 import '../settings/storage_screen.dart';
+import '../sight/room_screen.dart';
 import '../speech/speech_screen.dart';
 import '../storage/room_card.dart';
 import '../tale/tale_screen.dart';
@@ -92,6 +93,13 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
                 title: 'Текст в видео',
                 note: 'Озвучит и переведёт',
                 onTap: () => _open(const TaleScreen()),
+              ),
+            if (_services.dub?.packs.sight != null)
+              AxrTile(
+                icon: Icons.view_in_ar_outlined,
+                title: 'Матрица',
+                note: 'Комната через камеру',
+                onTap: () => openRoom(context),
               ),
             AxrTile(
               icon: Icons.tune,

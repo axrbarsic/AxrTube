@@ -93,7 +93,7 @@ class VoicePack extends ChangeNotifier {
 
   Future<void> _pull((String, int, String) file, int before) async {
     final (name, length, hash) = file;
-    final draft = File('$path/$name.part');
+    final draft = File('$path/$name.part')..parent.createSync(recursive: true);
     var have = draft.existsSync() ? draft.lengthSync() : 0;
     if (have < length) {
       final request = http.Request('GET', _home.resolve(name));

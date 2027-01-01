@@ -35,6 +35,7 @@ class Dub extends ChangeNotifier {
     this.ears,
     this.stress,
     this.crowd,
+    this.sight,
     this._tellTv,
     this._canTvTalk,
     this._isAside,
@@ -66,6 +67,9 @@ class Dub extends ChangeNotifier {
 
   /// Различает людей в «Переводчике», а здесь только закачка: ролик целиком читает один голос.
   final Crowd? crowd;
+
+  /// Глубина для «Матрицы» через камеру: здесь только закачка.
+  final VoicePack? sight;
 
   /// Ударения: расставляет их сам голос, а здесь только закачка.
   final Stress? stress;
@@ -146,7 +150,14 @@ class Dub extends ChangeNotifier {
   }
 
   /// Все нейросети речи: их же показывает экран «Голос и перевод».
-  late final packs = SpeechPacks(pack, interpreter: interpreter, ears: ears, stress: stress, crowd: crowd);
+  late final packs = SpeechPacks(
+    pack,
+    interpreter: interpreter,
+    ears: ears,
+    stress: stress,
+    crowd: crowd,
+    sight: sight,
+  );
 
   /// Ролик, которому голос нужен прямо сейчас.
   String? get _wanted {

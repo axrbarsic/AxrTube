@@ -9,6 +9,7 @@ import '../crowd/crowd.dart';
 import '../downloads/sound_download.dart';
 import '../downloads/track_pull.dart';
 import '../player/playback_view.dart';
+import '../sight/sight_pack.dart';
 import '../stress/stress.dart';
 import '../stress/stressed_dub.dart';
 import '../tale/tale_desk.dart';
@@ -53,6 +54,7 @@ extension StartDub on Services {
       ears: ears,
       stress: stress,
       crowd: crowd,
+      sight: Platform.isIOS ? sightPack(Directory('${folder.path}/sight'), http.Client(), link.hash) : null,
       onNotice: (text) => toasts.show(text),
       tellTv: tv.whisper,
       canTvTalk: () => tv.shownMode?['voice'] == true,

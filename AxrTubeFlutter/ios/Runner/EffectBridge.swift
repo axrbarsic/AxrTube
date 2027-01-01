@@ -50,6 +50,7 @@ final class EffectBridge {
         let id = last
         effects[id] = effect
         effect.onFailed = { [channel] in channel.invokeMethod("failed", arguments: ["id": id]) }
+        effect.onRoom = { [channel] in channel.invokeMethod("room", arguments: ["id": id, "state": $0]) }
         effect.onJump = { [channel] in channel.invokeMethod("jump", arguments: ["id": id, "seconds": $0]) }
         return id
     }
@@ -58,6 +59,7 @@ final class EffectBridge {
         // Касания приходят и отсюда, но окно их уже поймало.
         if news.has("touch") || news.has("release") { return }
         if let corner = news.numbers("corner"), corner.count == 2 { effect.setCorner(CGSize(width: corner[0], height: corner[1])) }
+        if news.has("isFront") { effect.setRoom(model: news.text("model"), isFront: news.isOn("isFront")) }
         if let phrases = news.list("phrases") {
             effect.setPhrases(phrases.map { ($0.texts("words"), $0.numbers("starts") ?? []) })
         }
