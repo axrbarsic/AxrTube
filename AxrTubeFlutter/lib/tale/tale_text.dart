@@ -1,5 +1,7 @@
-/// Предложение, которое голос прочтёт за один раз. [words] — то, что видно на экране.
-typedef TaleLine = ({String text, List<TaleWord> words, bool endsParagraph});
+import 'tale_roles.dart';
+
+/// Предложение, которое голос прочтёт за один раз. [words] — то, что видно на экране, [role] — чьи это слова.
+typedef TaleLine = ({String text, List<TaleWord> words, bool endsParagraph, String? role});
 
 /// Слово на экране; [isJoined] — стоит вплотную к прошлому, как в японском.
 typedef TaleWord = ({String text, bool isJoined});
@@ -20,8 +22,14 @@ abstract final class TaleText {
     '[\u4e00-\u9fff々]+[\u3040-\u309f]*|[\u3040-\u309f]+|[\u30a0-\u30ffー]+|[^\u3040-\u30ff\u4e00-\u9fff々]+',
   );
 
-  /// Абзацы без разметки, ссылок и времени из субтитров.
-  static List<String> paragraphs(String text) {
+  /// Роли, которые есть в тексте.
+  static List<String> roles(String text) => TaleRoles.find([
+    for (final line in text.split('\n'))
+      line.replaceFirst(_stamp, '').replaceFirst(_headline, '').replaceAll(_noise, '').trim(),
+  ]);
+
+  /// Абзацы без разметки, ссылок и времени из субтитров. Реплика каждой из [roles] — отдельный абзац.
+  static List<String> paragraphs(String text, {Iterable<String> roles = const []}) {
     final lines = text.replaceAll('\r', '').split('\n');
     final isTranscript = lines.where((line) => _timing.hasMatch(line) || _stamp.hasMatch(line)).length > 2;
     final result = <String>[];
@@ -46,6 +54,7 @@ abstract final class TaleText {
       }
       // Повтор соседней строки — примета автоматических субтитров.
       if (isTranscript && gathered.lastOrNull == line) continue;
+      if (roles.contains(TaleRoles.nameIn(line))) finish();
       gathered.add(line);
       if (!isTranscript && line.length > 60 && RegExp(r'[.!?…。！？]["»”)]*$').hasMatch(line)) finish();
     }
@@ -92,10 +101,17 @@ abstract final class TaleText {
           (text: part, isJoined: index > 0),
   ];
 
-  static List<TaleLine> lines(Iterable<String> paragraphs) => [
+  /// Делит абзац на имя роли и её слова. Имени нет или оно не из [roles] — это рассказчик.
+  static (String? role, String text) apart(String paragraph, Iterable<String> roles) {
+    final name = TaleRoles.nameIn(paragraph);
+    return roles.contains(name) ? (name, TaleRoles.withoutName(paragraph)) : (null, paragraph);
+  }
+
+  static List<TaleLine> lines(Iterable<String> paragraphs, {Iterable<String> roles = const []}) => [
     for (final paragraph in paragraphs)
-      if (sentences(paragraph) case final all)
-        for (final (index, text) in all.indexed)
-          (text: text, words: words(text), endsParagraph: index == all.length - 1),
+      if (apart(paragraph, roles) case (final role, final body))
+        if (sentences(body) case final all)
+          for (final (index, text) in all.indexed)
+            (text: text, words: words(text), endsParagraph: index == all.length - 1, role: role),
   ];
 }

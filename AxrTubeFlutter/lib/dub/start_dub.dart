@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../app/services.dart';
+import '../crowd/crowd.dart';
 import '../downloads/sound_download.dart';
 import '../downloads/track_pull.dart';
 import '../player/playback_view.dart';
@@ -14,6 +15,7 @@ import '../tale/tale_desk.dart';
 import '../tale/tale_link.dart';
 import '../tale/tale_shelf.dart';
 import '../tale/tale_studio.dart';
+import '../talk/talk_desk.dart';
 import '../tv/tv_hold.dart';
 import '../youtube/source_resolver.dart';
 import 'dub.dart';
@@ -33,6 +35,14 @@ extension StartDub on Services {
     // Свой клиент: голос не идёт в счёт трафика роликов.
     final pack = VoicePack(Directory('${folder.path}/voice'), http.Client(), link.hash);
     final interpreter = Interpreter(Directory('${folder.path}/interpreter'), http.Client(), link);
+    final crowd = Crowd(Directory('${folder.path}/crowd'), http.Client(), SystemCrowd(), link.hash);
+    final ears = Ears(
+      Directory('${folder.path}/ears'),
+      http.Client(),
+      SystemEars(),
+      link.blob,
+      _soundTaker(Directory('${folder.path}/hearing')),
+    );
     dub = Dub(
       playback,
       transcripts,
@@ -40,14 +50,9 @@ extension StartDub on Services {
       link,
       pack,
       interpreter: interpreter,
-      ears: Ears(
-        Directory('${folder.path}/ears'),
-        http.Client(),
-        SystemEars(),
-        link.blob,
-        _soundTaker(Directory('${folder.path}/hearing')),
-      ),
+      ears: ears,
       stress: stress,
+      crowd: crowd,
       onNotice: (text) => toasts.show(text),
       tellTv: tv.whisper,
       canTvTalk: () => tv.shownMode?['voice'] == true,
@@ -59,8 +64,9 @@ extension StartDub on Services {
       // Свёрнутому приложению Bluetooth больше не нужен.
       onChange: () => air?.refresh(),
     );
+    final reader = SystemTale(device);
     tale = TaleStudio(
-      SystemTale(device),
+      reader,
       pack,
       interpreter,
       stress,
@@ -74,6 +80,18 @@ extension StartDub on Services {
       ..onReady = (film) => toasts.show('Видео готово', action: ('Смотреть', () => unawaited(tale?.watch(film))));
     // Начатое видео продолжаем сами, но сначала даём открыться ленте.
     if (studio.isUnfinished) unawaited(Future<void>.delayed(const Duration(seconds: 5), studio.wake));
+    // Живой переводчик пока только на Android: на iPhone его часть ещё не готова.
+    if (Platform.isAndroid && !isTv) {
+      unawaited(crowd.look());
+      talk = TalkDesk.open(
+        Directory('${folder.path}/talk'),
+        (ears: ears, interpreter: interpreter, voice: pack, stress: stress, crowd: crowd),
+        favourite: () => settings.voice,
+        guess: reader.language,
+        onNotice: (text) => toasts.show(text),
+        onListen: () => unawaited(playback.pause()),
+      );
+    }
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }
 

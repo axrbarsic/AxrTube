@@ -6,10 +6,22 @@ use tinytranslate::{TranslateOptions, Translator};
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "android")]
+mod android_talk;
 #[cfg(target_vendor = "apple")]
 mod apple;
+#[cfg(any(target_os = "android", test))]
+mod crowd;
+#[cfg(any(target_os = "android", test))]
+mod crowd_live;
 mod ear;
 mod narrow;
+#[cfg(any(target_os = "android", test))]
+mod pitch;
+#[cfg(test)]
+mod probe;
+#[cfg(any(target_os = "android", test))]
+mod talk;
 
 fn open(folder: &str, language: &str, target: &str) -> Option<Box<Translator>> {
     let file = |name: &str| format!("{folder}/{name}.ttpack");

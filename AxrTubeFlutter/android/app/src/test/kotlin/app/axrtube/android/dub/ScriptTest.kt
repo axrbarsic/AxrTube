@@ -170,4 +170,25 @@ class ScriptTest {
         assertEquals(listOf(7..9, 17..17), Adts.parts(two))
         assertEquals("обрывок и мусор не читаются", listOf(7..9), Adts.parts(two.copyOf(12)))
     }
+
+    @Test fun `пока неизвестно, кто говорит, далёкие фразы ждут, а близкие звучат общим голосом`() {
+        val script = script()
+        script.cast(emptyMap(), isWhole = false, position = 0)
+        assertEquals("фразы в ближайшие восемь секунд", 3, fill(script, 0))
+        script.cast(mapOf(3 to 7, 4 to 2), isWhole = false, position = 0)
+        assertEquals(7, script.task(0)?.voice)
+        assertEquals(2, fill(script, 0))
+        script.cast(emptyMap(), isWhole = true, position = 0)
+        assertNull("больше ничего не выяснится: общий голос", script.task(0)?.voice)
+        assertEquals(18, fill(script, 0))
+    }
+
+    @Test fun `готовое чужим голосом переделывается, если ещё есть время`() {
+        val script = script()
+        fill(script, 0)
+        script.cast(mapOf(1 to 7, 5 to 7, 6 to 7), isWhole = true, position = 0)
+        assertEquals("первая прозвучит слишком скоро", 2, fill(script, 0))
+        script.cast(mapOf(5 to 7), isWhole = true, position = 0)
+        assertEquals("тот же голос второй раз не нужен", 0, fill(script, 0))
+    }
 }

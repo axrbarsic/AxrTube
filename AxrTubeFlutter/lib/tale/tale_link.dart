@@ -26,7 +26,13 @@ abstract interface class TaleLink {
   Future<int?> open(String folder, int speaker, String sound, {required int from});
 
   /// Дописывает фразу в файл, после неё тишина [pause] миллисекунд.
-  Future<TaleSaid?> say(String text, {required String language, required double speed, required int pause});
+  Future<TaleSaid?> say(
+    String text, {
+    required String language,
+    required double speed,
+    required int pause,
+    required int speaker,
+  });
   Future<void> close();
 
   /// Картинка без звука с [from] по [to], миллисекунды. `false` — остановили.
@@ -74,13 +80,20 @@ class SystemTale implements TaleLink {
       _channel.invokeMethod('open', {'folder': folder, 'speaker': speaker, 'sound': sound, 'from': from});
 
   @override
-  Future<TaleSaid?> say(String text, {required String language, required double speed, required int pause}) async {
+  Future<TaleSaid?> say(
+    String text, {
+    required String language,
+    required double speed,
+    required int pause,
+    required int speaker,
+  }) async {
     final said = await _channel.invokeMapMethod<String, Object?>('say', {
       'text': text,
       'language': language,
       'speed': speed,
       'pause': pause,
       'steps': _steps,
+      'speaker': speaker,
     });
     if (said == null) return null;
     final gaps = (said['gaps']! as List).cast<int>();

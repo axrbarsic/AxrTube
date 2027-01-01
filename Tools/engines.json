@@ -119,5 +119,22 @@
     "latest": {
       "github": "dkaraush/tinyasr"
     }
+  },
+  "blood-stt": {
+    "about": "кто из людей говорит, на Android, Apache-2.0",
+    "version": "b64df51d760a173023d94969ab415aeb227cc618",
+    "link": "https://github.com/forktheseguys/blood-stt",
+    "latest": {
+      "github": "forktheseguys/blood-stt"
+    }
+  },
+  "blood": {
+    "about": "чем собирается blood-stt, в приложение не входит",
+    "version": "0.0.26",
+    "sha256": "d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028",
+    "link": "https://github.com/anomalyco/blood/releases/download/v{version}/blood-{version}-macos-arm64.tar.gz",
+    "latest": {
+      "github": "anomalyco/blood"
+    }
   }
 }

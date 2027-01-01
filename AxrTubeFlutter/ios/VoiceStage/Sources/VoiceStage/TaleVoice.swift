@@ -43,11 +43,11 @@ public final class TaleVoice: @unchecked Sendable {
     }
 
     /// `pause` — сколько молчать после фразы. Пустой текст — только пауза.
-    public func say(_ text: String, language: String, speed: Double, steps: Int, pause: Int) async -> Said? {
+    public func say(_ text: String, language: String, speed: Double, steps: Int, pause: Int, speaker: Int? = nil) async -> Said? {
         await withCheckedContinuation { answer in
             work.async {
                 guard let voice = self.voice, let file = self.file else { return answer.resume(returning: nil) }
-                let sound = text.isEmpty ? [] : autoreleasepool { voice.say(text, speed: speed, steps: steps, language: language) }
+                let sound = text.isEmpty ? [] : autoreleasepool { voice.say(text, speed: speed, steps: steps, language: language, speaker: speaker) }
                 let at = self.count * 1000 / voice.rate, silence = [Int16](repeating: 0, count: voice.rate * pause / 1000)
                 do {
                     for part in [sound, silence] { try file.write(contentsOf: part.withUnsafeBytes { Data($0) }) }

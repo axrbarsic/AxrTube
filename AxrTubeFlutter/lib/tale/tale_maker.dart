@@ -39,6 +39,7 @@ class TaleMaker {
       language,
       voice: voice,
       speaker: task.speaker,
+      roles: task.roles,
       tail: hasMusic ? 3200 : 750,
       onLine: (part, spent) async {
         tell(part);

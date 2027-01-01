@@ -26,12 +26,13 @@ class TaleReader {
   /// Ударения нужны только русскому.
   final Stress? _stress;
 
-  /// [tail] — тишина в самом конце. [onLine] — какая часть текста прочитана и сколько заняла фраза.
+  /// [speaker] — голос рассказчика, [roles] — голоса ролей. [tail] — тишина в самом конце. [onLine] — какая часть текста прочитана и сколько заняла фраза.
   Future<TaleTold> read(
     List<TaleLine> lines,
     String language, {
     required String voice,
     required int speaker,
+    required Map<String, int> roles,
     required int tail,
     required Future<void> Function(double part, Duration spent) onLine,
   }) async {
@@ -53,6 +54,7 @@ class TaleReader {
             language: language,
             speed: speed,
             pause: place == lines.length ? tail : pause,
+            speaker: roles[line?.role] ?? speaker,
           );
           if (said == null) throw const TaleTrouble('Голос сбился. Попробуйте ещё раз');
           log.add({

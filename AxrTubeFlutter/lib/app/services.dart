@@ -71,6 +71,7 @@ import '../transcript/transcripts.dart';
 import '../tv/tv_air.dart';
 import '../tv/tv_finder.dart';
 import '../tale/tale_studio.dart';
+import '../talk/talk_desk.dart';
 import '../tv/tv_hold.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
@@ -312,6 +313,7 @@ class Services {
   Dub? dub;
   TvHold? tvHold;
   TaleStudio? tale;
+  TalkDesk? talk;
 
   /// Что происходит с фильмом из раздачи.
   PulseWatch? pulse;

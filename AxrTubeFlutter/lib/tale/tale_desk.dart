@@ -4,7 +4,8 @@ import 'dart:io';
 import '../app/version.dart';
 
 /// Что просили сделать.
-typedef TaleTask = ({String text, int speaker, String? target, String music});
+/// [roles] — роли и номера их голосов; пусто — читает один рассказчик.
+typedef TaleTask = ({String text, int speaker, String? target, String music, Map<String, int> roles});
 
 /// Сделанное по порядку, строка за строкой. Оборванная последняя строка не считается.
 class TaleLog {
@@ -47,6 +48,7 @@ class TaleDesk {
         speaker: about['speaker']! as int,
         target: about['target'] as String?,
         music: about['music']! as String,
+        roles: (about['roles'] as Map? ?? const {}).cast(),
       );
       // Куски видео от другой версии могут не подойти друг к другу.
       if (about['version'] != appVersion) {
@@ -94,6 +96,7 @@ class TaleDesk {
           'speaker': task.speaker,
           'target': task.target,
           'music': task.music,
+          'roles': task.roles,
           'version': appVersion,
         }),
         flush: true,

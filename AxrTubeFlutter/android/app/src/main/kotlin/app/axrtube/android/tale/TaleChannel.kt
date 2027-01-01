@@ -60,7 +60,7 @@ class TaleChannel(private val activity: Activity, messenger: BinaryMessenger) : 
                 finish()
                 return TaleVoice(asked("folder"), asked("speaker"), File(asked<String>("sound")), asked<Number>("from").toLong()).also { voice = it }.rate
             }
-            "say" -> return voice?.say(asked("text"), asked("language"), asked<Double>("speed").toFloat(), asked("steps"), asked("pause"))
+            "say" -> return voice?.say(asked("text"), asked("language"), asked<Double>("speed").toFloat(), asked("steps"), asked("pause"), asked("speaker"))
             "close" -> finish()
             "film" -> return film(call)
             "join" -> return join(call)

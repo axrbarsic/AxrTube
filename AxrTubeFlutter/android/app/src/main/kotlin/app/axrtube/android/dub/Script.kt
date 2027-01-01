@@ -1,10 +1,13 @@
 package app.axrtube.android.dub
 
 /** Фраза и её место в ролике, миллисекунды. [text] — `null`, пока перевод не готов; пустая фраза не звучит. */
-class Phrase(val at: Long, val end: Long, @Volatile var text: String?)
+class Phrase(val at: Long, val end: Long, @Volatile var text: String?) {
+    /** Номер голоса: у каждого человека в ролике свой. `null` — ещё неизвестно, кто говорит, или голос один на всех. */
+    @Volatile var voice: Int? = null
+}
 
 /** Готовый звук фразы: [at] — когда её сказать, [length] — сколько она звучит. */
-class Speech(@Volatile var at: Long, val length: Long, val sound: ShortArray) {
+class Speech(@Volatile var at: Long, val length: Long, val sound: ShortArray, val voice: Int? = null) {
     val end get() = at + length
 }
 
@@ -39,7 +42,22 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
     @Synchronized fun plan(): List<Long> =
         (base + 1 until phrases.size).flatMap { index -> ready[index]?.let { listOf(index.toLong(), it.at, it.end) }.orEmpty() }
 
-    class Task(val index: Int, val text: String, val speed: Float, val steps: Int)
+    class Task(val index: Int, val text: String, val speed: Float, val steps: Int, val voice: Int? = null)
+
+    /** Кто говорит, ещё выясняется: фразы, до которых далеко, подождут. */
+    private var isCasting = false
+
+    /** Голоса фраз по номерам; [isWhole] — больше ничего не выяснится. */
+    @Synchronized fun cast(voices: Map<Int, Int>, isWhole: Boolean, position: Long) {
+        isCasting = !isWhole
+        for ((index, voice) in voices) {
+            val phrase = phrases.getOrNull(index) ?: continue
+            if (phrase.voice == voice) continue
+            phrase.voice = voice
+            // Готовое чужим голосом переделываем, если время ещё есть.
+            if (index > said && phrase.at > position + PATIENCE && ready[index]?.voice.let { it != null && it != voice }) ready[index] = null
+        }
+    }
 
     /** Следующая фраза, которую пора приготовить; `null` — запас уже есть. */
     @Synchronized fun task(position: Long): Task? {
@@ -58,6 +76,7 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
             if (index <= said || phrase.at + LATE < position + work) continue
             // Перевод идёт по порядку: дальше этой фразы готового ещё нет.
             if (text == null || phrase.at > position + ahead) return null
+            if (isCasting && phrase.voice == null && phrase.at > position + PATIENCE) return null
             if (free > phrase.at + BEHIND) {
                 skipped += index
                 continue
@@ -65,7 +84,7 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
             val room = phrase.end - maxOf(phrase.at, free) - GAP
             val speed = if (room <= 0) FASTEST else (length / room).coerceIn(1.0, FASTEST)
             val isCalm = phrase.at - position > CALM && ratio * FEW / MANY > 1.2
-            return Task(index, text, speed.toFloat(), if (isCalm) MANY else FEW)
+            return Task(index, text, speed.toFloat(), if (isCalm) MANY else FEW, phrase.voice)
         }
         return null
     }
@@ -73,7 +92,7 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
     /** [isKept] — сам звук ещё понадобится здесь; иначе помним только его длину. */
     @Synchronized fun keep(task: Task, sound: ShortArray, rate: Int, spent: Long, isKept: Boolean = true) {
         val length = sound.size * 1000L / rate
-        place(task.index, length, if (isKept) sound else ShortArray(0))
+        place(task.index, length, if (isKept) sound else ShortArray(0), task.voice ?: COMMON)
         if (length > 500) pace = pace * .8 + length * task.speed / task.text.length * .2
         // Подробный голос дольше: считаем так, будто все фразы быстрые.
         if (spent > 0 && length > 0) {
@@ -82,9 +101,9 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
         }
     }
 
-    private fun place(index: Int, length: Long, sound: ShortArray) {
+    private fun place(index: Int, length: Long, sound: ShortArray, voice: Int? = null) {
         val before = (index - 1 downTo base + 1).firstNotNullOfOrNull { ready[it] }?.let { it.end + GAP } ?: 0
-        ready[index] = Speech(maxOf(phrases[index].at, before), length, sound)
+        ready[index] = Speech(maxOf(phrases[index].at, before), length, sound, voice)
         turn++
     }
 
@@ -182,6 +201,12 @@ class Script(first: List<Phrase>, private val ahead: Long = AHEAD) {
         /** Опоздавшую сильнее фразу лучше пропустить. */
         const val LATE = 2_500L
         private const val GAP = 80L
+
+        /** Ближе этого голос не выясняем: фразу ещё надо успеть приготовить. */
+        private const val PATIENCE = 8_000L
+
+        /** Сказано общим голосом. */
+        private const val COMMON = -1
         private const val CALM = 30_000L
 
         /** Быстрее обычного голос говорит, только когда не укладывается. */

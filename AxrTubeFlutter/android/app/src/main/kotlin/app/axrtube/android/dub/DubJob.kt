@@ -58,7 +58,7 @@ class DubJob(
                 }
                 val from = SystemClock.elapsedRealtime()
                 val own = Process.getElapsedCpuTime()
-                val sound = voice.say(task.text, task.steps, task.speed)
+                val sound = voice.say(task.text, task.steps, task.speed, speaker = task.voice ?: choice.speaker)
                 // Замороженное системой приложение не работает: это время не считаем.
                 val spent = minOf(SystemClock.elapsedRealtime() - from, Process.getElapsedCpuTime() - own)
                 script.keep(task, sound, voice.rate, spent, isKept = out == null)
@@ -82,6 +82,9 @@ class DubJob(
         this.rate = rate
         script.give(index, at, end, whole, rate)
     }
+
+    /** Стало известно, кто какую фразу говорит. */
+    fun cast(voices: Map<Int, Int>, isWhole: Boolean) = script.cast(voices, isWhole, position)
 
     override fun run() {
         if (!isOn) return

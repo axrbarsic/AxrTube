@@ -22,6 +22,7 @@ class TaleStudio extends ChangeNotifier {
   TaleStudio(this._link, this._voice, this._interpreter, this._stress, this.shelf, this._desk, this._freeSpace) {
     text = _desk.task?.text ?? '';
     target = _desk.task?.target;
+    roles.addAll(_desk.task?.roles ?? const {});
     _voice.addListener(_look);
     _interpreter.addListener(_look);
   }
@@ -54,6 +55,13 @@ class TaleStudio extends ChangeNotifier {
   String text = '';
   String? target;
 
+  /// Голоса, которые человек сам дал ролям.
+  final roles = <String, int>{};
+  void give(String role, int voice) {
+    roles[role] = voice;
+    notifyListeners();
+  }
+
   /// Сделанная часть шага; `null` — пока неизвестно.
   double? part;
   String? problem;
@@ -78,13 +86,20 @@ class TaleStudio extends ChangeNotifier {
   /// Перевод на [target]; `null` — не вышло или остановили, причина в [problem].
   Future<String?> translate(String text, String target) => _work(() => _translate(text, target));
 
-  /// Готовое видео; [target] — на какой язык перевести сначала, [music] — как в `Settings.taleMusic`.
-  Future<File?> film(String text, {required int speaker, String? target, String music = 'none'}) => _work(() async {
+  /// Готовое видео; [target] — на какой язык перевести сначала, [music] — как в `Settings.taleMusic`,
+  /// [roles] — голоса ролей.
+  Future<File?> film(
+    String text, {
+    required int speaker,
+    String? target,
+    String music = 'none',
+    Map<String, int> roles = const {},
+  }) => _work(() async {
     _paragraphs(text);
     if (!taleLanguages.containsKey(target ?? await _languageOf(text))) {
       throw const TaleTrouble('На этом языке голос не читает. Выберите перевод');
     }
-    _desk.begin((text: text, speaker: speaker, target: target, music: music));
+    _desk.begin((text: text, speaker: speaker, target: target, music: music, roles: roles));
     return _carry();
   });
 
@@ -140,9 +155,9 @@ class TaleStudio extends ChangeNotifier {
     if (_isStopped) throw const _Stopped();
   }
 
-  Future<String> _translate(String text, String target, {TaleLog? log}) async {
+  Future<String> _translate(String text, String target, {TaleLog? log, Iterable<String> roles = const []}) async {
     _begin(TaleStage.translating);
-    final paragraphs = _paragraphs(text), source = await _languageOf(text);
+    final paragraphs = _paragraphs(text, roles), source = await _languageOf(text);
     if (source == null) throw const TaleTrouble('Не понял, на каком языке текст');
     if (source == target) return text;
     if (!_interpreter.isReady(source, target)) {
@@ -154,7 +169,9 @@ class TaleStudio extends ChangeNotifier {
     }
     _check();
     _begin(TaleStage.translating);
-    final all = [for (final one in paragraphs) TaleText.sentences(one)];
+    // Имена ролей переводить нельзя: по ним находим голоса.
+    final cast = [for (final one in paragraphs) TaleText.apart(one, roles)];
+    final all = [for (final (_, body) in cast) TaleText.sentences(body)];
     final flat = [for (final one in all) ...one], done = <String>[], watch = Stopwatch()..start();
     for (final (index, row) in (log?.rows ?? const <Map<String, Object?>>[]).indexed) {
       if (index >= flat.length || row['from'] != flat[index]) break;
@@ -180,13 +197,15 @@ class TaleStudio extends ChangeNotifier {
     }
     final rest = done.iterator, glue = wordless.contains(target) ? '' : ' ';
     return [
-      for (final one in all) [for (final _ in one) (rest..moveNext()).current.trim()].join(glue),
+      for (final (index, one) in all.indexed)
+        '${cast[index].$1 == null ? '' : '${cast[index].$1}: '}'
+            '${[for (final _ in one) (rest..moveNext()).current.trim()].join(glue)}',
     ].join('\n\n');
   }
 
-  List<String> _paragraphs(String text) {
+  List<String> _paragraphs(String text, [Iterable<String> roles = const []]) {
     if (text.length > longest) throw const TaleTrouble('Текст слишком длинный. Разделите его на части');
-    final paragraphs = TaleText.paragraphs(text);
+    final paragraphs = TaleText.paragraphs(text, roles: roles);
     if (paragraphs.isEmpty) throw const TaleTrouble('Здесь нет текста');
     return paragraphs;
   }
@@ -214,9 +233,11 @@ class TaleStudio extends ChangeNotifier {
 
   /// Всё сделанное лежит на столе, поэтому начинать и продолжать можно одинаково.
   Future<File> _carry() async {
-    final task = _desk.task!;
+    final task = _desk.task!, roles = task.roles.keys;
     _desk.start();
-    final said = task.target == null ? task.text : await _translate(task.text, task.target!, log: _desk.words);
+    final said = task.target == null
+        ? task.text
+        : await _translate(task.text, task.target!, log: _desk.words, roles: roles);
     final language = task.target ?? await _languageOf(task.text);
     await _bringVoice();
     // Без ударений голос тоже читает, поэтому ждём их, но не настаиваем.
@@ -225,7 +246,7 @@ class TaleStudio extends ChangeNotifier {
     if (await _freeSpace() + _desk.weight < said.length ~/ _pace * _weight + _spare) {
       throw const TaleTrouble('На телефоне мало места для такого видео');
     }
-    final lines = TaleText.lines(_paragraphs(said));
+    final lines = TaleText.lines(_paragraphs(said, roles), roles: roles);
     shelf.prepare();
     final maker = TaleMaker(_link, _desk, begin: _begin, tell: _tell, check: _check, rest: _rest);
     final isWhole = await maker.make(lines, language!, _voice.path, language == 'ru' ? _stress : null, shelf.draft);

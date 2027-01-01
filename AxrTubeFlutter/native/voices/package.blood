@@ -1,0 +1,7 @@
+Package {
+    name: "axr-voices"
+    version: "1.0.0"
+    ffi: Ffi {
+        symbols: ["axr_voices_*", "MTLCreateSystemDefaultDevice", "objc_getClass", "sel_registerName", "objc_autoreleasePoolPush", "objc_autoreleasePoolPop", "objc_msgSend", "memcpy", "open", "close", "mmap", "munmap"]
+    }
+}

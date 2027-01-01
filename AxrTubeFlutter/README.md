@@ -43,6 +43,9 @@
 - `native/interpreter` — перевод на телефоне без сети: [TinyTranslate](https://github.com/dkaraush/tinytranslate) (Apache-2.0),
   и распознавание речи: [TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0),
   собирает тот же `../Tools/voice_engine.sh`.
+- `lib/talk`, `lib/crowd`, `native/voices` — «Переводчик» и кто говорит: blood-stt (Apache-2.0) и модель
+  [NVIDIA Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) (OpenMDW-1.1), её приложение качает само.
+  Перед первой сборкой Android нужен `../Tools/crowd_engine.sh`.
 - Версии готовых движков записаны в `../Tools/engines.json`, вместе с контрольными суммами. Не вышло ли новое, скажет
   `python3 ../Tools/check_engines.py`; сам он ничего не меняет.
 - Звук DTS и TrueHD на Android разбирает декодер FFmpeg из [Jellyfin](https://github.com/jellyfin/jellyfin-androidx-media) (GPL-3.0).

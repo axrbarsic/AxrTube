@@ -21,8 +21,8 @@ class TaleVoice(folder: String, speaker: Int, sound: File, from: Long) : AutoClo
     val rate get() = voice.rate
 
     /** [pause] — сколько молчать после фразы, миллисекунды. Пустой текст — только пауза. */
-    fun say(text: String, language: String, speed: Float, steps: Int, pause: Int): Map<String, Any> {
-        val sound = if (text.isEmpty()) ShortArray(0) else voice.say(text, steps, speed, language)
+    fun say(text: String, language: String, speed: Float, steps: Int, pause: Int, speaker: Int): Map<String, Any> {
+        val sound = if (text.isEmpty()) ShortArray(0) else voice.say(text, steps, speed, language, speaker)
         val whole = sound.copyOf(sound.size + rate * pause / 1000)
         val bytes = ByteBuffer.allocate(whole.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         bytes.asShortBuffer().put(whole)

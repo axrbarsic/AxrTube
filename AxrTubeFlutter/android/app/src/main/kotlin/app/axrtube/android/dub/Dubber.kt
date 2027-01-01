@@ -69,6 +69,11 @@ object Dubber {
         job?.takeIf { it.id == id }?.let { job -> places.zip(texts).forEach { (place, text) -> job.script.tell(place, text) } }
     }
 
+    /** У каждого человека в ролике свой голос. */
+    fun cast(id: String, places: List<Int>, voices: List<Int>, isWhole: Boolean) {
+        job?.takeIf { it.id == id }?.cast(places.zip(voices).toMap(), isWhole)
+    }
+
     /** Дальше в ролике услышаны ещё фразы. */
     fun more(id: String, phrases: List<Phrase>) {
         job?.takeIf { it.id == id }?.script?.more(phrases)

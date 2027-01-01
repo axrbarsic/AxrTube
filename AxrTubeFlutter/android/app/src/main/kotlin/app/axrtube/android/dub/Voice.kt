@@ -8,7 +8,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import kotlin.math.abs
 
 /** Голос Supertonic 3 через sherpa-onnx, знает 31 язык: весь на телефоне, сеть не нужна. */
-class Voice(folder: String, private val speaker: Int) : AutoCloseable {
+class Voice(folder: String, private val usual: Int) : AutoCloseable {
     private val engine = OfflineTts(
         null,
         OfflineTtsConfig().apply {
@@ -31,8 +31,8 @@ class Voice(folder: String, private val speaker: Int) : AutoCloseable {
     )
     val rate = engine.sampleRate()
 
-    /** Чем больше [steps], тем чище голос и дольше работа. */
-    fun say(text: String, steps: Int, speed: Float, language: String = "ru"): ShortArray {
+    /** Чем больше [steps], тем чище голос и дольше работа. Голосов в модели десять, [speaker] — который из них. */
+    fun say(text: String, steps: Int, speed: Float, language: String = "ru", speaker: Int = usual): ShortArray {
         val settings = GenerationConfig().apply {
             sid = speaker
             this.speed = speed

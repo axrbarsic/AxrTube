@@ -9,6 +9,7 @@ Future<T?> askBelow<T>(
   required List<(String, T)> choices,
   String? note,
   String cancel = 'Отмена',
+  bool isDangerous = true,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
@@ -66,7 +67,8 @@ Future<T?> askBelow<T>(
                   ],
                 ),
               ),
-              for (final (text, value) in choices) button(text, const Color(0xFFFF453A), value: value),
+              for (final (text, value) in choices)
+                button(text, isDangerous ? const Color(0xFFFF453A) : look.accent, value: value),
             ]),
             group([button(cancel, look.accent, weight: FontWeight.w600)]),
           ],

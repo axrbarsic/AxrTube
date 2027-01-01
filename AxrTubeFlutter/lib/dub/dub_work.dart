@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import '../feed/video.dart';
 import '../journal/journal.dart';
 import '../transcript/transcripts.dart';
 import '../transcript/web_vtt.dart';
+import 'dub_cast.dart';
 import 'dub_link.dart';
 import 'dub_words.dart';
 import 'ears.dart';
@@ -46,6 +48,7 @@ class DubTools {
     required this.isNative,
     this.interpreter,
     this.ears,
+    this.cast,
   });
 
   final Transcripts transcripts;
@@ -57,6 +60,9 @@ class DubTools {
   final bool Function(String id) isNative;
   final Interpreter? interpreter;
   final Ears? ears;
+
+  /// Кто какую фразу говорит; `null` — голос на всех один.
+  final DubCast? Function(String id)? cast;
 }
 
 /// Работа над одним роликом: где взять текст, чем перевести и как отдать голосу.
@@ -74,12 +80,14 @@ class DubWork {
   final bool _isAway;
   LiveTranslation? _translation;
   bool _isOn = true, _isHearing = false;
+  late final DubCast? _cast = _tools.cast?.call(_video.id);
 
   String get _id => _video.id;
 
   void stop() {
     if (!_isOn) return;
     _isOn = false;
+    _cast?.stop();
     if (_isHearing) _tools.ears?.stop();
     if (_translation case final old?) {
       old.stop();
@@ -113,8 +121,10 @@ class DubWork {
       _tools.words.begin(_id, phrases);
       if (!await _tools.link.start(_id, _folder, _speaker, phrases, isAway: _isAway) && _isOn) {
         _log.error('[dub] $_id: плеер не готов');
-        _show(DubStage.failed);
+        return _show(DubStage.failed);
       }
+      _cast?.begin();
+      await _castWritten(phrases);
     } on Exception catch (error) {
       _refuse('$error', 'Не вышло перевести этот ролик, звучит оригинал');
     }
@@ -141,7 +151,23 @@ class DubWork {
     if (language == null || !_isOn) return;
     if (phrases.isEmpty) return _refuse('фраз нет', 'Перевода у ролика нет, звучит оригинал');
     _show(DubStage.preparing);
-    await _speak(language, phrases);
+    final speech = _speak(language, phrases);
+    unawaited(_castWritten(phrases));
+    await speech;
+  }
+
+  /// У субтитров звука под рукой нет: берём его отдельно, только чтобы узнать говорящих.
+  Future<void> _castWritten(List<Phrase> phrases) async {
+    final cast = _cast, ears = _tools.ears;
+    if (cast == null || ears == null || !_isOn) return;
+    cast.more(phrases);
+    File? sound;
+    try {
+      sound = await ears.take(_video, isCancelled: () => !_isOn);
+    } on Exception catch (error) {
+      _log.notice('[dub] $_id: звук для голосов не скачался: $error');
+    }
+    if (_isOn) await cast.run(sound);
   }
 
   /// Готовит переводчик с этого языка; `null` — не вышло, и об этом уже сказано.
@@ -178,6 +204,7 @@ class DubWork {
     );
     final hasStarted = await link.start(_id, _folder, _speaker, blank, isAway: _isAway);
     if (!hasStarted) throw const FormatException('плеер не готов');
+    _cast?.begin();
     final whole = await translation.run();
     if (whole == null || !_isOn) return;
     words.show();
@@ -222,12 +249,15 @@ class DubWork {
     if (language == null || !_isOn) return;
     _show(DubStage.hearing);
 
+    _cast?.open();
+    unawaited(_cast?.run(sound));
     final heard = <Cue>[], clock = Stopwatch()..start();
     Future<void>? speech;
     final isWhole = await ears.hear(_id, sound, spoken, (cues) {
       final next = Phrases.of(cues);
       if (!_isOn || next.isEmpty) return;
       heard.addAll(cues);
+      _cast?.more(next);
       if (_translation case final translation?) {
         translation.more(next);
         _tools.words.more(_blank(next));
@@ -243,6 +273,7 @@ class DubWork {
     if (heard.isEmpty) return _refuse('речи не слышно', 'В ролике не слышно речи, звучит оригинал');
     _log.notice('[dub] $_id: расслышал ${isWhole ? 'весь ролик' : 'часть'} за ${clock.elapsed.inSeconds} с');
     if (isWhole) _tools.transcripts.keepHeard(_id, spoken, heard);
+    _cast?.close();
     _translation?.close();
     await speech;
   }

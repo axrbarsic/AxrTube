@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/services.dart';
-import '../dub/dub_screen.dart';
+import '../dub/voices.dart';
 import '../dub/phrases.dart';
 import '../home/chrome.dart';
 import '../look/look.dart';
@@ -12,6 +12,7 @@ import '../look/press.dart';
 import '../player/playback_view.dart';
 import '../settings/rows.dart';
 import 'music/mood.dart';
+import 'tale_cast.dart';
 import 'tale_films.dart';
 import 'tale_language.dart';
 import 'tale_studio.dart';
@@ -67,8 +68,8 @@ class _TaleScreenState extends State<TaleScreen> {
   /// Стенограмма ролика, который сейчас открыт.
   Future<void> _fromVideo(String id) async {
     try {
-      final phrases = Phrases.of(await _services.transcripts.of(id));
-      if (mounted) _text.text = phrases.map((phrase) => phrase.text).join(' ');
+      final phrases = Phrases.of(await _services.transcripts.of(id)), room = _services.dub?.crowd?.roomOf(id);
+      if (mounted) _text.text = TaleCast.tell(phrases, room, _studio, _services.settings.voice);
     } on Exception {
       _services.toasts.show('У этого ролика нет стенограммы');
     }
@@ -91,7 +92,13 @@ class _TaleScreenState extends State<TaleScreen> {
   Future<void> _film() async {
     FocusScope.of(context).unfocus();
     final settings = _services.settings;
-    await _studio.film(_text.text, speaker: settings.voice, target: _studio.target, music: settings.taleMusic);
+    await _studio.film(
+      _text.text,
+      speaker: settings.voice,
+      target: _studio.target,
+      music: settings.taleMusic,
+      roles: TaleCast.voicesOf(_studio, settings),
+    );
   }
 
   static String _left(Duration? left) => switch (left?.inSeconds) {
@@ -118,7 +125,7 @@ class _TaleScreenState extends State<TaleScreen> {
       builder: (context, _) => ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: insets.copyWith(bottom: insets.bottom + 24),
-        children: [_field(Look.of(context)), _choices(), _actions(), TaleFilms(_studio)],
+        children: [_field(Look.of(context)), _choices(), TaleCast(_studio), _actions(), TaleFilms(_studio)],
       ),
     ),
   );
@@ -191,7 +198,7 @@ class _TaleScreenState extends State<TaleScreen> {
       ChoiceRow(
         title: 'Голос',
         value: _services.settings.voice,
-        options: DubScreen.voices,
+        options: Voices.titles,
         onChanged: (voice) => _services.settings.voice = voice,
       ),
       ChoiceRow(

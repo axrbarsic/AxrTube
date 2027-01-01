@@ -7,8 +7,10 @@ import '../home/chrome.dart';
 import '../look/dialogs.dart';
 import '../look/look.dart';
 import '../settings/rows.dart';
+import '../talk/people_row.dart';
 import 'dub.dart';
 import 'voice_pack.dart';
+import 'voices.dart';
 
 String _megabytes(int bytes) => '${(bytes / 1000000).round()} МБ';
 
@@ -29,8 +31,6 @@ void askForVoice(BuildContext context, Dub dub) => unawaited(() async {
 class DubScreen extends StatelessWidget {
   const DubScreen({super.key});
 
-  static const voices = {5: 'Мужской', 6: 'Мужской, низкий', 2: 'Женский', 1: 'Женский, высокий'};
-
   static String? _state(DubStage stage) => switch (stage) {
     DubStage.idle => null,
     DubStage.preparing => 'Готовлю голос…',
@@ -49,7 +49,7 @@ class DubScreen extends StatelessWidget {
     return SubPage(
       title: 'Русский голос',
       builder: (context, insets) => ListenableBuilder(
-        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter, ?dub.ears, ?dub.stress]),
+        listenable: Listenable.merge([dub, settings, pack, ?dub.interpreter, ?dub.ears, ?dub.stress, ?dub.crowd]),
         builder: (context, _) => ListView(
           padding: insets.copyWith(bottom: insets.bottom + 24),
           children: [
@@ -73,9 +73,17 @@ class DubScreen extends StatelessWidget {
                 ChoiceRow(
                   title: 'Голос',
                   value: settings.voice,
-                  options: voices,
+                  options: Voices.titles,
                   onChanged: (voice) => settings.voice = voice,
                 ),
+                if (dub.crowd case final crowd? when crowd.isHere)
+                  PeopleRow(
+                    title: 'Разные голоса разным людям',
+                    note: 'Мужчинам мужские, женщинам женские. Выбранный голос достанется первому',
+                    crowd: crowd,
+                    value: settings.manyVoices,
+                    onChanged: (isOn) => settings.manyVoices = isOn,
+                  ),
               ],
             ),
             SettingsSection(title: 'Голос на телефоне', note: pack.problem, children: [_pack(context, dub)]),
@@ -116,5 +124,6 @@ class DubScreen extends StatelessWidget {
     dub.interpreter?.delete();
     dub.ears?.delete();
     dub.stress?.delete();
+    dub.crowd?.delete();
   }
 }

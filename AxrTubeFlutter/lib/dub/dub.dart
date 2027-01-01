@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../crowd/crowd.dart';
 import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../player/receiver.dart';
 import '../settings/settings.dart';
 import '../stress/stress.dart';
 import '../transcript/transcripts.dart';
+import 'dub_cast.dart';
 import 'dub_link.dart';
 import 'dub_words.dart';
 import 'dub_work.dart';
@@ -31,6 +33,7 @@ class Dub extends ChangeNotifier {
     this.interpreter,
     this.ears,
     this.stress,
+    this.crowd,
     this._tellTv,
     this._canTvTalk,
   }) {
@@ -59,6 +62,9 @@ class Dub extends ChangeNotifier {
   /// Слух: без него ролик без субтитров остаётся без голоса.
   final Ears? ears;
 
+  /// Различает людей, чтобы у каждого был свой голос.
+  final Crowd? crowd;
+
   /// Ударения: расставляет их сам голос, а здесь только закачка.
   final Stress? stress;
 
@@ -84,9 +90,10 @@ class Dub extends ChangeNotifier {
     isNative: _isNative,
     interpreter: interpreter,
     ears: ears,
+    cast: (id) => _isMany ? DubCast(id, crowd!, _link, _speaker) : null,
   );
   late final StreamSubscription<String> _renewed;
-  late final List<Listenable> _sources = [_playback, _playback.state, _settings, pack];
+  late final List<Listenable> _sources = [_playback, _playback.state, _settings, pack, ?crowd];
   static const _log = AppLog('Dub');
 
   DubStage stage = DubStage.idle;
@@ -114,6 +121,8 @@ class Dub extends ChangeNotifier {
   /// Для какого ролика и каким голосом уже начали.
   String? _id;
   int _speaker = 0;
+  bool _isMany = false;
+  bool get _mayBeMany => _settings.manyVoices && (crowd?.isFit ?? false);
   bool _isTold = false;
 
   /// Человек включил голос именно на этом ролике: догадке о русском языке не верим.
@@ -186,7 +195,9 @@ class Dub extends ChangeNotifier {
 
   void _changed() {
     final id = _wanted;
-    if (id != _id || id != null && (_speaker != _settings.voice || _isAway != _isOnTv)) return _restart();
+    if (id != _id || id != null && (_speaker != _settings.voice || _isAway != _isOnTv || _isMany != _mayBeMany)) {
+      return _restart();
+    }
     _tellPlace();
     // Дорожки ролика узнаём, только когда он уже заиграл.
     if (id != null && stage != DubStage.native && _hasRussianSound) {
@@ -198,6 +209,7 @@ class Dub extends ChangeNotifier {
   void _restart() {
     _id = _wanted;
     _speaker = _settings.voice;
+    _isMany = _mayBeMany;
     _isAway = _isOnTv;
     _hush();
     _show(_id == null ? DubStage.idle : DubStage.preparing);

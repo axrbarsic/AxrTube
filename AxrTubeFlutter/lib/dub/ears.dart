@@ -114,6 +114,9 @@ class Ears extends PackQueue {
 
   /// Сколько осталось скачать, байты.
   int missing([String? language]) => _pack(language).missing;
+  int missingAll(Iterable<String> languages) =>
+      VoicePack.missingIn([for (final language in languages) _pack(language)]);
+  String get path => _folder.path;
   Future<bool> prepare([String? language]) => bring(() => _pack(language));
 
   Future<File?> take(Video video, {required bool Function() isCancelled}) async {

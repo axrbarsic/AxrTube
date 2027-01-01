@@ -45,6 +45,13 @@ class VoicePack extends ChangeNotifier {
   /// Сколько ещё скачать, байты.
   int get missing => _files.where((file) => !_isHere(file.$1)).fold(0, (sum, file) => sum + file.$2);
 
+  /// То же для нескольких наборов из одной папки: общий файл считается один раз.
+  static int missingIn(Iterable<VoicePack> packs) => {
+    for (final pack in packs)
+      for (final (name, size, _) in pack._files)
+        if (!pack._isHere(name)) pack._place(name): size,
+  }.values.fold(0, (sum, size) => sum + size);
+
   /// Сжатые файлы лежат на телефоне уже распакованными.
   String _place(String name) => '$path/${name.replaceFirst(RegExp(r'\.gz$'), '')}';
   bool _isHere(String name) => File(_place(name)).existsSync();

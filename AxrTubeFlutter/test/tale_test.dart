@@ -7,6 +7,7 @@ import 'package:axrtube/app/services.dart';
 import 'package:axrtube/dub/interpreter.dart';
 import 'package:axrtube/dub/interpreter_files.dart';
 import 'package:axrtube/dub/voice_pack.dart';
+import 'package:axrtube/dub/voices.dart';
 import 'package:axrtube/look/look.dart';
 import 'package:axrtube/stress/stress.dart';
 import 'package:axrtube/stress/stressed_dub.dart';
@@ -16,6 +17,7 @@ import 'package:axrtube/tale/music/music_mix.dart';
 import 'package:axrtube/tale/tale_desk.dart';
 import 'package:axrtube/tale/tale_language.dart';
 import 'package:axrtube/tale/tale_link.dart';
+import 'package:axrtube/tale/tale_roles.dart';
 import 'package:axrtube/tale/tale_screen.dart';
 import 'package:axrtube/tale/tale_shelf.dart';
 import 'package:axrtube/tale/tale_studio.dart';
@@ -34,7 +36,7 @@ import 'shots.dart';
 
 /// Голос на бумаге: каждая буква длится 50 мс, пауз внутри фраз нет.
 class PaperTale implements TaleLink {
-  final said = <String>[], films = <TaleScript>[];
+  final said = <String>[], films = <TaleScript>[], speakers = <int>[];
   late File sound;
   int _at = 0;
   bool isOpen = false;
@@ -58,8 +60,15 @@ class PaperTale implements TaleLink {
   }
 
   @override
-  Future<TaleSaid?> say(String text, {required String language, required double speed, required int pause}) async {
+  Future<TaleSaid?> say(
+    String text, {
+    required String language,
+    required double speed,
+    required int pause,
+    required int speaker,
+  }) async {
     onSay?.call(text);
+    if (text.isNotEmpty) speakers.add(speaker);
     if (text.isNotEmpty) said.add(text);
     final length = text.length * 50, at = _at;
     _at += length + pause;
@@ -429,6 +438,38 @@ void main() {
     expect(voice.added.keys, [1]);
   });
 
+  group('роли', () {
+    const play = 'Был вечер.\n\nАнна: Ты пришёл?\n**Пётр:** Да. Открой!\nАнна: Иду.\n\nВажно: дверь скрипит.';
+
+    test('имена находятся, а обычные двоеточия ролями не становятся', () {
+      expect(TaleText.roles(play), ['Анна', 'Пётр']);
+      expect(TaleText.roles('Итог: всё хорошо.\nПо дороге мы купили: хлеб.'), isEmpty);
+      expect(TaleText.roles('Москва: там тепло.'), isEmpty, reason: 'одного имени мало');
+      expect(TaleText.roles('Голос 1: Привет.\n\nГолос 2: И тебе.'), ['Голос 1', 'Голос 2']);
+    });
+
+    test('женщинам женские голоса, выбранное человеком не трогаем', () {
+      final voices = TaleRoles.voices(['Анна', 'Пётр', 'Никита', 'Mary'], {'Пётр': 9}, 5);
+      expect(voices['Пётр'], 9);
+      expect([for (final voice in voices.values) Voices.isWoman(voice)], [true, false, false, true]);
+      expect({...voices.values, 5}, hasLength(5), reason: 'рассказчик тоже отличается');
+    });
+
+    test('каждый говорит своим голосом, имена не звучат и не видны', () async {
+      await studio.film(play, speaker: 5, roles: {'Анна': 2, 'Пётр': 6});
+      expect(tale.said, ['Был вечер.', 'Ты пришёл?', 'Да.', 'Открой!', 'Иду.', 'Важно: дверь скрипит.']);
+      expect(tale.speakers, [5, 2, 6, 6, 2, 5]);
+      expect(tale.films.first.texts.join(' '), isNot(contains('Анна')));
+    });
+
+    test('перевод ролей не теряет', () async {
+      voice.interpret = (texts) => [for (final text in texts) text.toUpperCase()];
+      await studio.film('Anna: Hello. Bye.\nPeter: Yes.', speaker: 5, target: 'ru', roles: {'Anna': 2, 'Peter': 6});
+      expect(tale.said, ['HELLO.', 'BYE.', 'YES.']);
+      expect(tale.speakers, [2, 2, 6]);
+    });
+  });
+
   testWidgets('экран: пустой, с текстом и за работой', (tester) async {
     tester.view.devicePixelRatio = 3;
     tester.view.physicalSize = const Size(1320, 2868);
@@ -448,8 +489,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Очистить'), findsOneWidget);
     await shoot(tester, 'tale');
+    await tester.enterText(find.byType(TextField), 'Анна: Ты пришёл?\nПётр: Да.\nАнна: Иду.');
+    await tester.pumpAndSettle();
+    expect(find.text('Читать по ролям'), findsOneWidget);
+    await shoot(tester, 'tale-roles');
     TaleDesk(Directory('${folder.path}/tales/task'))
-      ..begin((text: 'Старая лодка плыла по реке.', speaker: 5, target: null, music: 'auto'))
+      ..begin((text: 'Старая лодка плыла по реке.', speaker: 5, target: null, music: 'auto', roles: const {}))
       ..hold();
     final again = open();
     services.tale = again;

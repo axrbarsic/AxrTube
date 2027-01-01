@@ -65,6 +65,10 @@ class Interpreter extends PackQueue {
   /// Сколько осталось скачать для этого языка, байты.
   int missing(String language, [String target = 'ru']) => _pack(language, target).missing;
 
+  /// Сколько скачать для нескольких пар сразу: общие файлы считаем один раз.
+  int missingAll(Iterable<(String, String)> pairs) =>
+      VoicePack.missingIn([for (final (language, target) in pairs) _pack(language, target)]);
+
   /// Докачивает язык. Языки идут по очереди: общие файлы у них одни.
   Future<bool> prepare(String language, [String target = 'ru']) => bring(() => _pack(language, target));
 

@@ -54,6 +54,10 @@ class DubChannel(private val context: Context, messenger: BinaryMessenger) : Met
                 Dubber.add(call.argument("id")!!, call.argument("places")!!, call.argument("texts")!!)
                 result.success(null)
             }
+            "cast" -> {
+                Dubber.cast(call.argument("id")!!, call.argument("places")!!, call.argument("voices")!!, call.argument("whole")!!)
+                result.success(null)
+            }
             "translate" -> interpreter.translate(
                 call.argument("folder")!!, call.argument("language")!!, call.argument("target")!!, call.argument("texts")!!,
                 result::success,

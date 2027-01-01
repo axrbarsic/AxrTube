@@ -47,7 +47,8 @@ final class TaleBridge {
         case "say":
             let said = await voice.say(
                 asked.text("text") ?? "", language: asked.text("language") ?? "ru", speed: asked.number("speed") ?? 1,
-                steps: Int(asked.number("steps") ?? 8), pause: Int(asked.number("pause") ?? 0)
+                steps: Int(asked.number("steps") ?? 8), pause: Int(asked.number("pause") ?? 0),
+                speaker: asked.number("speaker").map { Int($0) }
             )
             return said.map { ["at": $0.at, "length": $0.length, "gaps": $0.gaps, "end": $0.end] }
         case "close":

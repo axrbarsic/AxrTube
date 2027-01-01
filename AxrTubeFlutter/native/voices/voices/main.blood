@@ -1,0 +1,58 @@
+//! Кто и когда говорит: библиотека для AxrTube поверх `ears.who` из blood-stt.
+//! Звук подаётся кусками, 16 кГц. В ответ — тройки «кто, с какой по какую сотую долю секунды».
+namespace voices
+
+/// Рядом идут ролик, переводчик и голос: больше потоков не занимаем.
+const THREADS: u64 = 2
+
+struct Desk { who: ears.who.Who, room: ears.who.Room, sound: Vec<f32> }
+
+/// Ноль — модель не открылась. `live`: говорят прямо сейчас, ответ нужен быстрее.
+@export("axr_voices_open")
+pub fn axr_open(path: [u8], live: u32) -> u64 {
+    if path.len() == 0 || path.len() > 4096 { return 0 }
+    provide { std.sys.SystemFs, std.tasks.PoolTasks } {
+        open_it(path, live == 1) catch { _ => 0u64 }
+    }
+}
+
+fn open_it(path: [u8], live: bool) -> u64 needs { std.sys.Fs, std.tasks.Tasks } fails { ears.tensors.Wrong, std.Malformed } {
+    let who = ears.who.open(std.text.from_utf8_slice(path)?)?
+    let room = if live { ears.who.Room.live() } else { ears.who.Room.new() }
+    match move std.hot.try_box_new_shared(Desk { who, room, sound: Vec.new() }) { .Ok(h) => h, .Err(_) => 0u64 }
+}
+
+/// `step`: 0 — звук ещё будет, 1 — кончился, 2 — ещё будет, но скажи и то, что пока лишь догадка.
+/// Возвращает число троек в `out`, от самого начала звука; меньше нуля — сбой.
+@export("axr_voices_hear")
+pub fn axr_hear(handle: u64, pcm: [f32], step: u32, mut out: [i32]) -> i32 {
+    provide { std.tasks.PoolTasks } {
+        provide { ears.par.Few(THREADS) } {
+            let .Some(d) = std.hot.try_box_take<Desk>(handle) else { return -2 }
+            ears.num.append(mut d.sound, pcm)
+            d.who.hear(mut d.room, d.sound, step == 1)
+            let chances = d.room.chances.clone()
+            if step == 2 { ears.num.append(mut chances, d.who.guess(d.room, d.sound)) }
+            let past = d.room.past() / 1280 * 1280
+            if past >= 160000 {
+                d.sound.drop_front(past)
+                d.room.forget(past)
+            }
+            let all = ears.who.turns(chances)
+            let n = std.num.min(all.len(), out.len() / 3)
+            // Не влезло — важнее последнее.
+            let skip = all.len() - n
+            for i in 0..n {
+                let t = all[skip + i]
+                out[i * 3] = t.who.to_i32()
+                out[i * 3 + 1] = t.from.to_i32()
+                out[i * 3 + 2] = t.to.to_i32()
+            }
+            if move std.hot.try_box_put(handle, move d) is .Some(_) { return -2 }
+            n.to_i32()
+        }
+    }
+}
+
+@export("axr_voices_close")
+pub fn axr_close(handle: u64) -> i32 { if std.hot.try_box_drop<Desk>(handle) { 1 } else { -2 } }

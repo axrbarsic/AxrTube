@@ -37,12 +37,12 @@ final class Voice {
     func say(_ task: Script.Task) -> [Int16] { say(task.text, speed: task.speed, steps: task.steps) }
 
     /// Чем больше шагов, тем чище голос и дольше работа.
-    func say(_ text: String, speed: Double, steps: Int, language: String = "ru") -> [Int16] {
+    func say(_ text: String, speed: Double, steps: Int, language: String = "ru", speaker other: Int? = nil) -> [Int16] {
         "{\"lang\":\"\(language)\"}".withCString { extra in
             var how = SherpaOnnxGenerationConfig()
             how.silence_scale = 0.2
             how.speed = Float(speed)
-            how.sid = speaker
+            how.sid = other.map { Int32($0) } ?? speaker
             how.num_steps = Int32(steps)
             how.extra = extra
             guard let sound = SherpaOnnxOfflineTtsGenerateWithConfig(engine, text, &how, nil, nil) else { return [] }

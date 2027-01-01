@@ -7,7 +7,7 @@ use tinytranslate::Translator;
 
 use crate::ear::{self, Ear};
 
-fn read(env: &mut JNIEnv, text: &JString) -> String {
+pub fn read(env: &mut JNIEnv, text: &JString) -> String {
     env.get_string(text).map(Into::into).unwrap_or_default()
 }
 
@@ -35,13 +35,13 @@ pub extern "system" fn Java_app_axrtube_android_dub_InterpreterEngine_close(_: J
     drop(unsafe { Box::from_raw(engine as *mut Translator) });
 }
 
-fn sound(env: &JNIEnv, sound: &JFloatArray) -> Vec<f32> {
+pub fn sound(env: &JNIEnv, sound: &JFloatArray) -> Vec<f32> {
     let mut data = vec![0.0; env.get_array_length(sound).unwrap_or(0) as usize];
     if env.get_float_array_region(sound, 0, &mut data).is_err() { data.clear() }
     data
 }
 
-fn answer(env: &mut JNIEnv, text: Option<String>) -> jstring {
+pub fn answer(env: &mut JNIEnv, text: Option<String>) -> jstring {
     text.and_then(|text| env.new_string(text).ok()).map_or(std::ptr::null_mut(), |one| one.into_raw())
 }
 

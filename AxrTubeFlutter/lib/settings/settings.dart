@@ -174,6 +174,14 @@ class Settings extends ChangeNotifier {
   int get voice => _memory['voice'] as int? ?? 5;
   set voice(int value) => _set('voice', value);
 
+  /// У каждого человека в ролике свой голос.
+  bool get manyVoices => _flag('manyVoices');
+  set manyVoices(bool value) => _set('manyVoices', value);
+
+  /// «Анна: Привет!» — это роль, и у неё свой голос.
+  bool get taleRoles => _flag('taleRoles', orElse: true);
+  set taleRoles(bool value) => _set('taleRoles', value);
+
   /// Музыка в видео из текста: `auto` — по смыслу, `none` — без неё, иначе имя настроения.
   String get taleMusic => _memory['taleMusic'] as String? ?? 'auto';
   set taleMusic(String value) => _set('taleMusic', value);

@@ -24,6 +24,10 @@ abstract interface class DubLink {
   /// Готов перевод ещё нескольких фраз: место фразы и её текст.
   Future<void> add(String id, Map<int, String> texts);
 
+  /// Кому какой голос: место фразы и номер голоса. [isWhole] — остальные фразы скажет общий.
+  /// Пока нет, фразы без голоса ждут. Умеет это только Android.
+  Future<void> cast(String id, Map<int, int> voices, {required bool isWhole});
+
   /// Дальше в ролике услышаны ещё фразы.
   Future<void> more(String id, List<Phrase> phrases);
 
@@ -113,6 +117,14 @@ class SystemDub implements DubLink, VoiceMouth {
     'id': id,
     'places': [...texts.keys],
     'texts': [...texts.values],
+  });
+
+  @override
+  Future<void> cast(String id, Map<int, int> voices, {required bool isWhole}) => _channel.invokeMethod('cast', {
+    'id': id,
+    'places': [...voices.keys],
+    'voices': [...voices.values],
+    'whole': isWhole,
   });
 
   @override
