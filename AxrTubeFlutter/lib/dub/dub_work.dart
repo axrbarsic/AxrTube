@@ -44,6 +44,7 @@ class DubTools {
     required this.show,
     required this.notice,
     required this.isNative,
+    this.reach,
     this.interpreter,
     this.ears,
   });
@@ -52,6 +53,9 @@ class DubTools {
   final DubLink link;
   final DubWords words;
   final Duration Function() place;
+
+  /// Насколько вперёд переводить.
+  final Duration Function()? reach;
   final void Function(DubStage stage) show;
   final void Function(String text) notice;
   final bool Function(String id) isNative;
@@ -170,6 +174,7 @@ class DubWork {
       phrases,
       translate: (texts) => interpreter.translate(language, texts),
       place: _tools.place,
+      reach: _tools.reach,
       give: (fresh) {
         unawaited(link.add(_id, fresh));
         words.tell(fresh, _tools.place());

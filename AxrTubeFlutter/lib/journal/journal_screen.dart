@@ -65,7 +65,7 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isEmpty = Journal.shared?.files.isEmpty ?? true;
+    final isEmpty = Journal.shared?.files.isEmpty ?? true, settings = Scope.of(context).settings;
     return SubPage(
       title: 'Журнал',
       builder: (context, insets) => ListView(
@@ -95,6 +95,19 @@ class _JournalScreenState extends State<JournalScreen> {
                 onTap: () => unawaited(_clear()),
               ),
             ],
+          ),
+          ListenableBuilder(
+            listenable: settings,
+            builder: (_, _) => SettingsSection(
+              children: [
+                SwitchRow(
+                  title: 'Счётчик кадров в плеере',
+                  note: 'Показывает, держит ли эффект боевого режима частоту экрана.',
+                  value: settings.showsFrames,
+                  onChanged: (isOn) => settings.showsFrames = isOn,
+                ),
+              ],
+            ),
           ),
           SettingsSection(
             title: 'Последние ошибки',

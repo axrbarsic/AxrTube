@@ -97,8 +97,19 @@ class ScriptTest {
         val sound = FloatArray(1000) { if (it in 400..600) .3f else 0f }
         val trimmed = Voice.trim(sound, 1000)
         assertEquals(270, trimmed.size)
-        assertEquals(.9 * Short.MAX_VALUE, trimmed.max().toDouble(), 2.0)
+        assertEquals(.16, trimmed.max() / 32767.0, .035)
         assertEquals(0, Voice.trim(FloatArray(10), 1000).size)
+    }
+
+    @Test fun `резкий звук не делает фразу тихой`() {
+        val rate = 44_100
+        fun phrase(loud: Float, click: Float) = FloatArray(rate) { if (it == 9000) click else loud * kotlin.math.sin(it * .03f) }
+        for (one in listOf(phrase(.3f, .3f), phrase(.1f, .6f)).map { Loudness.level(it, rate) }) {
+            assertEquals(Loudness.GOAL, Loudness.of(one, rate), .006f)
+            assertEquals(true, one.maxOf { kotlin.math.abs(it) } <= Loudness.TOP + .001f)
+        }
+        assertEquals(0, Loudness.level(FloatArray(0), rate).size)
+        assertEquals(0f, Loudness.level(FloatArray(2), rate).max(), 0f)
     }
 
     @Test fun `ждёт перевода фразы, пустую пропускает`() {

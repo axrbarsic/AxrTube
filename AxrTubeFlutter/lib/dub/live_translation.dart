@@ -10,10 +10,12 @@ class LiveTranslation {
     required this._translate,
     required this._place,
     required this._give,
+    this._reach,
     this._isGrowing = false,
   }) : _phrases = [...phrases];
 
-  static const _portion = 3, _ahead = Duration(minutes: 5), _late = Duration(seconds: 3);
+  static const _portion = 3, _late = Duration(seconds: 3);
+  static const ahead = Duration(minutes: 5);
   static const _rest = Duration(seconds: 1);
 
   /// Дальше этого перевод не горит: пусть процессор достаётся голосу.
@@ -22,6 +24,9 @@ class LiveTranslation {
   final List<Phrase> _phrases;
   final Future<List<String>?> Function(List<String> texts) _translate;
   final Duration Function() _place;
+
+  /// Насколько вперёд перевод нужен сейчас; без подсказки — [ahead].
+  final Duration Function()? _reach;
   final void Function(Map<int, String> fresh) _give;
   late final List<String?> _ready = List.filled(_phrases.length, null, growable: true);
   bool _isStopped = false;
@@ -61,8 +66,11 @@ class LiveTranslation {
     ];
   }
 
-  List<int> _next(Duration place) => [
-    for (final (index, phrase) in _phrases.indexed)
-      if (_ready[index] == null && phrase.start > place - _late && phrase.start < place + _ahead) index,
-  ].take(_portion).toList();
+  List<int> _next(Duration place) {
+    final edge = place + (_reach?.call() ?? ahead);
+    return [
+      for (final (index, phrase) in _phrases.indexed)
+        if (_ready[index] == null && phrase.start > place - _late && phrase.start < edge) index,
+    ].take(_portion).toList();
+  }
 }

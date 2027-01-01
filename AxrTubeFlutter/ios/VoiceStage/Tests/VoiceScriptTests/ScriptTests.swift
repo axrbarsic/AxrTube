@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import VoiceScript
 
@@ -89,7 +90,20 @@ import Testing
         let sound = (0..<1000).map { (400...600).contains($0) ? Float(0.3) : 0 }
         let trimmed = sound.withUnsafeBufferPointer { Script.trim($0, rate: 1000) }
         #expect(trimmed.count == 270)
-        #expect(abs(Double(trimmed.max() ?? 0) - 0.9 * 32767) < 2)
+        #expect((0.13...0.2).contains(Double(trimmed.max() ?? 0) / 32767))
+    }
+
+    @Test func `резкий звук не делает фразу тихой`() {
+        let rate = 44_100
+        func phrase(_ loud: Float, click: Float) -> [Float] {
+            (0..<rate).map { $0 == 9000 ? click : loud * sin(Float($0) * 0.03) }
+        }
+        let smooth = Loudness.level(phrase(0.3, click: 0.3), rate: rate), sharp = Loudness.level(phrase(0.1, click: 0.6), rate: rate)
+        for one in [smooth, sharp] {
+            #expect(abs(Loudness.of(one, rate: rate) - Loudness.goal) < 0.006)
+            #expect((one.map(abs).max() ?? 1) <= Loudness.top + 0.001)
+        }
+        #expect(Loudness.level([], rate: rate).isEmpty && Loudness.level([0, 0], rate: rate) == [0, 0])
     }
 
     @Test func `ждёт перевода фразы, пустую пропускает`() throws {

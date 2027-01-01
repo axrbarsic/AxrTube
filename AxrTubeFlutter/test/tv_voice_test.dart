@@ -147,6 +147,27 @@ void main() {
       post.stop();
     });
 
+    test('большой запас ждёт на телефоне: телевизору уходит только близкое', () async {
+      var place = Duration.zero;
+      final post = VoicePost(
+        tell,
+        place: () => place,
+        onLost: () => fail('ничего не терялось'),
+        pause: const Duration(milliseconds: 1),
+      )..begin('a');
+      post
+        ..add('a', piece(100))
+        ..add('a', piece(1));
+      await until(() => mouth.given.isNotEmpty);
+      await settle();
+      expect([for (final one in mouth.given) one.index], [1]);
+      expect(post.waiting, 1);
+      place = const Duration(minutes: 5);
+      await until(() => mouth.given.length == 2);
+      expect(mouth.given.last.index, 100);
+      post.stop();
+    });
+
     test('ответ потерялся: часть уходит ещё раз, а звук не портится', () async {
       var turn = 0;
       final post = VoicePost(

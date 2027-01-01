@@ -16,6 +16,9 @@ class VoicePost {
 
   /// Фразу, опоздавшую сильнее, телевизор уже не скажет.
   static const _late = Duration(milliseconds: 2500);
+
+  /// Дальше этого телевизору рано: лишнее он выбросил бы, чтобы не занимать память.
+  static const _far = Duration(minutes: 4);
   static const _log = AppLog('Dub');
 
   final Future<Object?> Function(Map<String, Object?> order) _ask;
@@ -66,6 +69,10 @@ class VoicePost {
     try {
       while (_waiting.isNotEmpty) {
         final piece = _next();
+        if (piece.start > _place() + _far) {
+          await Future<void>.delayed(pause);
+          continue;
+        }
         _waiting.remove(piece);
         await _deliver(piece);
       }

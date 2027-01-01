@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../journal/journal.dart';
 import 'dub_words.dart';
 import 'phrases.dart';
 import 'voice_piece.dart';
@@ -46,7 +47,15 @@ class SystemDub implements DubLink, VoiceMouth {
   SystemDub() {
     _channel.setMethodCallHandler((call) async {
       final facts = call.arguments;
-      if (facts is Map<Object?, Object?>) call.method == 'piece' ? _piece(facts) : _news(facts);
+      if (facts is! Map<Object?, Object?>) return;
+      switch (call.method) {
+        case 'piece':
+          _piece(facts);
+        case 'note':
+          const AppLog('Dub').notice('[dub] ${facts['id']}: ${facts['text']}');
+        case _:
+          _news(facts);
+      }
     });
   }
 

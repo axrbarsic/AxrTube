@@ -20,7 +20,7 @@ class AxrSettingsScreen extends StatelessWidget {
           children: [
             CombatSection(services: services),
             EffectsSection(services: services),
-            FeedSection(services: services),
+            CleanSection(services: services),
             SavedSection(services: services),
           ],
         ),

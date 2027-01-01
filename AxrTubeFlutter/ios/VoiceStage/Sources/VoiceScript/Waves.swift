@@ -22,7 +22,7 @@ public extension Script {
     static func trim(_ sound: UnsafeBufferPointer<Float>, rate: Int) -> [Int16] {
         let silence: Float = 0.01
         guard let first = sound.firstIndex(where: { abs($0) > silence }), let last = sound.lastIndex(where: { abs($0) > silence }) else { return [] }
-        let gain = 0.9 / (sound.lazy.map(abs).max() ?? 1) * Float(Int16.max)
-        return sound[max(0, first - rate / 50)..<min(sound.count, last + rate / 20)].map { Int16($0 * gain) }
+        let speech = Array(sound[max(0, first - rate / 50)..<min(sound.count, last + rate / 20)])
+        return Loudness.level(speech, rate: rate).map { Int16(max(-1, min(1, $0)) * Float(Int16.max)) }
     }
 }

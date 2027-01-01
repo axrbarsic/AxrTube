@@ -51,8 +51,8 @@ class Voice(folder: String, private val usual: Int) : AutoCloseable {
             if (first < 0) return ShortArray(0)
             val from = maxOf(0, first - rate / 50)
             val to = minOf(sound.size, sound.indexOfLast { abs(it) > SILENCE } + rate / 20)
-            val gain = .9f / sound.maxOf { abs(it) } * Short.MAX_VALUE
-            return ShortArray(to - from) { (sound[from + it] * gain).toInt().toShort() }
+            val speech = Loudness.level(sound.copyOfRange(from, to), rate)
+            return ShortArray(speech.size) { (speech[it].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort() }
         }
 
         private const val SILENCE = .01f

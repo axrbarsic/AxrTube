@@ -56,6 +56,7 @@ extension StartDub on Services {
       onNotice: (text) => toasts.show(text),
       tellTv: tv.whisper,
       canTvTalk: () => tv.shownMode?['voice'] == true,
+      isAside: Platform.isIOS ? _isAsideOnIphone : null,
     );
     tvHold = TvHold(
       playback,

@@ -28,8 +28,11 @@ public final class Dubber {
     private let player: any DubbedPlayer
     private var away: AwayPlayer?
     private var job: Job?
-    /// Запас для телевизора больше: дорога к нему медленная, и телефон могут ненадолго свернуть.
-    private static let far = 240.0, road = 3.0
+    /// Сколько голоса готово в фоне и чем занят процессор: для журнала.
+    public var note: ((_ id: String, _ text: String) -> Void)?
+    /// Запас для телевизора больше: телефон быстро сворачивают, а свёрнутым он готовит голос вдвое медленнее, чем надо.
+    /// Поэтому, пока приложение на экране, сначала набираем запас быстрым голосом.
+    private static let far = 900.0, road = 3.0, calm = 300.0
 
     public init(_ player: any DubbedPlayer) { self.player = player }
 
@@ -38,7 +41,8 @@ public final class Dubber {
         stop()
         away = isAway ? AwayPlayer(id: id, player) : nil
         let out: ((Piece) -> Void)? = isAway ? { [weak self] in self?.pieces?(id, $0) } : nil
-        let job = Job(id, Script(phrases, ahead: isAway ? Self.far : Script.ahead, road: isAway ? Self.road : 0), away ?? player, out) { [weak self] in
+        let script = isAway ? Script(phrases, ahead: Self.far, road: Self.road, calm: Self.calm) : Script(phrases)
+        let job = Job(id, script, away ?? player, out, { [weak self] in self?.note?(id, $0) }) { [weak self] in
             self?.news?(id, $0, $1, $2, $3, $4)
         }
         self.job = job
@@ -97,6 +101,7 @@ private final class Job {
     private let tell: (Double, Double, Bool, [Int], String?) -> Void
     private let shared = Shared()
     private let out: ((Piece) -> Void)?
+    private let note: (String) -> Void
     private var speaker: (any Mouth)?
     private var clock: Task<Void, Never>?
     private var volume: Float = 1
@@ -107,9 +112,10 @@ private final class Job {
 
     init(
         _ id: String, _ script: Script, _ player: any DubbedPlayer, _ out: ((Piece) -> Void)?,
+        _ note: @escaping (String) -> Void,
         _ tell: @escaping (Double, Double, Bool, [Int], String?) -> Void
     ) {
-        (self.id, self.script, self.player, self.out, self.tell) = (id, script, player, out, tell)
+        (self.id, self.script, self.player, self.out, self.note, self.tell) = (id, script, player, out, note, tell)
     }
 
     func start(folder: String, speaker: Int) {
@@ -122,7 +128,9 @@ private final class Job {
                 return DispatchQueue.main.async { if let self, self.shared.now.isOn { self.tell(0, 0, false, [], "модель не открылась") } }
             }
             shared.tune(voice.rate)
-            Self.prepare(voice, script, shared, isKept: !isAway) { piece in
+            Self.prepare(voice, script, shared, isKept: !isAway) { text in
+                DispatchQueue.main.async { self?.note(text) }
+            } hand: { piece in
                 DispatchQueue.main.async { if let self, self.shared.now.isOn { self.out?(piece) } }
             }
         }
@@ -136,10 +144,11 @@ private final class Job {
     }
 
     private nonisolated static func prepare(
-        _ voice: Voice, _ script: Script, _ shared: Shared, isKept: Bool, _ hand: (Piece) -> Void
+        _ voice: Voice, _ script: Script, _ shared: Shared, isKept: Bool, note: (String) -> Void, hand: (Piece) -> Void
     ) {
-        var budget = Budget()
+        var budget = Budget(), tally = Tally()
         while case let now = shared.now, now.isOn {
+            if let text = tally.look(isAway: now.isAway) { note(text) }
             // Свёрнутому приложению процессор отмерен: лишнее iPhone карает закрытием, и голос пропал бы совсем.
             if !now.isAway { budget.reset() } else if !budget.hasRoom() {
                 Thread.sleep(forTimeInterval: 0.1)
@@ -153,6 +162,7 @@ private final class Job {
             let sound = autoreleasepool { voice.say(task) }
             let spent = effort.spent
             budget.spent(Effort.processor - own)
+            tally.add(own: Effort.processor - own, speech: Double(sound.count) / Double(voice.rate))
             script.keep(task, sound, rate: Double(voice.rate), spent: spent, isKept: isKept)
             if !isKept, let packed = autoreleasepool(invoking: { OpusPack.pack(sound, rate: voice.rate) ?? Adts.pack(sound, rate: voice.rate) }) {
                 let span = script.span(task.index)

@@ -112,6 +112,8 @@ void main() {
               if (_hasPanel(screen) && !one.reaches(box, rect.center)) continue;
               // Под нижними вкладками: доедет прокруткой.
               if (rect.bottom > 900 && !one.reaches(box, rect.center)) continue;
+              // Строка списка пересекла их край: тоже доедет. Сами вкладки целиком ниже этой черты.
+              if (rect.top < 900 && rect.bottom > 900 && !one.reaches(box, rect.center + const Offset(0, 14))) continue;
               // Палец редко попадает в самую середину.
               const miss = 14.0;
               for (final shift in const [

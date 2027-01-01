@@ -427,6 +427,29 @@ void main() {
       translation.stop();
       expect(await work, isNull);
     });
+
+    test('в фоне переводит не дальше, чем нужно голосу', () async {
+      var reach = const Duration(seconds: 90);
+      final given = <int>[];
+      final translation = LiveTranslation(
+        [
+          for (var minute = 0; minute < 60; minute++)
+            (start: Duration(minutes: minute), end: Duration(minutes: minute + 1), text: 'one'),
+        ],
+        translate: (texts) async => texts,
+        place: () => Duration.zero,
+        reach: () => reach,
+        give: (fresh) => given.addAll(fresh.keys),
+      );
+      final work = translation.run();
+      await settle();
+      expect(given, [0, 1]);
+      reach = const Duration(minutes: 3);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      expect(given, [0, 1, 2]);
+      translation.stop();
+      expect(await work, isNull);
+    });
   });
 
   group('модель голоса', () {

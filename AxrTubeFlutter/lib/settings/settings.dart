@@ -206,7 +206,7 @@ class Settings extends ChangeNotifier {
 
   static const speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-  /// Счётчик кадров: есть только в пробной версии для Android.
+  /// Счётчик кадров поверх эффектов: для проверки, включают на странице «Журнал».
   bool get showsFrames => _flag('frames');
   set showsFrames(bool value) => _set('frames', value);
 

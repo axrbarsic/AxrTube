@@ -31,7 +31,9 @@ public final class Script: @unchecked Sendable {
     /// Столько готовая фраза ещё едет до телевизора: ту, что не успеет, не готовим вовсе.
     private let road: Double
     public static let few = 4, many = 8
-    private static let gap = 0.08, calm = 30.0
+    private static let gap = 0.08
+    /// Ближе этого говорим быстрым голосом, дальше есть время на подробный.
+    private let calm: Double
     /// Быстрее обычного голос говорит, только когда не укладывается. Отстал сильнее `behind` — фраза пропускается.
     static let fastest = 1.7, behind = 7.0
     /// Ближе этого голос не выясняем: фразу ещё надо успеть приготовить. `common` — сказано общим голосом.
@@ -68,7 +70,8 @@ public final class Script: @unchecked Sendable {
     /// Во сколько раз голос готовится быстрее, чем звучит.
     public var ratio: Double { lock.withLock { speed } }
 
-    public init(_ phrases: [Phrase], ahead: Double = Script.ahead, road: Double = 0) {
+    public init(_ phrases: [Phrase], ahead: Double = Script.ahead, road: Double = 0, calm: Double = 30) {
+        self.calm = calm
         self.road = road
         self.phrases = phrases
         self.ahead = ahead
@@ -110,7 +113,7 @@ public final class Script: @unchecked Sendable {
                     continue
                 }
                 let room = phrase.end - max(phrase.at, free) - Self.gap
-                let isCalm = !isSparing && phrase.at - position > Self.calm && speed * Double(Self.few) / Double(Self.many) > 1.2
+                let isCalm = !isSparing && phrase.at - position > calm && speed * Double(Self.few) / Double(Self.many) > 1.2
                 return Task(
                     index: index, text: text,
                     speed: room <= 0 ? Self.fastest : min(max(length / room, 1), Self.fastest), steps: isCalm ? Self.many : Self.few,

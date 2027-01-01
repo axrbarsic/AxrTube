@@ -11,6 +11,7 @@ import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
+import 'feed_section.dart';
 import 'network_section.dart';
 import 'rows.dart';
 import 'settings.dart';
@@ -34,9 +35,10 @@ class SettingsScreen extends StatelessWidget {
           children: [
             _account(context, services),
             _general(context, services),
+            FeedSection(settings: services.settings, hasShorts: !services.isDesk && !services.settings.combatMode),
             _playback(services),
-            if (services.isDesk) ...[FeedSection(services: services), EffectsSection(services: services)],
-            if (!services.isDesk) ...[NetworkSection(settings: services.settings)],
+            if (services.isDesk) ...[CleanSection(services: services), EffectsSection(services: services)],
+            if (!services.isDesk) NetworkSection(settings: services.settings),
             _app(services),
           ],
         ),
@@ -64,8 +66,7 @@ class SettingsScreen extends StatelessWidget {
   );
 
   Widget _general(BuildContext context, Services services) {
-    final settings = services.settings, isPhone = !services.isDesk;
-    final look = Look.of(context);
+    final settings = services.settings, look = Look.of(context);
     final now = settings.appearance ?? (look.isDark ? Appearance.dark : Appearance.light);
     return SettingsSection(
       title: 'Общие',
@@ -76,12 +77,12 @@ class SettingsScreen extends StatelessWidget {
           options: {for (final theme in Appearance.values) theme: theme.title},
           onChanged: (theme) => settings.appearance = theme,
         ),
-        // В боевом режиме Shorts нет вовсе: переключатель там ничего бы не менял.
-        if (isPhone && !settings.combatMode)
+        if (now == Appearance.matrix)
           SwitchRow(
-            title: 'Показывать Shorts',
-            value: settings.showShorts,
-            onChanged: (isOn) => settings.showShorts = isOn,
+            title: 'Зелёные обложки',
+            note: 'Выключите, чтобы обложки роликов были в своих цветах.',
+            value: settings.greenCovers,
+            onChanged: (isOn) => settings.greenCovers = isOn,
           ),
       ],
     );
@@ -152,12 +153,6 @@ class SettingsScreen extends StatelessWidget {
               trailing: Text(appVersion, style: TextStyle(fontSize: 17)),
             ),
             LinkRow(title: 'Журнал', onTap: () => services.pages.open(const JournalScreen())),
-            SwitchRow(
-              title: 'Счётчик кадров в плеере',
-              note: 'Нужен, пока версия на Flutter пробная: показывает, держит ли эффект частоту экрана.',
-              value: settings.showsFrames,
-              onChanged: (isOn) => settings.showsFrames = isOn,
-            ),
             LinkRow(
               title: 'Лицензии',
               onTap: () => unawaited(

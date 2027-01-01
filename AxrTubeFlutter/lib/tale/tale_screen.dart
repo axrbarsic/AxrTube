@@ -5,13 +5,13 @@ import 'package:flutter/services.dart';
 
 import '../app/services.dart';
 import '../dub/phrases.dart';
+import '../dub/voices.dart';
 import '../home/chrome.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../player/playback_view.dart';
 import '../settings/rows.dart';
 import '../speech/speech_screen.dart';
-import '../speech/voice_picker.dart';
 import 'music/mood.dart';
 import 'tale_cast.dart';
 import 'tale_films.dart';
@@ -206,7 +206,12 @@ class _TaleScreenState extends State<TaleScreen> {
         options: _targets,
         onChanged: (code) => setState(() => _studio.target = code.isEmpty ? null : code),
       ),
-      const VoicePicker(),
+      // Голос один на всё приложение: выбирают и слушают его на своей странице.
+      LinkRow(
+        title: 'Голос',
+        value: Voices.titles[_services.settings.voice],
+        onTap: () => _services.pages.open(const SpeechScreen()),
+      ),
       ChoiceRow(
         title: 'Музыка',
         value: _services.settings.taleMusic,

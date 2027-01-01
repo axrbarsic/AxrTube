@@ -19,6 +19,7 @@ final class DubBridge {
             facts["error"] = problem
             channel.invokeMethod("news", arguments: facts)
         }
+        dubber.note = { id, text in channel.invokeMethod("note", arguments: ["id": id, "text": text]) }
         dubber.pieces = { id, piece in
             channel.invokeMethod("piece", arguments: [
                 "id": id, "index": piece.index, "at": Int(piece.at * 1000), "end": Int(piece.end * 1000),

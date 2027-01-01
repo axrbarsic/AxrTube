@@ -15,6 +15,7 @@ import 'dub_words.dart';
 import 'dub_work.dart';
 import 'ears.dart';
 import 'interpreter.dart';
+import 'live_translation.dart';
 import 'phrases.dart';
 import 'voice_pack.dart';
 import 'voice_post.dart';
@@ -36,6 +37,7 @@ class Dub extends ChangeNotifier {
     this.crowd,
     this._tellTv,
     this._canTvTalk,
+    this._isAside,
   }) {
     _link
       ..onNews = _heard
@@ -71,6 +73,9 @@ class Dub extends ChangeNotifier {
   /// Дорога к телевизору и умеет ли он говорить нашим голосом.
   final Future<Object?> Function(Map<String, Object?> order)? _tellTv;
   final bool Function()? _canTvTalk;
+
+  /// Приложение свёрнуто на iPhone: процессора мало, и весь он нужен голосу.
+  final bool Function()? _isAside;
   late final _post = switch (_tellTv) {
     final tell? => VoicePost(tell, place: () => _playback.state.value.position, onLost: _again),
     null => null,
@@ -85,6 +90,7 @@ class Dub extends ChangeNotifier {
     link: _link,
     words: words,
     place: () => _playback.state.value.position,
+    reach: _reach,
     show: _show,
     notice: _onNotice,
     isNative: _isNative,
@@ -105,7 +111,16 @@ class Dub extends ChangeNotifier {
 
   /// На сколько вперёд готов голос.
   Duration _supply = Duration.zero;
-  bool _isShort = false;
+  bool _isShort = false, _isStocked = false;
+
+  /// С таким запасом телефон можно заблокировать надолго.
+  static const _stock = Duration(minutes: 10);
+
+  /// Перевод идёт чуть впереди голоса. На экране процессора хватает, и перевод видно в стенограмме: там не меньше 5 минут.
+  Duration _reach() {
+    final need = _supply + const Duration(seconds: 90), isAside = _isAside?.call() ?? false;
+    return isAside || need > LiveTranslation.ahead ? need : LiveTranslation.ahead;
+  }
 
   /// Голос ролика готовится прямо сейчас: другой тяжёлой работе лучше подождать.
   bool get isHungry => switch (stage) {
@@ -198,6 +213,7 @@ class Dub extends ChangeNotifier {
     if (_id == null) return;
     _isTold = false;
     _supply = Duration.zero;
+    _isStocked = false;
     if (_isAway) _post?.begin(_id!);
     final work = _work = DubWork(_playback.current!, _tools, folder: pack.path, speaker: _speaker, isAway: _isAway);
     unawaited(work.run());
@@ -256,6 +272,11 @@ class Dub extends ChangeNotifier {
   void _watchSupply(String id) {
     final isShort = _isAway && _playback.state.value.isPlaying && _supply < const Duration(seconds: 8);
     if (isShort && !_isShort) _log.notice('[dub] $id: запас ${_supply.inSeconds} с, не ушло фраз ${_post?.waiting}');
+    if (_isAway && !_isStocked && _isAside != null && _supply >= _stock) {
+      _isStocked = true;
+      _log.notice('[dub] $id: запас ${_supply.inMinutes} мин');
+      if (!_isAside()) _onNotice('Перевод готов наперёд, телефон можно заблокировать');
+    }
     _isShort = isShort || _isShort && _supply < const Duration(seconds: 20);
   }
 

@@ -306,12 +306,20 @@ void main() {
     expect(find.text('Войти в аккаунт'), findsOneWidget);
     await shoot(tester, 'settings');
     final list = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.text('Счётчик кадров в плеере'), 300, scrollable: list);
+    for (final title in ['Показывать Shorts', 'Показывать фильмы', 'Скрывать просмотренное']) {
+      await tester.scrollUntilVisible(find.text(title), 100, scrollable: list);
+    }
+    await tester.scrollUntilVisible(find.text('Журнал'), 300, scrollable: list);
+    expect(find.text('Счётчик кадров в плеере'), findsNothing, reason: 'служебное лежит в журнале');
     await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Журнал'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Счётчик кадров в плеере'));
     await tester.pumpAndSettle();
     expect(services.settings.showsFrames, isTrue);
+    services.pages.back();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Настройки AXR'), -200, scrollable: list);
     await tester.tap(find.text('Настройки AXR'));
     await tester.pumpAndSettle();
@@ -345,6 +353,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Яркие эффекты'), 300, scrollable: list);
     await tester.pumpAndSettle();
     await shoot(tester, 'axr_effects');
+    expect(find.text('Показывать фильмы'), findsNothing, reason: 'лента настраивается в обычных настройках');
     await tester.scrollUntilVisible(find.text('SponsorBlock'), 200, scrollable: list);
     await tester.drag(list, const Offset(0, -150));
     await tester.pumpAndSettle();
