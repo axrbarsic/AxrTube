@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../app/pages.dart';
 import '../app/services.dart';
-import '../dub/dub_screen.dart';
 import '../home/chrome.dart';
 import '../home/tab_scroll.dart';
 import '../look/look.dart';
 import '../parcels/parcels_screen.dart';
 import '../settings/storage_screen.dart';
+import '../speech/speech_screen.dart';
 import '../storage/room_card.dart';
 import '../tale/tale_screen.dart';
 import '../talk/talk_screen.dart';
@@ -75,9 +75,9 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
             if (_services.dub != null)
               AxrTile(
                 icon: Icons.record_voice_over_outlined,
-                title: 'Русский голос',
-                note: 'Читает перевод вслух',
-                onTap: () => _open(const DubScreen()),
+                title: 'Голос и перевод',
+                note: 'Настройки и нейросети',
+                onTap: () => _open(const SpeechScreen()),
               ),
             if (_services.talk != null)
               AxrTile(

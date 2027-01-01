@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../app/services.dart';
 import '../cinema/cinema_file.dart';
-import '../dub/dub_screen.dart';
 import '../look/look.dart';
 import '../look/press.dart';
 import '../settings/settings.dart';
+import '../speech/speech_screen.dart';
 import '../transcript/captions_model.dart';
 import '../transcript/transcript_screen.dart';
 import 'playback.dart';

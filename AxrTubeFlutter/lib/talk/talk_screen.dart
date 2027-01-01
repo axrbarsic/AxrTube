@@ -7,12 +7,12 @@ import '../home/chrome.dart';
 import '../look/dialogs.dart';
 import '../look/look.dart';
 import '../look/press.dart';
+import '../speech/speech_screen.dart';
 import 'talk_controls.dart';
 import 'talk_feed.dart';
 import 'talk_history_screen.dart';
 import 'talk_languages.dart';
 import 'talk_options.dart';
-import 'talk_options_screen.dart';
 import 'talk_typing.dart';
 import 'talker.dart';
 
@@ -85,9 +85,9 @@ class _TalkScreenState extends State<TalkScreen> with WidgetsBindingObserver {
         ),
         IconPress(
           Icons.tune,
-          label: 'Настройки переводчика',
+          label: 'Голос и перевод',
           color: look.primary,
-          onTap: () => _services.pages.open(const TalkOptionsScreen()),
+          onTap: () => _services.pages.open(const SpeechScreen()),
         ),
         const SizedBox(width: 6),
       ],

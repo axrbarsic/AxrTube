@@ -78,6 +78,7 @@ class Crowd extends PackQueue {
   VoicePack get _pack => VoicePack(_folder, _client, _hash, home: _home, files: _files);
   bool get isReady => _pack.isReady;
   int get missing => _pack.missing;
+  int get weight => _pack.weight;
   String get model => '${_folder.path}/${_files.first.$1}';
   Future<bool> prepare() => bring(() => _pack);
 

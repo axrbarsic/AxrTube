@@ -77,6 +77,14 @@ class Interpreter extends PackQueue {
 
   Future<void> rest() => _link.rest();
 
+  int get weight => VoicePack.weigh(_folder);
+
+  /// Скачанные языки.
+  List<String> get languages => [
+    for (final name in _languages.keys)
+      if (File('${_folder.path}/$name.ttpack').existsSync()) name,
+  ];
+
   void delete() {
     if (_folder.existsSync()) _folder.deleteSync(recursive: true);
     notifyListeners();

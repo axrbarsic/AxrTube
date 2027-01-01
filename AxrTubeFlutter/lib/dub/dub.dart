@@ -7,6 +7,7 @@ import '../journal/journal.dart';
 import '../player/playback.dart';
 import '../player/receiver.dart';
 import '../settings/settings.dart';
+import '../speech/speech_packs.dart';
 import '../stress/stress.dart';
 import '../transcript/transcripts.dart';
 import 'dub_cast.dart';
@@ -133,21 +134,8 @@ class Dub extends ChangeNotifier {
     _settings.russianVoice = isOn;
   }
 
-  /// Скачивает всё нужное заранее: голос, перевод с английского и распознавание английской речи.
-  Future<void> fetch() async {
-    await pack.fetch();
-    if (pack.isReady) await _prepare();
-  }
-
-  Future<void> _prepare() async {
-    if (!(interpreter?.isReady('en') ?? true)) await interpreter?.prepare('en');
-    if (!(ears?.isReady('en') ?? true)) await ears?.prepare('en');
-    if (!(stress?.isReady ?? true)) await stress?.prepare();
-  }
-
-  /// Сколько всего скачивать, байты.
-  int get size =>
-      pack.missing + (interpreter?.missing('en') ?? 0) + (ears?.missing('en') ?? 0) + (stress?.missing ?? 0);
+  /// Все нейросети речи: их же показывает экран «Голос и перевод».
+  late final packs = SpeechPacks(pack, interpreter: interpreter, ears: ears, stress: stress, crowd: crowd);
 
   /// Ролик, которому голос нужен прямо сейчас.
   String? get _wanted {
@@ -188,9 +176,8 @@ class Dub extends ChangeNotifier {
   /// Начинает работу. Переводчик качает заранее, на безлимитной сети: посреди ролика его пришлось бы ждать.
   Future<void> look({Future<bool> Function()? isUnmetered}) async {
     _changed();
-    final isWhole = (interpreter?.isReady('en') ?? true) && (ears?.isReady('en') ?? true) && (stress?.isReady ?? true);
-    if (!_settings.russianVoice || !pack.isReady || isWhole) return;
-    if (await isUnmetered?.call() ?? false) await _prepare();
+    if (!_settings.russianVoice || !pack.isReady || packs.basic == 0) return;
+    if (await isUnmetered?.call() ?? false) await packs.prepare();
   }
 
   void _changed() {
@@ -293,6 +280,7 @@ class Dub extends ChangeNotifier {
       source.removeListener(_changed);
     }
     unawaited(_renewed.cancel());
+    packs.dispose();
     talks.dispose();
     words.dispose();
     super.dispose();

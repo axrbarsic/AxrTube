@@ -91,6 +91,9 @@ extension StartDub on Services {
         onNotice: (text) => toasts.show(text),
         onListen: () => unawaited(playback.pause()),
       );
+      // Раньше переключателей было два. Кто выключил хоть один, у того людей и не различаем.
+      final options = talk!.talker.options;
+      if (options.knowsPeople != settings.manyVoices) options.knowsPeople = settings.manyVoices = false;
     }
     unawaited(dub!.look(isUnmetered: device.isUnmetered));
   }

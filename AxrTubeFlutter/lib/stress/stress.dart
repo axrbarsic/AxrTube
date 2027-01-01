@@ -38,6 +38,7 @@ class Stress extends PackQueue {
   VoicePack get _pack => VoicePack(_folder, _client, _hash, home: _home, files: _files);
   bool get isReady => _pack.isReady;
   int get missing => _pack.missing;
+  int get weight => _pack.weight;
   Future<bool> prepare() => bring(() => _pack);
 
   /// Тексты с ударениями. Пока словарь не скачан, возвращает их как есть: голос прочтёт по-своему.

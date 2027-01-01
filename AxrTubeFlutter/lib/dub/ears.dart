@@ -157,6 +157,14 @@ class Ears extends PackQueue {
     unawaited(_link.stop());
   }
 
+  int get weight => VoicePack.weigh(_folder);
+
+  /// Языки скачанных моделей.
+  List<String> get languages => {
+    for (final name in _models.keys)
+      if (File('$path/$name.tzf').existsSync()) ...name.split('-'),
+  }.toList();
+
   void delete() {
     if (_folder.existsSync()) _folder.deleteSync(recursive: true);
     notifyListeners();

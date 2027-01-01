@@ -11,7 +11,6 @@ import 'package:axrtube/talk/talk_desk.dart';
 import 'package:axrtube/talk/talk_history_screen.dart';
 import 'package:axrtube/talk/talk_link.dart';
 import 'package:axrtube/talk/talk_options.dart';
-import 'package:axrtube/talk/talk_options_screen.dart';
 import 'package:axrtube/talk/talk_screen.dart';
 import 'package:axrtube/talk/talker.dart';
 import 'package:flutter/material.dart';
@@ -293,8 +292,6 @@ void main() {
     await open(const TalkHistoryScreen(), Look.light);
     expect(find.text('Очистить историю'), findsOneWidget);
     await shoot(tester, 'talk-history');
-    await open(const TalkOptionsScreen(), Look.matrix(greenCovers: true));
-    await shoot(tester, 'talk-options');
     options().mode = TalkMode.pair;
     await open(const TalkScreen(), Look.light);
     await shoot(tester, 'talk-pair');

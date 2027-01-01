@@ -52,6 +52,12 @@ class VoicePack extends ChangeNotifier {
         if (!pack._isHere(name)) pack._place(name): size,
   }.values.fold(0, (sum, size) => sum + size);
 
+  /// Сколько места занимает папка, байты.
+  int get weight => weigh(_folder);
+  static int weigh(Directory folder) => folder.existsSync()
+      ? folder.listSync(recursive: true).whereType<File>().fold(0, (sum, file) => sum + file.lengthSync())
+      : 0;
+
   /// Сжатые файлы лежат на телефоне уже распакованными.
   String _place(String name) => '$path/${name.replaceFirst(RegExp(r'\.gz$'), '')}';
   bool _isHere(String name) => File(_place(name)).existsSync();

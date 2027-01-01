@@ -11,6 +11,7 @@ import '../look/look.dart';
 import '../look/press.dart';
 import '../player/playback_view.dart';
 import '../settings/rows.dart';
+import '../speech/speech_screen.dart';
 import 'music/mood.dart';
 import 'tale_cast.dart';
 import 'tale_films.dart';
@@ -120,6 +121,16 @@ class _TaleScreenState extends State<TaleScreen> {
   @override
   Widget build(BuildContext context) => SubPage(
     title: 'Текст в видео',
+    actions: [
+      if (_services.dub != null)
+        IconPress(
+          Icons.tune,
+          label: 'Голос и перевод',
+          color: Look.of(context).primary,
+          onTap: () => _services.pages.open(const SpeechScreen()),
+        ),
+      const SizedBox(width: 6),
+    ],
     builder: (context, insets) => ListenableBuilder(
       listenable: Listenable.merge([_studio, _services.settings, _services.playback]),
       builder: (context, _) => ListView(
