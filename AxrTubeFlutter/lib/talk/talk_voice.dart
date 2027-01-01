@@ -72,8 +72,23 @@ class TalkVoice {
   }
 
   Future<bool> _utter(String text, String language, int speaker) async {
+    final mine = _turn;
     final ready = language == 'ru' ? (await _packs.stress.set([text])).texts.single : text;
+    // Пока расставляли ударения, могли попросить замолчать.
+    if (mine != _turn) return false;
     return _link.say(ready, language: language, folder: _packs.voice.path, speaker: speaker);
+  }
+
+  /// Проба: как звучит этот голос.
+  Future<bool> sample(String text, int speaker) {
+    hush();
+    return _utter(text, 'ru', speaker);
+  }
+
+  /// Замолкает и освобождает память голоса.
+  void rest() {
+    hush();
+    unawaited(_link.rest());
   }
 
   /// Просто текст, вне разговора.

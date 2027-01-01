@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
-import '../crowd/room.dart';
-import '../crowd/troupe.dart';
-import '../dub/phrases.dart';
 import '../dub/voices.dart';
 import '../settings/rows.dart';
 import '../settings/settings.dart';
@@ -27,20 +24,6 @@ class TaleCast extends StatelessWidget {
 
   static Map<String, int> voicesOf(TaleStudio studio, Settings settings) =>
       settings.taleRoles ? TaleRoles.voices(_namesOf(studio.text), studio.roles, settings.voice) : const {};
-
-  /// Стенограмма ролика. Если телефон уже различил в нём людей, каждому — своя роль и свой голос.
-  static String tell(List<Phrase> phrases, Room? room, TaleStudio studio, int favourite) {
-    if (room == null || room.people.length < 2) return phrases.map((phrase) => phrase.text).join(' ');
-    final text = StringBuffer(), troupe = Troupe(favourite);
-    int? last;
-    for (final (:start, :end, text: words) in phrases) {
-      final who = room.speaker(start, end) ?? last ?? 0, name = 'Голос ${who + 1}';
-      studio.roles[name] = troupe.voiceOf(who, room.heightOf(who));
-      text.write(who == last ? ' $words' : '${last == null ? '' : '\n\n'}$name: $words');
-      last = who;
-    }
-    return '$text';
-  }
 
   @override
   Widget build(BuildContext context) {

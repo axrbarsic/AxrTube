@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/services.dart';
-import '../dub/voices.dart';
 import '../dub/phrases.dart';
 import '../home/chrome.dart';
 import '../look/look.dart';
@@ -12,6 +11,7 @@ import '../look/press.dart';
 import '../player/playback_view.dart';
 import '../settings/rows.dart';
 import '../speech/speech_screen.dart';
+import '../speech/voice_picker.dart';
 import 'music/mood.dart';
 import 'tale_cast.dart';
 import 'tale_films.dart';
@@ -69,8 +69,8 @@ class _TaleScreenState extends State<TaleScreen> {
   /// Стенограмма ролика, который сейчас открыт.
   Future<void> _fromVideo(String id) async {
     try {
-      final phrases = Phrases.of(await _services.transcripts.of(id)), room = _services.dub?.crowd?.roomOf(id);
-      if (mounted) _text.text = TaleCast.tell(phrases, room, _studio, _services.settings.voice);
+      final phrases = Phrases.of(await _services.transcripts.of(id));
+      if (mounted) _text.text = phrases.map((phrase) => phrase.text).join(' ');
     } on Exception {
       _services.toasts.show('У этого ролика нет стенограммы');
     }
@@ -206,12 +206,7 @@ class _TaleScreenState extends State<TaleScreen> {
         options: _targets,
         onChanged: (code) => setState(() => _studio.target = code.isEmpty ? null : code),
       ),
-      ChoiceRow(
-        title: 'Голос',
-        value: _services.settings.voice,
-        options: Voices.titles,
-        onChanged: (voice) => _services.settings.voice = voice,
-      ),
+      const VoicePicker(),
       ChoiceRow(
         title: 'Музыка',
         value: _services.settings.taleMusic,

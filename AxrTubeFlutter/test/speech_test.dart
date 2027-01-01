@@ -156,7 +156,7 @@ void main() {
     await shoot(tester, 'speech');
     await tester.tap(find.text('Различать людей'));
     await tester.pumpAndSettle();
-    expect((services.settings.manyVoices, services.talk!.talker.options.knowsPeople), (false, false));
+    expect(services.talk!.talker.options.knowsPeople, isFalse);
     await tester.tap(find.text('Кто говорит'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Удалить').last);

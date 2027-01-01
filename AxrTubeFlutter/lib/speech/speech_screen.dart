@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/services.dart';
+import '../crowd/crowd.dart';
 import '../dub/dub.dart';
-import '../dub/voices.dart';
 import '../home/chrome.dart';
 import '../look/dialogs.dart';
 import '../settings/rows.dart';
 import '../talk/talk_desk.dart';
 import 'packs_section.dart';
 import 'people_row.dart';
+import 'voice_picker.dart';
 
 /// Голоса ещё нет на телефоне: спрашиваем, прежде чем тратить трафик.
 void askForVoice(BuildContext context, Dub dub) => unawaited(() async {
@@ -69,27 +70,9 @@ class SpeechScreen extends StatelessWidget {
             SettingsSection(
               title: 'Голос',
               note: 'Общий для роликов, переводчика и «Текста в видео».',
-              children: [
-                ChoiceRow(
-                  title: 'Голос',
-                  value: settings.voice,
-                  options: Voices.titles,
-                  onChanged: (voice) => settings.voice = voice,
-                ),
-                if (dub.crowd case final crowd? when crowd.isHere)
-                  PeopleRow(
-                    title: 'Различать людей',
-                    note: 'У каждого свой голос: мужчинам мужские, женщинам женские',
-                    crowd: crowd,
-                    value: settings.manyVoices,
-                    onChanged: (isOn) {
-                      settings.manyVoices = isOn;
-                      talk?.talker.options.knowsPeople = isOn;
-                    },
-                  ),
-              ],
+              children: [const VoicePicker()],
             ),
-            if (talk != null) _talk(talk),
+            if (talk != null) _talk(talk, dub.crowd),
             PacksSection(dub.packs),
           ],
         ),
@@ -97,7 +80,7 @@ class SpeechScreen extends StatelessWidget {
     );
   }
 
-  Widget _talk(TalkDesk talk) {
+  Widget _talk(TalkDesk talk, Crowd? crowd) {
     final options = talk.talker.options;
     return SettingsSection(
       title: 'Переводчик',
@@ -105,6 +88,14 @@ class SpeechScreen extends StatelessWidget {
           'Без наушников телефон читает перевод в паузах и в это время не слушает: иначе переводил бы сам себя. '
           'Живой голос хранится только на телефоне, минута занимает около 2 МБ.',
       children: [
+        if (crowd != null && crowd.isHere)
+          PeopleRow(
+            title: 'Различать людей',
+            note: 'У каждого собеседника свой голос: мужчинам мужские, женщинам женские',
+            crowd: crowd,
+            value: options.knowsPeople,
+            onChanged: (isOn) => options.knowsPeople = isOn,
+          ),
         SwitchRow(
           title: 'Я в наушниках',
           note: 'Читать сразу и слушать не прерываясь',

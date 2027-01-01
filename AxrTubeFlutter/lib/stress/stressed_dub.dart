@@ -59,10 +59,6 @@ class StressedDub implements DubLink {
   Future<void> more(String id, List<Phrase> phrases) => _voice.more(id, phrases);
 
   @override
-  Future<void> cast(String id, Map<int, int> voices, {required bool isWhole}) =>
-      _voice.cast(id, voices, isWhole: isWhole);
-
-  @override
   Future<void> stop() {
     _turn++;
     return _voice.stop();

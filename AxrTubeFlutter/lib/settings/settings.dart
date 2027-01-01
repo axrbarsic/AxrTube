@@ -174,10 +174,6 @@ class Settings extends ChangeNotifier {
   int get voice => _memory['voice'] as int? ?? 5;
   set voice(int value) => _set('voice', value);
 
-  /// У каждого человека свой голос, и в роликах, и в переводчике. Работает, когда скачана нейросеть «Кто говорит».
-  bool get manyVoices => _flag('manyVoices', orElse: true);
-  set manyVoices(bool value) => _set('manyVoices', value);
-
   /// «Анна: Привет!» — это роль, и у неё свой голос.
   bool get taleRoles => _flag('taleRoles', orElse: true);
   set taleRoles(bool value) => _set('taleRoles', value);

@@ -53,7 +53,7 @@ class TalkOptions extends ChangeNotifier {
   bool get hasHeadphones => _flag('headphones', usual: false);
   set hasHeadphones(bool value) => _set('headphones', value);
 
-  /// Различать людей и дать каждому свой голос. Переключатель один с роликами: `Settings.manyVoices`.
+  /// Различать людей и дать каждому свой голос.
   bool get knowsPeople => _flag('people', usual: true);
   set knowsPeople(bool value) => _set('people', value);
 

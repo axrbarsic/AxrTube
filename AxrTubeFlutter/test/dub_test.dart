@@ -39,16 +39,6 @@ class PaperVoice implements DubLink {
     return true;
   }
 
-  /// Место фразы и её голос.
-  final voices = <int, int>{};
-  final wholes = <bool>[];
-
-  @override
-  Future<void> cast(String id, Map<int, int> voices, {required bool isWhole}) async {
-    this.voices.addAll(voices);
-    wholes.add(isWhole);
-  }
-
   final away = <bool>[], places = <Duration>[];
   late void Function(String id, VoicePiece piece) hand;
 
