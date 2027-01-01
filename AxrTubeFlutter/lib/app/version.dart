@@ -1,2 +1,2 @@
 /// Совпадает с `version` в pubspec.yaml, за этим следит тест.
-const appVersion = '0.5.99';
+const appVersion = '0.6.0';

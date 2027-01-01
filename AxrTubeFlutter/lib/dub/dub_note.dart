@@ -60,11 +60,10 @@ class DubNote extends StatelessWidget {
   }
 }
 
-/// Сам знак. Цвет меняется только в начале и в конце фразы: постоянной анимации нет.
+/// Сам знак: красный, как логотип, и белые буквы прямо на видео, без рамки и подложки. Пока голос говорит, он ярче:
+/// меняется только в начале и в конце фразы, постоянной анимации нет.
 class DubBadge extends StatelessWidget {
   const DubBadge({required this.text, required this.isOn, required this.isTalking, this.zoom = 1, super.key});
-
-  static const _light = Color(0xFF4FFF94);
 
   final String text;
   final bool isOn, isTalking;
@@ -73,43 +72,26 @@ class DubBadge extends StatelessWidget {
   final double zoom;
 
   @override
-  Widget build(BuildContext context) {
-    final color = isTalking
-        ? _light
-        : isOn
-        ? const Color(0xFF8FD9AC)
-        : Colors.white;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      padding: EdgeInsets.symmetric(vertical: 5 * zoom, horizontal: 10 * zoom),
-      decoration: BoxDecoration(
-        color: const Color(0xB3000000),
-        borderRadius: BorderRadius.circular(14 * zoom),
-        border: Border.all(color: color.withValues(alpha: isTalking ? 1 : 0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: _light.withValues(alpha: isTalking ? 0.55 : 0),
-            blurRadius: 12 * zoom,
+  Widget build(BuildContext context) => AnimatedOpacity(
+    duration: const Duration(milliseconds: 250),
+    opacity: isOn && !isTalking ? 0.75 : 1,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 7 * zoom,
+      children: [
+        AxrMark(color: Colors.white, isOn: true, height: 17 * zoom),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 14 * zoom,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            // Тонкая тень: на светлом кадре белые буквы без неё пропадут.
+            shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 4, offset: Offset(0, 1))],
           ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 7 * zoom,
-        children: [
-          // Красным знак залит, когда ролик на телевизоре; здесь он зелёный, чтобы не спутать.
-          AxrMark(color: color, height: 15 * zoom),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 13 * zoom,
-              fontWeight: FontWeight.w600,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }

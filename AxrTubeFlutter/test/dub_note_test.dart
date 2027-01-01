@@ -1,4 +1,5 @@
 import 'package:axrtube/dub/dub_note.dart';
+import 'package:axrtube/tv/axr_mark.dart';
 import 'package:axrtube/tv/tv_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,7 @@ void main() {
       const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
-          backgroundColor: Color(0xFF6B7480),
+          backgroundColor: Color(0xFFD8DCE0),
           body: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -29,11 +30,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final shades = tester
-        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .map((one) => (one.decoration! as BoxDecoration).boxShadow!.single.color.a);
-    expect(shades.take(2), everyElement(0));
-    expect(shades.last, greaterThan(0));
+    final glow = tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)).map((one) => one.opacity);
+    expect(glow, [1, lessThan(1), 1], reason: 'ярче, когда голос говорит');
+    final backing = find.descendant(of: find.byType(DubBadge), matching: find.byType(DecoratedBox));
+    expect(backing, findsNothing, reason: 'без рамки и подложки');
+    final marks = tester.widgetList<AxrMark>(find.byType(AxrMark)).map((mark) => mark.isOn);
+    expect(marks, everyElement(isTrue), reason: 'красный, как логотип');
+    final inks = tester.widgetList<Text>(find.byType(Text)).map((text) => text.style!.color);
+    expect(inks, everyElement(Colors.white));
     await shoot(tester, 'dub-note');
   });
 

@@ -1,7 +1,7 @@
 name: axrtube
 description: "AXR Tube для Android и iPhone на Flutter"
 publish_to: 'none'
-version: 0.5.99+104
+version: 0.6.0+105
 
 environment:
   sdk: ^3.12.2
