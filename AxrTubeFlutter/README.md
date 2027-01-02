@@ -62,7 +62,8 @@
   обеих версий с одного телефона.
 - Тесты кода под Android: `cd android && ./gradlew :app:testDebugUnitTest`.
 - Живая проверка торрентов Android на компьютере: те же тесты с `TORRENT_LIB=<libtorrent4j.dylib> TORRENT=<ссылка magnet>`.
-- Файл для установки: `flutter build apk --release --target-platform android-arm64`.
+- Файл для установки: `flutter build apk --release --target-platform android-arm64`. Выложить его, чтобы сработала кнопка
+  «Обновить»: `../Tools/publish_android.sh <файл.apk> "Что нового"`.
 - Сборка для iPhone (iOS 26 или новее): `flutter build ios --release`. Команда и имя приложения берутся из
   `../AxrTubeApp/Config/Secrets.xcconfig`, для этой версии к имени добавляется `.flutter`; другое имя можно задать
   в `ios/Flutter/Local.xcconfig`. Приложение встаёт рядом с версией на Swift и её данных не видит.
@@ -73,6 +74,8 @@
 - Живой замер скорости закачки: `dart run tool/check_speed.dart <id ролика>`.
 - Живая проверка источника: `dart run tool/check_source.dart <id ролика>`.
 - Живая проверка торрентов на Mac: `RQBIT=<путь к rqbit> TORRENT=<ссылка magnet> flutter test tool/check_torrents.dart`.
+
+Готовый файл для Android: [AxrTube.apk](https://github.com/axrbarsic/AxrTube/releases/latest/download/AxrTube.apk).
 
 Собирается и проходит тесты. На телефоне с Android проверены только установка и запуск. Версия для iPhone стоит
 на iPhone 17 Pro Max: звук, осциллограф и ленты там работают, остальное проверяется.

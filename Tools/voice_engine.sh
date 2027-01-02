@@ -76,7 +76,8 @@ interpreter() {
     rm -r $work/ios $work/macos $work/names
   else
     rustup target add aarch64-linux-android >/dev/null 2>&1
-    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" \
+    # Файл для Android общедоступный: домашней папке внутри делать нечего.
+    RUSTFLAGS="--remap-path-prefix=$HOME=/build -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" \
       cargo rustc --locked --lib --release --target aarch64-linux-android --crate-type cdylib
     llvm-strip --strip-unneeded $CARGO_TARGET_DIR/aarch64-linux-android/release/libaxr_interpreter.so -o $work/libaxr_interpreter.so
   fi

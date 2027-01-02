@@ -13,6 +13,7 @@ import '../storage/room_card.dart';
 import '../tale/tale_screen.dart';
 import '../talk/talk_screen.dart';
 import '../torrents/films_screen.dart';
+import '../update/update_card.dart';
 import '../web/web_screen.dart';
 import 'axr_settings.dart';
 import 'axr_tiles.dart';
@@ -43,6 +44,7 @@ class _AxrTabState extends State<AxrTab> with TabScroll {
       controller: scroll,
       padding: insets.copyWith(bottom: insets.bottom + 16),
       children: [
+        if (_services.update case final update?) UpdateCard(update),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Text(

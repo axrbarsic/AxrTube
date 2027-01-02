@@ -33,7 +33,8 @@ if [[ ! -f $engine/libaxr_shield.so ]]; then
   rm -rf $engine/AxrShield.xcframework
   xcodebuild -create-xcframework $frame -output $engine/AxrShield.xcframework >/dev/null
   # Новым телефонам нужны страницы памяти по 16 КБ.
-  RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" \
+  # Файл для Android общедоступный: домашней папке внутри делать нечего.
+  RUSTFLAGS="--remap-path-prefix=$HOME=/build -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none" \
     cargo rustc --locked --lib --release --target $robot --crate-type cdylib
   llvm-strip --strip-unneeded $CARGO_TARGET_DIR/$robot/release/libaxr_shield.so -o $engine/libaxr_shield.so
   rm -r $engine/work

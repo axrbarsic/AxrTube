@@ -40,8 +40,8 @@ import '../look/toast.dart';
 import '../mac/mac_cinema.dart';
 import '../mac/mac_link.dart';
 import '../mac/mac_services.dart';
-import '../neighbours/beacon.dart';
 import '../neighbours/neighbourhood.dart';
+import '../neighbours/start_neighbours.dart';
 import '../parcels/parcels.dart';
 import '../parcels/start_parcels.dart';
 import '../player/background_pause.dart';
@@ -76,6 +76,8 @@ import '../tv/tv_hold.dart';
 import '../tv/tv_host.dart';
 import '../tv/tv_link.dart';
 import '../tv/tv_player.dart';
+import '../update/app_update.dart';
+import '../update/start_update.dart';
 import '../watch/comments.dart';
 import '../watch/page_or_search.dart';
 import '../watch/watch_page.dart';
@@ -241,12 +243,16 @@ class Services {
         ..startParcels();
       return services;
     }
-    services._meetNeighbours(Directory('${folder.path}/sounds'));
+    services.meetNeighbours(Directory('${folder.path}/sounds'));
     services.meetTv();
     unawaited(services.profile.load());
     // Телевизор ничего не хранит: раздачу он держит, только пока её смотрят.
     if (services.isTv) return services..startTvFilms(folder);
-    if (Platform.isAndroid) services.openShop(PhoneTorrents(services.settings));
+    if (Platform.isAndroid) {
+      services
+        ..openShop(PhoneTorrents(services.settings))
+        ..startUpdate(folder);
+    }
     if (Platform.isIOS) services.startIphoneFilms(folder);
     services
       ..startShield(folder)
@@ -342,6 +348,9 @@ class Services {
   /// В проверках соседей нет.
   Neighbourhood? neighbours;
   TvAir? air;
+
+  /// Новые версии приложения; только на телефоне с Android.
+  AppUpdate? update;
   late final wake = TvWake(sendTv);
   late final Sense sense;
   late final FeedVisibility visibility;
@@ -363,30 +372,6 @@ class Services {
 
   /// Один на Wi-Fi и Bluetooth: иначе у телевизора было бы два хозяина.
   late final tvHost = TvHost(playback, comeForward: device.comeForward, cinema: cinema);
-
-  void _meetNeighbours(Directory folder) {
-    final near = neighbours = Neighbourhood(
-      library: library,
-      beacon: const SystemBeacon(),
-      // Свой клиент: обмен внутри дома не идёт в счёт трафика плеера.
-      client: http.Client(),
-      folder: folder,
-      freeSpace: device.freeSpace,
-      hash: device.sha256,
-      keyOf: () => profile.key,
-      isAllowed: () async => settings.sharesDownloads && await device.isUnmetered(),
-      isOnScreen: () => WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused,
-      system: isTv
-          ? Neighbourhood.tvSystem
-          : Platform.isIOS
-          ? 'iPhone'
-          : 'Android',
-      onOrder: isTv ? tvHost.obey : null,
-    );
-    void refresh() => unawaited(near.refresh());
-    Listenable.merge([settings, profile]).addListener(refresh);
-    refresh();
-  }
 
   void _heard(String id) {
     if (settings.deletesWatched) saves.removeLocal(id);

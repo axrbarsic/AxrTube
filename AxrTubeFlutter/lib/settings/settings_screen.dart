@@ -11,6 +11,7 @@ import '../home/chrome.dart';
 import '../journal/journal_screen.dart';
 import '../look/look.dart';
 import '../look/pictures.dart';
+import '../update/update_card.dart';
 import 'feed_section.dart';
 import 'network_section.dart';
 import 'rows.dart';
@@ -148,10 +149,13 @@ class SettingsScreen extends StatelessWidget {
         SettingsSection(
           title: 'О приложении',
           children: [
-            const SettingsRow(
-              title: 'Версия',
-              trailing: Text(appVersion, style: TextStyle(fontSize: 17)),
-            ),
+            if (services.update case final update?)
+              UpdateRow(update)
+            else
+              const SettingsRow(
+                title: 'Версия',
+                trailing: Text(appVersion, style: TextStyle(fontSize: 17)),
+              ),
             LinkRow(title: 'Журнал', onTap: () => services.pages.open(const JournalScreen())),
             LinkRow(
               title: 'Лицензии',

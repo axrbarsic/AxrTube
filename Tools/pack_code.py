@@ -6,9 +6,11 @@ root = pathlib.Path(__file__).resolve().parent.parent
 folders = ["AxrTube/Sources", "AxrTubeApp/Sources", "AxrTubeApp/Widget", "AxrTubeApp/ShareExtension"]
 files = sorted(path for folder in folders for path in (root / folder).rglob("*.swift"))
 
+hidden = ("AIza", "gitleaks", "static let service")
+
 def text(path):
-    # Ключи в приложении открытые, но на экране им делать нечего.
-    lines = [line.rstrip() for line in path.read_text(encoding="utf-8").splitlines() if "AIza" not in line and "gitleaks" not in line]
+    # Ключи в приложении открытые, но на экране им делать нечего. Именам хранилищ тоже.
+    lines = [line.rstrip() for line in path.read_text(encoding="utf-8").splitlines() if not any(word in line for word in hidden)]
     return "\x01" + path.name + "\n" + "\n".join(lines) + "\n"
 
 packer = zlib.compressobj(9, zlib.DEFLATED, -15)

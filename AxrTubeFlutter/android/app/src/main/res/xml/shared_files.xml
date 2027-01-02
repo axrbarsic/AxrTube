@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Наружу отдаются журнал, принятые файлы и видео из текста, каждый раз только тот, который открывает человек. -->
+<!-- Наружу отдаются журнал, новая версия приложения, принятые файлы и видео из текста, каждый раз только тот, который открывает человек. -->
 <paths>
+    <files-path name="update" path="update/"/>
     <files-path name="journal" path="journal/"/>
     <files-path name="tales" path="tales/"/>
     <external-path name="got" path="Download/AxrTube/"/>

@@ -103,6 +103,9 @@ class FakeDevice implements Device {
   Future<void> keepAlive({required bool isNeeded}) async => awake.add(isNeeded);
   @override
   Future<void> openPage(Uri page) async {}
+  final installed = <String>[];
+  @override
+  Future<void> install(String path) async => installed.add(path);
   @override
   Future<List<({int at, String reason})>> exits({required int after}) async => [
     for (final exit in fallen)

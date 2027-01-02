@@ -8,6 +8,9 @@ import 'package:axrtube/player/player_screen.dart';
 import 'package:axrtube/settings/settings_screen.dart';
 import 'package:axrtube/transcript/transcript_style.dart';
 import 'package:axrtube/watch/watch_details.dart';
+import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
+import 'package:axrtube/update/app_update.dart';
 import 'package:axrtube/transcript/spoken_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -324,6 +327,30 @@ void main() {
     await tester.tap(find.text('Настройки AXR'));
     await tester.pumpAndSettle();
     expect(find.byType(AxrSettingsScreen), findsOneWidget, reason: 'настройки ведут к своим функциям');
+  });
+
+  testWidgets('новая версия видна на вкладке «AXR» и в настройках', (tester) async {
+    await start(tester);
+    final folder = temporaryFolder();
+    services.update = AppUpdate(folder, MockClient((_) async => http.Response('', 404)), (_) async => null, (_) async {
+      // Ставить в проверке нечего.
+    }, services.memory)..release = (version: '9.9.9', size: 31000000, sha256: 'a' * 64, notes: ['Кнопка «Обновить»']);
+    await tester.tap(find.text('AXR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вышла версия 9.9.9'), findsOneWidget);
+    expect(find.text('Обновить, 31 МБ'), findsOneWidget);
+    await shoot(tester, 'axr_update');
+    services.pages.open(const SettingsScreen());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Обновить'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'settings_update');
+    services.pages.back();
+    await tester.pumpAndSettle();
+    // На вкладке «AXR» место меряется по часам: уходим с неё.
+    await tester.tap(find.text('Главная'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('всё своё собрано на вкладке «AXR», она есть и в боевом режиме', (tester) async {

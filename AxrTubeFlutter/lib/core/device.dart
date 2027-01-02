@@ -43,6 +43,9 @@ abstract interface class Device {
   Future<void> keepAlive({required bool isNeeded});
   Future<void> openPage(Uri page);
 
+  /// Системное окно установки: файл приложения уже скачан. Есть только у Android.
+  Future<void> install(String path);
+
   /// Сбой, которым кончился прошлый запуск; `null` — всё было хорошо.
   Future<List<({int at, String reason})>> exits({required int after});
 
@@ -113,6 +116,8 @@ class SystemDevice implements Device {
   Future<void> keepAlive({required bool isNeeded}) => _channel.invokeMethod('keepAlive', isNeeded);
   @override
   Future<void> openPage(Uri page) => _channel.invokeMethod('openPage', '$page');
+  @override
+  Future<void> install(String path) => _channel.invokeMethod('install', path);
   @override
   Future<List<({int at, String reason})>> exits({required int after}) async => [
     for (final exit in await _channel.invokeListMethod<Object?>('exits', after) ?? const [])

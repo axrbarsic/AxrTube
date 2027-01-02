@@ -55,6 +55,10 @@ class DeviceChannel(
             }
             "float" -> result.success(floating.enter())
             "openPage" -> result.success(open(call.arguments as String))
+            "install" -> {
+                install(File(call.arguments as String))
+                result.success(null)
+            }
             "exits" -> result.success(LastExit.read(context, (call.arguments as? Number)?.toLong() ?: 0))
             "farewells" -> result.success(Farewell.take(context))
             "shareFiles" -> {
@@ -82,6 +86,15 @@ class DeviceChannel(
         send.clipData = ClipData.newRawUri(null, links.first()).apply { links.drop(1).forEach { addItem(ClipData.Item(it)) } }
         context.startActivity(
             Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    }
+
+    /** Дальше спрашивает и ставит сама система. */
+    private fun install(file: File) {
+        val link = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW).setDataAndType(link, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
         )
     }
 
